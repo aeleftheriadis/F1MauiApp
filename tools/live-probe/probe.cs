@@ -1,3 +1,4 @@
+#:property UserSecretsId=f1app-live-probe
 #:project C:/projects/F1MauiApp/src/F1App.Telemetry/F1App.Telemetry.csproj
 
 using F1App.Telemetry.LiveFeed;

@@ -17,3 +17,14 @@ obj/
 
 # Build/IDE state
 *.csproj.user
+
+# Secrets never belong in a repo. Local dev keys live in .NET user secrets
+# (%APPDATA%\Microsoft\UserSecrets) or the environment, never in a tracked file.
+.env
+.env.*
+!.env.example
+*.secrets.json
+appsettings.*.local.json
+secrets.json
+*.dev.vars
+.localtoken
