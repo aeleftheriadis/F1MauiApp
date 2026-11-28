@@ -29,7 +29,8 @@ public sealed record OpenF1Meeting(
     [property: JsonPropertyName("country_name")] string? CountryName,
     [property: JsonPropertyName("country_flag")] string? CountryFlag,
     [property: JsonPropertyName("location")] string? Location,
-    [property: JsonPropertyName("gmt_offset")] string? GmtOffset);
+    [property: JsonPropertyName("gmt_offset")] string? GmtOffset,
+    [property: JsonPropertyName("is_cancelled")] bool? IsCancelled);
 
 /// <summary>Conditions over the track from the OpenF1 <c>/weather</c> endpoint, sampled about once a minute.</summary>
 public sealed record OpenF1Weather(

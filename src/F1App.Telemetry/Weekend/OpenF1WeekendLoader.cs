@@ -50,8 +50,20 @@ public sealed class OpenF1WeekendLoader
 
         var now = _timeProvider.GetUtcNow();
 
+        // OpenF1 keeps a cancelled round in the calendar with all five of its sessions still published and an
+        // is_cancelled flag beside it (measured 2026-11-28: Bahrain and Saudi Arabia 2026 are both cancelled and
+        // both still list a Race). Without this filter the hub offers a race that will not happen. A failed
+        // meetings request leaves the set empty, which is the old behaviour rather than a blank hub.
+        var published = await _client.GetMeetingsAsync(year, cancellationToken).ConfigureAwait(false);
+        var cancelled = published is ImmutableArray<OpenF1Meeting> announced
+            ? announced.Where(static meeting => meeting.IsCancelled == true)
+                .Select(static meeting => meeting.MeetingKey)
+                .ToHashSet()
+            : [];
+
         var meetings = sessions
             .Where(static session => session.DateStart is not null && session.DateEnd is not null)
+            .Where(session => !cancelled.Contains(session.MeetingKey))
             .GroupBy(static session => session.MeetingKey)
             .Select(static group => group.OrderBy(static session => session.DateStart).ToArray())
             .OrderBy(static group => group[0].DateStart)
@@ -75,7 +87,6 @@ public sealed class OpenF1WeekendLoader
         // It is one request per season and already cached, and "Qatar Grand Prix" is what the screens and the
         // F1 media catalogue key on - "Lusail 2026" is a circuit and a year, not a race.
         var name = head.MeetingKey.ToString(CultureInfo.InvariantCulture);
-        var published = await _client.GetMeetingsAsync(head.Year, cancellationToken).ConfigureAwait(false);
 
         if (published is ImmutableArray<OpenF1Meeting> known)
         {
