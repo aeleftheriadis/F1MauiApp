@@ -109,7 +109,9 @@ public sealed class DriverCareerPage : ContentPage
 
     private View BuildContent()
     {
-        Surfaces.Detach(_loadResults);
+        // Both are long-lived: the button moves between header and card, and the list itself is reused, so a rebuild
+        // that re-parented it without this would leave the old tree holding it.
+        Surfaces.Detach(_results, _loadResults);
 
         var header = new VerticalStackLayout
         {

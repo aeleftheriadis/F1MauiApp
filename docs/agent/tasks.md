@@ -135,3 +135,6 @@ Open items from docs/plan.md (source of truth for detail and status):
       running session (0 subagent calls in 1 665 tool calls). After restarting and resuming: call `subagents_enable({})`
       first, then spawn from `docs/agent/delegation.md`. If `subagents_enable` is still missing, set `toolActivation` to
       `"always"` in that config and restart again.
+- [x] Reviewer pass over the 13 commits of 2026-11-28, done inline (no subagent available). Fixed: a reused
+      `CollectionView` re-parented on every content rebuild, and schema migrations replaying an older destructive step on
+      an additive bump. Two weak test assertions tightened.

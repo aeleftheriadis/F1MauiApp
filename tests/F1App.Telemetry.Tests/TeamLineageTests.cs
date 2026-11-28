@@ -61,9 +61,9 @@ public sealed class TeamLineageTests
     }
 
     [Fact]
-    public void TheTwoMeasuredQuirksAreDocumentedInTheTable()
+    public void The2006DuplicateIsLeftOutOfTheChain_OrThatSeasonWouldCountTwice()
     {
-        // Jolpica lists the 2006 team twice; only one may be in the chain or that season counts twice.
+        // Jolpica lists the 2006 team twice - mf1 and spyker_mf1, both season 2006 - so only one may be in a chain.
         var astonMartin = TeamLineages.For("aston_martin")!;
         var jordan = TeamLineages.For("jordan")!;
 

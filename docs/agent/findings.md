@@ -513,3 +513,24 @@ rows are measured once.
 Pit-stop coverage, sampled one round per era: **no stops at all before 2011**, 45 in 2011 and 41 in 2012, every stop
 with a duration, and `m:ss.mmm` durations only in later seasons. So the empty case is a property of the era, and the
 screen says so; the "stops but no times" branch has never been observed and is kept only as a guard.
+
+## 2026-11-28 — reviewer pass over the day's 13 commits
+
+Run inline (the subagent tool is still absent from this session), in the shape lane H describes: read the diff, rank
+findings, fix nothing that is only taste.
+
+**Fixed, real:**
+
+* `DriverCareerPage` rebuilt its content without detaching the views it reuses — and after virtualisation it reuses the
+  `CollectionView` itself, so every rebuild re-parented a list the old tree still held. `Surfaces.Detach` now covers both
+  the list and the button.
+* `SqliteFactsCache.MigrateAsync` replayed its v3 purge on any version bump, because steps were guarded by "out of
+  date" rather than by the version they belong to. An additive bump (v5 → v6, the `driver_results` table) would have
+  deleted rows again — harmless because that delete is idempotent, but the next destructive step would not be.
+
+**Fixed, test quality:** an assertion in `CachedReadsTests` that could never fail (`Assert.Null(x.IsDefault ? ... : null)`)
+now asserts the array is empty and the totals are zero; a test named for two quirks asserted one, so it is renamed for
+the one it checks.
+
+**Checked and clean:** no `async void`, no `.Result`/`.Wait()`/`Thread.Sleep` in the added lines; no page nests a
+`CollectionView` inside a `ScrollView`; every UI event handler awaits inside try/catch and logs through `Diagnostics`.

@@ -96,9 +96,10 @@ public sealed class CachedReadsTests : IDisposable
     {
         var facts = StatusSummary.From([]);
 
-        Assert.Empty(facts.ByStatus);
+        Assert.True(facts.ByStatus.IsDefaultOrEmpty);
         Assert.Equal(0, facts.Total);
-        Assert.Null(facts.ByStatus.IsDefault ? "default" : null);
+        Assert.Equal(0, facts.Finishes);
+        Assert.Equal(0, facts.Retirements);
     }
 
     public void Dispose()

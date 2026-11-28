@@ -780,10 +780,15 @@ public sealed class SqliteFactsCache
             return;
         }
 
-        // v3: the Indianapolis 500 was championship-scoring until 1960 but is not a Grand Prix.
-        await using var purge = connection.CreateCommand();
-        purge.CommandText = "DELETE FROM race_vault WHERE circuit_id = 'indianapolis' AND season <= 1960";
-        await purge.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        // Steps are guarded by the version they belong to, not by "out of date": an additive bump must not replay a
+        // destructive step from an older one.
+        if (current < 3)
+        {
+            // v3: the Indianapolis 500 was championship-scoring until 1960 but is not a Grand Prix.
+            await using var purge = connection.CreateCommand();
+            purge.CommandText = "DELETE FROM race_vault WHERE circuit_id = 'indianapolis' AND season <= 1960";
+            await purge.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
 
         await using var stamp = connection.CreateCommand();
         stamp.CommandText = $"PRAGMA user_version = {SchemaVersion}";
