@@ -119,4 +119,9 @@ Open items from docs/plan.md (source of truth for detail and status):
       OpenF1 outline), so it is the next small step.
 - [x] Corrected `StatusClassifier`: result rows say "Lapped", not "+1 Lap" (138 such rows in 2024 were being counted as
       retirements). 2024 now reads 425 classified / 54 not; both spellings pinned by tests.
-
+- [ ] Fan out lanes E (circuit page), F (career results table), G (pit-stop coverage audit), H (reviewer on the five
+      2026-11-28 commits) — WAITING ON A PI RESTART. `~/.pi/agent/extensions/subagent/config.json` holds
+      `{"toolActivation": "dynamic"}` and `npm:pi-subagents` 0.90.0 is in `packages`; the tools are still absent from the
+      running session (0 subagent calls in 1 665 tool calls). After restarting and resuming: call `subagents_enable({})`
+      first, then spawn from `docs/agent/delegation.md`. If `subagents_enable` is still missing, set `toolActivation` to
+      `"always"` in that config and restart again.
