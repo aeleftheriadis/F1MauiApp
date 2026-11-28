@@ -34,12 +34,18 @@ public sealed record StatusFacts(
     int Retirements);
 
 /// <summary>
-/// Reads Jolpica's status strings as finish or retirement.
+/// Reads Jolpica's status strings as finish or not.
 /// </summary>
 /// <remarks>
-/// Two spellings count as a finish: <c>Finished</c> and the lapped forms <c>+1 Lap</c>, <c>+2 Laps</c>. Everything else
-/// — <c>Accident</c>, <c>Engine</c>, <c>Collision</c>, <c>Disqualified</c>, <c>Retired</c> — is not a classification.
-/// This is a statement about the published text, not about the race.
+/// <para>
+/// The vocabulary differs by endpoint, both spellings measured 2026-11-28: result rows call a lapped finisher
+/// <c>Lapped</c> (138 of them in 2024), while the status list calls it <c>+1 Lap</c>. So three spellings classify:
+/// <c>Finished</c>, <c>Lapped</c>, and the <c>+N Lap(s)</c> forms.
+/// </para>
+/// <para>
+/// Everything else — <c>Accident</c>, <c>Engine</c>, <c>Collision</c>, <c>Retired</c>, <c>Disqualified</c>,
+/// <c>Did not start</c> — is not a classification. This is a statement about the published text, not about the race.
+/// </para>
 /// </remarks>
 public static class StatusClassifier
 {
@@ -47,5 +53,6 @@ public static class StatusClassifier
     public static bool IsFinish(string? status) =>
         status is not null
         && (status.Equals("Finished", StringComparison.OrdinalIgnoreCase)
+            || status.Equals("Lapped", StringComparison.OrdinalIgnoreCase)
             || status.StartsWith('+'));
 }

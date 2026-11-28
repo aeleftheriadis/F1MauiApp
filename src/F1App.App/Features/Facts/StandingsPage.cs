@@ -11,6 +11,7 @@ public sealed class StandingsPage : ContentPage
 {
     private readonly StandingsViewModel _viewModel;
     private readonly Picker _season;
+    private readonly Button _loadCauses;
     private bool _loaded;
 
     public StandingsPage(StandingsViewModel viewModel)
@@ -46,6 +47,22 @@ public sealed class StandingsPage : ContentPage
 
         SemanticProperties.SetDescription(_season, "Season whose championship tables are shown");
 
+        _loadCauses = new Button
+        {
+            Text = "Load non-finishes",
+            BackgroundColor = Themes.Current.SurfaceRaised,
+            TextColor = Themes.Current.TextPrimary,
+            CornerRadius = 6,
+            HeightRequest = 40,
+            FontSize = 13,
+        };
+
+        SemanticProperties.SetDescription(
+            _loadCauses,
+            "Load this season's non-finishes by status: reads the season's classifications once, then cached");
+
+        _loadCauses.Clicked += async (_, _) => await LoadCausesAsync();
+
         Content = BuildContent();
         A11y.WatchStatus(_viewModel, nameof(StandingsViewModel.Status), () => _viewModel.Status);
         Themes.RebuildOnChange(this, BuildContent);
@@ -64,6 +81,21 @@ public sealed class StandingsPage : ContentPage
         _ = LoadAsync();
     }
 
+    private async Task LoadCausesAsync()
+    {
+        try
+        {
+            await _viewModel.LoadCausesAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            _viewModel.CauseHeadline = $"retirements unavailable: {exception.GetType().Name}";
+            F1App.Services.Diagnostics.Write("PAGE", exception, "standings causes");
+        }
+
+        Content = BuildContent();
+    }
+
     private async Task LoadAsync()
     {
         try
@@ -79,7 +111,7 @@ public sealed class StandingsPage : ContentPage
 
     private View BuildContent()
     {
-        Surfaces.Detach(_season);
+        Surfaces.Detach(_season, _loadCauses);
 
         var header = new VerticalStackLayout
         {
@@ -203,8 +235,8 @@ public sealed class StandingsPage : ContentPage
                 Spacing = Tokens.Space1,
                 Children =
                 {
-                    Surfaces.Mono("RETIREMENTS BY CAUSE", Tokens.FontCaption, Themes.Current.TextSecondary),
-                    list,
+                    Surfaces.Mono("NON-FINISHES BY STATUS", Tokens.FontCaption, Themes.Current.TextSecondary),
+                    _viewModel.Causes.Count == 0 ? _loadCauses : list,
                     Surfaces.Mono(_viewModel.CauseHeadline, 10, Themes.Current.TextSecondary),
                 },
             },

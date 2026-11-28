@@ -15,7 +15,7 @@ namespace F1App.Telemetry.Facts;
 /// </remarks>
 public sealed class SqliteFactsCache
 {
-    private const int SchemaVersion = 4;
+    private const int SchemaVersion = 5;
 
     private readonly string _connectionString;
 
@@ -567,6 +567,67 @@ public sealed class SqliteFactsCache
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Reads a cached lap chart body for one race, or null when it is absent, stale or unreadable.
+    /// </summary>
+    /// <remarks>
+    /// The body is JSON of the rows and labels the chart was built from, not the chart itself: twelve paged requests
+    /// are what this saves, and rebuilding the series from rows costs nothing.
+    /// </remarks>
+    public async Task<string?> ReadLapChartAsync(
+        int season,
+        int round,
+        DateTimeOffset now,
+        TimeSpan maxAge,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureSchemaAsync(connection, cancellationToken).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT body
+            FROM lap_charts
+            WHERE season = $season AND round = $round AND fetched_at >= $since
+            """;
+        command.Parameters.AddWithValue("$season", season);
+        command.Parameters.AddWithValue("$round", round);
+        command.Parameters.AddWithValue("$since", (now - maxAge).ToString("O", CultureInfo.InvariantCulture));
+
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+    }
+
+    /// <summary>Stores a race's lap chart body.</summary>
+    public async Task WriteLapChartAsync(
+        int season,
+        int round,
+        string body,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureSchemaAsync(connection, cancellationToken).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            INSERT INTO lap_charts (season, round, body, fetched_at)
+            VALUES ($season, $round, $body, $now)
+            ON CONFLICT(season, round) DO UPDATE SET body = excluded.body, fetched_at = excluded.fetched_at
+            """;
+        command.Parameters.AddWithValue("$season", season);
+        command.Parameters.AddWithValue("$round", round);
+        command.Parameters.AddWithValue("$body", body);
+        command.Parameters.AddWithValue("$now", now.ToString("O", CultureInfo.InvariantCulture));
+
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     private static async Task EnsureSchemaAsync(SqliteConnection connection, CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
@@ -601,6 +662,13 @@ public sealed class SqliteFactsCache
                  laps         INTEGER NOT NULL,
                  winning_time TEXT    NOT NULL,
                  fetched_at   TEXT    NOT NULL,
+                 PRIMARY KEY (season, round)
+             );
+             CREATE TABLE IF NOT EXISTS lap_charts (
+                 season     INTEGER NOT NULL,
+                 round      INTEGER NOT NULL,
+                 body       TEXT    NOT NULL,
+                 fetched_at TEXT    NOT NULL,
                  PRIMARY KEY (season, round)
              );
              CREATE TABLE IF NOT EXISTS season_poles (

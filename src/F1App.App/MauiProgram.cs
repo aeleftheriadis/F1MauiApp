@@ -113,6 +113,14 @@ public static class MauiProgram
         builder.Services.AddSingleton(sp => new JolpicaSeasonResultsClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
         builder.Services.AddSingleton(sp => new JolpicaLapTimesClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
         builder.Services.AddSingleton(sp => new JolpicaStandingsClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
+        builder.Services.AddSingleton(sp => new LapChartService(
+            sp.GetRequiredService<JolpicaLapTimesClient>(),
+            sp.GetService<SqliteFactsCache>(),
+            TimeProvider.System));
+        builder.Services.AddSingleton(sp => new SeasonStatusService(
+            sp.GetRequiredService<JolpicaSeasonResultsClient>(),
+            sp.GetService<SqliteFactsCache>(),
+            TimeProvider.System));
         builder.Services.AddSingleton<ChampionsService>();
         builder.Services.AddSingleton<RaceVaultService>();
         builder.Services.AddSingleton<TeammateDuelService>();

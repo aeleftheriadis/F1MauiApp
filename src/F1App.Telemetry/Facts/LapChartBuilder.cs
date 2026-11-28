@@ -45,7 +45,7 @@ public static class LapChartBuilder
                 || seconds < current.Seconds
                 || (seconds == current.Seconds && row.Lap < current.Lap))
             {
-                best[row.DriverId] = new BestLap(row.DriverId, row.Lap, seconds, 0);
+                best[row.DriverId] = new BestLap(row.DriverId, Name(row.DriverId, labels), row.Lap, seconds, 0);
             }
         }
 
@@ -86,6 +86,11 @@ public static class LapChartBuilder
 
         return new LapChartData(lapCount, series, bestLaps, sessionBest);
     }
+
+    private static string Name(string driverId, IReadOnlyDictionary<string, DriverLabel>? labels) =>
+        labels is not null && labels.TryGetValue(driverId, out var label) && label.FamilyName.Length > 0
+            ? label.FamilyName
+            : driverId;
 
     private static string Label(string driverId, IReadOnlyDictionary<string, DriverLabel>? labels)
     {

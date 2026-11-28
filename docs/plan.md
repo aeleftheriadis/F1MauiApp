@@ -625,8 +625,9 @@ if the domain records move again.
    keeps its 76-row champions list virtualised, so it is not folded into it): a season picker, the drivers' and
    constructors' tables as Jolpica published them, and retirements by cause from `/status.json`. Verified: 2024 reads
    Verstappen 437 pts / 9 wins and McLaren 666 pts, both correct, and the archive splits 15 524 finishes from 10 811
-   retirements across 136 statuses. The status list is **all-time**, not per season — a per-season split would need a
-   season of results, so the screen says "1950 onwards" rather than implying the chosen season.
+   retirements across 136 statuses. **Revised the same day**: the all-time `/status.json` read was dropped for a
+   per-season split derived from the season results the app already caches, because a picker that says "2024" must not
+   show all-time numbers. 2024 measures 479 results: 425 classified, 54 not (49 retired, 3 did not start, 2 disqualified).
 4. **Pit-stop boards, and weather/race control moved onto Timing** — the two half-done items already listed.
 5. **Identity pages** (circuit, driver, team) — after Plan E's research says which fields have sources.
 6. **Explicitly out of scope**: other racing series (Blacktop's free endpoints would allow it, but this app is F1 and

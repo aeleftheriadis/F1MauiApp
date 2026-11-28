@@ -182,7 +182,6 @@ internal sealed record JolpicaVaultTime(
 [JsonSerializable(typeof(JolpicaRaceDetailQualifyingPayload))]
 [JsonSerializable(typeof(JolpicaRaceDetailPitStopsPayload))]
 [JsonSerializable(typeof(JolpicaSeasonDriversPayload))]
-[JsonSerializable(typeof(JolpicaStatusPayload))]
 internal sealed partial class FactsJsonContext : JsonSerializerContext;
 
 /// <summary>Jolpica's payload for a page of <c>/{season}/{round}/laps.json</c>, paged by timing row.</summary>
@@ -226,19 +225,3 @@ internal sealed record JolpicaSeasonDriver(
     [property: JsonPropertyName("driverId")] string? DriverId,
     [property: JsonPropertyName("code")] string? Code,
     [property: JsonPropertyName("familyName")] string? FamilyName);
-
-/// <summary>Jolpica's payload for <c>/status.json</c>, every status the archive has ever recorded.</summary>
-internal sealed record JolpicaStatusPayload(
-    [property: JsonPropertyName("MRData")] JolpicaStatusData? MrData);
-
-internal sealed record JolpicaStatusData(
-    [property: JsonPropertyName("total")] string? Total,
-    [property: JsonPropertyName("StatusTable")] JolpicaStatusTable? StatusTable);
-
-internal sealed record JolpicaStatusTable(
-    [property: JsonPropertyName("Status")] List<JolpicaStatus>? Status);
-
-internal sealed record JolpicaStatus(
-    [property: JsonPropertyName("statusId")] string? StatusId,
-    [property: JsonPropertyName("count")] string? Count,
-    [property: JsonPropertyName("status")] string? Status);

@@ -1,7 +1,6 @@
 #:project ../src/F1App.Telemetry/F1App.Telemetry.csproj
 #:property Nullable=enable
 
-using System.Collections.Immutable;
 using F1App.Domain;
 using F1App.Telemetry;
 using F1App.Telemetry.Facts;
@@ -17,36 +16,54 @@ http.DefaultRequestHeaders.UserAgent.ParseAdd("F1App-lapchart-check/1.0");
 var gate = RequestGate.ForRequestsPerMinute(8, TimeProvider.System, burst: 4);
 var client = new JolpicaLapTimesClient(http, gate);
 
-var pages = 0;
-var laps = await client.GetRaceLapsAsync(
-    season,
-    round,
-    (done, expected) => { pages = expected; Console.WriteLine($"  page {done}/{expected}"); },
-    CancellationToken.None);
+// A real SQLite file, so the second read exercises the schema, the JSON body and the TTL.
+// Pass a path to reuse a database between runs; SQLite keeps the handle pooled, so the file is left behind.
+var database = args.Length > 2 ? args[2] : Path.Combine(Path.GetTempPath(), $"f1app-lapchart-{Guid.NewGuid():N}.db");
+var cache = new SqliteFactsCache(database);
+var service = new LapChartService(client, cache, TimeProvider.System);
 
-if (laps is not ImmutableArray<LapTimeRow> rows)
+var pages = 0;
+var firstClock = System.Diagnostics.Stopwatch.StartNew();
+var firstCached = true;
+var first = await service.GetAsync(season, round, (done, expected) => { pages = expected; }, cached => firstCached = cached, CancellationToken.None);
+firstClock.Stop();
+
+if (first is not LapChartData chart)
 {
-    Console.WriteLine($"FAILED: {laps}");
+    Console.WriteLine($"FAILED: {first}");
     return 1;
 }
 
-Console.WriteLine($"rows={rows.Length} pages={pages}");
+Console.WriteLine($"cold read: {firstClock.Elapsed.TotalSeconds:F1}s pages={pages} fromCache={firstCached}");
 
-var labels = await client.GetDriverLabelsAsync(season, CancellationToken.None);
+var secondClock = System.Diagnostics.Stopwatch.StartNew();
+var secondCached = false;
+var second = await service.GetAsync(season, round, null, cached => secondCached = cached, CancellationToken.None);
+secondClock.Stop();
 
-var map = labels is ImmutableDictionary<string, DriverLabel> known
-    ? known
-    : ImmutableDictionary<string, DriverLabel>.Empty;
+Console.WriteLine($"warm read: {secondClock.Elapsed.TotalSeconds:F2}s fromCache={secondCached}");
 
-var chart = LapChartBuilder.Build(rows, map);
+// LapSeries holds an ImmutableArray, whose Equals compares array identity, so records are compared by content.
+var same = second is LapChartData warm
+           && warm.LapCount == chart.LapCount
+           && warm.Series.Length == chart.Series.Length
+           && warm.Series.Zip(chart.Series).All(pair =>
+               pair.First.Label == pair.Second.Label
+               && pair.First.Positions.SequenceEqual(pair.Second.Positions));
+
+if (!same)
+{
+    Console.WriteLine("MISMATCH: the cached chart differs from the one just built");
+    return 1;
+}
+
 
 Console.WriteLine($"laps={chart.LapCount} series={chart.Series.Length} bestLaps={chart.BestLaps.Length} " +
                   $"sessionBest={chart.SessionBestSeconds:F3}");
 
 foreach (var best in chart.BestLaps.Take(5))
 {
-    var name = map.TryGetValue(best.DriverId, out var label) ? label.Code : best.DriverId;
-    Console.WriteLine($"  {name,-4} lap {best.Lap,2}  {best.Seconds:F3}  +{best.GapToBest:F3}");
+    Console.WriteLine($"  {best.Name,-12} lap {best.Lap,2}  {best.Seconds:F3}  +{best.GapToBest:F3}");
 }
 
 var leader = chart.Series[0];

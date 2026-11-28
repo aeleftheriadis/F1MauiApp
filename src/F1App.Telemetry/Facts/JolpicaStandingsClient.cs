@@ -17,7 +17,6 @@ namespace F1App.Telemetry.Facts;
 public sealed class JolpicaStandingsClient
 {
     private const int PageSize = 100;
-    private const int MaxStatusPages = 4;
 
     private readonly HttpClient _http;
     private readonly RequestGate _gate;
@@ -77,68 +76,6 @@ public sealed class JolpicaStandingsClient
             season,
             ReadDrivers(list?.DriverStandings),
             ReadConstructors(constructorList?.ConstructorStandings));
-    }
-
-    /// <summary>Every status the archive has recorded, with how often, most frequent first.</summary>
-    public async Task<FetchResult<StatusFacts>> GetAllTimeStatusAsync(CancellationToken cancellationToken)
-    {
-        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
-        var total = int.MaxValue;
-        var seen = 0;
-
-        for (var page = 0; page < MaxStatusPages && seen < total; page++)
-        {
-            var offset = page * PageSize;
-
-            var payload = await GetAsync(
-                string.Create(CultureInfo.InvariantCulture, $"https://api.jolpi.ca/ergast/f1/status.json?limit={PageSize}&offset={offset}"),
-                FactsJsonContext.Default.JolpicaStatusPayload,
-                cancellationToken).ConfigureAwait(false);
-
-            if (payload is not JolpicaStatusPayload statusPayload)
-            {
-                return payload switch
-                {
-                    HttpFailure failure => failure,
-                    RateLimited limited => limited,
-                    _ => new HttpFailure(204, "no status history published"),
-                };
-            }
-
-            total = ReadInt(statusPayload.MrData?.Total) ?? 0;
-
-            var rows = statusPayload.MrData?.StatusTable?.Status ?? [];
-
-            if (rows.Count == 0)
-            {
-                break;
-            }
-
-            foreach (var row in rows)
-            {
-                if (row.Status is not { Length: > 0 } status)
-                {
-                    continue;
-                }
-
-                var count = ReadInt(row.Count) ?? 0;
-                counts[status] = counts.TryGetValue(status, out var existing) ? existing + count : count;
-            }
-
-            seen += rows.Count;
-        }
-
-        var byStatus = counts
-            .Select(static pair => new StatusCount(pair.Key, pair.Value, StatusClassifier.IsFinish(pair.Key)))
-            .OrderByDescending(static row => row.Count)
-            .ThenBy(static row => row.Status, StringComparer.Ordinal)
-            .ToImmutableArray();
-
-        return new StatusFacts(
-            byStatus,
-            byStatus.Sum(static row => row.Count),
-            byStatus.Where(static row => row.IsFinish).Sum(static row => row.Count),
-            byStatus.Where(static row => !row.IsFinish).Sum(static row => row.Count));
     }
 
     private static ImmutableArray<StandingRow> ReadDrivers(List<JolpicaDriverStanding>? rows)

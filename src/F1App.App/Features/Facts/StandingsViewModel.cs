@@ -23,14 +23,17 @@ public sealed record StatusDisplayRow(string Count, string Status, string Access
 public sealed partial class StandingsViewModel : ObservableObject
 {
     private readonly JolpicaStandingsClient _client;
+    private readonly SeasonStatusService _statuses;
     private readonly TimeProvider _clock;
 
-    public StandingsViewModel(JolpicaStandingsClient client, TimeProvider clock)
+    public StandingsViewModel(JolpicaStandingsClient client, SeasonStatusService statuses, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(statuses);
         ArgumentNullException.ThrowIfNull(clock);
 
         _client = client;
+        _statuses = statuses;
         _clock = clock;
 
         var latest = clock.GetUtcNow().Year;
@@ -100,10 +103,6 @@ public sealed partial class StandingsViewModel : ObservableObject
                     break;
             }
 
-            if (Causes.Count == 0)
-            {
-                await LoadCausesAsync(cancellationToken).ConfigureAwait(true);
-            }
         }
         finally
         {
@@ -111,30 +110,52 @@ public sealed partial class StandingsViewModel : ObservableObject
         }
     }
 
-    private async Task LoadCausesAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Loads the chosen season's retirements. Five paged reads the first time a season is asked for, then cached, so
+    /// this is a button rather than something the screen does on appear.
+    /// </summary>
+    public async Task LoadCausesAsync(CancellationToken cancellationToken)
     {
-        var facts = await _client.GetAllTimeStatusAsync(cancellationToken).ConfigureAwait(true);
+        IsBusy = true;
+        CauseHeadline = string.Create(CultureInfo.InvariantCulture, $"reading {Season}");
 
-        if (facts is not StatusFacts history)
+        try
         {
-            CauseHeadline = "status history not published";
-            return;
+            var fromCache = false;
+            var facts = await _statuses
+                .GetAsync(Season, force: false, cached => fromCache = cached, cancellationToken)
+                .ConfigureAwait(true);
+
+            if (facts is not StatusFacts history)
+            {
+                CauseHeadline = facts switch
+                {
+                    HttpFailure failure => $"retirements unavailable ({failure.StatusCode}): {failure.Reason}",
+                    RateLimited limited => $"rate limited, retry in {limited.RetryAfterSeconds}s",
+                    _ => $"no classifications published for {Season}",
+                };
+                return;
+            }
+
+            Fill(
+                Causes,
+                history.ByStatus
+                    .Where(static row => !row.IsFinish)
+                    .Take(12)
+                    .Select(row => new StatusDisplayRow(
+                        row.Count.ToString("N0", CultureInfo.InvariantCulture),
+                        row.Status,
+                        $"{row.Status}: {row.Count:N0} results in {Season}")));
+
+            CauseHeadline = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{Season} · {history.Finishes:N0} classified · {history.Retirements:N0} did not finish " +
+                $"across {history.ByStatus.Length} statuses{(fromCache ? " · cached" : string.Empty)}");
         }
-
-        Fill(
-            Causes,
-            history.ByStatus
-                .Where(static row => !row.IsFinish)
-                .Take(12)
-                .Select(row => new StatusDisplayRow(
-                    row.Count.ToString("N0", CultureInfo.InvariantCulture),
-                    row.Status,
-                    $"{row.Status}: {row.Count:N0} results")));
-
-        CauseHeadline = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{history.Finishes:N0} classified finishes · {history.Retirements:N0} retirements " +
-            $"across {history.ByStatus.Length} statuses, 1950 onwards");
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     private static string Describe(int count, string what) =>

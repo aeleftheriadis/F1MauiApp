@@ -98,7 +98,12 @@ Open items from docs/plan.md (source of truth for detail and status):
       2026-11-28. `JolpicaStandingsClient` (2 requests per season, 2 pages for the status archive), reached from a
       Toolbar item on Facts. Verified: 2024 VER 437 pts, McLaren 666 pts; 15 524 finishes vs 10 811 retirements.
       Suite 214 green, Windows build 0/0.
-- [ ] Cache the lap chart in `SqliteFactsCache` — a revisit currently re-reads twelve pages (Transient view model).
-- [ ] Per-season retirements by cause: `/status.json` is all-time only, so a season split needs that season's results
-      (the season-results client already carries `Status` per row — the data is there, just not aggregated yet).
+- [x] Lap chart cached in `SqliteFactsCache`, done 2026-11-28. New `lap_charts` table (schema v5), `LapChartService`
+      with a 24 h TTL caching the **read** (rows + codes) rather than the picture. Measured on 2024 Bahrain: cold
+      67.7 s / 12 pages, warm 0.01 s, identical chart.
+- [x] Per-season non-finishes by status, done 2026-11-28. `StatusSummary` (pure) over rows the season-results client
+      already caches, so no new endpoint or table: 2024 cold 22.3 s (5 pages), warm 0.02 s. All-time `/status.json`
+      read removed — a season picker must not show all-time numbers.
+- [x] Corrected `StatusClassifier`: result rows say "Lapped", not "+1 Lap" (138 such rows in 2024 were being counted as
+      retirements). 2024 now reads 425 classified / 54 not; both spellings pinned by tests.
 

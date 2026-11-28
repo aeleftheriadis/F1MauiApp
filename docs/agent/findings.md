@@ -409,3 +409,24 @@ Ferrari 652 — every one of them matches the published championship, so the par
 never been format-verified (its notes say it cannot be on a machine without the Android SDK). Files written by the
 `write` tool land as CRLF and are normalised to LF by hand; `.gitattributes` says `eol=lf`, so git sees only the real
 change.
+
+## 2026-11-28 — the follow-ups, and a status vocabulary trap
+
+Both follow-ups are closed and measured end to end:
+
+* **Lap chart cache** — `lap_charts` table (schema v5) via `LapChartService`, 24 h TTL, caching the *read* (rows and
+  codes) so a builder change still reaches cached races. 2024 Bahrain: cold **67.7 s / 12 pages**, warm **0.01 s**,
+  chart identical. The comparison needed element-wise checks: `LapSeries` holds an `ImmutableArray`, whose `Equals`
+  compares array identity, so record equality can never match across reads.
+* **Per-season non-finishes** — `StatusSummary` over the season results the teammate-duel screen already caches, so no
+  new endpoint and no new table: 2024 cold **22.3 s (5 pages)**, warm **0.02 s**. 2024 reads 479 results, 425
+  classified, 54 not (49 Retired, 3 Did not start, 2 Disqualified).
+
+**The trap, caught by real data and not by the tests:** the two Jolpica endpoints spell a lapped finisher differently.
+`/status.json` says `+1 Lap`; result rows say **`Lapped`**. The first classifier only understood the former, so 138
+lapped cars in 2024 were counted as retirements — a wrong fact on screen with green tests. `StatusClassifier` now
+accepts `Finished`, `Lapped` and `+N Lap(s)`, and the test pins all three.
+
+**Also corrected:** the earlier note in this file describing `/status.json` as the source for "retirements by cause"
+is superseded — that read was removed from the app, because a season picker showing all-time totals is a false
+statement about the chosen season.

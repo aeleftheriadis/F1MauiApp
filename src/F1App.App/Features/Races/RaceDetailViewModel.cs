@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -20,21 +19,20 @@ public sealed record RaceDetailRow(string Lead, string Name, string Detail, stri
 public sealed partial class RaceDetailViewModel : ObservableObject
 {
     private readonly JolpicaRaceDetailClient _client;
-    private readonly JolpicaLapTimesClient _lapClient;
+    private readonly LapChartService _chartService;
     private readonly TimeProvider _timeProvider;
-    private ImmutableDictionary<string, DriverLabel>? _labels;
 
     public RaceDetailViewModel(
         JolpicaRaceDetailClient client,
-        JolpicaLapTimesClient lapClient,
+        LapChartService chartService,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(client);
-        ArgumentNullException.ThrowIfNull(lapClient);
+        ArgumentNullException.ThrowIfNull(chartService);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _client = client;
-        _lapClient = lapClient;
+        _chartService = chartService;
         _timeProvider = timeProvider;
         Headline = "race";
         Subhead = string.Empty;
@@ -153,13 +151,14 @@ public sealed partial class RaceDetailViewModel : ObservableObject
         IsBusy = true;
         ChartStatus = "lap chart: starting";
 
-        var laps = await _lapClient
-            .GetRaceLapsAsync(Season, Round, ReportProgress, cancellationToken)
+        var fromCache = false;
+        var chart = await _chartService
+            .GetAsync(Season, Round, ReportProgress, cached => fromCache = cached, cancellationToken)
             .ConfigureAwait(true);
 
-        if (laps is not ImmutableArray<LapTimeRow> rows)
+        if (chart is not LapChartData data)
         {
-            ChartStatus = laps switch
+            ChartStatus = chart switch
             {
                 HttpFailure failure => $"lap chart unavailable ({failure.StatusCode}): {failure.Reason}",
                 RateLimited limited => $"rate limited, retry in {limited.RetryAfterSeconds}s",
@@ -169,27 +168,14 @@ public sealed partial class RaceDetailViewModel : ObservableObject
             return;
         }
 
-        _labels ??= await LoadLabelsAsync(cancellationToken).ConfigureAwait(true);
-
-        var chart = LapChartBuilder.Build(rows, _labels);
-        Chart = chart;
-        Fill(BestLaps, chart.BestLaps.Select(ToBestLapRow));
-        ChartStatus = DescribeChart(chart);
+        Chart = data;
+        Fill(BestLaps, data.BestLaps.Select(ToBestLapRow));
+        ChartStatus = fromCache ? $"{DescribeChart(data)} · cached" : DescribeChart(data);
         IsBusy = false;
     }
 
     private void ReportProgress(int done, int expected) =>
         ChartStatus = string.Create(CultureInfo.InvariantCulture, $"lap chart: page {done} of {expected}");
-
-    private async Task<ImmutableDictionary<string, DriverLabel>> LoadLabelsAsync(CancellationToken cancellationToken)
-    {
-        var labels = await _lapClient.GetDriverLabelsAsync(Season, cancellationToken).ConfigureAwait(true);
-
-        // A season's codes are a nicety: without them the chart still plots, labelled by first letters of the id.
-        return labels is ImmutableDictionary<string, DriverLabel> known
-            ? known
-            : ImmutableDictionary<string, DriverLabel>.Empty;
-    }
 
     private string DescribeChart(LapChartData chart)
     {
@@ -202,10 +188,7 @@ public sealed partial class RaceDetailViewModel : ObservableObject
 
     private RaceDetailRow ToBestLapRow(BestLap lap)
     {
-        var name = _labels is not null && _labels.TryGetValue(lap.DriverId, out var label)
-            ? label.FamilyName
-            : lap.DriverId;
-
+        var name = lap.Name;
         var gap = lap.GapToBest <= 0 ? "—" : string.Create(CultureInfo.InvariantCulture, $"+{lap.GapToBest:F3}");
 
         return new RaceDetailRow(

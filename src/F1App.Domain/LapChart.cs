@@ -28,10 +28,11 @@ public sealed record LapSeries(string DriverId, string Label, ImmutableArray<int
 
 /// <summary>A driver's fastest lap of the race.</summary>
 /// <param name="DriverId">Jolpica's driver id.</param>
+/// <param name="Name">Surname for the table, the id when the season's driver list was not read.</param>
 /// <param name="Lap">Lap the time was set on.</param>
 /// <param name="Seconds">The time itself.</param>
 /// <param name="GapToBest">Seconds behind the session best, 0 for the fastest driver.</param>
-public sealed record BestLap(string DriverId, int Lap, double Seconds, double GapToBest);
+public sealed record BestLap(string DriverId, string Name, int Lap, double Seconds, double GapToBest);
 
 /// <summary>
 /// A race's running order by lap, plus each driver's fastest lap.
