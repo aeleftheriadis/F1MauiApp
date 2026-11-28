@@ -62,14 +62,14 @@
       },
       "SkiaSharp.Views.Maui.Controls": {
         "type": "Direct",
-        "requested": "[3.119.0, )",
-        "resolved": "3.119.0",
-        "contentHash": "eMise8odYhNEjwif79LYBav7fbCpVp3Gr+qHaPPH92DKlZkKbZ5e18ded+/nAPIPj2cNuFv/WQXnG6sc7Zya8Q==",
+        "requested": "[4.158.0, )",
+        "resolved": "4.158.0",
+        "contentHash": "2vbK0/ughx8UQpTYhwi+c4WRPXRathTmeK0+QbRr/zrEBU9pcuSgvN1DbVBENuAGvESrzji0jY29tnW5XTzrzQ==",
         "dependencies": {
-          "Microsoft.Maui.Controls": "8.0.82",
-          "Microsoft.Maui.Core": "8.0.82",
-          "SkiaSharp": "3.119.0",
-          "SkiaSharp.Views.Maui.Core": "3.119.0"
+          "Microsoft.Maui.Controls": "10.0.110",
+          "Microsoft.Maui.Core": "10.0.110",
+          "SkiaSharp": "4.158.0",
+          "SkiaSharp.Views.Maui.Core": "4.158.0"
         }
       },
       "Ailoha.Agent.Core": {
@@ -351,33 +351,33 @@
       },
       "SkiaSharp": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "nmy2dOFWPvQKMglfpjz8+/xQQcSrL9jzul3cUyzCJVSwrmSAw+6B1sEgU7jt6NZBptwGq2k/V0kjyu2GizMFtg==",
+        "resolved": "4.158.0",
+        "contentHash": "EcQW2hYO9N23HaU3JbuqLJOsowxt9uJBBTUvQK9hNvs+sJOz17IBE6gpd5L8R6RcbvalbuRtI4WslZSfS/edVQ==",
         "dependencies": {
-          "SkiaSharp.NativeAssets.Android": "3.119.2"
+          "SkiaSharp.NativeAssets.Android": "4.158.0"
         }
       },
       "SkiaSharp.NativeAssets.Android": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "r/IIcpJRl2C6xBadDvtdeXRfyQcjvZ5Md8e7J5piZE785JM1WjTq69xoduKt48qTbUza86GhO92dYaXkYNxnxA=="
+        "resolved": "4.158.0",
+        "contentHash": "tNuBq1BRjXftpPK3wkjfk0X1hnmAbXCjNwi6K6cDYrFV9iVjg3gmMjzm7ojWiJJVBYFrUdwPUDcs/pw4Ab4GNA=="
       },
       "SkiaSharp.Views": {
         "type": "Transitive",
-        "resolved": "3.119.0",
-        "contentHash": "wikdEQ1rBISAJo9OHr6yylhdYKKV9up/GpLGri1KYLqkXYWmZS+5boTDaDEk2OLxC7o5Da0XQuxixNZCZXD/Lw==",
+        "resolved": "4.158.0",
+        "contentHash": "3wvw4ToADhBNd0zO5aL+wticjD27ARbZl/Z+d3UvkA3RJAknSNDmPHR2xIVRvvn0GCuA+9JEFhP0nVKU3C6PKQ==",
         "dependencies": {
-          "SkiaSharp": "3.119.0"
+          "SkiaSharp": "4.158.0"
         }
       },
       "SkiaSharp.Views.Maui.Core": {
         "type": "Transitive",
-        "resolved": "3.119.0",
-        "contentHash": "O7lZn8BcB+kLHL/pgRiIqrcgPD6nCwEf7vT2YsnvLyR5Iha+Sc1BK+/ZJM1JDmadh+P4w8/cSPBlcoGcU57JAg==",
+        "resolved": "4.158.0",
+        "contentHash": "e4oV9ihDTP3fdHEyXfGVGDARrhX8wY74A7iPNrBZVnlnMR3Xg42O+XLhIDWtac1PeRvQ7u8oFpQCudCvsVVbbA==",
         "dependencies": {
-          "Microsoft.Maui.Core": "8.0.82",
-          "SkiaSharp": "3.119.0",
-          "SkiaSharp.Views": "3.119.0"
+          "Microsoft.Maui.Core": "10.0.110",
+          "SkiaSharp": "4.158.0",
+          "SkiaSharp.Views": "4.158.0"
         }
       },
       "SQLite": {
@@ -1614,8 +1614,8 @@
     "net11.0-android37.0/android-arm64": {
       "SkiaSharp.NativeAssets.Android": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "r/IIcpJRl2C6xBadDvtdeXRfyQcjvZ5Md8e7J5piZE785JM1WjTq69xoduKt48qTbUza86GhO92dYaXkYNxnxA=="
+        "resolved": "4.158.0",
+        "contentHash": "tNuBq1BRjXftpPK3wkjfk0X1hnmAbXCjNwi6K6cDYrFV9iVjg3gmMjzm7ojWiJJVBYFrUdwPUDcs/pw4Ab4GNA=="
       },
       "SQLite": {
         "type": "Transitive",
@@ -1626,8 +1626,8 @@
     "net11.0-android37.0/android-x64": {
       "SkiaSharp.NativeAssets.Android": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "r/IIcpJRl2C6xBadDvtdeXRfyQcjvZ5Md8e7J5piZE785JM1WjTq69xoduKt48qTbUza86GhO92dYaXkYNxnxA=="
+        "resolved": "4.158.0",
+        "contentHash": "tNuBq1BRjXftpPK3wkjfk0X1hnmAbXCjNwi6K6cDYrFV9iVjg3gmMjzm7ojWiJJVBYFrUdwPUDcs/pw4Ab4GNA=="
       },
       "SQLite": {
         "type": "Transitive",
@@ -1638,8 +1638,8 @@
     "net11.0-android37.0/iossimulator-x64": {
       "SkiaSharp.NativeAssets.Android": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "r/IIcpJRl2C6xBadDvtdeXRfyQcjvZ5Md8e7J5piZE785JM1WjTq69xoduKt48qTbUza86GhO92dYaXkYNxnxA=="
+        "resolved": "4.158.0",
+        "contentHash": "tNuBq1BRjXftpPK3wkjfk0X1hnmAbXCjNwi6K6cDYrFV9iVjg3gmMjzm7ojWiJJVBYFrUdwPUDcs/pw4Ab4GNA=="
       },
       "SQLite": {
         "type": "Transitive",
@@ -1650,8 +1650,8 @@
     "net11.0-android37.0/win-arm64": {
       "SkiaSharp.NativeAssets.Android": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "r/IIcpJRl2C6xBadDvtdeXRfyQcjvZ5Md8e7J5piZE785JM1WjTq69xoduKt48qTbUza86GhO92dYaXkYNxnxA=="
+        "resolved": "4.158.0",
+        "contentHash": "tNuBq1BRjXftpPK3wkjfk0X1hnmAbXCjNwi6K6cDYrFV9iVjg3gmMjzm7ojWiJJVBYFrUdwPUDcs/pw4Ab4GNA=="
       },
       "SQLite": {
         "type": "Transitive",
@@ -1662,8 +1662,8 @@
     "net11.0-android37.0/win-x64": {
       "SkiaSharp.NativeAssets.Android": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "r/IIcpJRl2C6xBadDvtdeXRfyQcjvZ5Md8e7J5piZE785JM1WjTq69xoduKt48qTbUza86GhO92dYaXkYNxnxA=="
+        "resolved": "4.158.0",
+        "contentHash": "tNuBq1BRjXftpPK3wkjfk0X1hnmAbXCjNwi6K6cDYrFV9iVjg3gmMjzm7ojWiJJVBYFrUdwPUDcs/pw4Ab4GNA=="
       },
       "SQLite": {
         "type": "Transitive",
@@ -1732,14 +1732,14 @@
       },
       "SkiaSharp.Views.Maui.Controls": {
         "type": "Direct",
-        "requested": "[3.119.0, )",
-        "resolved": "3.119.0",
-        "contentHash": "eMise8odYhNEjwif79LYBav7fbCpVp3Gr+qHaPPH92DKlZkKbZ5e18ded+/nAPIPj2cNuFv/WQXnG6sc7Zya8Q==",
+        "requested": "[4.158.0, )",
+        "resolved": "4.158.0",
+        "contentHash": "2vbK0/ughx8UQpTYhwi+c4WRPXRathTmeK0+QbRr/zrEBU9pcuSgvN1DbVBENuAGvESrzji0jY29tnW5XTzrzQ==",
         "dependencies": {
-          "Microsoft.Maui.Controls": "8.0.82",
-          "Microsoft.Maui.Core": "8.0.82",
-          "SkiaSharp": "3.119.0",
-          "SkiaSharp.Views.Maui.Core": "3.119.0"
+          "Microsoft.Maui.Controls": "10.0.110",
+          "Microsoft.Maui.Core": "10.0.110",
+          "SkiaSharp": "4.158.0",
+          "SkiaSharp.Views.Maui.Core": "4.158.0"
         }
       },
       "Ailoha.Agent.Core": {
@@ -1999,33 +1999,33 @@
       },
       "SkiaSharp": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "nmy2dOFWPvQKMglfpjz8+/xQQcSrL9jzul3cUyzCJVSwrmSAw+6B1sEgU7jt6NZBptwGq2k/V0kjyu2GizMFtg==",
+        "resolved": "4.158.0",
+        "contentHash": "EcQW2hYO9N23HaU3JbuqLJOsowxt9uJBBTUvQK9hNvs+sJOz17IBE6gpd5L8R6RcbvalbuRtI4WslZSfS/edVQ==",
         "dependencies": {
-          "SkiaSharp.NativeAssets.iOS": "3.119.2"
+          "SkiaSharp.NativeAssets.iOS": "4.158.0"
         }
       },
       "SkiaSharp.NativeAssets.iOS": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "nAtAvEUi1Yn0MBdgYubbXerik2zZgZdBbiiLH2EZIbsGR39BugXryvcUS9YHAOWkPghlVCrN8Iz5iihj3670aA=="
+        "resolved": "4.158.0",
+        "contentHash": "zv24DBB6sACW+FL7wQNvJkZWbksw9eDEolWw62/CwMNQmzu9DM2t0o5ERANaqrNtFupb68whYAihMgTVHx9k9w=="
       },
       "SkiaSharp.Views": {
         "type": "Transitive",
-        "resolved": "3.119.0",
-        "contentHash": "wikdEQ1rBISAJo9OHr6yylhdYKKV9up/GpLGri1KYLqkXYWmZS+5boTDaDEk2OLxC7o5Da0XQuxixNZCZXD/Lw==",
+        "resolved": "4.158.0",
+        "contentHash": "3wvw4ToADhBNd0zO5aL+wticjD27ARbZl/Z+d3UvkA3RJAknSNDmPHR2xIVRvvn0GCuA+9JEFhP0nVKU3C6PKQ==",
         "dependencies": {
-          "SkiaSharp": "3.119.0"
+          "SkiaSharp": "4.158.0"
         }
       },
       "SkiaSharp.Views.Maui.Core": {
         "type": "Transitive",
-        "resolved": "3.119.0",
-        "contentHash": "O7lZn8BcB+kLHL/pgRiIqrcgPD6nCwEf7vT2YsnvLyR5Iha+Sc1BK+/ZJM1JDmadh+P4w8/cSPBlcoGcU57JAg==",
+        "resolved": "4.158.0",
+        "contentHash": "e4oV9ihDTP3fdHEyXfGVGDARrhX8wY74A7iPNrBZVnlnMR3Xg42O+XLhIDWtac1PeRvQ7u8oFpQCudCvsVVbbA==",
         "dependencies": {
-          "Microsoft.Maui.Core": "8.0.82",
-          "SkiaSharp": "3.119.0",
-          "SkiaSharp.Views": "3.119.0"
+          "Microsoft.Maui.Core": "10.0.110",
+          "SkiaSharp": "4.158.0",
+          "SkiaSharp.Views": "4.158.0"
         }
       },
       "SQLite": {
@@ -2100,8 +2100,8 @@
     "net11.0-ios27.2/android-arm64": {
       "SkiaSharp.NativeAssets.iOS": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "nAtAvEUi1Yn0MBdgYubbXerik2zZgZdBbiiLH2EZIbsGR39BugXryvcUS9YHAOWkPghlVCrN8Iz5iihj3670aA=="
+        "resolved": "4.158.0",
+        "contentHash": "zv24DBB6sACW+FL7wQNvJkZWbksw9eDEolWw62/CwMNQmzu9DM2t0o5ERANaqrNtFupb68whYAihMgTVHx9k9w=="
       },
       "SQLite": {
         "type": "Transitive",
@@ -2112,8 +2112,8 @@
     "net11.0-ios27.2/android-x64": {
       "SkiaSharp.NativeAssets.iOS": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "nAtAvEUi1Yn0MBdgYubbXerik2zZgZdBbiiLH2EZIbsGR39BugXryvcUS9YHAOWkPghlVCrN8Iz5iihj3670aA=="
+        "resolved": "4.158.0",
+        "contentHash": "zv24DBB6sACW+FL7wQNvJkZWbksw9eDEolWw62/CwMNQmzu9DM2t0o5ERANaqrNtFupb68whYAihMgTVHx9k9w=="
       },
       "SQLite": {
         "type": "Transitive",
@@ -2124,8 +2124,8 @@
     "net11.0-ios27.2/iossimulator-x64": {
       "SkiaSharp.NativeAssets.iOS": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "nAtAvEUi1Yn0MBdgYubbXerik2zZgZdBbiiLH2EZIbsGR39BugXryvcUS9YHAOWkPghlVCrN8Iz5iihj3670aA=="
+        "resolved": "4.158.0",
+        "contentHash": "zv24DBB6sACW+FL7wQNvJkZWbksw9eDEolWw62/CwMNQmzu9DM2t0o5ERANaqrNtFupb68whYAihMgTVHx9k9w=="
       },
       "SQLite": {
         "type": "Transitive",
@@ -2136,8 +2136,8 @@
     "net11.0-ios27.2/win-arm64": {
       "SkiaSharp.NativeAssets.iOS": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "nAtAvEUi1Yn0MBdgYubbXerik2zZgZdBbiiLH2EZIbsGR39BugXryvcUS9YHAOWkPghlVCrN8Iz5iihj3670aA=="
+        "resolved": "4.158.0",
+        "contentHash": "zv24DBB6sACW+FL7wQNvJkZWbksw9eDEolWw62/CwMNQmzu9DM2t0o5ERANaqrNtFupb68whYAihMgTVHx9k9w=="
       },
       "SQLite": {
         "type": "Transitive",
@@ -2148,8 +2148,8 @@
     "net11.0-ios27.2/win-x64": {
       "SkiaSharp.NativeAssets.iOS": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "nAtAvEUi1Yn0MBdgYubbXerik2zZgZdBbiiLH2EZIbsGR39BugXryvcUS9YHAOWkPghlVCrN8Iz5iihj3670aA=="
+        "resolved": "4.158.0",
+        "contentHash": "zv24DBB6sACW+FL7wQNvJkZWbksw9eDEolWw62/CwMNQmzu9DM2t0o5ERANaqrNtFupb68whYAihMgTVHx9k9w=="
       },
       "SQLite": {
         "type": "Transitive",
@@ -2214,14 +2214,14 @@
       },
       "SkiaSharp.Views.Maui.Controls": {
         "type": "Direct",
-        "requested": "[3.119.0, )",
-        "resolved": "3.119.0",
-        "contentHash": "eMise8odYhNEjwif79LYBav7fbCpVp3Gr+qHaPPH92DKlZkKbZ5e18ded+/nAPIPj2cNuFv/WQXnG6sc7Zya8Q==",
+        "requested": "[4.158.0, )",
+        "resolved": "4.158.0",
+        "contentHash": "2vbK0/ughx8UQpTYhwi+c4WRPXRathTmeK0+QbRr/zrEBU9pcuSgvN1DbVBENuAGvESrzji0jY29tnW5XTzrzQ==",
         "dependencies": {
-          "Microsoft.Maui.Controls": "8.0.82",
-          "Microsoft.Maui.Core": "8.0.82",
-          "SkiaSharp": "3.119.0",
-          "SkiaSharp.Views.Maui.Core": "3.119.0"
+          "Microsoft.Maui.Controls": "10.0.110",
+          "Microsoft.Maui.Core": "10.0.110",
+          "SkiaSharp": "4.158.0",
+          "SkiaSharp.Views.Maui.Core": "4.158.0"
         }
       },
       "Ailoha.Agent.Core": {
@@ -2652,49 +2652,49 @@
       },
       "SkiaSharp": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "nmy2dOFWPvQKMglfpjz8+/xQQcSrL9jzul3cUyzCJVSwrmSAw+6B1sEgU7jt6NZBptwGq2k/V0kjyu2GizMFtg==",
+        "resolved": "4.158.0",
+        "contentHash": "EcQW2hYO9N23HaU3JbuqLJOsowxt9uJBBTUvQK9hNvs+sJOz17IBE6gpd5L8R6RcbvalbuRtI4WslZSfS/edVQ==",
         "dependencies": {
-          "SkiaSharp.NativeAssets.Win32": "3.119.2"
+          "SkiaSharp.NativeAssets.Win32": "4.158.0"
         }
       },
       "SkiaSharp.NativeAssets.Win32": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "uYe+da6+GXVgPKkCopzvIZ83DmC8SXXKeUAPrNcztJNsg0SjPQAxfKMOPZqmVjbzznrq/QUIjLUlJSZV/e0IPA=="
+        "resolved": "4.158.0",
+        "contentHash": "7+7mqPOFD8oINjuVHS358PpOX2yERNnBZbQDFhPeHxEYLpOmMEaO+k7XzKdhPEUiPRZtLvf3RmG1xJRaAaEUZw=="
       },
       "SkiaSharp.NativeAssets.WinUI": {
         "type": "Transitive",
-        "resolved": "3.119.0",
-        "contentHash": "3SKd21ukSNowYTw36gnYdUL7VZMZD3/LQCcM1DygvpTqt+YaetsufJjuSqj0mdfz6V2EZvyIkDYR0K93Gb3Dog=="
+        "resolved": "4.158.0",
+        "contentHash": "b0ajwp9M0QiWgL3VwB2UUeO6To5+5agna5nCUCGJgJt/IO0kv+2CwynhGZ2x1KzNocwcb0E5an6FfSgqg9LQ1g=="
       },
       "SkiaSharp.Views": {
         "type": "Transitive",
-        "resolved": "3.119.0",
-        "contentHash": "wikdEQ1rBISAJo9OHr6yylhdYKKV9up/GpLGri1KYLqkXYWmZS+5boTDaDEk2OLxC7o5Da0XQuxixNZCZXD/Lw==",
+        "resolved": "4.158.0",
+        "contentHash": "3wvw4ToADhBNd0zO5aL+wticjD27ARbZl/Z+d3UvkA3RJAknSNDmPHR2xIVRvvn0GCuA+9JEFhP0nVKU3C6PKQ==",
         "dependencies": {
-          "SkiaSharp": "3.119.0"
+          "SkiaSharp": "4.158.0"
         }
       },
       "SkiaSharp.Views.Maui.Core": {
         "type": "Transitive",
-        "resolved": "3.119.0",
-        "contentHash": "O7lZn8BcB+kLHL/pgRiIqrcgPD6nCwEf7vT2YsnvLyR5Iha+Sc1BK+/ZJM1JDmadh+P4w8/cSPBlcoGcU57JAg==",
+        "resolved": "4.158.0",
+        "contentHash": "e4oV9ihDTP3fdHEyXfGVGDARrhX8wY74A7iPNrBZVnlnMR3Xg42O+XLhIDWtac1PeRvQ7u8oFpQCudCvsVVbbA==",
         "dependencies": {
-          "Microsoft.Maui.Core": "8.0.82",
-          "SkiaSharp": "3.119.0",
-          "SkiaSharp.Views": "3.119.0",
-          "SkiaSharp.Views.WinUI": "3.119.0"
+          "Microsoft.Maui.Core": "10.0.110",
+          "SkiaSharp": "4.158.0",
+          "SkiaSharp.Views": "4.158.0",
+          "SkiaSharp.Views.WinUI": "4.158.0"
         }
       },
       "SkiaSharp.Views.WinUI": {
         "type": "Transitive",
-        "resolved": "3.119.0",
-        "contentHash": "ApBQ+okTw05BTSdw1wALI2IwJgQ0eXa2nvzoLMTHtbTtrQiGJzMR0K//Qh4PkYrVI5LPSd8NdG9R1B0L6gRiSg==",
+        "resolved": "4.158.0",
+        "contentHash": "wUYpeuERe9GfkqJ3Zd8IBH1k9ObEJYLI6V7QdVgEbnmXQr/NhhTFz/JG5i2W9WZcQf784bwVqua+LzfrmEHMuA==",
         "dependencies": {
-          "Microsoft.WindowsAppSDK": "1.4.230913002",
-          "SkiaSharp": "3.119.0",
-          "SkiaSharp.NativeAssets.WinUI": "3.119.0"
+          "Microsoft.WindowsAppSDK": "1.7.250909003",
+          "SkiaSharp": "4.158.0",
+          "SkiaSharp.NativeAssets.WinUI": "4.158.0"
         }
       },
       "SQLite": {
@@ -2804,13 +2804,13 @@
       },
       "SkiaSharp.NativeAssets.Win32": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "uYe+da6+GXVgPKkCopzvIZ83DmC8SXXKeUAPrNcztJNsg0SjPQAxfKMOPZqmVjbzznrq/QUIjLUlJSZV/e0IPA=="
+        "resolved": "4.158.0",
+        "contentHash": "7+7mqPOFD8oINjuVHS358PpOX2yERNnBZbQDFhPeHxEYLpOmMEaO+k7XzKdhPEUiPRZtLvf3RmG1xJRaAaEUZw=="
       },
       "SkiaSharp.NativeAssets.WinUI": {
         "type": "Transitive",
-        "resolved": "3.119.0",
-        "contentHash": "3SKd21ukSNowYTw36gnYdUL7VZMZD3/LQCcM1DygvpTqt+YaetsufJjuSqj0mdfz6V2EZvyIkDYR0K93Gb3Dog=="
+        "resolved": "4.158.0",
+        "contentHash": "b0ajwp9M0QiWgL3VwB2UUeO6To5+5agna5nCUCGJgJt/IO0kv+2CwynhGZ2x1KzNocwcb0E5an6FfSgqg9LQ1g=="
       },
       "SQLite": {
         "type": "Transitive",
@@ -2851,13 +2851,13 @@
       },
       "SkiaSharp.NativeAssets.Win32": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "uYe+da6+GXVgPKkCopzvIZ83DmC8SXXKeUAPrNcztJNsg0SjPQAxfKMOPZqmVjbzznrq/QUIjLUlJSZV/e0IPA=="
+        "resolved": "4.158.0",
+        "contentHash": "7+7mqPOFD8oINjuVHS358PpOX2yERNnBZbQDFhPeHxEYLpOmMEaO+k7XzKdhPEUiPRZtLvf3RmG1xJRaAaEUZw=="
       },
       "SkiaSharp.NativeAssets.WinUI": {
         "type": "Transitive",
-        "resolved": "3.119.0",
-        "contentHash": "3SKd21ukSNowYTw36gnYdUL7VZMZD3/LQCcM1DygvpTqt+YaetsufJjuSqj0mdfz6V2EZvyIkDYR0K93Gb3Dog=="
+        "resolved": "4.158.0",
+        "contentHash": "b0ajwp9M0QiWgL3VwB2UUeO6To5+5agna5nCUCGJgJt/IO0kv+2CwynhGZ2x1KzNocwcb0E5an6FfSgqg9LQ1g=="
       },
       "SQLite": {
         "type": "Transitive",
@@ -2898,13 +2898,13 @@
       },
       "SkiaSharp.NativeAssets.Win32": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "uYe+da6+GXVgPKkCopzvIZ83DmC8SXXKeUAPrNcztJNsg0SjPQAxfKMOPZqmVjbzznrq/QUIjLUlJSZV/e0IPA=="
+        "resolved": "4.158.0",
+        "contentHash": "7+7mqPOFD8oINjuVHS358PpOX2yERNnBZbQDFhPeHxEYLpOmMEaO+k7XzKdhPEUiPRZtLvf3RmG1xJRaAaEUZw=="
       },
       "SkiaSharp.NativeAssets.WinUI": {
         "type": "Transitive",
-        "resolved": "3.119.0",
-        "contentHash": "3SKd21ukSNowYTw36gnYdUL7VZMZD3/LQCcM1DygvpTqt+YaetsufJjuSqj0mdfz6V2EZvyIkDYR0K93Gb3Dog=="
+        "resolved": "4.158.0",
+        "contentHash": "b0ajwp9M0QiWgL3VwB2UUeO6To5+5agna5nCUCGJgJt/IO0kv+2CwynhGZ2x1KzNocwcb0E5an6FfSgqg9LQ1g=="
       },
       "SQLite": {
         "type": "Transitive",
@@ -2945,13 +2945,13 @@
       },
       "SkiaSharp.NativeAssets.Win32": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "uYe+da6+GXVgPKkCopzvIZ83DmC8SXXKeUAPrNcztJNsg0SjPQAxfKMOPZqmVjbzznrq/QUIjLUlJSZV/e0IPA=="
+        "resolved": "4.158.0",
+        "contentHash": "7+7mqPOFD8oINjuVHS358PpOX2yERNnBZbQDFhPeHxEYLpOmMEaO+k7XzKdhPEUiPRZtLvf3RmG1xJRaAaEUZw=="
       },
       "SkiaSharp.NativeAssets.WinUI": {
         "type": "Transitive",
-        "resolved": "3.119.0",
-        "contentHash": "3SKd21ukSNowYTw36gnYdUL7VZMZD3/LQCcM1DygvpTqt+YaetsufJjuSqj0mdfz6V2EZvyIkDYR0K93Gb3Dog=="
+        "resolved": "4.158.0",
+        "contentHash": "b0ajwp9M0QiWgL3VwB2UUeO6To5+5agna5nCUCGJgJt/IO0kv+2CwynhGZ2x1KzNocwcb0E5an6FfSgqg9LQ1g=="
       },
       "SQLite": {
         "type": "Transitive",
@@ -2992,13 +2992,13 @@
       },
       "SkiaSharp.NativeAssets.Win32": {
         "type": "Transitive",
-        "resolved": "3.119.2",
-        "contentHash": "uYe+da6+GXVgPKkCopzvIZ83DmC8SXXKeUAPrNcztJNsg0SjPQAxfKMOPZqmVjbzznrq/QUIjLUlJSZV/e0IPA=="
+        "resolved": "4.158.0",
+        "contentHash": "7+7mqPOFD8oINjuVHS358PpOX2yERNnBZbQDFhPeHxEYLpOmMEaO+k7XzKdhPEUiPRZtLvf3RmG1xJRaAaEUZw=="
       },
       "SkiaSharp.NativeAssets.WinUI": {
         "type": "Transitive",
-        "resolved": "3.119.0",
-        "contentHash": "3SKd21ukSNowYTw36gnYdUL7VZMZD3/LQCcM1DygvpTqt+YaetsufJjuSqj0mdfz6V2EZvyIkDYR0K93Gb3Dog=="
+        "resolved": "4.158.0",
+        "contentHash": "b0ajwp9M0QiWgL3VwB2UUeO6To5+5agna5nCUCGJgJt/IO0kv+2CwynhGZ2x1KzNocwcb0E5an6FfSgqg9LQ1g=="
       },
       "SQLite": {
         "type": "Transitive",

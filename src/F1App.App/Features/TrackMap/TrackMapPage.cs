@@ -376,7 +376,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         }
 
         _centreline?.Dispose();
-        var path = new SKPath();
+        using var builder = new SKPathBuilder();
 
         for (var i = 0; i < outline.Points.Length; i++)
         {
@@ -384,16 +384,16 @@ public sealed class TrackMapPage : ContentPage, IDisposable
 
             if (i == 0)
             {
-                path.MoveTo(point.X, point.Y);
+                builder.MoveTo(point.X, point.Y);
             }
             else
             {
-                path.LineTo(point.X, point.Y);
+                builder.LineTo(point.X, point.Y);
             }
         }
 
-        path.Close();
-        _centreline = path;
+        builder.Close();
+        _centreline = builder.Detach();
         _outlineSource = outline;
     }
 

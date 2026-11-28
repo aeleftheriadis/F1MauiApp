@@ -701,7 +701,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
             canvas.DrawLine(pad, y, pad + width, y, _paint);
         }
 
-        using var path = new SKPath();
+        using var builder = new SKPathBuilder();
 
         for (var i = 0; i < samples.Length; i++)
         {
@@ -710,16 +710,17 @@ public sealed class PitWallPage : ContentPage, IDisposable
 
             if (i == 0)
             {
-                path.MoveTo(x, y);
+                builder.MoveTo(x, y);
             }
             else
             {
-                path.LineTo(x, y);
+                builder.LineTo(x, y);
             }
         }
 
         _paint.StrokeWidth = 2;
         _paint.Color = Themes.Current.TeleCyan.ToSKColor();
+        using var path = builder.Snapshot();
         canvas.DrawPath(path, _paint);
 
         _paint.Style = SKPaintStyle.Fill;

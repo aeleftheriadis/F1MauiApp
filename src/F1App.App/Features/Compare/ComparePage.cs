@@ -255,7 +255,7 @@ public sealed class ComparePage : ContentPage, IDisposable
             return;
         }
 
-        using var path = new SKPath();
+        using var builder = new SKPathBuilder();
 
         for (var i = 0; i < trace.SecondsFromStart.Length; i++)
         {
@@ -264,17 +264,18 @@ public sealed class ComparePage : ContentPage, IDisposable
 
             if (i == 0)
             {
-                path.MoveTo(x, y);
+                builder.MoveTo(x, y);
             }
             else
             {
-                path.LineTo(x, y);
+                builder.LineTo(x, y);
             }
         }
 
         _paint.Style = SKPaintStyle.Stroke;
         _paint.StrokeWidth = 2;
         _paint.Color = colour;
+        using var path = builder.Snapshot();
         canvas.DrawPath(path, _paint);
     }
 
