@@ -153,7 +153,7 @@ public sealed partial class CircuitMapViewModel : ObservableObject
                 return 0;
 
             case HttpFailure failure:
-                Status = $"season unavailable: OpenF1 returned {failure.StatusCode}";
+                Status = OpenF1Access.Describe(failure, "season");
                 IsBusy = false;
                 return -1;
             case RateLimited limited:

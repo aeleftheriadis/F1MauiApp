@@ -6,6 +6,8 @@ using F1App.Services;
 using F1App.Telemetry.Circuits;
 using F1App.Theme;
 
+using F1App.Telemetry.Providers;
+
 namespace F1App.Features.Season;
 
 /// <summary>
@@ -127,11 +129,13 @@ public sealed partial class SeasonHubViewModel : ObservableObject
             case HttpFailure failure:
                 Rounds.Clear();
                 HeroTitle = "no calendar";
-                HeroDetail = $"OpenF1 returned {failure.StatusCode}";
+                HeroDetail = OpenF1Access.IsSessionRestriction(failure)
+                    ? "restricted during a live session"
+                    : $"OpenF1 returned {failure.StatusCode}";
                 HeroCountdown = string.Empty;
                 Status = failure.StatusCode == 204
                     ? string.Create(CultureInfo.InvariantCulture, $"{year} calendar not published yet")
-                    : $"calendar unavailable ({failure.StatusCode})";
+                    : OpenF1Access.Describe(failure, "calendar");
                 break;
 
             case RateLimited limited:

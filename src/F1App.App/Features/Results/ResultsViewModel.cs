@@ -113,7 +113,7 @@ public sealed partial class ResultsViewModel : ObservableObject
                 IsBusy = false;
                 return DefaultIndex(schedule);
             case HttpFailure failure:
-                Status = $"timetable unavailable: OpenF1 returned {failure.StatusCode}";
+                Status = OpenF1Access.Describe(failure, "timetable");
                 IsBusy = false;
                 return -1;
             case RateLimited limited:
@@ -137,10 +137,21 @@ public sealed partial class ResultsViewModel : ObservableObject
         var slot = _schedule.Sessions[index];
         _selected = slot;
         IsBusy = true;
+
+        if (slot.SessionKey is not { } sessionKey)
+        {
+            // A timetable from a source that publishes times but no telemetry: there is nothing to load, and asking
+            // with a made-up key would produce a wrong screen rather than an honest one.
+            Rows.Clear();
+            Status = $"no telemetry for {slot.Name} ({slot.Source} publishes the timetable only)";
+            IsBusy = false;
+            return;
+        }
+
         Status = $"loading {slot.Name}";
 
         var loaded = await _timingLoader
-            .LoadAsync(slot.SessionKey, slot.Name, slot.Start, cancellationToken)
+            .LoadAsync(sessionKey, slot.Name, slot.Start, cancellationToken)
             .ConfigureAwait(true);
 
         switch (loaded)
@@ -153,9 +164,9 @@ public sealed partial class ResultsViewModel : ObservableObject
                 var best2 = timing.Entries.Min(static entry => entry.BestSector2 ?? TimeSpan.MaxValue);
                 var best3 = timing.Entries.Min(static entry => entry.BestSector3 ?? TimeSpan.MaxValue);
 
-                var official = await LoadOfficialAsync(slot.SessionKey, cancellationToken).ConfigureAwait(true);
+                var official = await LoadOfficialAsync(sessionKey, cancellationToken).ConfigureAwait(true);
                 var grid = await LoadGridAsync(slot, cancellationToken).ConfigureAwait(true);
-                var passes = await LoadOvertakesAsync(slot.SessionKey, cancellationToken).ConfigureAwait(true);
+                var passes = await LoadOvertakesAsync(sessionKey, cancellationToken).ConfigureAwait(true);
 
                 foreach (var entry in timing.Entries)
                 {
@@ -191,10 +202,16 @@ public sealed partial class ResultsViewModel : ObservableObject
             return;
         }
 
+        if (slot.SessionKey is not { } sessionKey)
+        {
+            Status = $"cannot replay {slot.Name}: {slot.Source} publishes the timetable, not telemetry";
+            return;
+        }
+
         Status = $"switching replay to {slot.Name}";
         await _runner
             .SwitchToAsync(
-                new SessionRequest(slot.SessionKey, slot.Name, slot.Start.AddMinutes(10), _schedule.Circuit.Id, _schedule.MeetingName),
+                new SessionRequest(sessionKey, slot.Name, slot.Start.AddMinutes(10), _schedule.Circuit.Id, _schedule.MeetingName),
                 cancellationToken)
             .ConfigureAwait(true);
 
@@ -259,7 +276,7 @@ public sealed partial class ResultsViewModel : ObservableObject
         }
 
         var loaded = await _client
-            .GetStartingGridAsync(qualifying.SessionKey, cancellationToken)
+            .GetStartingGridAsync(qualifying.SessionKey!.Value, cancellationToken)
             .ConfigureAwait(true);
 
         if (loaded is not System.Collections.Immutable.ImmutableArray<OpenF1StartingGrid> rows)
