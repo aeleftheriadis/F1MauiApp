@@ -78,6 +78,9 @@ public sealed partial class AppShell : Shell
         // Pushed from an archive row with the race already chosen, so it takes no route parameters.
         Routing.RegisterRoute("racedetail", new ServicesRouteFactory(_services, typeof(RaceDetailPage)));
 
+        // Pushed from the Facts screen, which keeps its own list virtualised.
+        Routing.RegisterRoute("standings", new ServicesRouteFactory(_services, typeof(StandingsPage)));
+
         if (IsPhone)
         {
             Items.Add(BottomTabs());

@@ -18,6 +18,10 @@ public sealed class FactsPage : ContentPage
         BackgroundColor = Themes.Current.Background;
         SafeAreaEdges = SafeAreaEdges.Container;
 
+        // Facts is the record book's front door; the tables behind it are one tap away.
+        ToolbarItems.Add(new ToolbarItem("Standings", "Standings", async () =>
+            await Shell.Current.GoToAsync("standings")));
+
         Content = BuildContent();
 
         A11y.WatchStatus(_viewModel, nameof(FactsViewModel.Status), () => _viewModel.Status);

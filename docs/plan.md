@@ -621,7 +621,12 @@ if the domain records move again.
    1 129 rows, 57 laps, 20 lines, fastest lap VER 1:32.608, and 11 missing positions — the retirements, not a hole in
    the parse. **Follow-up:** the chart lives in a transient view model, so leaving and reopening the race re-reads all
    twelve pages; it belongs in the SQLite facts cache.
-3. **Standings and status facts** — two cheap extensions of the record book.
+3. **Standings and status facts — DONE 2026-11-28.** A pushed Standings screen behind a tap from Facts (that page
+   keeps its 76-row champions list virtualised, so it is not folded into it): a season picker, the drivers' and
+   constructors' tables as Jolpica published them, and retirements by cause from `/status.json`. Verified: 2024 reads
+   Verstappen 437 pts / 9 wins and McLaren 666 pts, both correct, and the archive splits 15 524 finishes from 10 811
+   retirements across 136 statuses. The status list is **all-time**, not per season — a per-season split would need a
+   season of results, so the screen says "1950 onwards" rather than implying the chosen season.
 4. **Pit-stop boards, and weather/race control moved onto Timing** — the two half-done items already listed.
 5. **Identity pages** (circuit, driver, team) — after Plan E's research says which fields have sources.
 6. **Explicitly out of scope**: other racing series (Blacktop's free endpoints would allow it, but this app is F1 and

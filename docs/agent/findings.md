@@ -391,3 +391,21 @@ parsing hole.
 
 Known gap, deliberately left: the chart is held in a transient view model, so revisiting a race re-reads all twelve
 pages. It belongs in `SqliteFactsCache` next.
+
+## 2026-11-28 — standings and status history, measured
+
+`/{season}/driverStandings.json` and `/{season}/constructorStandings.json` answer the **same payload shape as the
+champions endpoint**, so `JolpicaChampionPayload` serves both reads: `/driverStandings/1.json` is just that read with a
+filter. No second DTO was needed once the existing one gained `round`, `ConstructorStandings` and `nationality`.
+
+`/status.json` is the **whole archive**, not a season: 136 statuses, 26 335 results, 15 524 classified finishes and
+10 811 retirements, "Engine" the single biggest cause at 2 011. Two pages at the hundred-row cap. A per-season split
+therefore needs that season's results — which `JolpicaSeasonResultsClient` already carries per row.
+
+Real-data run (`tools/standings-check.cs`): 2024 → Verstappen 437 pts / 9 wins, Norris 374, Leclerc 356; McLaren 666,
+Ferrari 652 — every one of them matches the published championship, so the parsers read the right fields.
+
+`dotnet format` reports 1 592 findings in the App project, none of them in the files touched here: that project has
+never been format-verified (its notes say it cannot be on a machine without the Android SDK). Files written by the
+`write` tool land as CRLF and are normalised to LF by hand; `.gitattributes` says `eol=lf`, so git sees only the real
+change.

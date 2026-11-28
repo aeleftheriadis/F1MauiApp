@@ -94,5 +94,11 @@ Open items from docs/plan.md (source of truth for detail and status):
       race, progress-reporting), `LapChartBuilder` (pure), `LapChartCanvas` (colour *and* dash per line, three direct
       labels), button-driven because of the cost. Verified on 2024 Bahrain: 1 129 rows, 57 laps, VER 1:32.608.
       Suite 205 green, Windows build 0/0, format clean.
+- [x] Plan K step 3 — Standings screen (season picker, drivers + constructors) and retirements by cause, done
+      2026-11-28. `JolpicaStandingsClient` (2 requests per season, 2 pages for the status archive), reached from a
+      Toolbar item on Facts. Verified: 2024 VER 437 pts, McLaren 666 pts; 15 524 finishes vs 10 811 retirements.
+      Suite 214 green, Windows build 0/0.
 - [ ] Cache the lap chart in `SqliteFactsCache` — a revisit currently re-reads twelve pages (Transient view model).
+- [ ] Per-season retirements by cause: `/status.json` is all-time only, so a season split needs that season's results
+      (the season-results client already carries `Status` per row — the data is there, just not aggregated yet).
 
