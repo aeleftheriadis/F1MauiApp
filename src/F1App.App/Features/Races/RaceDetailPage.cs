@@ -110,7 +110,7 @@ public sealed class RaceDetailPage : ContentPage
             {
                 Section("CLASSIFICATION", _viewModel.Classification),
                 Section("QUALIFYING", _viewModel.Qualifying),
-                Section("PIT STOPS", _viewModel.PitStops),
+                Section("PIT STOPS", _viewModel.PitStops, _viewModel.PitStopNote),
                 Section("FASTEST LAPS", _viewModel.BestLaps),
                 ChartSection(),
             },
@@ -194,7 +194,10 @@ public sealed class RaceDetailPage : ContentPage
     /// two scrollbars for one document. These sections hold a few dozen rows, so virtualisation buys nothing
     /// and the stack lets the page scroll as a whole.
     /// </remarks>
-    private static View Section(string title, System.Collections.ObjectModel.ObservableCollection<RaceDetailRow> rows)
+    private static View Section(
+        string title,
+        System.Collections.ObjectModel.ObservableCollection<RaceDetailRow> rows,
+        string? note = null)
     {
         var list = new VerticalStackLayout { Spacing = 0, BackgroundColor = Themes.Current.Background };
         BindableLayout.SetItemsSource(list, rows);
@@ -213,6 +216,15 @@ public sealed class RaceDetailPage : ContentPage
                     FontAttributes = FontAttributes.Bold,
                     TextColor = Themes.Current.TextSecondary,
                     Padding = new Thickness(0, Tokens.Space2, 0, Tokens.Space1),
+                },
+                new Label
+                {
+                    Text = note ?? string.Empty,
+                    IsVisible = !string.IsNullOrEmpty(note),
+                    FontSize = 10,
+                    FontFamily = Tokens.MonoFont,
+                    TextColor = Themes.Current.TextSecondary,
+                    Padding = new Thickness(0, 0, 0, Tokens.Space1),
                 },
                 list,
             },

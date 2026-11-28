@@ -153,36 +153,6 @@ public sealed class JolpicaLapTimesClient
         return upper.Length <= 3 ? upper : upper[..3];
     }
 
-    /// <summary>Parses Jolpica's <c>m:ss.mmm</c> lap time into seconds, or null when it is not a time.</summary>
-    public static double? ParseSeconds(string? time)
-    {
-        if (string.IsNullOrWhiteSpace(time))
-        {
-            return null;
-        }
-
-        var colon = time.IndexOf(':', StringComparison.Ordinal);
-
-        if (colon <= 0)
-        {
-            return null;
-        }
-
-        if (!int.TryParse(time.AsSpan(0, colon), System.Globalization.NumberStyles.Integer,
-                System.Globalization.CultureInfo.InvariantCulture, out var minutes))
-        {
-            return null;
-        }
-
-        if (!double.TryParse(time.AsSpan(colon + 1), System.Globalization.NumberStyles.Float,
-                System.Globalization.CultureInfo.InvariantCulture, out var seconds))
-        {
-            return null;
-        }
-
-        return (minutes * 60) + seconds;
-    }
-
     private async Task<FetchResult<PageResult>> GetPageAsync(
         int season,
         int round,
@@ -249,7 +219,7 @@ public sealed class JolpicaLapTimesClient
                     Lap: lapNumber,
                     DriverId: driverId,
                     Position: position,
-                    Seconds: ParseSeconds(timing.Time)));
+                    Seconds: TimingText.ParseSeconds(timing.Time)));
             }
         }
 

@@ -24,7 +24,11 @@ public sealed class TimingTowerPage : ContentPage
 
         _renderTimer = Dispatcher.CreateTimer();
         _renderTimer.Interval = TimeSpan.FromMilliseconds(33);
-        _renderTimer.Tick += (_, _) => _viewModel.Render();
+        _renderTimer.Tick += (_, _) =>
+        {
+            _viewModel.Render();
+            _viewModel.EnsureContext();
+        };
 
         // The status line ticks 30 times a second, so it is not announced. The failure flag flips once.
         _viewModel.PropertyChanged += (_, args) =>
@@ -72,6 +76,22 @@ public sealed class TimingTowerPage : ContentPage
             TextColor = Themes.Current.TextSecondary,
             FontFamily = Tokens.MonoFont,
         }, Label.TextProperty, nameof(TimingTowerViewModel.StatusLine)));
+
+        // Conditions and flags sit above the tower: they explain the numbers underneath rather than replacing them.
+        header.Children.Add(Bind(new Label
+        {
+            FontSize = Tokens.FontCaption,
+            TextColor = Themes.Current.TextSecondary,
+            FontFamily = Tokens.MonoFont,
+        }, Label.TextProperty, nameof(TimingTowerViewModel.Conditions)));
+
+        header.Children.Add(Bind(new Label
+        {
+            FontSize = Tokens.FontCaption,
+            TextColor = Themes.Current.TextSecondary,
+            FontFamily = Tokens.MonoFont,
+            LineBreakMode = LineBreakMode.WordWrap,
+        }, Label.TextProperty, nameof(TimingTowerViewModel.RaceControl)));
 
         var columnHeader = BuildColumnHeader();
 

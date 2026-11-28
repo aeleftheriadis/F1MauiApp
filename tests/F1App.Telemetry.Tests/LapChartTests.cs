@@ -82,11 +82,13 @@ public sealed class LapChartTests
     [InlineData("1:37.284", 97.284)]
     [InlineData("0:59.999", 59.999)]
     [InlineData("12:34.567", 754.567)]
+    [InlineData("24.599", 24.599)]
+    [InlineData("1:14.773", 74.773)]
     [InlineData("bogus", null)]
     [InlineData("", null)]
     public void ParseSeconds_ReadsJolpicaLapTimes(string input, double? expected)
     {
-        var actual = JolpicaLapTimesClient.ParseSeconds(input);
+        var actual = TimingText.ParseSeconds(input);
 
         Assert.Equal(expected is null, actual is null);
 

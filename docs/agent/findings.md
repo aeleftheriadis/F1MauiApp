@@ -430,3 +430,20 @@ accepts `Finished`, `Lapped` and `+N Lap(s)`, and the test pins all three.
 **Also corrected:** the earlier note in this file describing `/status.json` as the source for "retirements by cause"
 is superseded — that read was removed from the app, because a season picker showing all-time totals is a false
 statement about the chosen season.
+
+## 2026-11-28 — pit stops: two payload facts that change what the screen may say
+
+Measured on `/{season}/{round}/pitstops.json`, the endpoint the race-detail screen already consumed:
+
+* **`duration` is the whole pit-lane stop, not the stationary time.** 2024 Bahrain's quickest is **24.069 s**; F1's own
+  graphics show ~2.4 s of stationary time and that number is not in this payload. The screen now says "quickest
+  pit-lane stop" and the domain doc says the same.
+* **A long stop is written `m:ss.mmm`.** One 2024 stop is `1:14.773` (74.773 s), and `double.TryParse` returns false on
+  it, so that stop was being shown as "not published". `TimingText.ParseSeconds` now accepts plain seconds *and*
+  `m:ss.mmm`, and the lap-time path uses the same parser instead of keeping a copy.
+* **Coverage starts in 2011, and before that there are no stops at all**: 1998, 2009 and 2010 answer with zero rows;
+  2011 answers 45 rows, every one with a duration. So an old race's note says "no pit stops published", not "no times".
+* **Pit-stop rows name drivers by id** (`max_verstappen`), because that is all the pitstops payload carries. The client
+  now maps the id through the same race's classification, which it fetches anyway, so the board reads "Max Verstappen".
+
+A board of 30 stops with 30 measured values and no ids was confirmed for 2024 Bahrain through `tools/pitboard-check.cs`.

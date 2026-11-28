@@ -104,6 +104,10 @@ Open items from docs/plan.md (source of truth for detail and status):
 - [x] Per-season non-finishes by status, done 2026-11-28. `StatusSummary` (pure) over rows the season-results client
       already caches, so no new endpoint or table: 2024 cold 22.3 s (5 pages), warm 0.02 s. All-time `/status.json`
       read removed — a season picker must not show all-time numbers.
+- [x] Plan K step 4 — conditions and race control on Timing, and a pit-stop board, done 2026-11-28. One shared
+      `SessionContextService` for both screens; the board orders by pit-lane time, marks the quickest and explains a
+      race with no stops. Found and fixed: `duration` is the whole stop (~24 s) and can be `m:ss.mmm`; ids were shown
+      as names. Verified on 2024 Bahrain: 30 stops, all measured, quickest 24.069 s.
 - [x] Corrected `StatusClassifier`: result rows say "Lapped", not "+1 Lap" (138 such rows in 2024 were being counted as
       retirements). 2024 now reads 425 classified / 54 not; both spellings pinned by tests.
 

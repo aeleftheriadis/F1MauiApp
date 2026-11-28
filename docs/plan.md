@@ -284,8 +284,9 @@ standings the app already shows, and the delta between the two fields is the in-
    than a replacement; fully replacing the derived table is still open and would lose sectors/tyres/pits.
 2. ~~`race_control` on Pit wall and Timing~~ - **done on the Pit wall** 2026-11-22; the Timing tower does not show
    it yet, and the strip does not yet prioritise flags over car events.
-3. ~~`weather` on Timing~~ - **done on the Pit wall** 2026-11-22; extending the same line to the Timing tower is
-   the remaining half.
+3. ~~`weather` on Timing~~ - **done 2026-11-28.** The Pit wall line and the Timing tower's now come from one
+   `SessionContextService`, so a yellow flag reads the same on both; two requests per session, refreshed only when
+   the replay is switched.
 4. ~~`starting_grid` (+ `session_result`) for gained/lost places~~ - **done 2026-11-22**, keyed off the sibling
    qualifying session as measured.
 5. ~~`overtakes` for a Facts record~~ - **done 2026-11-22** on Results; then `championship_*`, which **is** usable: the start snapshot matches Jolpica
@@ -539,7 +540,7 @@ F1.com's UI/UX; do it with this harness's skills.
 | `location`, `car_data` | used | Track map geometry, Pit wall speed trace, Compare |
 | `laps`, `intervals`, `position` | used | Timing tower, Results sectors |
 | `stints`, `pit` | used | Strategy strips, Results pit counts |
-| `race_control`, `weather` | used | Pit wall header and message strip; **not yet on Timing**, and flags are not sorted ahead of car events |
+| `race_control`, `weather` | used | Pit wall **and Timing** (2026-11-28, one shared reader), flags ranked ahead of car events |
 | `session_result`, `starting_grid`, `overtakes` | used | Results OFFICIAL column, places ±N, overtake counts |
 | `championship_drivers` | used | Paddock dossier title/points/swing |
 | `championship_teams` | **unused, verified 2026-11-28**: 11 rows for Budapest 2026, 10 of 11 matching Jolpica by name | a constructors' title line on the team card; needs a name map for "Racing Bulls". A 404 means "this session has no data", not a dead endpoint |
@@ -628,7 +629,13 @@ if the domain records move again.
    retirements across 136 statuses. **Revised the same day**: the all-time `/status.json` read was dropped for a
    per-season split derived from the season results the app already caches, because a picker that says "2024" must not
    show all-time numbers. 2024 measures 479 results: 425 classified, 54 not (49 retired, 3 did not start, 2 disqualified).
-4. **Pit-stop boards, and weather/race control moved onto Timing** — the two half-done items already listed.
+4. **Pit-stop boards, and weather/race control on Timing — DONE 2026-11-28.** The Timing tower shows the conditions
+   line and two ranked race-control messages, refreshed when the replay changes rather than per tick, and the race
+   detail's pit stops became a board: quickest first, the fastest marked, unmeasured stops last, with a note when the
+   race predates the data. Two payload facts came out of doing it: Jolpica's `duration` is the **whole pit-lane stop**
+   (about 24 s, `1:14.773` for a long one) — not the ~2.4 s stationary time F1's graphics show — and a stop over a
+   minute is written `m:ss.mmm`, which a plain `double.TryParse` silently loses. Both fixed and pinned; pit-stop
+   names now come from the same race's classification instead of showing `max_verstappen`.
 5. **Identity pages** (circuit, driver, team) — after Plan E's research says which fields have sources.
 6. **Explicitly out of scope**: other racing series (Blacktop's free endpoints would allow it, but this app is F1 and
    a series selector is a product decision, not an endpoint), `team_radio` (licensing), every `hobby`-tier endpoint,

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -38,6 +39,7 @@ public sealed partial class RaceDetailViewModel : ObservableObject
         Subhead = string.Empty;
         Status = "loading";
         ChartStatus = "lap chart not built";
+        PitStopNote = string.Empty;
     }
 
     /// <summary>Selection, set by whoever navigates here: season and round.</summary>
@@ -51,6 +53,10 @@ public sealed partial class RaceDetailViewModel : ObservableObject
     public ObservableCollection<RaceDetailRow> Qualifying { get; } = [];
 
     public ObservableCollection<RaceDetailRow> PitStops { get; } = [];
+
+    /// <summary>The pit-stop board: quickest stop first, unmeasured stops last.</summary>
+    [ObservableProperty]
+    public partial string PitStopNote { get; set; }
 
     /// <summary>Each driver's fastest lap, fastest first, once the chart has been built.</summary>
     public ObservableCollection<RaceDetailRow> BestLaps { get; } = [];
@@ -111,7 +117,9 @@ public sealed partial class RaceDetailViewModel : ObservableObject
 
                 Fill(Classification, detail.Classification.Select(ToRow));
                 Fill(Qualifying, detail.Qualifying.Select(ToQualifyingRow));
-                Fill(PitStops, detail.PitStops.Select(ToPitStopRow));
+                var board = PitStopBoard.Order(detail.PitStops, out var fastest);
+                Fill(PitStops, board.Select(row => ToPitStopRow(row, fastest)));
+                PitStopNote = DescribePitStops(board, fastest);
 
                 Status = string.Create(
                     CultureInfo.InvariantCulture,
@@ -257,21 +265,52 @@ public sealed partial class RaceDetailViewModel : ObservableObject
             $"{row.Position}. {row.DriverName}, {times}");
     }
 
-    private static RaceDetailRow ToPitStopRow(RacePitStopRow row)
+    private static RaceDetailRow ToPitStopRow(RacePitStopRow row, double? fastest)
     {
         var detail = string.Create(
             CultureInfo.InvariantCulture,
             $"lap {row.Lap} · stop {row.StopNumber}");
 
-        if (row.DurationSeconds is { } seconds)
+        var lead = row.DurationSeconds is { } seconds
+            ? string.Create(CultureInfo.InvariantCulture, $"{seconds:F1}s")
+            : "—";
+
+        // A tie is not "the" fastest stop, so the label is only given to the single quickest when it is unique.
+        var isFastest = fastest is { } best
+                        && row.DurationSeconds is { } own
+                        && own == best;
+
+        if (isFastest)
         {
-            detail = string.Create(CultureInfo.InvariantCulture, $"{detail} · {seconds:F1}s");
+            detail = $"fastest · {detail}";
         }
 
         return new RaceDetailRow(
-            "PIT",
+            lead,
             row.DriverName,
             detail,
-            $"{row.DriverName}, {detail}");
+            $"{row.DriverName}, {detail}, {lead}");
+    }
+
+    /// <summary>One line above the board: the quickest stop, or why there are no times.</summary>
+    private static string DescribePitStops(ImmutableArray<RacePitStopRow> rows, double? fastest)
+    {
+        if (rows.IsDefaultOrEmpty)
+        {
+            return "no pit stops published for this race";
+        }
+
+        if (fastest is { } best)
+        {
+            return string.Create(
+                CultureInfo.InvariantCulture,
+                $"quickest pit-lane stop {best:F1}s · {rows.Length} stops");
+        }
+
+        // Measured 2026-11-28: Jolpica's pit-stop durations largely begin in 2011, so an older race has stops
+        // and no times. Saying that is better than a column of dashes with no explanation.
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{rows.Length} stops · durations not published for this race (they begin in 2011)");
     }
 }

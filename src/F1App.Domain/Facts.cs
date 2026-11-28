@@ -303,7 +303,8 @@ public sealed record RaceQualifyingRow(
 /// <param name="DriverName">Driver, as published.</param>
 /// <param name="Lap">Lap the stop happened on.</param>
 /// <param name="StopNumber">Which stop of that driver's race.</param>
-/// <param name="DurationSeconds">Stationary time, when published.</param>
+/// <param name="DurationSeconds">Time in the pit lane for that stop, when published: Jolpica's <c>duration</c>,
+/// which is the whole stop (about 24 s), not the stationary time F1's own graphics show (about 2.4 s).</param>
 public sealed record RacePitStopRow(string DriverName, int? Lap, int? StopNumber, double? DurationSeconds);
 
 /// <summary>Everything the archive can show about one race: classification, qualifying and pit stops.</summary>
