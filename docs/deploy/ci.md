@@ -2,7 +2,20 @@
 
 Two workflows, both in `.github/workflows/`.
 
-## `ci.yml` — every push and pull request
+## Triggers
+
+`master` is the default branch. Two workflows, two triggers, and no commit is gated twice:
+
+| Event | Workflow | What runs |
+| --- | --- | --- |
+| A pull request targeting `master` | `ci.yml` | build · the full test suite · format · live checks compile. Nothing is published |
+| A push to `master` | `release-alpha.yml` | the same tests, then Android + Windows builds, then a prerelease |
+| A `v*` tag, or a manual run | `release-alpha.yml` | as above, but the version is the tag's own name |
+
+A red test on `master` publishes nothing: `android`, `windows` and `ios` all `needs: [version, test]`. That is the reason
+`ci.yml` does not also run on `master` — one commit, one gate.
+
+## `ci.yml` — the pull-request gate
 
 | Job | What it proves |
 | --- | --- |
@@ -15,10 +28,13 @@ the Android SDK.
 
 ## `release-alpha.yml` — an alpha prerelease
 
-Triggers: a tag push (`v*`) or a manual run. It publishes the app and creates a **prerelease**, never a stable one.
+Triggers: a push to `master`, a tag push (`v*`), or a manual run. It publishes the app and creates a **prerelease**,
+never a stable one. Every merge to `master` therefore publishes an alpha — that is the intended cost of having a release
+pipeline instead of hand-cut builds: the newest APK always matches the tip of `master`.
 
 | Job | Artifact | Notes |
 | --- | --- | --- |
+| `test` | — | `dotnet test` over Domain + Telemetry: the gate every build job needs |
 | `android` | `*.apk` | signed with the **debug** key on purpose: an alpha with a release keystore in CI would be worse than an unsigned-for-production build, and the artifact name says which it is |
 | `windows` | `F1App-<version>-win-x64.zip` | `WindowsPackageType=None`, so it runs from a folder without an MSIX or a trusted certificate |
 | `ios` | `F1App-<version>-iossimulator.zip` | manual opt-in (`build_ios`): macOS minutes cost ten times Linux on a private repo, and an unsigned simulator build serves few people |

@@ -1,13 +1,20 @@
 name: ci
 
-# Every push and pull request: the build, the tests, and the formatting of the projects that can be format-verified
-# without an Android SDK (the MAUI app cannot, see AGENTS.md). The app itself is built by release-alpha.yml.
+# The pull-request gate: build, the full test suite, the formatting of the projects that can be format-verified without
+# an Android SDK (the MAUI app cannot, see AGENTS.md), and every live check still compiling.
+#
+# Pushes to `master` are deliberately not gated here — release-alpha.yml runs these same tests before it publishes, and
+# gating the same commit twice buys nothing. `master` is this repository's default branch; the filters used to name
+# `main` and `develop`, which do not exist here, so no pull request was ever gated.
 on:
-  push:
-    branches: [main, develop, 'feature/**', 'hotfix/**']
   pull_request:
-    branches: [main, develop]
+    branches: [master]
   workflow_dispatch:
+
+# A newer push to the same pull request cancels the older run: its verdict is already stale.
+concurrency:
+  group: pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

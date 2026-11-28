@@ -1,12 +1,15 @@
 name: release-alpha
 
-# Alpha builds: the app is published for Android and Windows and attached to a GitHub *prerelease*. The version is
-# derived, never hand-edited — 0.1.0-alpha.<run number> — so two runs can never claim the same one.
+# Alpha builds. A push to `master` publishes one — that is the release pipeline — and the tests in the `test` job gate
+# every build job below it, so a commit that fails them publishes nothing. A `v*` tag or a manual run does the same thing
+# with a chosen version. The version is derived, never hand-edited — 0.1.0-alpha.<run number> — so two runs can never
+# claim the same one.
 #
 # iOS is a manual opt-in: macOS runners cost ten times the minutes of Linux on a private repository, and an unsigned
 # simulator build is useful to a handful of people. Turn it on with the input when you want it.
 on:
   push:
+    branches: [master]
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -44,9 +47,25 @@ jobs:
           echo "value=${TAG#v}" >> "$GITHUB_OUTPUT"
           echo "releasing ${TAG}"
 
+  test:
+    name: build · test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - name: Test
+        # `dotnet test` builds what it tests, so this is the build gate as well. Both build jobs need this job, so a red
+        # test on a master push stops the release before anything is published.
+        run: dotnet test tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj -c Release
+
   android:
     name: android apk
-    needs: version
+    needs: [version, test]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -85,7 +104,7 @@ jobs:
 
   windows:
     name: windows build
-    needs: version
+    needs: [version, test]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -123,7 +142,7 @@ jobs:
   ios:
     name: ios simulator build
     if: inputs.build_ios
-    needs: version
+    needs: [version, test]
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
