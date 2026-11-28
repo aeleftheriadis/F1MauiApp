@@ -87,3 +87,21 @@ a 30 s window, ~3.7 s cold).
 
 Nothing on screen is generated. If a coordinate or a speed is not in the payload, it is not drawn, and
 a failed load reports the reason instead of falling back to invented data.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues on `aeleftheriadis/F1MauiApp`, driven by the `gh` CLI (installed and authenticated; the
+five labels exist).
+See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five canonical roles, with the default strings kept as-is: `needs-triage`, `needs-info`, `ready-for-agent`,
+`ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one vocabulary for the repo, ADRs in the single `docs/adr.md` file, and `docs/plan.md` as the measured
+record of what exists and why. See `docs/agents/domain.md`.
