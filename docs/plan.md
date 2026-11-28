@@ -495,3 +495,23 @@ delete are in `docs/deploy/blacktop-proxy.md`, waiting for the point where the a
 **Duplication to watch:** the meeting-selection rule now exists twice — `TimetableComposer.PickMeeting` in C# (used
 when the app has no gateway) and `pickMeeting` in the Worker (used when it has one). Both are tested; if one changes,
 the other must.
+
+## J. Record book, part two: poles — DONE 2026-11-28; podiums and fastest laps still open
+
+**Measured before writing code** (2026-11-28): Jolpica publishes qualifying from **1994** onwards and nothing before
+(1991, 1992 and 1993 all answered with zero rows), the endpoint paginates at 100 rows and ignores a larger `limit`
+(2024: 479 rows over five pages). A 2024 season is 24 poles, so the pass is 33 seasons × ~5 pages ≈ 165 requests,
+paced at 8 a minute — under 20 minutes once, then cached forever.
+
+**Built:** `JolpicaSeasonPolesClient` walks the pages, keeps only `position == 1` (never `grid == 1`, which in older
+eras was set by ballot rather than by qualifying), stores per season in `season_poles` with a `season_poles_sync`
+stamp so an interrupted sync resumes, and `RaceVaultService.ComputeRecords` turns them into a ranked table the
+Archive shows as **"MOST POLES · DRIVERS · SINCE 1994"** — the era, not "all time", because the data says otherwise.
+
+**Verified against the live provider**, not a fixture: 2024 returns 24 poles across rounds 1–24 (Verstappen 10,
+Norris 8, Russell 3, Leclerc 2), and 1992 correctly returns none rather than an error.
+
+**Still open, and priced:** podiums need the full classification per race — the `season_results` table and its client
+already exist but hold one season (2026, 462 rows). Filling 1950→ is ~77 seasons × 5 pages ≈ 385 requests ≈ 48
+minutes of paced fetching, once. Fastest laps would ride the same pass (the payload carries `FastestLap`), so those
+two should be done together, and not before someone decides the 48 minutes are worth it.

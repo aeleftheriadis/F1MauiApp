@@ -34,7 +34,11 @@ public sealed class RaceVaultService : IDisposable
     private const int MaxParallelSeasons = 4;
     private static readonly TimeSpan CurrentSeasonTtl = TimeSpan.FromHours(24);
 
+    /// <summary>The first season Jolpica publishes qualifying for; earlier "poles" would be invented.</summary>
+    public const int FirstPoleSeason = 1994;
+
     private readonly JolpicaRaceVaultClient _client;
+    private readonly JolpicaSeasonPolesClient? _poles;
     private readonly SqliteFactsCache? _cache;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<RaceVaultService> _logger;
@@ -45,13 +49,15 @@ public sealed class RaceVaultService : IDisposable
         JolpicaRaceVaultClient client,
         SqliteFactsCache? cache,
         TimeProvider timeProvider,
-        ILogger<RaceVaultService> logger)
+        ILogger<RaceVaultService> logger,
+        JolpicaSeasonPolesClient? poles = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(logger);
 
         _client = client;
+        _poles = poles;
         _cache = cache;
         _timeProvider = timeProvider;
         _logger = logger;
@@ -61,10 +67,13 @@ public sealed class RaceVaultService : IDisposable
     public async Task<RaceVaultSnapshot> LoadAsync(CancellationToken cancellationToken)
     {
         var races = _cache is null ? [] : await _cache.ReadRacesAsync(cancellationToken).ConfigureAwait(false);
+        var poles = _cache is null
+            ? []
+            : await _cache.ReadPolesAsync(cancellationToken).ConfigureAwait(false);
 
         return new RaceVaultSnapshot(
             races,
-            ComputeRecords(races),
+            ComputeRecords(races, poles),
             races.IsEmpty ? "archive not synced yet" : null);
     }
 
@@ -157,6 +166,31 @@ public sealed class RaceVaultService : IDisposable
                         null);
                 }).ConfigureAwait(false);
 
+            // Poles are a second, separate pass: qualifying is paginated and only exists from 1994, so it is fetched
+            // per season and stamped per season, exactly like the winners above. A failure here does not fail the
+            // archive - the record book simply shows no pole table.
+            if (_poles is not null && _cache is not null)
+            {
+                var poleSeasons = await MissingPoleSeasonsAsync(cancellationToken).ConfigureAwait(false);
+
+                foreach (var season in poleSeasons)
+                {
+                    var loaded = await _poles.GetSeasonPolesAsync(season, cancellationToken).ConfigureAwait(false);
+
+                    if (loaded is ImmutableArray<SeasonPole> found)
+                    {
+                        await _cache
+                            .WritePolesAsync(
+                                season,
+                                found.Select(static pole => (pole.Round, pole.Driver)),
+                                _timeProvider.GetUtcNow(),
+                                cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                }
+
+            }
+
             return failures == 0 ? null : $"{firstFailure}; {failures} of {seasonsToFetch.Length} seasons failed";
         }
         finally
@@ -181,14 +215,41 @@ public sealed class RaceVaultService : IDisposable
             .OrderByDescending(static race => race.Season)
             .ToImmutableArray();
 
-    /// <summary>Computes the all-time win tables from the races the vault holds.</summary>
-    public static VaultRecords ComputeRecords(ImmutableArray<ArchivedRace> races)
+    /// <summary>Computes the record book from the races and poles the vault holds.</summary>
+    public static VaultRecords ComputeRecords(ImmutableArray<ArchivedRace> races) => ComputeRecords(races, []);
+
+    /// <summary>Computes the record book, including poles where the provider publishes qualifying.</summary>
+    /// <param name="races">Every race in the vault.</param>
+    /// <param name="poles">Pole positions already synced; empty means "no qualifying data yet".</param>
+    public static VaultRecords ComputeRecords(
+        ImmutableArray<ArchivedRace> races,
+        ImmutableArray<(int Season, int Round, string Driver)> poles)
     {
         var seasons = races.Select(static race => race.Season).Distinct().Count();
         var driverWins = CountWins(races, static race => race.Winner);
         var constructorWins = CountWins(races, static race => race.Constructor);
 
-        return new VaultRecords(races.Length, seasons, driverWins, constructorWins);
+        var poleRecords = poles.IsEmpty
+            ? []
+            : poles
+                .GroupBy(static pole => pole.Driver, StringComparer.Ordinal)
+                .Select(static group => new PoleRecord(
+                    group.Key,
+                    group.Count(),
+                    group.Min(static pole => pole.Season),
+                    group.Max(static pole => pole.Season)))
+                .OrderByDescending(static record => record.Poles)
+                .ThenByDescending(static record => record.LastSeason)
+                .ThenBy(static record => record.Driver, StringComparer.Ordinal)
+                .ToImmutableArray();
+
+        return new VaultRecords(
+            races.Length,
+            seasons,
+            driverWins,
+            constructorWins,
+            poleRecords,
+            FirstPoleSeason);
     }
 
     private static ImmutableArray<WinRecord> CountWins(
@@ -220,6 +281,31 @@ public sealed class RaceVaultService : IDisposable
             .ThenByDescending(static record => record.LastSeason)
             .ThenBy(static record => record.Name, StringComparer.Ordinal)
             .ToImmutableArray();
+    }
+
+    /// <summary>Seasons whose qualifying has not been read yet, newest first.</summary>
+    private async Task<ImmutableArray<int>> MissingPoleSeasonsAsync(CancellationToken cancellationToken)
+    {
+        var current = _timeProvider.GetUtcNow().Year;
+
+        if (_cache is null)
+        {
+            return [];
+        }
+
+        var present = await _cache.ReadPoleSeasonsAsync(cancellationToken).ConfigureAwait(false);
+        var known = present.ToHashSet();
+        var missing = new List<int>();
+
+        for (var season = current; season >= FirstPoleSeason; season--)
+        {
+            if (!known.Contains(season))
+            {
+                missing.Add(season);
+            }
+        }
+
+        return [.. missing];
     }
 
     private async Task<ImmutableArray<int>> MissingSeasonsAsync(CancellationToken cancellationToken)

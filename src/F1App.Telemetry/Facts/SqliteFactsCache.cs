@@ -122,6 +122,103 @@ public sealed class SqliteFactsCache
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Every pole already synced, oldest season first.</summary>
+    public async Task<ImmutableArray<(int Season, int Round, string Driver)>> ReadPolesAsync(
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureSchemaAsync(connection, cancellationToken).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT season, round, driver FROM season_poles ORDER BY season, round";
+
+        var builder = ImmutableArray.CreateBuilder<(int, int, string)>(800);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            builder.Add((reader.GetInt32(0), reader.GetInt32(1), reader.GetString(2)));
+        }
+
+        return builder.ToImmutable();
+    }
+
+    /// <summary>Seasons whose qualifying has already been read, so a sync does not ask twice.</summary>
+    public async Task<ImmutableArray<int>> ReadPoleSeasonsAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureSchemaAsync(connection, cancellationToken).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT season FROM season_poles_sync ORDER BY season";
+
+        var builder = ImmutableArray.CreateBuilder<int>(80);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            builder.Add(reader.GetInt32(0));
+        }
+
+        return builder.ToImmutable();
+    }
+
+    /// <summary>Stores one season's poles, and records that the season was read even when it published none.</summary>
+    public async Task WritePolesAsync(
+        int season,
+        IEnumerable<(int Round, string Driver)> poles,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureSchemaAsync(connection, cancellationToken).ConfigureAwait(false);
+
+        await using var transaction = (SqliteTransaction)await connection
+            .BeginTransactionAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        await using var clear = connection.CreateCommand();
+        clear.Transaction = transaction;
+        clear.CommandText = "DELETE FROM season_poles WHERE season = $season";
+        clear.Parameters.AddWithValue("$season", season);
+        await clear.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var insert = connection.CreateCommand();
+        insert.Transaction = transaction;
+        insert.CommandText =
+            """
+            INSERT INTO season_poles (season, round, driver, fetched_at)
+            VALUES ($season, $round, $driver, $fetchedAt)
+            """;
+        insert.Parameters.AddWithValue("$season", season);
+        insert.Parameters.AddWithValue("$fetchedAt", now.ToString("O", CultureInfo.InvariantCulture));
+        var round = insert.Parameters.Add("$round", SqliteType.Integer);
+        var driver = insert.Parameters.Add("$driver", SqliteType.Text);
+
+        foreach (var (poleRound, name) in poles)
+        {
+            round.Value = poleRound;
+            driver.Value = name;
+            await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await using var stamp = connection.CreateCommand();
+        stamp.Transaction = transaction;
+        stamp.CommandText =
+            """
+            INSERT INTO season_poles_sync (season, fetched_at) VALUES ($season, $fetchedAt)
+            ON CONFLICT (season) DO UPDATE SET fetched_at = excluded.fetched_at
+            """;
+        stamp.Parameters.AddWithValue("$season", season);
+        stamp.Parameters.AddWithValue("$fetchedAt", now.ToString("O", CultureInfo.InvariantCulture));
+        await stamp.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Reads cached winners for one circuit, or an empty list when stale or absent.</summary>
     public async Task<ImmutableArray<CircuitWinner>> ReadWinnersAsync(
         string circuitId,
@@ -505,6 +602,17 @@ public sealed class SqliteFactsCache
                  winning_time TEXT    NOT NULL,
                  fetched_at   TEXT    NOT NULL,
                  PRIMARY KEY (season, round)
+             );
+             CREATE TABLE IF NOT EXISTS season_poles (
+                 season     INTEGER NOT NULL,
+                 round      INTEGER NOT NULL,
+                 driver     TEXT    NOT NULL,
+                 fetched_at TEXT    NOT NULL,
+                 PRIMARY KEY (season, round)
+             );
+             CREATE TABLE IF NOT EXISTS season_poles_sync (
+                 season     INTEGER NOT NULL PRIMARY KEY,
+                 fetched_at TEXT    NOT NULL
              );
              CREATE TABLE IF NOT EXISTS season_results (
                  season        INTEGER NOT NULL,

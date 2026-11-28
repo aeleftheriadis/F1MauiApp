@@ -76,12 +76,17 @@ internal sealed record JolpicaRaceDetailQualifyingPayload(
     [property: JsonPropertyName("MRData")] JolpicaRaceDetailQualifyingData? MrData);
 
 internal sealed record JolpicaRaceDetailQualifyingData(
-    [property: JsonPropertyName("RaceTable")] JolpicaQualifyingTable? RaceTable);
+    [property: JsonPropertyName("RaceTable")] JolpicaQualifyingTable? RaceTable,
+    [property: JsonPropertyName("limit")] string? Limit,
+    [property: JsonPropertyName("offset")] string? Offset,
+    [property: JsonPropertyName("total")] string? Total);
 
 internal sealed record JolpicaQualifyingTable(
     [property: JsonPropertyName("Races")] List<JolpicaQualifyingRace>? Races);
 
 internal sealed record JolpicaQualifyingRace(
+    [property: JsonPropertyName("round")] string? Round,
+    [property: JsonPropertyName("raceName")] string? RaceName,
     [property: JsonPropertyName("QualifyingResults")] List<JolpicaQualifyingResult>? QualifyingResults);
 
 internal sealed record JolpicaQualifyingResult(

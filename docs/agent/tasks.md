@@ -78,3 +78,7 @@ Open items from docs/plan.md (source of truth for detail and status):
       providers (OpenF1 401 → Blacktop timetable; Jolpica calendar and classification). Deploy steps are parked in
       docs/deploy/blacktop-proxy.md. Open: the app still calls the providers directly — pointing it at the gateway
       needs a base address + token in settings, and the duplicated `PickMeeting` rule has to stay in step.
+- [~] Plan C (poles): DONE 2026-11-28 — `JolpicaSeasonPolesClient` (paged, position 1 only), `season_poles` +
+      `season_poles_sync` tables, `ComputeRecords` pole table, Archive section "MOST POLES · DRIVERS · SINCE 1994".
+      Verified live: 2024 = 24 poles, 1992 = none (Jolpica publishes no qualifying before 1994). Open: podiums and
+      fastest laps, ~385 requests / ~48 min once, to be done together because one pass yields both.

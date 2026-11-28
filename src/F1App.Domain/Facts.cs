@@ -33,12 +33,30 @@ public sealed record ArchivedRace(
 /// <summary>All-time wins for one driver or constructor, and when they happened.</summary>
 public sealed record WinRecord(string Name, int Wins, int FirstSeason, int LastSeason);
 
+/// <summary>Pole positions for one driver, and the seasons they span.</summary>
+public sealed record PoleRecord(string Driver, int Poles, int FirstSeason, int LastSeason);
+
 /// <summary>Record book computed from the archived races.</summary>
+/// <param name="Races">Races the vault holds.</param>
+/// <param name="Seasons">Distinct seasons those races span.</param>
+/// <param name="DriverWins">Wins per driver, most first.</param>
+/// <param name="ConstructorWins">Wins per constructor, most first.</param>
+/// <param name="PoleRecords">Poles per driver, from the first season the provider publishes qualifying for.</param>
+/// <param name="PolesSince">
+/// The season the pole table starts at. Jolpica has no qualifying data before 1994 (measured 2026-11-28: 1991-1993
+/// answer with zero rows), so an "all-time poles" claim would be false and the screen says "since 1994" instead.
+/// </param>
 public sealed record VaultRecords(
     int Races,
     int Seasons,
     ImmutableArray<WinRecord> DriverWins,
-    ImmutableArray<WinRecord> ConstructorWins);
+    ImmutableArray<WinRecord> ConstructorWins,
+    ImmutableArray<PoleRecord> PoleRecords,
+    int PolesSince)
+{
+    /// <summary>Record book before any pole data has been synced.</summary>
+    public static VaultRecords Empty { get; } = new(0, 0, [], [], [], 0);
+}
 
 /// <summary>One driver's classification in one race, as Jolpica publishes it.</summary>
 public sealed record RaceResultRow(

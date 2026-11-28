@@ -129,6 +129,19 @@ public sealed partial class ArchiveViewModel : ObservableObject
         Records.Add(new RecordRow(string.Empty, "ALL-TIME WINS · CONSTRUCTORS", string.Empty, "constructor wins", IsSection: true));
         AddRecords(Records, snapshot.Records.ConstructorWins);
 
+        // Not "all time": Jolpica publishes no qualifying before 1994, so the section says where its data starts
+        // rather than letting a reader assume the table covers the whole sport.
+        if (!snapshot.Records.PoleRecords.IsEmpty)
+        {
+            Records.Add(new RecordRow(
+                string.Empty,
+                string.Create(CultureInfo.InvariantCulture, $"MOST POLES · DRIVERS · SINCE {snapshot.Records.PolesSince}"),
+                string.Empty,
+                "pole positions",
+                IsSection: true));
+            AddPoles(Records, snapshot.Records.PoleRecords);
+        }
+
         Status = snapshot.Problem
             ?? string.Create(
                 CultureInfo.InvariantCulture,
@@ -209,6 +222,27 @@ public sealed partial class ArchiveViewModel : ObservableObject
         Status = Races.Count == _all.Count
             ? string.Create(CultureInfo.InvariantCulture, $"{Races.Count} races")
             : $"{Races.Count} of {_all.Count} races";
+    }
+
+    private static void AddPoles(
+        ObservableCollection<RecordRow> rows,
+        System.Collections.Immutable.ImmutableArray<PoleRecord> records)
+    {
+        var rank = 1;
+
+        foreach (var record in records.Take(20))
+        {
+            var numbers = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{record.Poles} poles · {record.FirstSeason}-{record.LastSeason}");
+
+            rows.Add(new RecordRow(
+                string.Create(CultureInfo.InvariantCulture, $"{rank++}"),
+                record.Driver,
+                numbers,
+                $"{record.Driver}: {numbers}",
+                IsSection: false));
+        }
     }
 
     private static void AddRecords(ObservableCollection<RecordRow> rows, System.Collections.Immutable.ImmutableArray<WinRecord> records)
