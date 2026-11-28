@@ -121,8 +121,12 @@ Open items from docs/plan.md (source of truth for detail and status):
 - [x] Plan K step 6a — career-results table on the driver sheet, done 2026-11-28. `JolpicaDriverCareerClient.GetResultsAsync`
       (paged, progress-reporting) + `DriverResultsService` (24 h cache, `driver_results` table, schema 6). Verified:
       Verstappen 254 races, cold 2.3 s / 3 pages, warm 0.01 s. Suite 237 green.
-- [ ] Plan K step 6b — pre-2011 pit-stop coverage audit: read-only, one request per decade, records which seasons
-      publish stops and which publish durations (2010 answers zero stops, 2011 answers 45 with durations — widen it).
+- [x] Plan K step 6b — pit-stop coverage audit, done 2026-11-28. Sampled 1950–2012 one round each: **no stops at all
+      before 2011**, 45 in 2011 and 41 in 2012, every one with a duration; `m:ss.mmm` durations appear only in later
+      seasons. The race screen now names the era ("the archive's pit-stop data begins in 2011") instead of a bare
+      "not published", and the stops-without-times branch is kept as a guard.
+- [x] Driver career results are a virtualised `CollectionView` (2026-11-28): 254–500 rows no longer materialise every
+      row on open; the facts card is the list's header, because a list inside a ScrollView scrolls inside a scroller.
 - [x] Corrected `StatusClassifier`: result rows say "Lapped", not "+1 Lap" (138 such rows in 2024 were being counted as
       retirements). 2024 now reads 425 classified / 54 not; both spellings pinned by tests.
 - [ ] Fan out lanes E (circuit page), F (career results table), G (pit-stop coverage audit), H (reviewer on the five

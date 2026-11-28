@@ -502,3 +502,14 @@ on the Track screen is a car's GPS loop and stays there.
 Cost measured: a modern career is **254 rows / 3 pages**, cold **2.3 s** — the burst allowance covers three requests, so
 this read is much cheaper than the lap chart's twelve — and warm **0.01 s** from a `driver_results` cache (schema 6).
 Rows come newest-first on screen; the debut row reads `2015 R1 Australian Grand Prix R Toro Rosso`, which is right.
+
+## 2026-11-28 — virtualization, and the pit-stop era
+
+The driver sheet listed a career in a `VerticalStackLayout`, which materialises every row: 254 rows for Verstappen, ~500
+for a long career. It is now a `CollectionView` with the facts card as its **header** — the pattern the archive uses —
+because a virtualised list nested inside a `ScrollView` scrolls inside a scroller. `MeasureFirstItem` is set so uniform
+rows are measured once.
+
+Pit-stop coverage, sampled one round per era: **no stops at all before 2011**, 45 in 2011 and 41 in 2012, every stop
+with a duration, and `m:ss.mmm` durations only in later seasons. So the empty case is a property of the era, and the
+screen says so; the "stops but no times" branch has never been observed and is kept only as a guard.

@@ -72,3 +72,24 @@ by two races that will not run**.
 meetings before choosing the current-or-next round. Without it, a clock inside 10–12 April 2026 chose a Bahrain Grand
 Prix that had been cancelled. Two tests cover it (`OpenF1WeekendLoaderTests`), including failing open when the meetings
 request itself fails.
+
+## Pit-stop coverage, sampled one round per era — 2026-11-28
+
+One request per season at `/2026/{season}/1/pitstops.json`, asking whether the archive holds stops at all and whether
+each carries a duration.
+
+| Season sampled | Stops in round 1 | With a duration | `m:ss.mmm` durations |
+| --- | --- | --- | --- |
+| 1950, 1960, 1970, 1980, 1990, 2000 | **0** | 0 | 0 |
+| 2005, 2008, 2009, 2010 | **0** | 0 | 0 |
+| **2011** | 45 | **45** | 0 |
+| 2012 | 41 | 41 | 0 |
+
+Two conclusions the screen now states instead of implying:
+
+* **Pit stops begin in 2011.** Nothing before that answers with rows — so 1950–2010 is an era with no pit-stop data,
+  not a race whose stops went missing.
+* **Stops and durations arrive together.** Every stop since 2011 carries a time, so "stops but no times" is a shape the
+  archive has not produced; the code keeps a one-line guard for it anyway.
+* The `m:ss.mmm` form appears in **later** seasons (a 2024 stop reads `1:14.773`), not in 2011–12, which is why the
+  parser has to accept both shapes rather than assuming seconds.

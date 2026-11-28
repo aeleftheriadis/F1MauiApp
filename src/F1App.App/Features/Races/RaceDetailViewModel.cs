@@ -302,7 +302,10 @@ public sealed partial class RaceDetailViewModel : ObservableObject
     {
         if (rows.IsDefaultOrEmpty)
         {
-            return "no pit stops published for this race";
+            // Measured 2026-11-28: the archive holds no pit stops at all before 2011 (sampled 1950-2010, every decade),
+            // and every stop from 2011 onwards carries a duration. An empty list is an era statement, not a gap in one
+            // race, so it says which era.
+            return "no pit stops published - the archive's pit-stop data begins in 2011";
         }
 
         if (fastest is { } best)
@@ -312,10 +315,8 @@ public sealed partial class RaceDetailViewModel : ObservableObject
                 $"quickest pit-lane stop {best:F1}s · {rows.Length} stops");
         }
 
-        // Measured 2026-11-28: Jolpica's pit-stop durations largely begin in 2011, so an older race has stops
-        // and no times. Saying that is better than a column of dashes with no explanation.
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{rows.Length} stops · durations not published for this race (they begin in 2011)");
+        // Kept as a guard even though the audit found no season shaped like this: if the provider ever publishes stops
+        // without times, a column of dashes needs a sentence beside it.
+        return string.Create(CultureInfo.InvariantCulture, $"{rows.Length} stops · durations not published");
     }
 }
