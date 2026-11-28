@@ -779,3 +779,11 @@ ADR-028 supersedes that part of ADR-027 and keeps everything else.
 The v7 API was read off the assembly, not remembered: `BeforeSend` → `SetBeforeSend`, `SentryExceptionValues` →
 `SentryExceptions`. 269 tests, app builds with 0 warnings. **No event has reached a Sentry project yet** — no DSN is
 provisioned.
+
+### Q1. Android build verified, 2026-11-28
+
+`dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Debug` → **0 errors**, producing both APKs. So the
+report page, the Sentry reference and the whole app compile on the platform that actually ships. Two facts recorded:
+the core `Sentry` package brings native Android bindings and `res/drawable/sentry_*` assets on that TFM (a user-feedback
+button the app never shows), and iOS still cannot be built here — it needs a Mac, so it stays behind the optional
+`build_ios` input.

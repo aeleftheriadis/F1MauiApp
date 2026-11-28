@@ -172,5 +172,7 @@ Open items from docs/plan.md (source of truth for detail and status):
       nothing; frames scrubbed, toggle in Settings. `docs/deploy/services.md` documents every service. 269 tests.
 - [ ] Provision `SENTRY_DSN` (`gh secret set SENTRY_DSN`) and confirm one real crash arrives — the forward path has never
       been exercised end to end.
-- [ ] Android and iOS app builds are still unbuilt locally; Sentry's SDK is only proven to compile for
-      net11.0-windows here.
+- [x] Android build verified locally 2026-11-28: `dotnet build -f net11.0-android -c Debug` succeeds with 0 errors and
+      produces `com.companyname.f1mauiapp.apk` + `-Signed.apk`, with `Sentry.dll` and the Android bindings packed in.
+- [ ] iOS build cannot be verified on Windows (needs a Mac); it is only exercised by the optional `build_ios` path.
+- [ ] Native Android crash frames have never been checked for path scrubbing — only managed exceptions have.

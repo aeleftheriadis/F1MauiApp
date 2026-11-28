@@ -666,9 +666,16 @@ from v5-era code that appears in most search results. The package's `Sentry.targ
 which makes an explicit `using` an IDE0005 error, so its absence is deliberate. 269 tests pass, four of them pinning
 `BuildMetadata`: a build with no property returns `null`, which is the mechanism that makes "sends nothing" true rather
 than promised. Sentry's free Developer plan is one user and 5 000 errors/month with 30-day retention (checked at
-sentry.io/pricing, 2026-11-28). **Not verified: no event has ever reached a Sentry project from this app** — no DSN has
-been provisioned yet, so the forward path is covered by code review and by the `sentry on` line in the log, not by a
-received event.
+sentry.io/pricing, 2026-11-28). The app also **builds for `net11.0-android`** with 0 errors, producing a debug-signed
+APK, and that build reveals something worth knowing: on Android the core `Sentry` package pulls
+`Sentry.Android.AssemblyReader`, `Sentry.Bindings.Android` and its own `res/drawable/sentry_*` UI assets — including a
+user-feedback button we never show. Harmless, but it is weight in the APK and a native SDK initialising beside the
+managed one.
+
+**Not verified: no event has ever reached a Sentry project from this app** — no DSN has been provisioned yet, so the
+forward path is covered by code review and by the `sentry on` line in the log, not by a received event. Nor has it been
+shown that the `SetBeforeSend` scrub reaches **native** Android frames; scrubbing is proven for managed exceptions, which
+is all that has ever been run.
 
 **Consequences.** Crash data now exists where a bug report is not volunteered, which is the thing ADR-027 could not
 offer — at the cost of a third-party processor receiving stack traces from a personal build, with the mitigations above

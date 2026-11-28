@@ -38,7 +38,8 @@ default for a local build.
    user, 5 000 errors/month, 30-day lookback.
 2. **Copy the DSN** from *Settings → Client Keys (DSN)*. It looks like
    `https://<public-key>@o<org>.ingest.sentry.io/<project-id>`.
-3. **Add it as a repository secret** named exactly `SENTRY_DSN`:
+3. **Add it as a repository secret** named exactly `SENTRY_DSN` (the full register of secrets is in
+   [`secrets.md`](secrets.md)):
 
    ```bash
    gh secret set SENTRY_DSN --repo aeleftheriadis/F1MauiApp
