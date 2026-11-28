@@ -1,0 +1,11 @@
+# Personal proxy for api.ocblacktop.com. Deploy: npm run deploy
+# Secrets are NOT here: `wrangler secret put BLACKTOP_KEY` and `wrangler secret put PROXY_TOKEN`.
+name = "blacktop-proxy"
+main = "src/index.js"
+compatibility_date = "2026-11-28"
+
+# Free plan: 100 000 requests/day, KV 100 000 reads/day but 1 000 writes/day.
+# ~60 upstream fetches a day costs ~120 KV writes (counter + cache entry), far inside that.
+[[kv_namespaces]]
+binding = "BLACKTOP_CACHE"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"

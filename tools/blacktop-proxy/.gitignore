@@ -1,0 +1,6 @@
+# Local secrets for `wrangler dev`; the deployed Worker gets them from `wrangler secret put`.
+.dev.vars
+.dev.vars.*
+.localtoken
+.wrangler/
+node_modules/

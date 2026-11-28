@@ -1,0 +1,14 @@
+{
+  "name": "blacktop-proxy",
+  "private": true,
+  "type": "module",
+  "description": "Personal Cloudflare Worker in front of api.ocblacktop.com: holds the key, caches to the free plan's budget.",
+  "scripts": {
+    "test": "node --test test/",
+    "dev": "wrangler dev --local",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.169.0"
+  }
+}
