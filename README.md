@@ -185,7 +185,7 @@ Every count on screen carries the span it actually covers. The ones that surpris
 | [`docs/plan.md`](docs/plan.md) | what is built, what is priced but not built, and the measurements behind both |
 | [`docs/research/`](docs/research/) | one file per measured provider question — endpoint audits, identity sources |
 | [`docs/deploy/services.md`](docs/deploy/services.md) | every service, what each needs, how to provision Sentry, and the verification steps |
-| [`docs/deploy/secrets.md`](docs/deploy/secrets.md) | the one GitHub secret, how to set and verify it, what breaks without it |
+| [`docs/deploy/secrets.md`](docs/deploy/secrets.md) | every credential the project can involve: one optional GitHub secret, the Cloudflare Worker's two, and why there are no API keys |
 | [`docs/agents/`](docs/agents/) | where issues live, the triage vocabulary, how agents should read the domain docs |
 | [`AGENTS.md`](AGENTS.md) | the project's rules, for humans and agents alike |
 

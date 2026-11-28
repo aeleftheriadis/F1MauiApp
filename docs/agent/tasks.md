@@ -176,3 +176,6 @@ Open items from docs/plan.md (source of truth for detail and status):
       produces `com.companyname.f1mauiapp.apk` + `-Signed.apk`, with `Sentry.dll` and the Android bindings packed in.
 - [ ] iOS build cannot be verified on Windows (needs a Mac); it is only exercised by the optional `build_ios` path.
 - [ ] Native Android crash frames have never been checked for path scrubbing — only managed exceptions have.
+- [x] Secrets doc widened, 2026-11-28: three stores documented separately — GitHub Actions (`SENTRY_DSN`, optional),
+      Cloudflare Worker (`BLACKTOP_KEY`, `PROXY_TOKEN`, `BLACKTOP_CACHE` id), and API keys (none). Counts verified against
+      the register rows rather than asserted.

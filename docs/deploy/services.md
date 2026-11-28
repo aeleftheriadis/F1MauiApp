@@ -19,8 +19,9 @@ publishing a build and provisioning the two accounts below.
 | **9 news feeds** | headlines as links | **No** | free | nothing |
 | **GitHub** | source, CI, releases, issues | **Yes** — an account and a repo | free for public repos | `.github/workflows/`, `SENTRY_DSN` secret |
 | **Sentry** | crash and error reporting **when a build carries a DSN** | **Yes** — free Developer plan | free: 1 user, 5 000 errors/month, 30-day retention | `SENTRY_DSN` repo secret → baked into the build |
+| **Cloudflare Workers** (`tools/blacktop-proxy`) | a proxy that would hold a provider key so the app never does | **Yes** — Cloudflare account, only if deployed | free plan: 100 000 requests/day, KV 1 000 writes/day | `wrangler secret put BLACKTOP_KEY` / `PROXY_TOKEN`; **not deployed, and not used by the app** |
 
-Five of the seven need nothing at all. That is `ADR-001` doing its job: the app's data path has no credential to
+Five of the eight need no account at all. That is `ADR-001` doing its job: the app's data path has no credential to
 provision, rotate or leak.
 
 ---

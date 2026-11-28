@@ -787,3 +787,11 @@ report page, the Sentry reference and the whole app compile on the platform that
 the core `Sentry` package brings native Android bindings and `res/drawable/sentry_*` assets on that TFM (a user-feedback
 button the app never shows), and iOS still cannot be built here — it needs a Mac, so it stays behind the optional
 `build_ios` input.
+
+### Q2. Secrets across all three stores, 2026-11-28
+
+`docs/deploy/secrets.md` now separates the three places a credential can live, because conflating them is the usual
+mistake: **GitHub Actions** (one, optional — `SENTRY_DSN`), **Cloudflare Worker** (`BLACKTOP_KEY`, `PROXY_TOKEN`, plus the
+`BLACKTOP_CACHE` KV id which is config not a secret), and **API keys** (none). The Worker section is real, not
+speculative: `tools/blacktop-proxy` is written and verified locally, `BlacktopClient` already sends `x-proxy-token`, and
+the doc records that the token must never be baked into a released build if the app is ever wired to it.
