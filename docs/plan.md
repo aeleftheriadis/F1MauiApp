@@ -760,3 +760,22 @@ account and a project credential inside the app: App Center is **retired** (2025
 
 265 tests (16 new), MAUI Windows build succeeds, `dotnet format --verify-no-changes` clean on both verifiable projects.
 GitHub answers the generated URL with 302 → `/login?return_to=…`, query intact. Recorded as ADR-027.
+
+## Q. Sentry as the crash sink, and the services doc — DONE 2026-11-28
+
+ADR-027 refused every crash SaaS on ADR-001 grounds; the owner objected that Sentry's free tier is usable, and that was
+right — a DSN is a **public write key**, not a readable credential, which is a different risk class from an API key. So
+ADR-028 supersedes that part of ADR-027 and keeps everything else.
+
+* `Sentry` 7.1.0 (core, not `Sentry.Maui`: the app already owns its unhandled-exception hooks).
+* DSN arrives as `-p:SentryDsn=` from the `SENTRY_DSN` secret → `AssemblyMetadata` **only when non-empty**, so a local
+  build reports nothing. `BuildMetadata` reads it; four tests pin the absent case.
+* `Diagnostics` forwards `CRASH`/`UNOBSERVED` to `SentrySdk` after the file write, flushes 2 s, scrubs every frame's
+  `FileName`, clears `ServerName`, `SendDefaultPii = false`.
+* Settings shows a **CRASH REPORTS** toggle only when the build can report.
+* `docs/deploy/services.md`: the provision register — five of seven services need no account at all, Sentry and GitHub are
+  the two that do, with exact steps, verification commands, quota behaviour and rotation.
+
+The v7 API was read off the assembly, not remembered: `BeforeSend` → `SetBeforeSend`, `SentryExceptionValues` →
+`SentryExceptions`. 269 tests, app builds with 0 warnings. **No event has reached a Sentry project yet** — no DSN is
+provisioned.

@@ -52,7 +52,7 @@ weather it was run in.
 |---|---|
 | Live timing, onboard video, team radio | Behind paid tiers, or hosted on Formula 1's own servers under terms that do not permit third-party clients. The app is open source and cannot keep a secret, so a keyed feature is not implemented |
 | Simulated or "demo" data | Anything not published is absent. There is no mock that could be mistaken for a real lap |
-| Crash telemetry | **Nothing is sent anywhere, ever.** A crash is written to a log on your own device. Reporting is a button you press, which opens a prefilled GitHub issue in your browser — the trace it includes is shown to you first, with your file paths already replaced by `%USERPROFILE%` |
+| Crash telemetry that is always on | A crash is written to a log on your own device. **Report a problem** opens a prefilled GitHub issue you submit yourself. If the build was compiled with a crash-reporting DSN, the exception is also sent to that project — with your account name already replaced by `%USERPROFILE%` — and a **Settings** toggle turns that off. A build with no DSN sends nothing at all |
 | Betting odds, other racing series | Out of scope on purpose |
 | Car specifications (engine, chassis, weight) | No public source carries them; several were checked and none survived |
 
@@ -145,9 +145,10 @@ Versions are derived, never hand-edited: `0.1.0-alpha.<run number>`. Details and
 | Flags come from a probed table | [ADR-023](docs/adr.md) |
 | Weather states its era before asking | [ADR-024](docs/adr.md) |
 | Alpha releases are prereleases with derived versions | [ADR-025](docs/adr.md) |
-| No crash-reporting SaaS; the trace never leaves the device | [ADR-027](docs/adr.md) |
+| The trace stays local, and a report is a button the user presses | [ADR-027](docs/adr.md) |
+| Sentry, opt-in per build by DSN, path-scrubbed, with a visible toggle | [ADR-028](docs/adr.md) |
 
-All 27 decisions, each with its evidence and its cost, are in [`docs/adr.md`](docs/adr.md).
+All 28 decisions, each with its evidence and its cost, are in [`docs/adr.md`](docs/adr.md).
 
 ---
 
@@ -183,6 +184,7 @@ Every count on screen carries the span it actually covers. The ones that surpris
 | [`docs/adr.md`](docs/adr.md) | 25 numbered decisions, each with evidence and consequences |
 | [`docs/plan.md`](docs/plan.md) | what is built, what is priced but not built, and the measurements behind both |
 | [`docs/research/`](docs/research/) | one file per measured provider question — endpoint audits, identity sources |
+| [`docs/deploy/services.md`](docs/deploy/services.md) | every service, what each needs, how to provision Sentry, and the verification steps |
 | [`docs/agents/`](docs/agents/) | where issues live, the triage vocabulary, how agents should read the domain docs |
 | [`AGENTS.md`](AGENTS.md) | the project's rules, for humans and agents alike |
 

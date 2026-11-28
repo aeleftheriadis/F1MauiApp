@@ -94,7 +94,8 @@ jobs:
             -p:ApplicationDisplayVersion=${{ needs.version.outputs.value }} \
             -p:ApplicationVersion=${{ github.run_number }} \
             -p:AndroidPackageFormats=apk \
-            -p:PublishDir=out/android/
+            -p:PublishDir=out/android/ \
+            -p:SentryDsn=${{ secrets.SENTRY_DSN }}
 
       - uses: actions/upload-artifact@v4
         with:
@@ -128,7 +129,8 @@ jobs:
             -p:ApplicationDisplayVersion=${{ needs.version.outputs.value }} `
             -p:ApplicationVersion=${{ github.run_number }} `
             -p:WindowsPackageType=None `
-            -p:PublishDir=out/windows/
+            -p:PublishDir=out/windows/ `
+            -p:SentryDsn=${{ secrets.SENTRY_DSN }}
 
       - name: Zip the folder
         run: Compress-Archive -Path out/windows/* -DestinationPath out/F1App-${{ needs.version.outputs.value }}-win-x64.zip
@@ -166,7 +168,8 @@ jobs:
             -p:RuntimeIdentifier=iossimulator-arm64 \
             -p:ApplicationDisplayVersion=${{ needs.version.outputs.value }} \
             -p:ApplicationVersion=${{ github.run_number }} \
-            -p:PublishDir=out/ios/
+            -p:PublishDir=out/ios/ \
+            -p:SentryDsn=${{ secrets.SENTRY_DSN }}
 
       - name: Zip the app bundle
         run: cd out/ios && zip -ry ../F1App-${{ needs.version.outputs.value }}-iossimulator.zip ./*.app

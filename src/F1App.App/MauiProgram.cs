@@ -19,6 +19,7 @@ using F1App.Features.TimingTower;
 using F1App.Features.TrackMap;
 using F1App.Features.Weekend;
 using F1App.Services;
+using F1App.Telemetry.Diagnostics;
 using F1App.Telemetry;
 using F1App.Telemetry.Providers;
 using F1App.Telemetry.News;
@@ -223,8 +224,13 @@ public static class MauiProgram
 
 
 
-        // File logging first: an exception the user sees on screen must leave a trace behind.
-        builder.Logging.AddProvider(Diagnostics.Initialize(FileSystem.AppDataDirectory));
+        // File logging first: an exception the user sees on screen must leave a trace behind. The DSN comes from the
+        // build (a secret in CI), so a build without one reports nothing at all; the predicate reads the user's toggle
+        // at crash time rather than now.
+        var sentryDsn = BuildMetadata.Read("SentryDsn", typeof(MauiProgram).Assembly);
+        var preferences = new AppSettings();
+        builder.Logging.AddProvider(
+            Diagnostics.Initialize(FileSystem.AppDataDirectory, sentryDsn, () => preferences.SendCrashReports));
 
 #if DEBUG
         builder.Logging.AddDebug();

@@ -20,6 +20,11 @@
     <PackageVersion Include="Ailoha.Agent.Maui" Version="0.2.4" />
   </ItemGroup>
 
+  <ItemGroup Label="Diagnostics">
+    <!-- Crash and error reporting, opt-in per build: with no DSN injected the app sends nothing anywhere. -->
+    <PackageVersion Include="Sentry" Version="7.1.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Runtime">
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0" />

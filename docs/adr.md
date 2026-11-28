@@ -580,7 +580,9 @@ real test of `dotnet workload install maui-android` against a preview SDK.
 
 ## ADR-027 — No crash-reporting service: the trace stays on the device, the user files the report
 
-**Status:** accepted
+**Status:** accepted, **partially superseded by ADR-028** — crash reporting now goes to Sentry when a build carries a
+DSN. The local log, the scrubbed digest and the prefilled-issue path are unchanged and remain the only path when it does
+not.
 
 **Context.** The obvious way to capture stack traces from a phone is a crash-reporting SaaS. Each candidate was checked
 against ADR-001 (public, keyless, anonymous) and each fails on the same clause — it needs an **account** and a project
@@ -627,3 +629,50 @@ are **no aggregate crash statistics at all** — no crash-free rate, no "top exc
 that ended badly. That is the accepted cost of ADR-001, and it is why the app writes the log in the first place: a user
 who *is* willing to report gets a complete trace in two taps. A crash that kills the process before the logger flushes is
 still lost, because nothing buffers per frame.
+
+---
+
+## ADR-028 — Sentry is accepted as the crash reporter, opt-in per build by DSN
+
+**Status:** accepted. **Supersedes the "no service" part of ADR-027**; the local log, the scrubbed digest and the
+prefilled-issue path all remain and stay the default in any build without a DSN.
+
+**Context.** ADR-027 refused every crash-reporting SaaS on the grounds that each needs an account and a credential in
+the client. The owner pushed back with the fact that Sentry's free tier exists and has been used before — and on
+re-reading, ADR-027 over-applied ADR-001. A Sentry **DSN** is not a secret: it is a public write key, Sentry documents a
+visible DSN as not being a vulnerability, and it grants no read access. The genuine risk is quota abuse by whoever
+extracts it, which inbound filters and a client-key rate limit address. That is a different risk class from "an API key
+that reads data", which is what ADR-001 was written about.
+
+**Decision.** Sentry is the error sink, with four constraints:
+
+1. **Opt-in per build, not per repo.** `F1App.App.csproj` emits an `AssemblyMetadata` attribute only when `$(SentryDsn)`
+   is non-empty. CI supplies it from the `SENTRY_DSN` secret; a local build has none and sends nothing. The DSN is never
+   a constant in source, so it can be rotated without a code change.
+2. **One place decides what a crash is.** `Diagnostics` already hooks `AppDomain.UnhandledException` and
+   `TaskScheduler.UnobservedTaskException`; it now forwards those to `SentrySdk` *after* writing the file, then flushes
+   for two seconds because an unhandled exception is usually the process's last act. The `Sentry` core package is used,
+   not `Sentry.Maui`: a second set of platform hooks would make two definitions of "crash".
+3. **Nothing identifying leaves.** `SendDefaultPii = false`, `ServerName` cleared, and every stack frame's `FileName`
+   scrubbed through `CrashDigest.Scrub` in `SetBeforeSend` — the one client-side point where a frame can still be edited.
+   No sessions (`AutoSessionTracking = false`), no transactions.
+4. **A visible switch.** Settings shows a CRASH REPORTS toggle — only when the build can report at all — read at crash
+   time, so turning it off takes effect without a restart.
+
+**Evidence.** `Sentry` 7.1.0 restores and compiles for `net11.0-windows10.0.19041.0`; the app builds with 0 warnings.
+The v7 API was read off the assembly rather than assumed: `SentryOptions.BeforeSend` **does not exist** (it is
+`SetBeforeSend`) and `SentryEvent.SentryExceptionValues` **does not exist** (it is `SentryExceptions`) — both changed
+from v5-era code that appears in most search results. The package's `Sentry.targets` injects `<Using Include="Sentry" />`,
+which makes an explicit `using` an IDE0005 error, so its absence is deliberate. 269 tests pass, four of them pinning
+`BuildMetadata`: a build with no property returns `null`, which is the mechanism that makes "sends nothing" true rather
+than promised. Sentry's free Developer plan is one user and 5 000 errors/month with 30-day retention (checked at
+sentry.io/pricing, 2026-11-28). **Not verified: no event has ever reached a Sentry project from this app** — no DSN has
+been provisioned yet, so the forward path is covered by code review and by the `sentry on` line in the log, not by a
+received event.
+
+**Consequences.** Crash data now exists where a bug report is not volunteered, which is the thing ADR-027 could not
+offer — at the cost of a third-party processor receiving stack traces from a personal build, with the mitigations above
+and no data-processing agreement. Reporting depends on the network, the quota and the project still existing; when any of
+those fails the user experience is unchanged, because the file log and the GitHub-issue path do not go through Sentry. The
+app also now carries a dependency whose SDK is initialised before anything else — a broken DSN is caught and degrades to
+file logging, and `Diagnostics` never throws.

@@ -42,6 +42,28 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Whether an unhandled exception may be reported to the build's crash project. Only shown when the build carries a
+    /// DSN, so a local build never offers a switch that changes nothing.
+    /// </summary>
+    public bool SendCrashReports
+    {
+        get => _settings.SendCrashReports;
+        set
+        {
+            if (_settings.SendCrashReports == value)
+            {
+                return;
+            }
+
+            _settings.SendCrashReports = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Whether this build can report at all: the DSN was injected at build time.</summary>
+    public bool CanReportCrashes => Diagnostics.SentryConfigured;
+
     [ObservableProperty]
     public partial string Observation { get; set; }
 

@@ -36,6 +36,13 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <!-- Sentry core, not Sentry.Maui: the app already owns its unhandled-exception hooks, and forwarding from there
+         keeps one place that knows what a crash is. -->
+    <PackageReference Include="Sentry" />
+
+    <!-- Crash reporting is off in every build that does not set $(SentryDsn). CI injects it from the SENTRY_DSN
+         secret; a local build has no DSN and therefore sends nothing, which is the default the project wants. -->
+    <AssemblyMetadata Include="SentryDsn" Value="$(SentryDsn)" Condition="'$(SentryDsn)' != ''" />
     <PackageReference Include="SkiaSharp.Views.Maui.Controls" />
     <!-- Debug builds only: not merely unregistered in release, but not shipped at all. -->
     <PackageReference Include="Ailoha.Agent.Maui" Condition="'$(Configuration)' == 'Debug'" />

@@ -105,6 +105,7 @@ public sealed class SettingsPage : ContentPage
                     liveToggle,
                     testButton,
                     observation,
+                    CrashSection(),
                     Section("NEWS SOURCES"),
                     sources,
                     Section("NOT INCLUDED"),
@@ -115,6 +116,46 @@ public sealed class SettingsPage : ContentPage
                         TextColor = Themes.Current.TextSecondary,
                     },
                 },
+            },
+        };
+    }
+
+    /// <summary>
+    /// The crash-reporting toggle, or nothing at all in a build without a DSN. One switch, defaulting on, with what it
+    /// sends stated in plain words - a preference the user cannot see is not consent.
+    /// </summary>
+    private static View CrashSection()
+    {
+        if (!Services.Diagnostics.SentryConfigured)
+        {
+            return new VerticalStackLayout();
+        }
+
+        var toggle = new Switch
+        {
+            OnColor = Themes.Current.Live,
+            ThumbColor = Themes.Current.TextPrimary,
+            HorizontalOptions = LayoutOptions.End,
+            HeightRequest = Tokens.MinTouchTarget,
+            WidthRequest = Tokens.MinTouchTarget + 8,
+        };
+        toggle.SetBinding(Switch.IsToggledProperty, nameof(SettingsViewModel.SendCrashReports), BindingMode.TwoWay);
+        SemanticProperties.SetDescription(toggle, "Send crash reports");
+
+        return new VerticalStackLayout
+        {
+            Spacing = Tokens.Space2,
+            Children =
+            {
+                Section("CRASH REPORTS"),
+                new Label
+                {
+                    Text = "Sends the exception and its stack trace when the app crashes, with your account name removed. "
+                        + "Nothing else is sent, and never while this switch is off.",
+                    FontSize = Tokens.FontCaption,
+                    TextColor = Themes.Current.TextSecondary,
+                },
+                toggle,
             },
         };
     }

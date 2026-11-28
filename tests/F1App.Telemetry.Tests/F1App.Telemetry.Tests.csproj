@@ -22,4 +22,9 @@
     <ProjectReference Include="..\..\src\F1App.Telemetry\F1App.Telemetry.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- A known key/value pair, so BuildMetadataTests reads a real assembly attribute rather than a mock of one. -->
+    <AssemblyMetadata Include="TestKey" Value="test-value" />
+  </ItemGroup>
+
 </Project>

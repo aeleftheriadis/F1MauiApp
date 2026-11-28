@@ -60,6 +60,16 @@
         "resolved": "11.0.0",
         "contentHash": "gK2aq4XvChj5kvozpPHrkfKkr7zc5Z4xoTrJb4GPZzDEPMlCk0TX632bwY3LsWcX2UVcVRQBBGzsBGC2lq6YhA=="
       },
+      "Sentry": {
+        "type": "Direct",
+        "requested": "[7.1.0, )",
+        "resolved": "7.1.0",
+        "contentHash": "bI0DJ6Zr9Q1zjwPku5rTCQ/wiOCTKowqyOhlDCIsuVJSf1a0RbItjJsbH0fTvygJi2wC0KLLxGYqBRr+aA/9Qg==",
+        "dependencies": {
+          "Sentry.Android.AssemblyReader": "7.1.0",
+          "Sentry.Bindings.Android": "7.1.0"
+        }
+      },
       "SkiaSharp.Views.Maui.Controls": {
         "type": "Direct",
         "requested": "[4.158.0, )",
@@ -101,6 +111,11 @@
         "dependencies": {
           "Xamarin.Google.ErrorProne.Annotations": "2.50.0.1"
         }
+      },
+      "K4os.Compression.LZ4": {
+        "type": "Transitive",
+        "resolved": "1.3.6",
+        "contentHash": "RxGhoJBjZCgGeZgDqOP4Krs1cR9PHInbz6d2N19Dic0Y6ZACzVKbR3uSpqfEZf4RiUbHk9aiog2eS22nQPTc2A=="
       },
       "Microsoft.Data.Sqlite.Core": {
         "type": "Transitive",
@@ -347,6 +362,25 @@
         "dependencies": {
           "Polly.Core": "8.4.2",
           "System.Threading.RateLimiting": "8.0.0"
+        }
+      },
+      "Sentry.Android.AssemblyReader": {
+        "type": "Transitive",
+        "resolved": "7.1.0",
+        "contentHash": "KpK+xTwPveo/Q+gdORBhTkT70BwSFxViXyBSBKbEd2K1avkvq8wj0U5O+6n0Tk5+B6lNAv5Y2VH4NTpDvn9zbg==",
+        "dependencies": {
+          "K4os.Compression.LZ4": "1.3.6"
+        }
+      },
+      "Sentry.Bindings.Android": {
+        "type": "Transitive",
+        "resolved": "7.1.0",
+        "contentHash": "aSDz2r4p1UFprs+IV6JV4sfQb0XnZb6N/s12Yj5vP6hvLEYYvJnYgTaSjTNalkCuyHIzBAL0FWMLbaZrXwGG6g==",
+        "dependencies": {
+          "Xamarin.AndroidX.Core": "1.17.0",
+          "Xamarin.AndroidX.Lifecycle.Common.Java8": "2.11.0.1",
+          "Xamarin.AndroidX.Lifecycle.Process": "2.11.0.1",
+          "Xamarin.Kotlin.StdLib.Jdk8": "2.2.20"
         }
       },
       "SkiaSharp": {
@@ -895,6 +929,15 @@
           "Xamarin.AndroidX.Lifecycle.Common.Jvm": "2.11.0.1",
           "Xamarin.Kotlin.StdLib": "2.4.0.1",
           "Xamarin.KotlinX.Coroutines.Core": "1.11.0.1"
+        }
+      },
+      "Xamarin.AndroidX.Lifecycle.Common.Java8": {
+        "type": "Transitive",
+        "resolved": "2.11.0.1",
+        "contentHash": "8mZHJtEDFHKubpm06DCE4OcodybRQhGwFeC/F8AkJX+fMxRbGGHNQxPcB+Mx806cOR7zP7VRhJ7lCMYqXhSYyA==",
+        "dependencies": {
+          "Xamarin.AndroidX.Annotation": "1.10.0.1",
+          "Xamarin.AndroidX.Lifecycle.Common": "[2.11.0.1, 2.11.1)"
         }
       },
       "Xamarin.AndroidX.Lifecycle.Common.Jvm": {
@@ -1524,6 +1567,23 @@
           "Xamarin.Jetbrains.Annotations": "26.1.0.2"
         }
       },
+      "Xamarin.Kotlin.StdLib.Jdk7": {
+        "type": "Transitive",
+        "resolved": "2.2.20",
+        "contentHash": "eYTDH4CiSa2EAcjtREdDdsVU4nbIvo9CSOLC5u2trejscQzKfnRw7e2Bjeo9n9qljcNZp7WNZJJ+wVtixH+bmA==",
+        "dependencies": {
+          "Xamarin.Kotlin.StdLib": "2.2.20"
+        }
+      },
+      "Xamarin.Kotlin.StdLib.Jdk8": {
+        "type": "Transitive",
+        "resolved": "2.2.20",
+        "contentHash": "NMh7aq2RDodonAKcSbsS9X6O3Jk92FWSkWOqEpU007WOnEv1YUWMdAbQi4gHZHQh5tYe7PT7bbYATXEdPeksZA==",
+        "dependencies": {
+          "Xamarin.Kotlin.StdLib": "2.2.20",
+          "Xamarin.Kotlin.StdLib.Jdk7": "2.2.20"
+        }
+      },
       "Xamarin.KotlinX.AtomicFU": {
         "type": "Transitive",
         "resolved": "0.33.0.1",
@@ -1729,6 +1789,15 @@
         "requested": "[11.0.0, )",
         "resolved": "11.0.0",
         "contentHash": "gK2aq4XvChj5kvozpPHrkfKkr7zc5Z4xoTrJb4GPZzDEPMlCk0TX632bwY3LsWcX2UVcVRQBBGzsBGC2lq6YhA=="
+      },
+      "Sentry": {
+        "type": "Direct",
+        "requested": "[7.1.0, )",
+        "resolved": "7.1.0",
+        "contentHash": "bI0DJ6Zr9Q1zjwPku5rTCQ/wiOCTKowqyOhlDCIsuVJSf1a0RbItjJsbH0fTvygJi2wC0KLLxGYqBRr+aA/9Qg==",
+        "dependencies": {
+          "Sentry.Bindings.Cocoa": "7.1.0"
+        }
       },
       "SkiaSharp.Views.Maui.Controls": {
         "type": "Direct",
@@ -1997,6 +2066,11 @@
           "System.Threading.RateLimiting": "8.0.0"
         }
       },
+      "Sentry.Bindings.Cocoa": {
+        "type": "Transitive",
+        "resolved": "7.1.0",
+        "contentHash": "OVU7T9QyugyvY2yhI/Ark8qhRBlVhVrk9trh2o02cr5O+BUHI05zT3FG2hM4kdeogy6CYpSHgThxcBYUr+KbVg=="
+      },
       "SkiaSharp": {
         "type": "Transitive",
         "resolved": "4.158.0",
@@ -2211,6 +2285,12 @@
           "Microsoft.Maui.Controls.Xaml": "11.0.10",
           "Microsoft.Maui.Resizetizer": "11.0.10"
         }
+      },
+      "Sentry": {
+        "type": "Direct",
+        "requested": "[7.1.0, )",
+        "resolved": "7.1.0",
+        "contentHash": "bI0DJ6Zr9Q1zjwPku5rTCQ/wiOCTKowqyOhlDCIsuVJSf1a0RbItjJsbH0fTvygJi2wC0KLLxGYqBRr+aA/9Qg=="
       },
       "SkiaSharp.Views.Maui.Controls": {
         "type": "Direct",

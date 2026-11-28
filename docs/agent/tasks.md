@@ -167,3 +167,10 @@ Open items from docs/plan.md (source of truth for detail and status):
       form. 265 tests, Windows MAUI build green, format clean. ADR-027.
 - [ ] Unverified by a human: `ReportIssuePage` has compiled and is routed as "report" in `Secondary` + DI, but nobody has
       opened it on a device. The crash excerpt shown there has only been exercised through unit tests.
+- [x] Sentry + services doc, 2026-11-28: ADR-028 accepts Sentry, correcting ADR-027's over-application of ADR-001 (a DSN
+      is a public write key). Wired via AssemblyMetadata from the SENTRY_DSN secret, so a build without a DSN sends
+      nothing; frames scrubbed, toggle in Settings. `docs/deploy/services.md` documents every service. 269 tests.
+- [ ] Provision `SENTRY_DSN` (`gh secret set SENTRY_DSN`) and confirm one real crash arrives — the forward path has never
+      been exercised end to end.
+- [ ] Android and iOS app builds are still unbuilt locally; Sentry's SDK is only proven to compile for
+      net11.0-windows here.
