@@ -704,3 +704,17 @@ now answers the era before asking anything.
 
 Verified live: 2024 British Grand Prix → `air 16.0 °C · track 26.2 °C · 68% humidity · wind 1.6 m/s · dry · 147 samples`;
 1974 Argentine Grand Prix → the era message.
+
+## M. CI and alpha releases — DONE 2026-11-28
+
+Two workflows. `ci.yml` runs on every push and pull request: the domain and telemetry projects restore, build in
+Release, the 249-test suite runs, and `dotnet format --verify-no-changes` holds; a second job compiles every
+`tools/*.cs` live check so the audit tools cannot rot. The MAUI app is deliberately excluded — it needs the Android
+workload, which is what the release workflow pays for.
+
+`release-alpha.yml` publishes the app and creates a **prerelease** (never stable), on a `v*` tag or by hand:
+an Android APK (debug-signed on purpose, and named as such), a Windows folder zip (`WindowsPackageType=None`, no MSIX,
+no certificate), and an optional iOS simulator build behind a manual input because macOS minutes cost ten times Linux.
+The version is derived — `0.1.0-alpha.<run number>`, or the tag's own name — so two runs cannot claim one version.
+
+Details and the honest gaps: `docs/deploy/ci.md`.

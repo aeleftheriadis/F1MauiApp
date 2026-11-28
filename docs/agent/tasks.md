@@ -148,3 +148,8 @@ Open items from docs/plan.md (source of truth for detail and status):
 - [x] Weather per race, done 2026-11-28. `RaceConditionsClient` resolves the session by date and summarises the latest
       sample; pre-2023 races read "weather begins in 2023" without a request, because OpenF1 throws for those years.
       Verified: 2024 British GP, 147 samples.
+- [x] CI and alpha releases, 2026-11-28: `ci.yml` (build, tests, format, live-check compilation) and
+      `release-alpha.yml` (Android APK, Windows zip, optional iOS simulator, GitHub prerelease). Version derived as
+      `0.1.0-alpha.<run>`; documented in `docs/deploy/ci.md`.
+- [ ] Watch the first `release-alpha` run: `dotnet workload install maui-android` on a preview .NET 11 SDK is the step
+      most likely to need adjusting, and nothing has executed these workflows yet.

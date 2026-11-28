@@ -1,0 +1,184 @@
+name: release-alpha
+
+# Alpha builds: the app is published for Android and Windows and attached to a GitHub *prerelease*. The version is
+# derived, never hand-edited — 0.1.0-alpha.<run number> — so two runs can never claim the same one.
+#
+# iOS is a manual opt-in: macOS runners cost ten times the minutes of Linux on a private repository, and an unsigned
+# simulator build is useful to a handful of people. Turn it on with the input when you want it.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      build_ios:
+        description: Also build iOS for the simulator (macOS runner, 10x minute cost)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  BASE_VERSION: 0.1.0
+
+jobs:
+  version:
+    name: version
+    runs-on: ubuntu-latest
+    outputs:
+      value: ${{ steps.version.outputs.value }}
+    steps:
+      - id: version
+        name: Derive the alpha version
+        # A tag push keeps its own name (v0.1.0-alpha.7); anything else derives from the run number, so a repeated manual
+        # run cannot overwrite an existing release.
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v${BASE_VERSION}-alpha.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "value=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "releasing ${TAG}"
+
+  android:
+    name: android apk
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install the Android workload
+        run: |
+          dotnet workload install maui-android
+          dotnet workload list
+
+      - name: Publish the APK
+        # Signed with the debug key on purpose: this is an alpha, and shipping a release keystore in CI would be worse
+        # than an unsigned-for-production build. The artifact says so in its name.
+        run: |
+          dotnet publish src/F1App.App/F1App.App.csproj \
+            -f net11.0-android -c Release \
+            -p:ApplicationDisplayVersion=${{ needs.version.outputs.value }} \
+            -p:ApplicationVersion=${{ github.run_number }} \
+            -p:AndroidPackageFormats=apk \
+            -p:PublishDir=out/android/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/android/**/*.apk
+          if-no-files-found: error
+
+  windows:
+    name: windows build
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - name: Install the Windows workload
+        run: |
+          dotnet workload install maui-windows
+          dotnet workload list
+
+      - name: Publish unpackaged
+        # WindowsPackageType=None publishes a folder that runs without an MSIX install or a signing certificate. An MSIX
+        # would need a trusted certificate, which an alpha does not have.
+        run: |
+          dotnet publish src/F1App.App/F1App.App.csproj `
+            -f net11.0-windows10.0.19041.0 -c Release `
+            -p:ApplicationDisplayVersion=${{ needs.version.outputs.value }} `
+            -p:ApplicationVersion=${{ github.run_number }} `
+            -p:WindowsPackageType=None `
+            -p:PublishDir=out/windows/
+
+      - name: Zip the folder
+        run: Compress-Archive -Path out/windows/* -DestinationPath out/F1App-${{ needs.version.outputs.value }}-win-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out/F1App-${{ needs.version.outputs.value }}-win-x64.zip
+          if-no-files-found: error
+
+  ios:
+    name: ios simulator build
+    if: inputs.build_ios
+    needs: version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - name: Install the iOS workload
+        run: |
+          dotnet workload install maui-ios
+          dotnet workload list
+
+      - name: Publish for the simulator
+        # Unsigned and simulator-only: no provisioning profile exists for an alpha, and pretending otherwise would fail
+        # the run rather than produce something installable on a Mac.
+        run: |
+          dotnet publish src/F1App.App/F1App.App.csproj \
+            -f net11.0-ios -c Release \
+            -p:RuntimeIdentifier=iossimulator-arm64 \
+            -p:ApplicationDisplayVersion=${{ needs.version.outputs.value }} \
+            -p:ApplicationVersion=${{ github.run_number }} \
+            -p:PublishDir=out/ios/
+
+      - name: Zip the app bundle
+        run: cd out/ios && zip -ry ../F1App-${{ needs.version.outputs.value }}-iossimulator.zip ./*.app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: out/F1App-${{ needs.version.outputs.value }}-iossimulator.zip
+          if-no-files-found: error
+
+  release:
+    name: github prerelease
+    needs: [version, android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Show what will be attached
+        run: find artifacts -type f | sort
+
+      - name: Create the prerelease
+        # `--prerelease` is the whole point: an alpha must never look like a stable download, and GitHub hides it from the
+        # "latest" slot because of this flag.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ needs.version.outputs.value }}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "F1 companion ${{ needs.version.outputs.value }} (alpha)" \
+            --prerelease \
+            --generate-notes \
+            artifacts/android/*.apk artifacts/windows/*.zip

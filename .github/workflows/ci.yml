@@ -1,0 +1,75 @@
+name: ci
+
+# Every push and pull request: the build, the tests, and the formatting of the projects that can be format-verified
+# without an Android SDK (the MAUI app cannot, see AGENTS.md). The app itself is built by release-alpha.yml.
+on:
+  push:
+    branches: [main, develop, 'feature/**', 'hotfix/**']
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  core:
+    name: build · test · format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # global.json pins 11.0.100 with rollForward latestFeature; 11 is a preview line, so the quality flag is required
+      # for setup-dotnet to consider it.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - name: Restore
+        run: |
+          dotnet restore src/F1App.Domain/F1App.Domain.csproj
+          dotnet restore src/F1App.Telemetry/F1App.Telemetry.csproj
+          dotnet restore tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj
+
+      - name: Build
+        run: |
+          dotnet build src/F1App.Domain/F1App.Domain.csproj -c Release --no-restore
+          dotnet build src/F1App.Telemetry/F1App.Telemetry.csproj -c Release --no-restore
+          dotnet build tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj -c Release --no-restore
+
+      - name: Test
+        run: dotnet test tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj -c Release --no-build --logger "console;verbosity=normal"
+
+      - name: Format check
+        run: |
+          dotnet format src/F1App.Telemetry/F1App.Telemetry.csproj --verify-no-changes
+          dotnet format tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj --verify-no-changes
+
+  live-checks:
+    name: live checks still compile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      # tools/*.cs are file-based C# apps used as checks against the real providers. They need the network, so they are
+      # not run here — but they must keep compiling, or the next audit begins by fixing the audit itself. The list is a
+      # glob so a new check cannot be forgotten.
+      - name: Compile every live check
+        run: |
+          set -e
+          for script in tools/*.cs; do
+            echo "::group::$script"
+            dotnet build "$script" -v quiet
+            echo "::endgroup::"
+          done
