@@ -101,3 +101,18 @@ Report findings ranked by severity with file:line. Do not edit.
 Delegation does not move authority: the parent decides what merges, what is published, and what the user is told.
 Reviewers' findings are evidence, not instruction. Any lane that reports "done" needs the parent's own gate run
 before it counts.
+
+## Lanes as of 2026-11-28 (after steps 1-5b landed)
+
+The earlier fanout is stale: A, B and C were either done inline or superseded. What is open now, each
+self-contained enough for a cold child agent:
+
+| Lane | Work | Boundary | Acceptance |
+| --- | --- | --- | --- |
+| **E** | Circuit identity page (plan K step 5c) | `src/F1App.App/Features/Circuits/**` (new), route `circuit` in `AppShell.cs`, one DI line in `MauiProgram.cs`. Must reuse `JolpicaCircuitWinners`, `WikimediaImageClient` and the OpenF1 outline path — no new client | one identity read + one Commons lookup per open; licence credit on screen; `dotnet build` 0/0 and 226+ tests green |
+| **F** | Career results table for the driver sheet | `JolpicaDriverCareerClient` + its page only | ~3 paged reads behind a button with progress, cached like the lap chart; do not touch `TeamLineage` |
+| **G** | Pre-2011 pit-stop coverage note audit | read-only | a table of which seasons publish stops and durations, measured one request per decade |
+| **H** | Reviewer on today's five commits | read-only, no edits | ranked findings against `docs/plan.md` §K, each with a file and line |
+
+Rules for every lane: open APIs only (no key, no OAuth), one `RequestGate` per provider, no invented data, era labels
+where coverage is partial, and a real request before any adapter is written.
