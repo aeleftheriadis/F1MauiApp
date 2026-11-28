@@ -153,3 +153,12 @@ Open items from docs/plan.md (source of truth for detail and status):
       `0.1.0-alpha.<run>`; documented in `docs/deploy/ci.md`.
 - [ ] Watch the first `release-alpha` run: `dotnet workload install maui-android` on a preview .NET 11 SDK is the step
       most likely to need adjusting, and nothing has executed these workflows yet.
+- [x] Documentation for a dual audience, 2026-11-28: root `README.md` (plain-English part, developer part, data sources,
+      limits, links, credits), six new ADRs (020–025) for the decisions taken this session, and a full Mermaid data-path
+      diagram in `docs/architecture.md`. README relative links verified; Mermaid not rendered anywhere yet.
+- [x] PR gate + master release, 2026-11-28: `ci.yml` retriggered to `pull_request: [master]` (it had named branches that do
+      not exist), `release-alpha.yml` retriggered on `push: [master]` and given a `test` job that every build job needs.
+      Both parse as YAML; the job graph was verified from the parsed structure. Not executed by any runner.
+- [x] Agent skills setup closed out, 2026-11-28: `gh` 2.106.0 installed, authenticated as aeleftheriadis (`repo` scope),
+      `gh repo view` prints `aeleftheriadis/F1MauiApp` (default branch `master`). Four labels created, `wontfix` already
+      existed. `issue-tracker.md`, `triage-labels.md` and the `AGENTS.md` block corrected from "install pending".

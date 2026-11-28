@@ -1,0 +1,191 @@
+# F1 companion
+
+A desktop-and-phone Formula 1 companion that replays recorded sessions, shows the archive from 1950 onwards, and
+computes its record book — built entirely on **public, keyless data**, and honest about what that data does and does
+not contain.
+
+**Status: alpha.** `0.1.0-alpha.N`, distributed as a GitHub prerelease (Android APK, Windows folder, optional iOS
+simulator build). There is no store listing and no stable release yet.
+
+---
+
+## Part 1 — In plain English
+
+### What it is
+
+Think of it as a paper race programme that also has the timing screens: it knows the weekend's timetable, the result of
+every world championship race since 1950, who has won where, and what a replayed session looked like lap by lap — speed,
+position, gaps, tyre stints, pit stops.
+
+Two things make it different from most F1 apps:
+
+1. **It never invents a number.** If a fact is not in the published data, the screen says so instead of filling the gap.
+   A lap that has no timing is a gap in the chart, not an estimate.
+2. **It tells you when its data starts.** Poles exist from 1994, pit-stop times from 2011, live-style telemetry and
+   weather from 2023. Where coverage starts late, the screen says the year — never "all time".
+
+### What you can do
+
+| Screen | What it gives you |
+|---|---|
+| **Weekend** | The current (or next) race weekend: every session with its real times, and where the weekend is right now |
+| **Timing** | A replay of a recorded session as a timing tower, with conditions and race-control messages |
+| **Pit wall** | The dense timing screen: gaps, intervals, tyres, sectors, live speed and gear, with the session's race-control strip |
+| **Paddock** | The session's driver roster, and a dossier per driver with a freely licensed photo |
+| **Track** | The circuit drawn from a car's real GPS loop, with the winner history of that venue |
+| **Results** | The session's classification, with grid changes, overtake counts and tyre data |
+| **Strategy** | Tyre stints as strips, so you can see who ran what and when |
+| **Compare** | Two drivers' speed traces over the same window |
+| **Archive** | Every race since 1950 with its winner, plus the record book: wins, poles, podiums, fastest laps |
+| **Standings** | Drivers' and constructors' tables for any season, and retirements by cause |
+| **Facts** | The champions wall, and behind it the driver, team and circuit pages |
+| **News** | Headlines as links — the app never republishes an article |
+| **Settings** | The one experimental toggle (F1's own live-timing hub, off by default) |
+
+Tapping a race in the archive opens it in full: classification, qualifying, pit stops, a lap chart, the venue, and the
+weather it was run in.
+
+### What it deliberately does not do
+
+| Not there | Why |
+|---|---|
+| Live timing, onboard video, team radio | Behind paid tiers, or hosted on Formula 1's own servers under terms that do not permit third-party clients. The app is open source and cannot keep a secret, so a keyed feature is not implemented |
+| Simulated or "demo" data | Anything not published is absent. There is no mock that could be mistaken for a real lap |
+| Betting odds, other racing series | Out of scope on purpose |
+| Car specifications (engine, chassis, weight) | No public source carries them; several were checked and none survived |
+
+---
+
+## Part 2 — For developers
+
+### Stack
+
+.NET 11 · .NET MAUI (Android, iOS, Windows) · C# 14 · all UI in code, no XAML · SkiaSharp for the drawn surfaces ·
+SQLite for caches · xUnit.
+
+### Layout
+
+```
+src/F1App.Domain/      net11.0   records and pure rules — no IO, no framework
+src/F1App.Telemetry/   net11.0   providers, clients, caches, rate limiting
+src/F1App.App/         MAUI      pages, view models, SkiaSharp, DI, theming
+tests/F1App.Telemetry.Tests      xUnit over Domain + Telemetry (249 tests)
+tools/*.cs                       live checks: file-based C# apps that read the real providers
+docs/                            the reasoning, measured
+```
+
+Dependencies point inward: `App → Telemetry → Domain`, and Domain references nothing. Every network call, database read
+and parse lives in Telemetry, so the data path is testable without a device.
+
+### Architecture at a glance
+
+```mermaid
+flowchart LR
+    P["Providers<br/>OpenF1 · Jolpica · F1 media<br/>Commons · RSS"] --> G["One RequestGate<br/>per provider"]
+    G --> C["Provider clients"]
+    C --> R["FetchResult&lt;T&gt;<br/>value | HttpFailure | RateLimited"]
+    R --> S["State<br/>snapshot store · SQLite caches"]
+    S --> VM["View models"]
+    VM --> UI["Pages · SkiaSharp surfaces"]
+    D[("Domain<br/>pure records + rules")] -.-> VM
+```
+
+The full diagram — every client, cache, table and schema — is in [`docs/architecture.md`](docs/architecture.md#diagram).
+
+### Quick start
+
+```bash
+# the data layer and its tests need nothing but the SDK
+dotnet test tests/F1App.Telemetry.Tests
+
+# the app: pick a target
+dotnet build src/F1App.App/F1App.App.csproj -f net11.0-windows10.0.19041.0
+dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android
+```
+
+MAUI needs its workload (`dotnet workload install maui-android` / `maui-windows` / `maui-ios`) and, for Android, a JDK 17
+and the Android SDK. Central package management is on: versions live in `Directory.Packages.props`, and no csproj carries
+a `Version` attribute.
+
+### Checks you can run against the real providers
+
+`tools/*.cs` are file-based C# apps, one per question, each of which prints the numbers it measured and fails loudly on a
+mismatch:
+
+```bash
+dotnet run tools/lapchart-check.cs      # a full race's lap chart: 12 pages, 1 129 rows
+dotnet run tools/standings-check.cs     # 2024 title: Verstappen 437, McLaren 666
+dotnet run tools/lineage-check.cs       # the team-name table against the provider's own seasons
+dotnet run tools/flags-weather-check.cs # which flags resolve, and one race's weather
+```
+
+They are not part of the test suite: they need the network. CI compiles them so they cannot rot.
+
+### CI and releases
+
+| Workflow | Trigger | What it does |
+|---|---|---|
+| `ci.yml` | every **pull request** into `master` | build, the full test suite, `dotnet format --verify-no-changes`, and compile every live check. Publishes nothing |
+| `release-alpha.yml` | every **push to `master`**, a `v*` tag, or manually | the same tests, then Android APK (debug-signed), Windows zip (no MSIX), optional iOS simulator build — published as a **prerelease**. A red test publishes nothing |
+
+Versions are derived, never hand-edited: `0.1.0-alpha.<run number>`. Details and the known gaps in
+[`docs/deploy/ci.md`](docs/deploy/ci.md).
+
+### The rules that shape the code
+
+| Rule | Where it comes from |
+|---|---|
+| Only public, keyless, anonymous sources | [ADR-001](docs/adr.md) |
+| Nothing on screen is generated | [ADR-002](docs/adr.md) |
+| A long read is a deliberate, cached action | [ADR-020](docs/adr.md) |
+| An unreadable fact is absent, never zero | [ADR-021](docs/adr.md) |
+| Team lineages are maintained data | [ADR-022](docs/adr.md) |
+| Flags come from a probed table | [ADR-023](docs/adr.md) |
+| Weather states its era before asking | [ADR-024](docs/adr.md) |
+| Alpha releases are prereleases with derived versions | [ADR-025](docs/adr.md) |
+
+All 25 decisions, each with its evidence and its cost, are in [`docs/adr.md`](docs/adr.md).
+
+---
+
+## Data sources
+
+| Source | Used for | Auth | Published limit | Coverage |
+|---|---|---|---|---|
+| [OpenF1](https://openf1.org) | sessions, GPS location, car telemetry, laps, intervals, positions, stints, pit stops, weather, race control | none — **a key is required only while a session is live** | 3 req/s, 30 req/min | 2023 onwards |
+| [Jolpica](https://api.jolpi.ca) (Ergast successor) | calendar, results, qualifying, pit stops, lap times, standings, status, champions | none | 500/hour, burst 4/s | 1950 onwards (qualifying 1994+, pit-stop times 2011+) |
+| Formula 1 media | driver portraits, cars, logos, circuit cards, country flags | none | hotlinked, credited, never stored | current assets only |
+| Wikimedia Commons | CC-licensed photos, with author and licence on screen | none | per the licence | wherever a licensed image exists |
+| 9 news feeds | headlines as links only, never article bodies | none | per publisher | current |
+
+Rate limits are enforced locally, one `RequestGate` per provider, because a free-tier budget belongs to an IP, not an
+app.
+
+## What the numbers mean
+
+Every count on screen carries the span it actually covers. The ones that surprise people:
+
+| Fact | Starts |
+|---|---|
+| Poles | **1994** (Jolpica publishes no qualifying before that) |
+| Pit-stop times | **2011** (before it, the archive has no pit stops at all) |
+| Weather, telemetry replays, race control | **2023** (OpenF1) |
+| Podiums and fastest laps | the first **synced** season — grows as seasons are opened |
+
+## Documentation
+
+| File | What it answers |
+|---|---|
+| [`docs/architecture.md`](docs/architecture.md) | layers, data flow, the full diagram, state, theming, build |
+| [`docs/adr.md`](docs/adr.md) | 25 numbered decisions, each with evidence and consequences |
+| [`docs/plan.md`](docs/plan.md) | what is built, what is priced but not built, and the measurements behind both |
+| [`docs/research/`](docs/research/) | one file per measured provider question — endpoint audits, identity sources |
+| [`docs/agents/`](docs/agents/) | where issues live, the triage vocabulary, how agents should read the domain docs |
+| [`AGENTS.md`](AGENTS.md) | the project's rules, for humans and agents alike |
+
+## Credits and licences
+
+Formula 1 data via **OpenF1** and **Jolpica-F1**. Portraits, track icons, circuit cards, team assets and country flags are
+Formula 1's own artwork, hotlinked and credited on screen — never copied, cropped or redistributed. Wikimedia Commons
+photographs keep their author and licence visible wherever they appear. This is an unofficial, personal project with no
+affiliation to Formula 1, the FIA or any team.

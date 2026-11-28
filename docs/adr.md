@@ -400,3 +400,178 @@ position ADR-016 already took for provider-supplied portraits, extended to cars,
 change or withdraw these paths at any time; the fallback chain means a withdrawal degrades the screens rather
 than breaking them, and a new season needs the tables extended and re-verified. The catalogue is the cost of
 honesty here: an id we have not verified is an id we do not request.
+
+---
+
+## ADR-020 — A read that costs many requests is a deliberate action, cached afterwards
+
+**Status:** accepted
+
+**Context.** Three datasets are worth showing but are not free to fetch. Jolpica pages a race's lap timings by
+*row*, not by lap — `limit=1000` still returns 100 rows, measured, so a 57-lap race is twelve requests and about
+ninety seconds at the 8-a-minute gate. A driver's career is ~254 rows, three pages. A season's classifications
+are five. Doing any of these when a screen appears makes the archive feel broken, and a user cannot tell "slow"
+from "failed".
+
+**Decision.** Long reads follow one shape: a **button** that names what it will fetch, **page progress** while it
+runs (`lap chart: page 3 of 12`), a **cancel** by leaving the page, and a **cache** so the second visit is local.
+The cache stores the *rows*, never the rendered view, so a change to formatting or computation still reaches
+cached data. A failed page aborts the whole read: half a career presented as a career is a wrong fact, not a
+smaller one.
+
+**Evidence.** Lap chart: 2024 Bahrain cold 67.7 s / 12 pages, warm 0.01 s. Career table: cold 2.3 s / 3 pages,
+warm 0.01 s. Both measured through the shipped client, both identical after the cache round trip. The cache lives
+in `SqliteFactsCache` (`lap_charts`, `driver_results`, `season_results`) with a 24-hour TTL.
+
+**Consequences.** Three screens carry a button where they could have carried a spinner for ninety seconds. The
+cache is one more schema to migrate — v5 → v6 → v7 so far — and every migration is guarded by the version the step
+belongs to, not by "this database is old", because an additive bump must never replay a destructive step.
+
+---
+
+## ADR-021 — Identity pages read unpaged, and a fact we cannot read is absent rather than zero
+
+**Status:** accepted
+
+**Context.** Driver, team and circuit pages need to be cheap on open, and the provider refuses several obvious
+reads. Measured 2026-11-28: `/drivers/{id}/driverStandings/1.json` answers **400**, and a cross-season
+`/drivers/{id}/driverStandings.json` answers **400** too (`Missing one of the required parameters
+['season_year']`). A title count from the API would therefore be one request per season.
+
+**Decision.** Each identity page is two or three **unpaged** reads: the driver/constructor/circuit, its seasons,
+and — for wins — a one-row `results/1.json` whose `MRData.total` is the count (Verstappen 75, McLaren 202, one
+request each). **Titles come from the champions list the Facts screen already caches**, matched on the published
+name; an empty cache yields an empty array, which the sheet renders as *"not read (open Facts once to cache the
+champions)"* — never as "0 titles". Circuits are resolved by **race date** against the season calendar, because the
+app holds no Jolpica circuit id and inventing an alias table for one would be a second source of truth.
+
+**Evidence.** Research file `docs/research/2026-11-28-identity-sources.md`: one real request per field, with the two
+400s recorded. Verified through the shipped client: `Max Verstappen (VER) #3 Dutch born 1997-09-30`, 75 wins,
+seasons 2015–2026; Silverstone by date, 61 races, 34 winning drivers.
+
+**Consequences.** A driver's titles appear only after the champions cache exists, which is a visible dependency
+between two screens; the alternative was 12 requests per page open. Every count carries an era where coverage is
+partial, and "absent" and "zero" are different states throughout the domain records.
+
+---
+
+## ADR-022 — Name lineage is a maintained table, because the provider keeps one id per name
+
+**Status:** accepted
+
+**Context.** Jolpica stores a constructor per name, so one team becomes several ids: Tyrrell, BAR, Honda, Brawn and
+Mercedes; Jordan through Aston Martin; Minardi through RB. Summing titles or wins by name silently splits a team's
+record across its own names — a wrong number that looks plausible.
+
+**Decision.** `TeamLineages` (`src/F1App.Domain/TeamLineage.cs`) holds eight chains, each listing ids **and** the
+names the champions cache can be matched against. It is **data to maintain**, not code: a rename needs a row. A team
+page opens from any name in a chain, sums wins across the chain, and lists the names beside the total so the figure
+can be checked. `tools/lineage-check.cs` validates the table against the provider on every run.
+
+**Evidence.** The check earned its keep three times: Jolpica lists the 2006 team **twice** (`mf1` and `spyker_mf1`,
+both season 2006 — including both would double-count it); ids span unrelated eras of one marque (`honda` 1964–68
+*and* 2006–08, `alfa` 1950–51 and 2019–23, `aston_martin` 1959–60 and 2021–), so `Established` is the start of the
+*unbroken* chain; and ids overlap in time (`renault` reaches 2020 while `lotus_f1` covers 2012–15), so a naive ordered
+comparison reports phantom gaps. Verified: Aston Martin reads **5 wins** — Jordan's 4 plus Racing Point's 1.
+
+**Consequences.** A future rebrand needs a table row, and nothing detects that automatically except running the
+check. In exchange the team record is right, and the number on screen is accompanied by the names it was summed over.
+
+---
+
+## ADR-023 — Country flags are a probed slug table, and a country with no asset gets no flag
+
+**Status:** accepted
+
+**Context.** The archive lists every race ever run; a flag on each row is a small thing that makes the list readable.
+OpenF1 ships a `country_flag` URL per meeting, but only for meetings it covers — 21 countries, from 2023.
+
+**Decision.** F1's media host serves flags at a deterministic path (`Flags 16x9/{slug}-flag.png`), so `CountryFlags`
+is a table of **verified** slugs rather than a request per race. The table is generated from probe results, not typed
+by hand: every one of the archive's 34 countries was requested, 31 answer 200, and the three that do not — Korea,
+Argentina, Morocco — resolve to `null`, which the row hides. Three slugs differ from the country text because Jolpica
+abbreviates (`UK` → `great-britain`, `USA` → `united-states`, `UAE` → `united-arab-emirates`), and OpenF1's long
+spellings map to the same images.
+
+**Evidence.** Probe results recorded in `docs/research/2026-11-28-endpoints.md` and `docs/agent/findings.md`; the
+table was regenerated from those results after a hand-written version contained an entry nobody had probed.
+
+**Consequences.** Flags are F1 artwork, hotlinked and credited like the rest (ADR-019). A new country on the calendar
+shows no flag until someone probes its slug and adds a row — which is the intended behaviour: an unverified id is an
+id we do not request.
+
+---
+
+## ADR-024 — Weather is era-bounded, and the era is answered before the provider is asked
+
+**Status:** accepted
+
+**Context.** OpenF1 publishes per-session weather from 2023, and the archive can show races back to 1950. Worse,
+`OpenF1Client.GetSeasonSessionsAsync` **throws** `ArgumentOutOfRangeException` for a year before 2023 rather than
+returning an empty answer, so asking it for a 1974 race fails the whole read, not just the weather line.
+
+**Decision.** `RaceConditionsClient` answers the era itself for any season before 2023 — a 204 carrying
+"weather begins in 2023" — **without making a request**, and the race page renders that as a sentence. From 2023 it
+resolves the session by the race's own date and summarises the latest sample, stating how many samples the session
+published. A 401 is reported as a paywall, not as missing data.
+
+**Evidence.** 2024 British Grand Prix, through the shipped client:
+`air 16.0 °C · track 26.2 °C · 68% humidity · wind 1.6 m/s · dry · 147 samples`. A test asserts the HTTP handler sees
+**zero** requests for 1974.
+
+**Consequences.** One more client that knows a provider's coverage window, and one more era label. The alternative —
+a blank panel — reads as a failure, and a request that throws takes the page with it.
+
+---
+
+## ADR-025 — Alpha delivery: derived versions, prereleases, and a debug-signed APK
+
+**Status:** accepted
+
+**Context.** The app is not 1.0 and should not look like it. Hand-edited version numbers drift, two runs can claim
+one version and overwrite a release, and an Android artifact needs a signature that an alpha does not have.
+
+**Decision.** Two workflows (`.github/workflows/`). `ci.yml` builds, tests and format-checks on every push and
+compiles every `tools/*.cs` live check. `release-alpha.yml` publishes the app on a `v*` tag or manually and always
+creates a GitHub **prerelease**: an Android APK (debug-signed, and named so), a Windows folder zip
+(`WindowsPackageType=None`, no MSIX, no certificate), and an iOS simulator build behind a manual input because macOS
+minutes cost ten times Linux on a private repo. The version is **derived**: `0.1.0-alpha.<run number>`, or the tag's
+own name on a tag push.
+
+**Evidence.** The version logic was exercised for both cases (`v0.1.0-alpha.7` → `0.1.0-alpha.7`; branch run 42 →
+`0.1.0-alpha.42`). The workflows themselves have **not run yet** — no runner has executed them — and
+`dotnet workload install maui-android` on a preview .NET 11 SDK is the step most likely to need adjusting, recorded
+in `docs/deploy/ci.md` and in `docs/agent/tasks.md`.
+
+**Consequences.** Nobody can mistake an alpha for a stable build, and a repeat run cannot overwrite an earlier
+release. The cost is that the App is not covered by CI at all: its build is only proven by the release workflow, so a
+compile break in `src/F1App.App` is found at release time rather than at push time.
+---
+
+## ADR-026 — One gate per commit: pull requests gate, `master` releases
+
+**Status:** accepted
+
+**Context.** The first version of the workflows filtered on `main`, `develop`, `feature/**` and `hotfix/**`. None of
+`main` or `develop` exists in this repository — the default branch is `master` — so no pull request was ever gated and no
+push to `master` ever ran CI. That went unnoticed because nothing had run yet (ADR-025). `release-alpha.yml` also never
+ran the tests, so a push to `master` would have published an alpha from a commit that does not compile.
+
+**Decision.** Two triggers, allocated so that **no commit is gated twice**:
+
+* `ci.yml` → `pull_request: [master]`: build, tests, format, live checks compile. It publishes nothing, and it no longer
+  runs on pushes, because there is nobody to block.
+* `release-alpha.yml` → `push: [master]` (plus a `v*` tag and manual dispatch): a `test` job first, and `android`,
+  `windows` and `ios` all `needs: [version, test]`. A red test on `master` therefore publishes nothing.
+
+`concurrency` cancels a superseded pull-request run, so a PR's checks track its newest commit rather than queueing behind
+old ones.
+
+**Evidence.** `master` is `refs/remotes/origin/HEAD` (checked). Both files parse as YAML and the job graph was read back
+from the parsed structure: `android`, `windows`, `ios` → `[version, test]`; `release` → `[version, android, windows]`,
+which is transitively gated.
+
+**Consequences.** Every merge to `master` produces an alpha prerelease and pays for two MAUI builds. That is the price of
+"the newest APK is the tip of `master`"; the alternative — releasing from tags only — was the earlier design and is still
+reachable by pushing a `v*` tag. Still unproven: no runner has executed either file, and the first `master` push is the
+real test of `dotnet workload install maui-android` against a preview SDK.

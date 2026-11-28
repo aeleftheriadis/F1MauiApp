@@ -718,3 +718,27 @@ no certificate), and an optional iOS simulator build behind a manual input becau
 The version is derived — `0.1.0-alpha.<run number>`, or the tag's own name — so two runs cannot claim one version.
 
 Details and the honest gaps: `docs/deploy/ci.md`.
+
+## N. README, ADRs and the architecture diagram — DONE 2026-11-28
+
+`README.md` at the root exists for the first time. It is in two parts on purpose: a plain-English part (what the app
+is, what each screen gives you, what it deliberately does not do and why), then a developer part (stack, layout, quick
+start, live checks, CI and releases) with a small Mermaid flow and a link to the full diagram.
+
+`docs/adr.md` grew from 19 to **25** entries, in the file's existing shape — context, decision, evidence, consequences:
+020 long reads are deliberate and cached · 021 identity reads are unpaged and an unreadable fact is absent, not zero ·
+022 name lineage is a maintained table · 023 flags are a probed slug table · 024 weather states its era before asking ·
+025 alpha delivery with derived versions and a debug-signed APK.
+
+`docs/architecture.md` gained a **detailed Mermaid diagram**: every provider, its gate, the clients, `FetchResult<T>`,
+the three caches, the snapshot store, the replay seam, the domain, view models, Skia surfaces and the two workflows —
+drawn so that three invariants are visible: no provider arrow reaches the domain, one gate per provider, and
+`ILiveTelemetrySource` as the single ingest seam.
+
+## O. Triggers: a pull-request gate and a `master` release — DONE 2026-11-28
+
+`ci.yml` filtered on `main`/`develop`, neither of which exists here (default branch is `master`), so no pull request was
+ever gated; and `release-alpha.yml` never ran the tests, so a `master` push could have published a broken alpha. Now:
+pull requests into `master` run build · test · format · live-check compilation, and a push to `master` runs the same
+tests, then publishes an alpha prerelease **only if they pass** (`android`/`windows`/`ios` all need `[version, test]`).
+Neither file has executed yet.
