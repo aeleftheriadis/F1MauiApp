@@ -575,3 +575,55 @@ which is transitively gated.
 "the newest APK is the tip of `master`"; the alternative — releasing from tags only — was the earlier design and is still
 reachable by pushing a `v*` tag. Still unproven: no runner has executed either file, and the first `master` push is the
 real test of `dotnet workload install maui-android` against a preview SDK.
+
+---
+
+## ADR-027 — No crash-reporting service: the trace stays on the device, the user files the report
+
+**Status:** accepted
+
+**Context.** The obvious way to capture stack traces from a phone is a crash-reporting SaaS. Each candidate was checked
+against ADR-001 (public, keyless, anonymous) and each fails on the same clause — it needs an **account** and a project
+credential shipped inside the app:
+
+| Candidate | Why it is not a candidate |
+| --- | --- |
+| Visual Studio App Center | **Retired 2025-03-31**; Analytics/Diagnostics support ended 2026-06-30, so there is nothing left to point at |
+| Sentry | Free tier needs a project and a **DSN** embedded in the client. A DSN is not an account takeover — Sentry says so itself — but it *is* a write credential that cannot be rotated without shipping a new build, and an open-source sideloaded app cannot keep even a write-only secret |
+| Firebase Crashlytics | Needs a Google Cloud project, hence an account, plus `google-services.json` in the build |
+| Bugsnag, Rollbar, Datadog RUM | Same shape: account, key, per-project ingestion endpoint |
+
+Beyond the credential, every one of them means the app sends a user's machine paths, file names and session detail to a
+third party by default. This is a personal build with no data-processing agreement, no retention policy and no way to
+honour a deletion request.
+
+**Decision.** The app has **no error-telemetry endpoint**. It keeps its own trace:
+
+* `Diagnostics` already captured `AppDomain.UnhandledException` and `TaskScheduler.UnobservedTaskException` into
+  `logs/app.log` (ADR-012). What was missing was not capture but **extraction**, so `CrashDigest` (Telemetry) pulls the
+  last `CRASH`/`UNOBSERVED` block out of the log, stops at the next entry, and **replaces the user's home directory with
+  `%USERPROFILE%`** — the account name is the only part of a trace that identifies the person rather than the bug.
+* `IssueReport` (Telemetry) builds a prefilled `github.com/aeleftheriadis/F1MauiApp/issues/new` URL with a title, a
+  body, and the `bug` or `enhancement` label — labels that already exist in the tracker.
+* `ReportIssuePage` shows the user the **exact** excerpt that would be attached, lets them turn it off, and opens that
+  URL through `Launcher` — their browser, their GitHub account, no token in the app. If no browser can be opened, the
+  body goes to the clipboard instead of being lost.
+
+Both core types live in `F1App.Telemetry` rather than the app, so the extraction rule, the path scrubbing and the URL cap
+are unit-testable without a device (16 tests).
+
+**Evidence.** 265 tests pass, including: the digest is `null` for a log with no crash, so the screen says "no crash
+recorded" instead of offering an empty box; `/Users/ada`, `/home/ada` and a Windows `D:\Users\ada` path all scrub; a
+500-frame trace is capped with a visible marker and keeps its message; a 20 000-character body still produces a URL of
+7 000 characters or fewer. `Uri.ToString()` returns the *unescaped* display form and breaks the query at the first `&`,
+so `IssueReport` documents `AbsoluteUri` — that distinction is silent when wrong. The generated URL shape was checked
+against GitHub itself: a request for the new-issue URL answers **302 to `/login?return_to=…`** with the whole query
+(`title`, `body`, `labels`) preserved verbatim, so the route and the label parameter are right and only the account is
+missing, which is the user's. The page builds for Windows in this repo; Android and iOS are only proven by
+`release-alpha.yml`.
+
+**Consequences.** No crash arrives unless a user decides to send it, so a bug nobody reports stays invisible and there
+are **no aggregate crash statistics at all** — no crash-free rate, no "top exceptions", no breadcrumbs from sessions
+that ended badly. That is the accepted cost of ADR-001, and it is why the app writes the log in the first place: a user
+who *is* willing to report gets a complete trace in two taps. A crash that kills the process before the logger flushes is
+still lost, because nothing buffers per frame.

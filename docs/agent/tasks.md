@@ -162,3 +162,8 @@ Open items from docs/plan.md (source of truth for detail and status):
 - [x] Agent skills setup closed out, 2026-11-28: `gh` 2.106.0 installed, authenticated as aeleftheriadis (`repo` scope),
       `gh repo view` prints `aeleftheriadis/F1MauiApp` (default branch `master`). Four labels created, `wontfix` already
       existed. `issue-tracker.md`, `triage-labels.md` and the `AGENTS.md` block corrected from "install pending".
+- [x] Crash traces + issue reporting, 2026-11-28: no telemetry SaaS (ADR-001 rules them all out; App Center is retired).
+      Local `logs/app.log` excerpted by `CrashDigest`, prefilled GitHub issue by `IssueReport`, `ReportIssuePage` for the
+      form. 265 tests, Windows MAUI build green, format clean. ADR-027.
+- [ ] Unverified by a human: `ReportIssuePage` has compiled and is routed as "report" in `Secondary` + DI, but nobody has
+      opened it on a device. The crash excerpt shown there has only been exercised through unit tests.

@@ -41,6 +41,7 @@ Two things make it different from most F1 apps:
 | **Facts** | The champions wall, and behind it the driver, team and circuit pages |
 | **News** | Headlines as links — the app never republishes an article |
 | **Settings** | The one experimental toggle (F1's own live-timing hub, off by default) |
+| **Report a problem** | A bug report or enhancement request, prefilled into a GitHub issue |
 
 Tapping a race in the archive opens it in full: classification, qualifying, pit stops, a lap chart, the venue, and the
 weather it was run in.
@@ -51,6 +52,7 @@ weather it was run in.
 |---|---|
 | Live timing, onboard video, team radio | Behind paid tiers, or hosted on Formula 1's own servers under terms that do not permit third-party clients. The app is open source and cannot keep a secret, so a keyed feature is not implemented |
 | Simulated or "demo" data | Anything not published is absent. There is no mock that could be mistaken for a real lap |
+| Crash telemetry | **Nothing is sent anywhere, ever.** A crash is written to a log on your own device. Reporting is a button you press, which opens a prefilled GitHub issue in your browser — the trace it includes is shown to you first, with your file paths already replaced by `%USERPROFILE%` |
 | Betting odds, other racing series | Out of scope on purpose |
 | Car specifications (engine, chassis, weight) | No public source carries them; several were checked and none survived |
 
@@ -143,8 +145,9 @@ Versions are derived, never hand-edited: `0.1.0-alpha.<run number>`. Details and
 | Flags come from a probed table | [ADR-023](docs/adr.md) |
 | Weather states its era before asking | [ADR-024](docs/adr.md) |
 | Alpha releases are prereleases with derived versions | [ADR-025](docs/adr.md) |
+| No crash-reporting SaaS; the trace never leaves the device | [ADR-027](docs/adr.md) |
 
-All 25 decisions, each with its evidence and its cost, are in [`docs/adr.md`](docs/adr.md).
+All 27 decisions, each with its evidence and its cost, are in [`docs/adr.md`](docs/adr.md).
 
 ---
 

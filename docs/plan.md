@@ -742,3 +742,21 @@ ever gated; and `release-alpha.yml` never ran the tests, so a `master` push coul
 pull requests into `master` run build · test · format · live-check compilation, and a push to `master` runs the same
 tests, then publishes an alpha prerelease **only if they pass** (`android`/`windows`/`ios` all need `[version, test]`).
 Neither file has executed yet.
+
+## P. Crash traces and issue reporting — DONE 2026-11-28
+
+The request was a free service that captures stack traces. Every candidate fails `ADR-001` on the same clause — an
+account and a project credential inside the app: App Center is **retired** (2025-03-31, Diagnostics support ended
+2026-06-30), Sentry needs a project and a **DSN** embedded in the client, Crashlytics needs a Google Cloud project and
+`google-services.json`. So there is no endpoint. The trace stays on the device (it already did, `logs/app.log` via
+`Diagnostics`) and the user files the report themselves.
+
+* `CrashDigest` (Telemetry): last `CRASH`/`UNOBSERVED` block, stops at the next entry, home directory → `%USERPROFILE%`,
+  1 800-character cap that keeps the message.
+* `IssueReport` (Telemetry): prefilled `issues/new` URL with title, body, and the existing `bug`/`enhancement` label;
+  whole URL under 7 000 characters. `AbsoluteUri`, not `ToString()` — the latter unescapes and breaks the query.
+* `ReportIssuePage`: kind chips, title, details, "attach the last crash" switch that shows the **exact** excerpt before
+  sending, and "Open on GitHub" with a clipboard fallback when no browser exists.
+
+265 tests (16 new), MAUI Windows build succeeds, `dotnet format --verify-no-changes` clean on both verifiable projects.
+GitHub answers the generated URL with 302 → `/login?return_to=…`, query intact. Recorded as ADR-027.

@@ -143,6 +143,7 @@ Jolpica ┘   (per provider)                   └─> SQLite caches ─> pages
 | Facts | Jolpica champions, persisted |
 | News | nine public RSS/Atom feeds (r/formula1 removed 2026-11-22: Reddit now requires a login) |
 | Settings | theme, live-feed opt-in, diagnostics |
+| Report a problem | `logs/app.log` on the device, excerpted by `CrashDigest`; the issue is opened in the user's own browser. No telemetry endpoint exists (ADR-027) |
 
 ## Navigation
 

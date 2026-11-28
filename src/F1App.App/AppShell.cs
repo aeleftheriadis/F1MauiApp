@@ -9,6 +9,7 @@ using F1App.Features.News;
 using F1App.Features.Paddock;
 using F1App.Features.PitWall;
 using F1App.Features.Races;
+using F1App.Features.Report;
 using F1App.Features.Results;
 using F1App.Features.Season;
 using F1App.Features.Settings;
@@ -54,6 +55,7 @@ public sealed partial class AppShell : Shell
         ("facts", "Facts", typeof(FactsPage)),
         ("news", "News", typeof(NewsPage)),
         ("settings", "Settings", typeof(SettingsPage)),
+        ("report", "Report a problem", typeof(ReportIssuePage)),
     ];
 
     private readonly IServiceProvider _services;

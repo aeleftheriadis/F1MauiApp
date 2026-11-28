@@ -8,6 +8,7 @@ using F1App.Features.More;
 using F1App.Features.News;
 using F1App.Features.PitWall;
 using F1App.Features.Races;
+using F1App.Features.Report;
 using F1App.Features.Paddock;
 using F1App.Features.Season;
 using F1App.Features.Compare;
@@ -179,6 +180,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<NewsPage>();
         builder.Services.AddSingleton<SettingsViewModel>();
         builder.Services.AddSingleton<SettingsPage>();
+        builder.Services.AddSingleton<ReportIssuePage>();
         builder.Services.AddSingleton<ResultsViewModel>();
         builder.Services.AddSingleton<ResultsPage>();
         builder.Services.AddSingleton<FactsViewModel>();
