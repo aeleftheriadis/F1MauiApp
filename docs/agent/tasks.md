@@ -64,3 +64,17 @@ Open items from docs/plan.md (source of truth for detail and status):
       from data already fetched → car/team pages last, since they may have no licit open source. RULE (2026-11-28):
       a screen whose dataset research cannot verify is NOT built — no placeholder screens, no "not available" page.
       The research document records each drop.
+- [~] Provider fallback when OpenF1 is restricted mid-session — 2026-11-28: the capability matrix is measured and
+      written (docs/plan.md §F). Done: the OpenF1-only screens now name the paywall and point at Archive → race
+      detail instead of saying "unavailable" (OpenF1Access + 3 tests). Open, deliberately: a Jolpica-backed Results
+      screen, which would duplicate the existing race detail with fewer columns.
+- [~] Combine OpenF1 + Jolpica + Blacktop — 2026-11-28: seam built and verified live (docs/plan.md §H). Done:
+      `SessionSlot` carries an optional key + `Source`, `TimetableComposer` falls back OpenF1 → Blacktop and reports
+      `TelemetryAvailable: false`, `BlacktopClient` speaks to either the provider or a personal proxy, and the proxy
+      Worker lives in `tools/blacktop-proxy` (9 policy tests + a live MISS/HIT check). Open: the screens still call
+      `OpenF1WeekendLoader` directly; wiring them needs proxy base + token in `SecureStorage` and a Settings field.
+- [~] One API over three providers — 2026-11-28: the Worker composes `/v1/weekend`, `/v1/calendar`, `/v1/race`,
+      `/v1/standings` with per-source cache lifetimes and stale-serving on refusal; verified locally against the real
+      providers (OpenF1 401 → Blacktop timetable; Jolpica calendar and classification). Deploy steps are parked in
+      docs/deploy/blacktop-proxy.md. Open: the app still calls the providers directly — pointing it at the gateway
+      needs a base address + token in settings, and the duplicated `PickMeeting` rule has to stay in step.

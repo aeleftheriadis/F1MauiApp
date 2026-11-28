@@ -364,3 +364,134 @@ queries), and `dotnet-breaking-changes` if the domain records for drivers and te
 No curated-from-memory facts, no scraped infoboxes, no regulation text, and no placeholder screens for data that
 does not exist. The research document is what records the drop, so the decision is visible later rather than
 looking like something nobody got round to.
+
+## F. When OpenF1 is unavailable: what Jolpica can and cannot replace — MEASURED 2026-11-28
+
+The two providers do not overlap by accident: Jolpica is a *results* archive, OpenF1 is a *telemetry and session*
+feed. Measured during the Qatar weekend, when OpenF1 answered `401` to every call ("Live F1 session in progress …
+restricted to authenticated users until the session ends … buy.stripe.com") and Jolpica answered `200` for the same
+race in the same minute.
+
+| What a screen needs | OpenF1 | Jolpica | Verdict |
+| --- | --- | --- | --- |
+| Season calendar, rounds, circuit names, race dates | `sessions`, `meetings` | `/{season}.json` | **Already Jolpica.** Verified by screenshot during the outage: Season rendered 23 rounds and the next-race card. |
+| Race classification (positions, points, status, fastest lap) | `session_result` | `/{season}/{round}/results.json` | **Jolpica**, and the screen for it already exists: Archive → race → CLASSIFICATION. |
+| Qualifying | — | `/{season}/{round}/qualifying.json` | **Jolpica** (Archive → race → QUALIFYING). |
+| Grid, pit stops | `starting_grid`, `pit` | `results.grid`, `/{season}/{round}/pitstops.json` | **Jolpica**, already shown on the same screen. |
+| Lap-by-lap times, fastest lap | `laps` | `/{season}/{round}/laps.json`, `results.FastestLap` | **Jolpica**, heavier payloads. |
+| Standings, champions, records | `championship_drivers` | `/driverStandings`, `/constructorStandings` | **Jolpica.** |
+| GPS track geometry (the Track map) | `location`, `car_data` | — | **OpenF1 only.** Without it there is no circuit drawn, and nothing to substitute: an outline is not a classification. |
+| Car telemetry: speed, rpm, gear, DRS, throttle, brake | `car_data` | — | **OpenF1 only.** |
+| Live positions and intervals (the Timing tower) | `position`, `intervals` | — | **OpenF1 only.** |
+| Tyre stints and compounds | `stints` | — | **OpenF1 only** (pit stops give stop counts, not compounds). |
+| Weather, race-control messages, overtake counts | `weather`, `race_control`, `overtakes` | — | **OpenF1 only.** |
+| Driver portraits, circuit artwork | `drivers`, `meetings` payload URLs | names only, no images | **Partial:** Jolpica gives the names, Commons gives the portrait, F1's artwork does not exist there. |
+
+**So "the other API has the same info" is true for the results half of the app and false for the telemetry half.**
+What was missing was not a data source but a signpost: the screens that only OpenF1 can fill said "unavailable",
+with no hint that the same race's classification, qualifying and pit stops were one tap away on Archive. They now
+say so (`OpenF1Access`, pinned by `OpenF1AccessTests`), and only the `401` case claims it — a `503` is still an
+outage and reads as one.
+
+**Open, deliberately not built:** making Results itself fall back to a Jolpica classification. It would duplicate
+Archive → race detail with fewer columns (no sectors, no tyre age, no intervals) and needs the weekend's OpenF1
+session key mapped back to a `(season, round)` pair. Worth doing only if the signpost proves people miss it.
+
+## G. A backend in front of a keyed source? — OPTIONS MEASURED 2026-11-28, DECISION PENDING
+
+The question: Blacktop needs a key, a sideloaded app cannot keep one, so does the data have to be served from a
+server? Three shapes, and only one of them needs hosting at all.
+
+**The budget decides it.** Blacktop's free plan is 7 500 requests a month = **250 a day** for everything, measured
+from `x-ratelimit-limit-month`. A cached proxy with sensible TTLs (calendar every 6 h, standings hourly, results on
+demand) spends **36 a day**, 14 % of the budget. A naive proxy with a ten-minute cache on three endpoints spends
+**432 a day**, 1.7× over. So a proxy is viable only if it caches, and the cache TTLs are part of the design, not a
+tuning detail.
+
+**Free hosting, checked against each vendor's own limits on 2026-11-28:**
+
+| Option | Free allowance | Card | Cold start | Fits? |
+| --- | --- | --- | --- | --- |
+| **Cloudflare Workers + KV** | 100 000 requests/day, 128 MB, 10 ms CPU; KV 100 000 reads/day but only **1 000 writes/day** | no | none (isolates) | **Yes** — 36 cache fills/day is well inside 1 000 writes, and requests are three orders of magnitude above need |
+| Deno Deploy | 1 M requests, 20 GiB egress, 10 CPU-hours/month | no | none | Yes, TS/JS only |
+| Render free | 512 MB, sleeps after 15 min idle | no | **~50 s** | No: a live-timing app cannot wake for 50 s |
+| Vercel Hobby | generous, but Terms §4: personal/non-commercial only, and §11 forbids making the service available to a third party | no | none | No for a shared proxy |
+| Azure Functions (C#) | 1 M executions/month — **but the grants apply to paid pay-as-you-go subscriptions only**, and each app bills a storage account | **yes** | none | No, on the card requirement |
+
+**Two things a proxy does not fix.** It does not lift OpenF1's live-session paywall (401 during sessions) nor
+grant Blacktop's `hobby`-tier endpoints (lap times, telemetry, live timing are 402 on the free plan): it hides a key
+and aggregates the budget, nothing else.
+
+**The licensing question outranks the hosting question.** Serving Blacktop's data to other people is
+redistribution; their pricing sells commercial use separately. A Worker that only serves *your own* devices is a
+personal proxy; a Worker behind a public app is a re-publication, and a free host's terms (above) may object before
+Blacktop does.
+
+**The option that needs no server:** each user enters their own key into `SecureStorage`. Nothing is shipped, nothing
+is redistributed, every user's own 250/day applies, and no host's terms are involved. It does make "no account, no
+key" untrue for the app — which is a promise in `AGENTS.md` that the owner of this repository would have to change,
+not something to work around quietly.
+
+## H. Combining the three providers — SEAM BUILT 2026-11-28, SCREENS NOT YET WIRED
+
+Three sources, three different jobs. They are not interchangeable, so "combining" means a precedence per *kind* of
+data, with every value carrying the provider that produced it.
+
+| Data | Authority | Why |
+| --- | --- | --- |
+| Session timetable with replayable keys | **OpenF1** | the only source whose session id unlocks telemetry, positions and intervals (and it refuses anonymous callers for the whole of a live session — 401 measured 2026-11-28) |
+| Session timetable without telemetry | **Blacktop** `formula1/events` | published names, types, start and end for every session; free plan; no ids the telemetry screens can use |
+| Race dates | **Jolpica** | open and anonymous; no sessions, so it cannot be a timetable and is never tried as one |
+| Classification, qualifying, pit stops, standings, records | **Jolpica** | open, complete to 1950, already the source of Archive and race detail |
+| GPS geometry, car telemetry, live timing, weather, race control | **OpenF1 only** | nothing else publishes them; Blacktop sells live timing separately (`402`, `requiredTier: hobby`) |
+
+**Built (this branch):**
+
+* `SessionSlot` carries `int? SessionKey` and a `Source`. A null key means *no telemetry exists for this session*, and
+  `SessionSlot.HasTelemetry()` makes the screens say so instead of asking for a key that cannot exist. Seven call
+  sites were changed to guard it: Results, Strategy, the replay resolver, the race-detail grid.
+* `TimetableComposer`: OpenF1 first, Blacktop second, and it reports `TelemetryAvailable: false` when it falls back.
+  Jolpica is deliberately not a fallback for the timetable.
+* `BlacktopClient` can address either the provider directly (dev, with a key) or a personal proxy (the Worker in
+  `tools/blacktop-proxy`), sending `x-proxy-token` instead of `x-api-key` so the provider key never reaches a device.
+* **Verified live, not reasoned about:** with OpenF1 answering `401`, the composer returned `source: Blacktop`,
+  `telemetry: False`, and the Qatar weekend's five sessions through the local Worker — FP3 at 14:30Z, the session
+  actually running at the time.
+
+**Not done, and it is the remaining work:** the screens still call `OpenF1WeekendLoader` directly. Wiring them to
+`TimetableComposer` needs the app to know a proxy base address and token — `SecureStorage` plus a Settings field —
+and then Results / Pit wall / Strategy must render a `Blacktop` timetable as timings only, with replay disabled and a
+line saying why. That is the next branch (`feature/three-sources`), not this one.
+
+## I. One API in front of three providers, with a shared cache — BUILT 2026-11-28
+
+`tools/blacktop-proxy` is no longer only a key-hider: it is the single API the app can talk to, and it is where the
+precedence rules from §H now live server-side.
+
+| Aggregate | Composed from | Lifetime | Why that lifetime |
+| --- | --- | --- | --- |
+| `/v1/weekend?year=` | OpenF1 sessions, else Blacktop events (`telemetry: false`) | 5 min / 30 min | session state changes during a weekend; published *times* do not |
+| `/v1/calendar?year=` | Jolpica | 6 h | a calendar moves once a season |
+| `/v1/race?year=&round=` | Jolpica | 30 min | classifications are final once published |
+| `/v1/standings?year=&kind=` | Jolpica | 1 h | standings move only on race weekends |
+
+**The cache is what makes "always free" true for more than one user.** Cost is decided by the lifetime, not by the
+number of clients: the weekend aggregate is at most 288 fetches a day at five minutes, the Blacktop fallback at most
+48 at thirty. A hundred devices in the same half hour cost one fetch. Without the cache the same three endpoints at a
+ten-minute TTL would be 432 a day against a 250/day budget — over before a second user appears.
+
+**A refusal is not an error page.** When every provider refuses, the last good answer is served with
+`x-cache: STALE` and a `warning` header. That is the case that matters: OpenF1 answers 401 for the whole of a live
+session, and a stale timetable is worth more than an apology during a race.
+
+**Verified locally** (`wrangler dev --local`, real providers, 2026-11-28):
+`/v1/weekend?year=2026` → `source: Blacktop`, `telemetry: false`, Qatar's five sessions (OpenF1 was 401);
+second call `x-cache: HIT`; `/v1/calendar?year=2026` → Jolpica, 23 rounds; `/v1/race?year=2026&round=21` → Las Vegas,
+22 rows, while round 22 (Qatar, running at the time) correctly answered with no classification yet.
+
+**Deployment is deliberately not done**: the exact commands, the KV namespace step, the two secrets, rollback and
+delete are in `docs/deploy/blacktop-proxy.md`, waiting for the point where the app is ready to point at it.
+
+**Duplication to watch:** the meeting-selection rule now exists twice — `TimetableComposer.PickMeeting` in C# (used
+when the app has no gateway) and `pickMeeting` in the Worker (used when it has one). Both are tested; if one changes,
+the other must.

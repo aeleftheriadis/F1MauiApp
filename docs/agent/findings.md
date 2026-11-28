@@ -291,3 +291,51 @@ Evidence, measurements and dead ends. Newest last.
   records pass (poles, podiums, fastest laps) could not be verified and was not written; Plan E's per-field verdicts
   therefore rest on the app's existing verified usage plus Ergast's documented shape, and are marked unverified
   where they do. Re-probe before starting either.
+
+- 2026-11-28 **OpenF1 has started charging for anonymous access *while a session is live* — measured, and it breaks
+  this app's premise.** At ~15:50 UTC, during the Qatar weekend, every `/v1` request answered **401** with:
+
+  > "Live F1 session in progress. Global API access (including past sessions) is restricted to authenticated users
+  > until the session ends. Get an API key here: https://buy.stripe.com/…"
+
+  The same endpoints answered 200 anonymously at 12:20 and 13:27 UTC the same day, so this is a policy that engages
+  for the duration of a session, not an outage. Consequences, in order of severity:
+  - `API key`, `account` and `credit card` are now on the provider's own path for the most interesting hours of a
+    race weekend, which contradicts `AGENTS.md`'s "Auth: none" row for OpenF1. The row is corrected there, dated.
+  - The app degrades to "season unavailable: OpenF1 returned 401" on Track, Timing and Pit wall during exactly the
+    hours it exists for. That is a product decision to make, not a bug to fix: either say so in the UI, or accept
+    that a paid credential is now mandatory for live sessions — which the project's first rule forbids in the client.
+  - The SQLite payload cache did not serve the earlier response, so the archive was empty rather than stale; worth
+    checking whether a 2026 meetings payload was ever cached and under which key.
+  - Unrelated to the NuGet upgrade in progress: the same 401 comes back from a bare `urllib` request with no app code
+    involved.
+
+- 2026-11-28 **SkiaSharp 4 obsoletes `SKPath.MoveTo/LineTo/Close` (`CS0618`, an error in this repo), and the
+  replacement is geometrically identical.** `SKPathBuilder` + `Detach()` (owned path) or `Snapshot()` (drawn at
+  once) replaced the three call sites in TrackMapPage, ComparePage and PitWallPage. Verified by a standalone
+  `dotnet run` script rather than by eye: legacy `SKPath` and builder produce the same bounds (`0,0,160,120`), the
+  same point count (4), and the built path rasterises (1 288 painted pixels, 1 080-byte PNG).
+  Note for later: the 4.158.0 package ships **net9.0/net10.0 assets only** and depends on `Microsoft.Maui.Controls
+  >= 10.0.110`, so it is consumed from net11 by asset compatibility, not by a net11 build.
+
+- 2026-11-28 **Blacktop (`api.ocblacktop.com/v1`) measured with a real free-plan key: it replaces a timetable and
+  a classification, not a live tower.** Auth is the header `x-api-key`, base `https://api.ocblacktop.com/v1`.
+  Budget is in the response headers on every call: `x-ratelimit-limit: 60` per minute, `x-ratelimit-remaining`,
+  `x-ratelimit-limit-month: 7500`, `x-ratelimit-reset-month` — the monthly figure is the one a background sync
+  must respect, and no gate can enforce it.
+  - **200 on the free plan:** `/formula1/events` (1 210 rounds in total, each *with a full session schedule*:
+    session id, name, type, start and end, status), `/formula1/drivers`, `/formula1/teams`, `/formula1/seasons`,
+    `/standings/drivers`, `/standings/teams`, and `/events/{eventId}/sessions/{sessionId}/results` (22 rows for a
+    completed race, with position, lapTime, laps, status, driver and team objects).
+  - **402 "This endpoint requires a paid plan", `requiredTier: hobby`:** `lap-times`, `lap-chart`,
+    `telemetry/drivers/{code}`, and `live/sessions/{sessionId}/timing`. So the free plan cannot fill the Timing
+    tower, the Track map or the Pit wall telemetry — the same gap OpenF1's 401 leaves, minus the timetable.
+  - **Two shape traps, both measured:** `?year=2026` filters (27 rounds) while `?season=2026` is silently ignored
+    (still 1 210 rows) — a caller that trusts the wrong parameter pages the entire history; and
+    `/standings/drivers` returns a **bare array** where every other endpoint returns `{data, meta}`.
+  - **Their website answers 429 to anything less than a browser User-Agent** (an Astro page, not an API error), so
+    a documentation probe with a minimal agent looks like an outage.
+  - **Licensing and the project's first rule:** this source needs a key, account and a Stripe-linked plan beyond the
+    free tier, which `AGENTS.md` excludes as a candidate and forbids embedding in the client. `BlacktopClient` is
+    therefore keyed at construction, refuses to call without one (`403`, no request), and is wired to nothing in the
+    app yet.
