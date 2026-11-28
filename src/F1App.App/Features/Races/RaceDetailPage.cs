@@ -117,6 +117,7 @@ public sealed class RaceDetailPage : ContentPage
                 Section("CLASSIFICATION", _viewModel.Classification),
                 Section("QUALIFYING", _viewModel.Qualifying),
                 Section("PIT STOPS", _viewModel.PitStops, _viewModel.PitStopNote),
+                WeatherSection(),
                 Section("FASTEST LAPS", _viewModel.BestLaps),
                 ChartSection(),
             },
@@ -145,6 +146,23 @@ public sealed class RaceDetailPage : ContentPage
 
         return layout;
     }
+
+    /// <summary>The conditions line, with the credit its source requires.</summary>
+    private View WeatherSection() => Surfaces.Card(
+        new VerticalStackLayout
+        {
+            Spacing = Tokens.Space1,
+            Children =
+            {
+                Surfaces.Mono("WEATHER", Tokens.FontCaption, Themes.Current.TextSecondary),
+                Bind(
+                    Surfaces.Mono(string.Empty, 10, Themes.Current.TextPrimary),
+                    Label.TextProperty,
+                    nameof(RaceDetailViewModel.Weather)),
+                Surfaces.Mono("conditions: OpenF1", 9, Themes.Current.TextSecondary),
+            },
+        },
+        new Thickness(0, 0, 0, Tokens.Space2));
 
     /// <summary>
     /// The lap chart: a button that starts the read, its progress, and the plot once it has data.

@@ -21,25 +21,30 @@ public sealed partial class RaceDetailViewModel : ObservableObject
 {
     private readonly JolpicaRaceDetailClient _client;
     private readonly LapChartService _chartService;
+    private readonly RaceConditionsClient _conditions;
     private readonly TimeProvider _timeProvider;
 
     public RaceDetailViewModel(
         JolpicaRaceDetailClient client,
         LapChartService chartService,
+        RaceConditionsClient conditions,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(chartService);
+        ArgumentNullException.ThrowIfNull(conditions);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _client = client;
         _chartService = chartService;
+        _conditions = conditions;
         _timeProvider = timeProvider;
         Headline = "race";
         Subhead = string.Empty;
         Status = "loading";
         ChartStatus = "lap chart not built";
         PitStopNote = string.Empty;
+        Weather = string.Empty;
     }
 
     /// <summary>Selection, set by whoever navigates here: season and round.</summary>
@@ -53,6 +58,10 @@ public sealed partial class RaceDetailViewModel : ObservableObject
     public ObservableCollection<RaceDetailRow> Qualifying { get; } = [];
 
     public ObservableCollection<RaceDetailRow> PitStops { get; } = [];
+
+    /// <summary>Conditions the race was run in, or the reason there are none.</summary>
+    [ObservableProperty]
+    public partial string Weather { get; set; }
 
     /// <summary>The date the race was held, which is how a venue is resolved: no Jolpica circuit id is kept.</summary>
     [ObservableProperty]
@@ -125,6 +134,22 @@ public sealed partial class RaceDetailViewModel : ObservableObject
                 var board = PitStopBoard.Order(detail.PitStops, out var fastest);
                 Fill(PitStops, board.Select(row => ToPitStopRow(row, fastest)));
                 PitStopNote = DescribePitStops(board, fastest);
+                Weather = "reading conditions";
+                var conditions = await _conditions
+                    .GetAsync(Season, detail.Date, cancellationToken)
+                    .ConfigureAwait(true);
+
+                Weather = conditions switch
+                {
+                    RaceConditions read => read.Summary,
+                    // OpenF1 starts in 2023, so an older race has no conditions to show - and says that, rather than
+                    // leaving a blank row that reads like a failure.
+                    HttpFailure { StatusCode: 204 } => "no weather published - the provider's weather begins in 2023",
+                    HttpFailure { StatusCode: 401 } => "weather unavailable: the provider is behind a paywall right now",
+                    HttpFailure failure => $"weather unavailable ({failure.StatusCode}): {failure.Reason}",
+                    RateLimited limited => $"rate limited, retry in {limited.RetryAfterSeconds}s",
+                    _ => "weather not published",
+                };
 
                 Status = string.Create(
                     CultureInfo.InvariantCulture,

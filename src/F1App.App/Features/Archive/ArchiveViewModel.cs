@@ -18,7 +18,8 @@ public sealed record ArchiveRaceRow(
     string Date,
     string Winner,
     string Detail,
-    string AccessibleText);
+    string AccessibleText,
+    string? FlagUrl = null);
 
 /// <summary>One line of the record book. Section titles carry <see cref="IsSection"/>.</summary>
 public sealed record RecordRow(string Rank, string Name, string Numbers, string AccessibleText, bool IsSection);
@@ -240,7 +241,9 @@ public sealed partial class ArchiveViewModel : ObservableObject
                 date,
                 race.Winner,
                 detail,
-                $"{race.Season} {race.RaceName} at {race.CircuitName}: won by {race.Winner} for {race.Constructor}"));
+                $"{race.Season} {race.RaceName} at {race.CircuitName}: won by {race.Winner} for {race.Constructor}",
+                // Null when the media host serves no flag for that country: nothing is drawn rather than a placeholder.
+                F1App.Telemetry.Media.CountryFlags.For(race.Country)?.ToString()));
         }
 
         Status = Races.Count == _all.Count

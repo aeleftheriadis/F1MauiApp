@@ -262,6 +262,20 @@ public sealed class ArchivePage : ContentPage
         var name = Surfaces.Text("—", Tokens.FontBody, Themes.Current.TextPrimary, bold: true);
         name.SetBinding(Label.TextProperty, nameof(ArchiveRaceRow.RaceName));
 
+        // 22x15 is the size the Track screen already uses for this artwork: the countries with no published flag
+        // (Korea, Argentina, Morocco - measured) simply hide the image rather than show a placeholder.
+        var flag = new Image
+        {
+            Aspect = Aspect.AspectFit,
+            WidthRequest = 22,
+            HeightRequest = 15,
+            VerticalOptions = LayoutOptions.Center,
+        };
+        flag.SetBinding(Image.SourceProperty, nameof(ArchiveRaceRow.FlagUrl));
+        flag.SetBinding(
+            IsVisibleProperty,
+            new Binding(nameof(ArchiveRaceRow.FlagUrl), converter: new NotNullOrEmptyConverter()));
+
         var circuit = Surfaces.Mono("—", 10, Themes.Current.TextSecondary);
         circuit.SetBinding(Label.TextProperty, nameof(ArchiveRaceRow.Circuit));
 
@@ -279,7 +293,7 @@ public sealed class ArchivePage : ContentPage
             Spacing = 1,
             Children =
             {
-                new HorizontalStackLayout { Spacing = Tokens.Space2, Children = { season, round, name } },
+                new HorizontalStackLayout { Spacing = Tokens.Space2, Children = { season, round, flag, name } },
                 circuit,
                 new HorizontalStackLayout { Spacing = Tokens.Space2, Children = { date, winner, detail } },
             },

@@ -143,3 +143,8 @@ Open items from docs/plan.md (source of truth for detail and status):
       Verified on 2024: VER 14 podiums, NOR 6 fastest laps, 462/479 rows carrying the block.
 - [ ] Optional: 1950→ classification backfill (~385 requests, ~48 min once) so the podium and fastest-lap tables cover
       the whole sport rather than the seasons someone has opened.
+- [x] Country flag on every race, done 2026-11-28. `CountryFlags` holds only probed slugs (31 of 34 countries); Korea,
+      Argentina and Morocco have no asset and draw nothing. Shown on the Archive row with the Formula 1 media credit.
+- [x] Weather per race, done 2026-11-28. `RaceConditionsClient` resolves the session by date and summarises the latest
+      sample; pre-2023 races read "weather begins in 2023" without a request, because OpenF1 throws for those years.
+      Verified: 2024 British GP, 147 samples.

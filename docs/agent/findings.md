@@ -555,3 +555,15 @@ figures. `tools/records-check.cs` re-runs it.
 Also fixed while doing this: the v7 migration first failed on every **new** database with *"duplicate column
 fastest_lap_rank"*, because `CREATE TABLE` already had the columns and the `ALTER` ran anyway. The column add now reads
 `PRAGMA table_info` first.
+
+## 2026-11-28 — flags: deterministic paths, three real holes; weather: an era, not a gap
+
+Flag URLs on F1's media host are `Flags 16x9/{slug}-flag.png`, so a slug table beats 1 100 requests. Probed every one of
+the archive's 34 countries: **31 resolve**, and the three that do not — **Korea, Argentina, Morocco** — get no flag
+rather than a placeholder. Three slugs differ from the country text because Jolpica abbreviates (UK → `great-britain`,
+USA → `united-states`, UAE → `united-arab-emirates`); OpenF1's long forms map to the same images.
+
+Weather comes from OpenF1's per-session samples, resolved by race date. Coverage begins in **2023**, so an older race
+states the era. The trap: `OpenF1Client.GetSeasonSessionsAsync` **throws** `ArgumentOutOfRangeException` for a year before
+2023 — it does not return an empty answer — so asking it for a 1974 race would have failed the entire race page. The
+client now returns a 204 for that era without making a request, and a test asserts the handler saw none.

@@ -683,3 +683,24 @@ Measured 2026-11-28, full table in `docs/research/2026-11-28-endpoints.md`:
   covers both paths; the suite is 195 tests, the Windows build 0 errors and 0 warnings.
 * **`team_radio` closed for good:** 36 free rows, every audio URL on `livetiming.formula1.com` — the host ADR-009 keeps
   off. Not a licensing question left open; the answer is no.
+
+## L. Flags and race weather — DONE 2026-11-28
+
+**Flag on every race.** Formula 1's media host serves country flags at a deterministic path
+(`Flags 16x9/{slug}-flag.png`), so this is a table of **probed** slugs rather than a request per race: all 34 countries
+the archive can show were checked, **31 answer 200**. Three of those needed a different slug from their text because
+Jolpica abbreviates — `UK` is `great-britain`, `USA` is `united-states`, `UAE` is `united-arab-emirates` — and OpenF1's
+long spellings are accepted too. **Korea, Argentina and Morocco have no asset**, so those races draw no flag: nothing is
+invented to fill the gap. Shown on the Archive row, 22x15 like the Track screen, credited as Formula 1 media.
+
+**Weather per race.** `RaceConditionsClient` finds the race session by its date (two requests: the season's sessions,
+then that session's weather) and summarises the latest sample — air, track, humidity, wind and whether it was wet, plus
+how many samples the session published. It is on the Race detail screen under the pit-stop board.
+
+**Coverage is the era, and the screen says it:** OpenF1 publishes weather from **2023**, so a 1974 race reads
+"no weather published — the provider's weather begins in 2023". A measured defect shaped this: `OpenF1Client` *throws*
+for a year before 2023 rather than returning an empty answer, which would have failed the whole race page; the client
+now answers the era before asking anything.
+
+Verified live: 2024 British Grand Prix → `air 16.0 °C · track 26.2 °C · 68% humidity · wind 1.6 m/s · dry · 147 samples`;
+1974 Argentine Grand Prix → the era message.
