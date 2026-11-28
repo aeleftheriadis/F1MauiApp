@@ -82,3 +82,8 @@ Open items from docs/plan.md (source of truth for detail and status):
       `season_poles_sync` tables, `ComputeRecords` pole table, Archive section "MOST POLES · DRIVERS · SINCE 1994".
       Verified live: 2024 = 24 poles, 1992 = none (Jolpica publishes no qualifying before 1994). Open: podiums and
       fastest laps, ~385 requests / ~48 min once, to be done together because one pass yields both.
+- [ ] Plan K: full endpoint coverage of OpenF1 / Jolpica / Blacktop, one screen per dataset that has data — PLANNED
+      ONLY 2026-11-28 (docs/plan.md §K). Order: endpoint audit with one real request each → lap chart and lap times
+      (Jolpica `laps`, the biggest gap) → standings and status facts → pit-stop boards and weather/race control on
+      Timing → identity pages after Plan E's research. Out of scope: other series, team radio (licensing), every
+      Blacktop hobby-tier endpoint (402), odds.

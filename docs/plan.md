@@ -515,3 +515,109 @@ Norris 8, Russell 3, Leclerc 2), and 1992 correctly returns none rather than an 
 already exist but hold one season (2026, 462 rows). Filling 1950→ is ~77 seasons × 5 pages ≈ 385 requests ≈ 48
 minutes of paced fetching, once. Fastest laps would ride the same pass (the payload carries `FastestLap`), so those
 two should be done together, and not before someone decides the 48 minutes are worth it.
+
+## K. Full coverage: every endpoint of all three providers, each with the screen it earns — PLANNED 2026-11-28
+
+**Request.** Research and use every endpoint of OpenF1, Jolpica and Blacktop; add the screens the data needs; match
+F1.com's UI/UX; do it with this harness's skills.
+
+**Three rules outrank the request**, all decided earlier in this document:
+
+1. **No data, no screen** (§E, 2026-11-28). A field with no citable source loses its screen; it does not become a
+   placeholder.
+2. **No completeness claim the data cannot support.** An era label is mandatory wherever coverage starts late
+   (poles: "since 1994", §J).
+3. **A keyed or paid endpoint is not a candidate** unless the owner changes that rule. Blacktop stays behind the
+   personal gateway (§I), and everything it sells as `hobby` is out.
+
+### K.1 OpenF1 — 18 documented endpoints
+
+| Endpoint | State | Feeds |
+| --- | --- | --- |
+| `meetings` | used | circuit icons, flags, circuit type. `is_cancelled` and `gmt_offset` still unused — a cancelled round currently reads as "upcoming" |
+| `sessions`, `drivers` | used | timetable, session picker, Paddock list |
+| `location`, `car_data` | used | Track map geometry, Pit wall speed trace, Compare |
+| `laps`, `intervals`, `position` | used | Timing tower, Results sectors |
+| `stints`, `pit` | used | Strategy strips, Results pit counts |
+| `race_control`, `weather` | used | Pit wall header and message strip; **not yet on Timing**, and flags are not sorted ahead of car events |
+| `session_result`, `starting_grid`, `overtakes` | used | Results OFFICIAL column, places ±N, overtake counts |
+| `championship_drivers` | used | Paddock dossier title/points/swing |
+| `championship_teams` | **unused, verified**: 11 rows, 10 of 11 matching Jolpica by name | a constructors' title line on the team card; needs a name map for "Racing Bulls" |
+| `team_radio` | **blocked** | clips hosted on `livetiming.formula1.com` — the host ADR-009 keeps off, not an open asset. No screen until the licence question is answered |
+
+Cost: OpenF1 is anonymous **except during a live session**, when every call answers 401 (§F). Anything built on it
+must degrade to the Blacktop timetable with `telemetry: false`, which the seam already supports (§H).
+
+### K.2 Jolpica — the results archive, about a dozen endpoint families
+
+| Endpoint family | State | Feeds |
+| --- | --- | --- |
+| `/{season}.json`, `/{season}/{round}.json` | used | calendar, Season hub, race detail header |
+| `/{season}/{round}/results.json` | used | classification, race detail, 2026 season rows |
+| `/{season}/{round}/qualifying.json` | used | race-detail qualifying, poles pass (§J) |
+| `/{season}/{round}/pitstops.json` | used | race detail pit stops |
+| `driverStandings`, `constructorStandings` | used | champions wall, Paddock dossier |
+| `circuits/{id}/results/1` | used | winners-per-circuit on the Track screen |
+| **`/{season}/{round}/laps.json`** | **unused** | per-lap times and a **lap chart** — the one big Jolpica feature with no screen yet |
+| **`/status.json`** | **unused** | retirements and finishes by status: a real fact table from one cheap endpoint |
+| **`/drivers/{id}`, `/constructors/{id}`, `/circuits/{id}`** | **unused** | identity pages: names, nationality, dates. No images, no specifications |
+| **`/seasons.json`** | **unused** | a seasons index; the Archive already implies one and may not need a screen |
+| `sprint` results | **unverified** | sprint weekends have no classification screen; measure before promising one |
+| Paging | measured | results and qualifying cap at 100 rows and `?limit=1000` is ignored; every season-wide read must page |
+
+### K.3 Blacktop — 43 documented paths, of which the free plan answers twelve
+
+| Group | Free? | Screen it would earn |
+| --- | --- | --- |
+| `/formula1/events`, `/drivers`, `/teams`, `/seasons`, `/standings/*`, `/events/{id}/sessions/{id}/results` | **yes**, measured | the timetable fallback, identity lists, standings — all behind the gateway |
+| `lap-times`, `lap-chart`, `telemetry/drivers/{code}`, `live/sessions/{id}/timing` | **no** — 402, `requiredTier: hobby` | Timing tower, lap chart and sub-lap telemetry **if** the owner buys a tier; not a plan item until then |
+| `formula2`, `formula3`, `nascar*`, `indycar`, `moto-gp`, `moto2`, `moto3`, `formula-e`, `wrc`, `erc`, `wec` | free, same shape | a series selector — see K.5, out of scope for now |
+| `odds/*`, webhooks, WebSocket | paid tiers | no screen: betting data is not this app's subject |
+
+### K.4 The screens that follow, and their UI/UX
+
+Every new screen reuses the existing vocabulary: `Surfaces.Row` for factual lines, `HeroCard` for the subject, the
+credited-image block for artwork, ADR-017's two arrangements, and the tokens in `Palette.cs` (F1 red `#E10600`,
+canvas `#15151E`, Barlow Semi Condensed). Matching F1.com means **its density and hierarchy**, not its layout copied
+literally: dark canvas, one red accent, condensed numerals for anything timed, everything else quiet.
+
+| Screen | Data | Why it exists |
+| --- | --- | --- |
+| **Lap chart** (new) | Jolpica `laps` | the running order by lap is the most obvious F1 visual the app lacks |
+| **Lap times** (new, or a tab of the above) | Jolpica `laps` | per-driver lap list with the session best marked |
+| **Standings** (extend Facts) | Jolpica standings | drivers *and* constructors for any season, not only the champion |
+| **Status facts** (extend Facts) | Jolpica `status` | retirements by cause and finishes by status, from one cheap endpoint |
+| **Circuit page** (Plan 4/E) | Jolpica `circuits/{id}`, OpenF1 geometry, Commons aerial | the venue's identity, its winners and its measured lap |
+| **Driver and Team pages** (Plan E) | Jolpica identity and stats, OpenF1 portrait | only fields a citable source backs |
+| **Sprint classification** | Jolpica sprint, unverified | only if measured to exist |
+
+**Design guidance used, and its limits, verified rather than assumed.** This harness's `ui-ux-pro-max` dataset has no
+MAUI stack (nearest is `winui`) and its UX rows are web-flavoured, so it informs *principles*, not markup. What the
+dataset actually returned for these problems, and what this plan adopts:
+
+* for the lap chart, a **line chart with distinct line styles plus direct series labels, never hue alone**, fewer
+  than six series before it becomes noise, and a visible data-table fallback with keyboard-reachable values;
+* for density, the palette and hierarchy stay ours — the dataset's "Enterprise Gateway" pattern and its slate/green
+  palette describe a marketing page and would fight the F1 red canvas;
+* its accessibility expectations (4.5:1 text, visible focus, reduced motion) are already this app's own bar
+  (`A11y.cs`, the 3:1 icon rule from the icon fix).
+
+Skills to use, per job: `research` for every endpoint verdict; `writing-plans` before code; `plan-ui-change` to
+decompose a screen; `ui-ux-pro-max` for chart and interaction guidance; `maui-collectionview`, `maui-data-binding`,
+`maui-theming`, `maui-shell-navigation`, `maui-safe-area`, `maui-dependency-injection` for implementation;
+`code-testing` for parsers and paging; `microbenchmarking` before any performance claim; `dotnet-breaking-changes`
+if the domain records move again.
+
+### K.5 Order, with the cost of each step
+
+1. **Endpoint audit** — one real request per endpoint in K.1–K.3 not already used, recorded in
+   `docs/research/2026-11-28-endpoints.md` (source, auth, rate limit, licence, payload shape, free or paid, verdict).
+   Nothing is designed from an unverified row. About 20 requests.
+2. **Lap chart and lap times** — the biggest gap. `laps` is one paged read per race, cached; the chart follows the
+   guidance above with a data table beneath it. One request per race opened.
+3. **Standings and status facts** — two cheap extensions of the record book.
+4. **Pit-stop boards, and weather/race control moved onto Timing** — the two half-done items already listed.
+5. **Identity pages** (circuit, driver, team) — after Plan E's research says which fields have sources.
+6. **Explicitly out of scope**: other racing series (Blacktop's free endpoints would allow it, but this app is F1 and
+   a series selector is a product decision, not an endpoint), `team_radio` (licensing), every `hobby`-tier endpoint,
+   and odds.
