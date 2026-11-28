@@ -12,9 +12,9 @@ public sealed class WeekendPhaseCalculatorTests
         Circuit: new Circuit("test", "Test", "Test", "Nowhere"),
         Sessions:
         [
-            new SessionSlot(1, "Practice 1", "Practice", Day1, Day1.AddHours(1)),
-            new SessionSlot(2, "Qualifying", "Qualifying", Day1.AddDays(1), Day1.AddDays(1).AddHours(1)),
-            new SessionSlot(3, "Race", "Race", Day1.AddDays(2), Day1.AddDays(2).AddHours(2)),
+            new SessionSlot(1, "Practice 1", "Practice", Day1, Day1.AddHours(1), "OpenF1"),
+            new SessionSlot(2, "Qualifying", "Qualifying", Day1.AddDays(1), Day1.AddDays(1).AddHours(1), "OpenF1"),
+            new SessionSlot(3, "Race", "Race", Day1.AddDays(2), Day1.AddDays(2).AddHours(2), "OpenF1"),
         ]);
 
     [Fact]

@@ -1,0 +1,132 @@
+using System.Collections.Immutable;
+using System.Net;
+using F1App.Domain;
+using F1App.Telemetry.Providers;
+using F1App.Telemetry.Weekend;
+
+namespace F1App.Telemetry.Tests;
+
+/// <summary>
+/// One timetable out of three providers, and the rule that decides which one answers.
+/// </summary>
+/// <remarks>
+/// Measured 2026-11-28: OpenF1 answered 401 to every anonymous call while a session was live, and Blacktop's free
+/// plan published the same weekend's five sessions with names, types and times but no telemetry keys.
+/// </remarks>
+public sealed class TimetableComposerTests
+{
+    private const string OpenF1Sessions = """
+        [{"session_key":9663,"meeting_key":1280,"session_name":"Practice 3","session_type":"Practice","year":2026,
+          "circuit_short_name":"Lusail","country_name":"Qatar","location":"Lusail International Circuit",
+          "date_start":"2026-11-28T14:30:00+00:00","date_end":"2026-11-28T15:30:00+00:00"}]
+        """;
+
+    private const string BlacktopEvents = """
+        {"data":[
+          {"id":"e-qatar","name":"Qatar Grand Prix","dateStart":"2026-11-27","dateEnd":"2026-11-29",
+           "status":"in-progress",
+           "location":{"name":"Lusail International Circuit","city":"Lusail","country":{"name":"Qatar"}},
+           "schedule":[
+             {"id":"s-fp3","name":"FP3","type":"practice","startTime":"2026-11-28T14:30:00.000Z","status":"live"},
+             {"id":"s-quali","name":"Qualifying","type":"qualifying","startTime":"2026-11-28T18:00:00.000Z","status":"scheduled"},
+             {"id":"s-race","name":"Race","type":"race","startTime":"2026-11-29T16:00:00.000Z","status":"scheduled"}]}],
+         "meta":{"page":1,"limit":100,"total":1,"totalPages":1}}
+        """;
+
+    [Fact]
+    public async Task LoadAsync_OpenF1Answers_ReturnsItsTimetableWithReplayableKeys()
+    {
+        var composer = Composer(OpenF1Sessions, HttpStatusCode.OK, BlacktopEvents, hasKey: true);
+
+        var timetable = UnionAssert.Success(await composer.LoadAsync(2026, CancellationToken.None));
+
+        Assert.Equal("OpenF1", timetable.Source);
+        Assert.True(timetable.TelemetryAvailable);
+        Assert.Equal(9663, timetable.Schedule.Sessions[0].SessionKey);
+        Assert.All(timetable.Schedule.Sessions, static slot => Assert.Equal("OpenF1", slot.Source));
+    }
+
+    [Fact]
+    public async Task LoadAsync_OpenF1RefusesMidSession_FallsBackToTheTimetableProvider()
+    {
+        var composer = Composer(OpenF1Sessions, HttpStatusCode.Unauthorized, BlacktopEvents, hasKey: true);
+
+        var timetable = UnionAssert.Success(await composer.LoadAsync(2026, CancellationToken.None));
+
+        Assert.Equal("Blacktop", timetable.Source);
+        Assert.False(timetable.TelemetryAvailable);
+        Assert.Equal("Qatar Grand Prix", timetable.Schedule.MeetingName);
+        Assert.Equal(3, timetable.Schedule.Sessions.Length);
+
+        // No key means no replay, and the slot says so rather than borrowing a number that does not exist.
+        Assert.All(timetable.Schedule.Sessions, static slot => Assert.Null(slot.SessionKey));
+        Assert.All(timetable.Schedule.Sessions, static slot => Assert.False(slot.HasTelemetry()));
+        Assert.All(timetable.Schedule.Sessions, static slot => Assert.Equal("Blacktop", slot.Source));
+    }
+
+    [Fact]
+    public async Task LoadAsync_OpenF1RefusesAndNoTimetableKey_SurfacesOpenF1sOwnReason()
+    {
+        var composer = Composer(OpenF1Sessions, HttpStatusCode.Unauthorized, BlacktopEvents, hasKey: false);
+
+        var failure = UnionAssert.Failure(await composer.LoadAsync(2026, CancellationToken.None));
+
+        // Not "no key configured": the reason a person needs is that the provider refused.
+        Assert.Equal(401, failure.StatusCode);
+    }
+
+    [Fact]
+    public void PickMeeting_PrefersTheRoundRunningToday_ThenTheNext_ThenTheLast()
+    {
+        var rounds = new[]
+        {
+            Round("R1", new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 3), sessions: 0),
+            Round("R2", new DateOnly(2026, 11, 27), new DateOnly(2026, 11, 29), sessions: 3),
+            Round("R3", new DateOnly(2026, 12, 4), new DateOnly(2026, 12, 6), sessions: 3),
+        }.ToImmutableArray();
+
+        Assert.Equal("R2", TimetableComposer.PickMeeting(rounds, new DateOnly(2026, 11, 28))?.Name);
+        Assert.Equal("R3", TimetableComposer.PickMeeting(rounds, new DateOnly(2026, 11, 30))?.Name);
+
+        // Nothing upcoming: the most recent round that actually published a schedule - R3 is later than R2.
+        Assert.Equal("R3", TimetableComposer.PickMeeting(rounds, new DateOnly(2027, 2, 1))?.Name);
+
+        // A round with an empty schedule is not a timetable and must never be chosen.
+        Assert.Equal("R2", TimetableComposer.PickMeeting(rounds, new DateOnly(2026, 3, 2))?.Name);
+    }
+
+    private static BlacktopEvent Round(string name, DateOnly start, DateOnly end, int sessions) =>
+        new(name, name, start, end, "scheduled", "Circuit", "City", "Country",
+            Enumerable.Range(0, sessions)
+                .Select(i => new BlacktopSession($"s{i}", "FP1", "practice", DateTimeOffset.UnixEpoch, "scheduled"))
+                .ToImmutableArray());
+
+    private static TimetableComposer Composer(
+        string openF1Body,
+        HttpStatusCode openF1Status,
+        string blacktopBody,
+        bool hasKey)
+    {
+        var openF1 = new OpenF1Client(
+            new HttpClient(new FixedHandler(openF1Body, openF1Status)),
+            RequestGate.ForRequestsPerMinute(6000, TimeProvider.System, burst: 10));
+
+        var blacktop = new BlacktopClient(
+            new HttpClient(new FixedHandler(blacktopBody, HttpStatusCode.OK)),
+            RequestGate.ForRequestsPerMinute(6000, TimeProvider.System, burst: 10),
+            hasKey ? "test-key" : null);
+
+        return new TimetableComposer(
+            new OpenF1WeekendLoader(openF1, TimeProvider.System),
+            blacktop,
+            TimeProvider.System);
+    }
+
+    private sealed class FixedHandler(string body, HttpStatusCode status) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
+    }
+}

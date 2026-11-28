@@ -48,12 +48,10 @@ public sealed class DefaultSessionResolver
         var now = _timeProvider.GetUtcNow();
         var finished = schedule.Sessions.Where(session => session.End < now).ToArray();
 
-        if (finished.Length > 0)
+        if (finished.LastOrDefault(static slot => slot.HasTelemetry()) is { } latest)
         {
-            var latest = finished[^1];
-
             return new SessionRequest(
-                latest.SessionKey,
+                latest.SessionKey!.Value,
                 $"{schedule.Circuit.ShortName} {latest.Name}",
                 latest.Start.AddMinutes(10),
                 schedule.Circuit.Id,

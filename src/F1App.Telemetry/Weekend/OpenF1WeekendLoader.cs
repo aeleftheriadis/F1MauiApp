@@ -93,7 +93,8 @@ public sealed class OpenF1WeekendLoader
                 session.SessionName ?? session.SessionType ?? "Session",
                 session.SessionType ?? session.SessionName ?? "Session",
                 session.DateStart!.Value,
-                session.DateEnd!.Value))
+                session.DateEnd!.Value,
+                Source: "OpenF1"))
             .ToImmutableArray();
 
         return new WeekendSchedule(

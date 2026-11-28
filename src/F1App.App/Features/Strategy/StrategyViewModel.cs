@@ -89,10 +89,18 @@ public sealed partial class StrategyViewModel : ObservableObject
 
         var slot = _schedule.Sessions[index];
         IsBusy = true;
+
+        if (slot.SessionKey is not { } sessionKey)
+        {
+            Status = $"no stint data for {slot.Name} ({slot.Source} publishes the timetable only)";
+            IsBusy = false;
+            return;
+        }
+
         Status = $"loading {slot.Name}";
 
         var loaded = await _strategyLoader
-            .LoadAsync(slot.SessionKey, slot.Name, cancellationToken)
+            .LoadAsync(sessionKey, slot.Name, cancellationToken)
             .ConfigureAwait(true);
 
         switch (loaded)
