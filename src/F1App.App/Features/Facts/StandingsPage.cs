@@ -134,7 +134,7 @@ public sealed class StandingsPage : ContentPage
             Children =
             {
                 Table("DRIVERS' CHAMPIONSHIP", _viewModel.Drivers, openCareer: true),
-                Table("CONSTRUCTORS' CHAMPIONSHIP", _viewModel.Constructors),
+                Table("CONSTRUCTORS' CHAMPIONSHIP", _viewModel.Constructors, openCareer: true, team: true),
                 Causes(),
             },
         };
@@ -163,7 +163,8 @@ public sealed class StandingsPage : ContentPage
     private View Table(
         string title,
         System.Collections.ObjectModel.ObservableCollection<StandingDisplayRow> rows,
-        bool openCareer = false)
+        bool openCareer = false,
+        bool team = false)
     {
         var list = new VerticalStackLayout { Spacing = 0 };
 
@@ -197,9 +198,11 @@ public sealed class StandingsPage : ContentPage
             if (openCareer && row.SubjectId.Length > 0)
             {
                 var tap = new TapGestureRecognizer();
-                tap.Tapped += async (_, _) => await OpenCareerAsync(row);
+                tap.Tapped += async (_, _) => await OpenCareerAsync(row, team);
                 line.GestureRecognizers.Add(tap);
-                SemanticProperties.SetHint(line, "Opens the driver's career sheet");
+                SemanticProperties.SetHint(
+                    line,
+                    team ? "Opens the team's record across its names" : "Opens the driver's career sheet");
             }
 
             list.Add(Surfaces.Row(line, Thickness.Zero));
@@ -218,10 +221,22 @@ public sealed class StandingsPage : ContentPage
             new Thickness(0, 0, 0, Tokens.Space2));
     }
 
-    private async Task OpenCareerAsync(StandingDisplayRow row)
+    private async Task OpenCareerAsync(StandingDisplayRow row, bool team)
     {
         try
         {
+            if (team)
+            {
+                if (_services.GetService(typeof(TeamCareerPage)) is not TeamCareerPage sheet)
+                {
+                    return;
+                }
+
+                sheet.Select(row.SubjectId, row.Name);
+                await Shell.Current.Navigation.PushAsync(sheet);
+                return;
+            }
+
             if (_services.GetService(typeof(DriverCareerPage)) is not DriverCareerPage page)
             {
                 return;

@@ -461,3 +461,20 @@ and for circuits, coordinates but **no geometry** (that stays OpenF1, 2023+).
 
 Absent everywhere: chassis, engine, gearbox, weight, logos, mid-season upgrades, and any FIA rule text beyond titles and
 links. The research file records each with the reason, so no car screen gets built on hope.
+
+## 2026-11-28 — the lineage table: three provider quirks, each caught by a check
+
+Building the team page meant building the join Jolpica lacks, and verifying it against the API rather than trusting the
+history I know:
+
+1. **The 2006 team is listed twice** — `mf1` and `spyker_mf1` both hold season 2006. Including both would count that
+   season twice in any sum. Only `mf1` is in the chain, and a test pins it.
+2. **An id can span unrelated eras of one marque** — `honda` 1964–68 *and* 2006–08, `mercedes` 1954–55 and 2010–,
+   `alfa` 1950–51 and 2019–23, `aston_martin` 1959–60 and 2021–, `renault` 1977–85 and 2002–20. So a lineage total
+   follows the **marque**, and `Established` is the start of the *unbroken* chain, not the earliest id season.
+3. **Ids overlap in time** — `renault` reaches 2020 while `lotus_f1` covers 2012–15 — so a naive ordered comparison
+   reports gaps of ten seasons that do not exist. The check merges spans first, then tests that the union is continuous
+   from the declared start.
+
+Result: Aston Martin's chain reads Jordan → MF1 → Spyker → Force India → Racing Point → Aston Martin and sums to **5
+wins**, Jordan's 4 plus Racing Point's 1. That is the published record, which is the only reason to trust the table.

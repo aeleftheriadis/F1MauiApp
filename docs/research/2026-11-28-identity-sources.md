@@ -50,8 +50,22 @@ screen already writes, and says "not read" when that cache is empty rather than 
 | Page | Requests on open | State |
 | --- | --- | --- |
 | **Driver** | 3, unpaged | **built 2026-11-28.** Identity, wins, seasons; titles from the cache |
-| **Team** | 3, unpaged | ready to build **once the name-lineage table exists**, otherwise its title count is wrong |
+| **Team** | 1 + one per lineage name (≤ 6), unpaged | **built 2026-11-28.** Identity, wins summed over the lineage, titles from the cache, and the names listed so the total can be checked |
 | **Circuit** | 1 + the existing winners client + one Commons lookup + the existing OpenF1 outline | ready; nothing new is needed |
 
 Verified through the shipped client (`tools/career-check.cs`): `Max Verstappen (VER) #3 Dutch born 1997-09-30`,
 `wins=75`, `seasons=12 2015–2026`.
+
+## The lineage table, and three quirks the provider forced
+
+`TeamLineages` (`src/F1App.Domain/TeamLineage.cs`) is the join Jolpica does not have: eight chains cover the id-per-name
+split, and `tools/lineage-check.cs` validates it against the provider on every run.
+
+| Quirk | Measured | Consequence |
+| --- | --- | --- |
+| The 2006 team exists twice | `mf1` and `spyker_mf1`, **both** listing season 2006 | only `mf1` is in the chain, or that season counts twice |
+| An id can span separate eras | `honda` 1964–68 **and** 2006–08; `mercedes` 1954–55 and 2010–; `alfa` 1950–51 and 2019–23; `aston_martin` 1959–60 and 2021–; `renault` 1977–85 and 2002–20 | a sum follows the **marque**, which is F1's own convention, and `Established` is the start of the *unbroken* chain (Jordan 1991, Benetton 1986, Sauber 1993) |
+| Ids overlap in time | `renault` reaches 2020 while `lotus_f1` covers 2012–15 | a check that compares names in order reports false gaps; it has to merge spans first |
+
+Verified: the chain for Aston Martin reads Jordan → MF1 → Spyker → Force India → Racing Point → Aston Martin and sums
+to **5 wins** — Jordan's 4 plus Racing Point's 1, which is the published record.

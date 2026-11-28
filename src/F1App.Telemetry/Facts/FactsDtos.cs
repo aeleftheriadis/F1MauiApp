@@ -183,6 +183,7 @@ internal sealed record JolpicaVaultTime(
 [JsonSerializable(typeof(JolpicaRaceDetailPitStopsPayload))]
 [JsonSerializable(typeof(JolpicaSeasonDriversPayload))]
 [JsonSerializable(typeof(JolpicaDriverSeasonsPayload))]
+[JsonSerializable(typeof(JolpicaConstructorIdentityPayload))]
 internal sealed partial class FactsJsonContext : JsonSerializerContext;
 
 /// <summary>Jolpica's payload for a page of <c>/{season}/{round}/laps.json</c>, paged by timing row.</summary>
@@ -244,3 +245,14 @@ internal sealed record JolpicaDriverSeasonsTable(
 
 internal sealed record JolpicaSeasonRef(
     [property: JsonPropertyName("season")] string? Season);
+
+/// <summary>Jolpica's payload for <c>/constructors/{id}.json</c>.</summary>
+internal sealed record JolpicaConstructorIdentityPayload(
+    [property: JsonPropertyName("MRData")] JolpicaConstructorIdentityData? MrData);
+
+internal sealed record JolpicaConstructorIdentityData(
+    [property: JsonPropertyName("total")] string? Total,
+    [property: JsonPropertyName("ConstructorTable")] JolpicaConstructorIdentityTable? ConstructorTable);
+
+internal sealed record JolpicaConstructorIdentityTable(
+    [property: JsonPropertyName("Constructors")] List<JolpicaConstructorRef>? Constructors);

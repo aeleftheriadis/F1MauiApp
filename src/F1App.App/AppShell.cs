@@ -83,6 +83,7 @@ public sealed partial class AppShell : Shell
 
         // Pushed from a standings row, with the driver already chosen.
         Routing.RegisterRoute("driver", new ServicesRouteFactory(_services, typeof(DriverCareerPage)));
+        Routing.RegisterRoute("team", new ServicesRouteFactory(_services, typeof(TeamCareerPage)));
 
         if (IsPhone)
         {

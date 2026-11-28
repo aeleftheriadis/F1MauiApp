@@ -640,9 +640,11 @@ if the domain records move again.
    one real request per field. The driver sheet is built (`JolpicaDriverCareerClient` + a page reached from a standings
    row): identity, career wins and seasons from **three unpaged requests**, titles from the cached champions because
    Jolpica refuses a cross-season standings read (`season_year` required, 400 twice). The team page waits on a curated
-   name-lineage table — without it Toro Rosso/AlphaTauri/RB would split one team's titles across three names — and the
-   circuit page needs nothing new beyond the winners client it already has. No car screen: no source carries chassis,
-   engine or weight.
+   name-lineage table — **DONE 2026-11-28**: `TeamLineages` holds eight chains and `tools/lineage-check.cs` validates
+   every id and every era against the provider, which caught three quirks (Jolpica lists 2006 twice; ids span unrelated
+   eras of one marque; ids overlap in time). The team page sums wins over the chain — Aston Martin reads 5, Jordan's 4
+   plus Racing Point's 1 — and titles from the cached champions. The circuit page needs nothing new beyond the winners
+   client it already has. No car screen: no source carries chassis, engine or weight.
 6. **Explicitly out of scope**: other racing series (Blacktop's free endpoints would allow it, but this app is F1 and
    a series selector is a product decision, not an endpoint), `team_radio` (licensing), every `hobby`-tier endpoint,
    and odds.
