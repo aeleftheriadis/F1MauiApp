@@ -115,8 +115,11 @@ Open items from docs/plan.md (source of truth for detail and status):
       `tools/lineage-check.cs` validates every id and era against the provider (and caught Jolpica listing 2006 twice,
       ids spanning unrelated eras, and overlapping ids). The page sums wins over the chain and reads titles from the
       cached champions. Verified: Aston Martin = Jordan 4 + Racing Point 1 = 5 wins. Suite 232 green.
-- [ ] Plan K step 5c — circuit page: needs nothing new (identity read + the existing winners client + Commons photo +
-      OpenF1 outline), so it is the next small step.
+- [x] Plan K step 5c — circuit page, done 2026-11-28. Resolved by race date (the app holds no Jolpica circuit id),
+      identity in one read, winners from the cached circuit history, reached from a race detail's Toolbar item.
+      Verified: Silverstone, 61 races, 34 winning drivers, Hamilton 9. Suite 235 green.
+- [ ] Plan K step 6 — the two remaining Plan E items: career-results table on the driver sheet (3 paged reads behind a
+      button) and the pre-2011 pit-stop coverage audit (read-only, one request per decade).
 - [x] Corrected `StatusClassifier`: result rows say "Lapped", not "+1 Lap" (138 such rows in 2024 were being counted as
       retirements). 2024 now reads 425 classified / 54 not; both spellings pinned by tests.
 - [ ] Fan out lanes E (circuit page), F (career results table), G (pit-stop coverage audit), H (reviewer on the five

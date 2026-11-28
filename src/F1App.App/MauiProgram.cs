@@ -115,6 +115,10 @@ public static class MauiProgram
         builder.Services.AddSingleton(sp => new JolpicaStandingsClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
         builder.Services.AddSingleton(sp => new JolpicaDriverCareerClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
         builder.Services.AddSingleton(sp => new JolpicaTeamCareerClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
+        builder.Services.AddSingleton(sp => new JolpicaCircuitRecordClient(
+            sp.GetRequiredService<JolpicaClient>(),
+            sp.GetRequiredService<HttpClient>(),
+            jolpicaGate));
         builder.Services.AddSingleton(sp => new SessionContextService(sp.GetRequiredService<OpenF1Client>()));
         builder.Services.AddSingleton(sp => new LapChartService(
             sp.GetRequiredService<JolpicaLapTimesClient>(),
@@ -197,6 +201,8 @@ public static class MauiProgram
         builder.Services.AddTransient<DriverCareerPage>();
         builder.Services.AddTransient<TeamCareerViewModel>();
         builder.Services.AddTransient<TeamCareerPage>();
+        builder.Services.AddTransient<CircuitRecordViewModel>();
+        builder.Services.AddTransient<CircuitRecordPage>();
         builder.Services.AddSingleton<MorePage>();
         // Commons asks clients to be conservative: its own bucket, two at a time, not the F1 providers' gates.
         var commonsGate = RequestGate.ForRequestsPerMinute(30, TimeProvider.System, burst: 2);

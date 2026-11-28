@@ -184,6 +184,7 @@ internal sealed record JolpicaVaultTime(
 [JsonSerializable(typeof(JolpicaSeasonDriversPayload))]
 [JsonSerializable(typeof(JolpicaDriverSeasonsPayload))]
 [JsonSerializable(typeof(JolpicaConstructorIdentityPayload))]
+[JsonSerializable(typeof(JolpicaCircuitPayload))]
 internal sealed partial class FactsJsonContext : JsonSerializerContext;
 
 /// <summary>Jolpica's payload for a page of <c>/{season}/{round}/laps.json</c>, paged by timing row.</summary>

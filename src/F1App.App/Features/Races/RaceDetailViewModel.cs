@@ -54,6 +54,10 @@ public sealed partial class RaceDetailViewModel : ObservableObject
 
     public ObservableCollection<RaceDetailRow> PitStops { get; } = [];
 
+    /// <summary>The date the race was held, which is how a venue is resolved: no Jolpica circuit id is kept.</summary>
+    [ObservableProperty]
+    public partial DateOnly RaceDate { get; set; }
+
     /// <summary>The pit-stop board: quickest stop first, unmeasured stops last.</summary>
     [ObservableProperty]
     public partial string PitStopNote { get; set; }
@@ -111,6 +115,7 @@ public sealed partial class RaceDetailViewModel : ObservableObject
         {
             case RaceDetail detail:
                 Headline = detail.RaceName;
+                RaceDate = detail.Date;
                 Subhead = string.Create(
                     CultureInfo.InvariantCulture,
                     $"{detail.Season} · round {detail.Round} · {detail.CircuitName} · {detail.Date:dd MMM yyyy}");

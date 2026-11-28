@@ -11,15 +11,18 @@ namespace F1App.Features.Races;
 public sealed class RaceDetailPage : ContentPage
 {
     private readonly RaceDetailViewModel _viewModel;
+    private readonly IServiceProvider _services;
     private readonly LapChartCanvas _lapCanvas;
     private readonly Button _buildChart;
     private bool _loaded;
 
-    public RaceDetailPage(RaceDetailViewModel viewModel)
+    public RaceDetailPage(RaceDetailViewModel viewModel, IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
+        ArgumentNullException.ThrowIfNull(services);
 
         _viewModel = viewModel;
+        _services = services;
         BindingContext = viewModel;
         Title = "Race";
         BackgroundColor = Themes.Current.Background;
@@ -41,6 +44,9 @@ public sealed class RaceDetailPage : ContentPage
             "Build the lap chart: reads the whole race, twelve requests to Jolpica");
 
         _buildChart.Clicked += async (_, _) => await BuildChartAsync();
+
+        // The venue is one tap away: the race knows its date, and a date resolves the circuit.
+        ToolbarItems.Add(new ToolbarItem("Circuit", "Circuit", async () => await OpenCircuitAsync()));
 
         Content = BuildContent();
 
@@ -169,6 +175,25 @@ public sealed class RaceDetailPage : ContentPage
             Themes.Current.TextSecondary));
 
         return Surfaces.Card(body, new Thickness(0, 0, 0, Tokens.Space2));
+    }
+
+    private async Task OpenCircuitAsync()
+    {
+        try
+        {
+            if (_viewModel.RaceDate == default
+                || _services.GetService(typeof(Facts.CircuitRecordPage)) is not Facts.CircuitRecordPage page)
+            {
+                return;
+            }
+
+            page.Select(_viewModel.Season, _viewModel.RaceDate, _viewModel.Headline);
+            await Shell.Current.Navigation.PushAsync(page);
+        }
+        catch (Exception exception)
+        {
+            F1App.Services.Diagnostics.Write("PAGE", exception, "race detail -> circuit");
+        }
     }
 
     private async Task BuildChartAsync()

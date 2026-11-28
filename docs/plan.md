@@ -643,9 +643,15 @@ if the domain records move again.
    name-lineage table — **DONE 2026-11-28**: `TeamLineages` holds eight chains and `tools/lineage-check.cs` validates
    every id and every era against the provider, which caught three quirks (Jolpica lists 2006 twice; ids span unrelated
    eras of one marque; ids overlap in time). The team page sums wins over the chain — Aston Martin reads 5, Jordan's 4
-   plus Racing Point's 1 — and titles from the cached champions. The circuit page needs nothing new beyond the winners
-   client it already has. No car screen: no source carries chassis, engine or weight.
-6. **Explicitly out of scope**: other racing series (Blacktop's free endpoints would allow it, but this app is F1 and
+   plus Racing Point's 1 — and titles from the cached champions. **The circuit page is done too (5c, 2026-11-28):** one
+   calendar read resolves the venue from the race date (the app holds no Jolpica circuit id), one identity read brings
+   locality, country and coordinates, and the winners come from the circuit history the Track screen already caches.
+   Verified on the 2024 British Grand Prix: Silverstone, 52.0786/-1.0169, 61 races, 34 winning drivers, Hamilton 9.
+   No car screen: no source carries chassis, engine or weight.
+6. **Identity pages — all three done 2026-11-28** (driver, team, circuit), each from two or three unpaged reads plus
+   something the app already cached. What remains from Plan E is the career-results table on the driver sheet and the
+   pre-2011 pit-stop coverage audit, both recorded in `docs/agent/tasks.md`.
+7. **Explicitly out of scope**: other racing series (Blacktop's free endpoints would allow it, but this app is F1 and
    a series selector is a product decision, not an endpoint), `team_radio` (licensing), every `hobby`-tier endpoint,
    and odds.
 

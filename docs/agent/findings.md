@@ -478,3 +478,17 @@ history I know:
 
 Result: Aston Martin's chain reads Jordan → MF1 → Spyker → Force India → Racing Point → Aston Martin and sums to **5
 wins**, Jordan's 4 plus Racing Point's 1. That is the published record, which is the only reason to trust the table.
+
+## 2026-11-28 — the circuit page, and why it resolves by date
+
+The app never holds a Jolpica circuit id: OpenF1 names circuits after the town ("Sakhir", "Yas Marina") and Jolpica
+after the venue ("bahrain", "yas_marina_circuit"). `JolpicaCircuitWinners` had already solved that by looking the race
+up in the season calendar and matching the **race date**, so the circuit page reuses the same seam instead of inventing
+an alias table — one calendar read, one identity read, and the winners come from a cache the Track screen already fills.
+
+Verified through the shipped client on the 2024 British Grand Prix: `Silverstone Circuit (silverstone)`,
+`Silverstone, UK 52.0786,-1.0169`, **61 races · 34 winning drivers**, Hamilton 9 (last 2024), Prost 5, Schumacher 3 —
+all published figures.
+
+Jolpica still publishes no geometry for a circuit, so the page states the venue and does not draw a shape; the outline
+on the Track screen is a car's GPS loop and stays there.
