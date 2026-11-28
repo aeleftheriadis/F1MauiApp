@@ -182,6 +182,7 @@ internal sealed record JolpicaVaultTime(
 [JsonSerializable(typeof(JolpicaRaceDetailQualifyingPayload))]
 [JsonSerializable(typeof(JolpicaRaceDetailPitStopsPayload))]
 [JsonSerializable(typeof(JolpicaSeasonDriversPayload))]
+[JsonSerializable(typeof(JolpicaDriverSeasonsPayload))]
 internal sealed partial class FactsJsonContext : JsonSerializerContext;
 
 /// <summary>Jolpica's payload for a page of <c>/{season}/{round}/laps.json</c>, paged by timing row.</summary>
@@ -224,4 +225,22 @@ internal sealed record JolpicaSeasonDriversTable(
 internal sealed record JolpicaSeasonDriver(
     [property: JsonPropertyName("driverId")] string? DriverId,
     [property: JsonPropertyName("code")] string? Code,
-    [property: JsonPropertyName("familyName")] string? FamilyName);
+    [property: JsonPropertyName("familyName")] string? FamilyName,
+    [property: JsonPropertyName("givenName")] string? GivenName,
+    [property: JsonPropertyName("permanentNumber")] string? PermanentNumber,
+    [property: JsonPropertyName("dateOfBirth")] string? DateOfBirth,
+    [property: JsonPropertyName("nationality")] string? Nationality);
+
+/// <summary>Jolpica's payload for <c>/drivers/{id}/seasons.json</c>: the seasons a driver entered.</summary>
+internal sealed record JolpicaDriverSeasonsPayload(
+    [property: JsonPropertyName("MRData")] JolpicaDriverSeasonsData? MrData);
+
+internal sealed record JolpicaDriverSeasonsData(
+    [property: JsonPropertyName("total")] string? Total,
+    [property: JsonPropertyName("SeasonTable")] JolpicaDriverSeasonsTable? SeasonTable);
+
+internal sealed record JolpicaDriverSeasonsTable(
+    [property: JsonPropertyName("Seasons")] List<JolpicaSeasonRef>? Seasons);
+
+internal sealed record JolpicaSeasonRef(
+    [property: JsonPropertyName("season")] string? Season);

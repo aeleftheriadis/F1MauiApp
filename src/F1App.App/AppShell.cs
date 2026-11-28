@@ -81,6 +81,9 @@ public sealed partial class AppShell : Shell
         // Pushed from the Facts screen, which keeps its own list virtualised.
         Routing.RegisterRoute("standings", new ServicesRouteFactory(_services, typeof(StandingsPage)));
 
+        // Pushed from a standings row, with the driver already chosen.
+        Routing.RegisterRoute("driver", new ServicesRouteFactory(_services, typeof(DriverCareerPage)));
+
         if (IsPhone)
         {
             Items.Add(BottomTabs());

@@ -108,6 +108,11 @@ Open items from docs/plan.md (source of truth for detail and status):
       `SessionContextService` for both screens; the board orders by pit-lane time, marks the quickest and explains a
       race with no stops. Found and fixed: `duration` is the whole stop (~24 s) and can be `m:ss.mmm`; ids were shown
       as names. Verified on 2024 Bahrain: 30 stops, all measured, quickest 24.069 s.
+- [x] Plan K step 5a — identity research + driver career sheet, done 2026-11-28. `docs/research/2026-11-28-identity-sources.md`
+      verified per field; `JolpicaDriverCareerClient` reads identity, wins and seasons in three unpaged requests, titles
+      come from the cached champions. Page reached from a standings row. Verified: Verstappen VER #3, 75 wins, 12 seasons.
+- [ ] Plan K step 5b — team page, blocked on a curated name-lineage table (Toro Rosso → AlphaTauri → RB, Jordan →
+      Force India → Racing Point → Aston Martin); without it the title count is silently split and wrong.
 - [x] Corrected `StatusClassifier`: result rows say "Lapped", not "+1 Lap" (138 such rows in 2024 were being counted as
       retirements). 2024 now reads 425 classified / 54 not; both spellings pinned by tests.
 

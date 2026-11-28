@@ -10,15 +10,18 @@ namespace F1App.Features.Facts;
 public sealed class StandingsPage : ContentPage
 {
     private readonly StandingsViewModel _viewModel;
+    private readonly IServiceProvider _services;
     private readonly Picker _season;
     private readonly Button _loadCauses;
     private bool _loaded;
 
-    public StandingsPage(StandingsViewModel viewModel)
+    public StandingsPage(StandingsViewModel viewModel, IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
+        ArgumentNullException.ThrowIfNull(services);
 
         _viewModel = viewModel;
+        _services = services;
         BindingContext = viewModel;
         Title = "Standings";
         BackgroundColor = Themes.Current.Background;
@@ -130,7 +133,7 @@ public sealed class StandingsPage : ContentPage
             Padding = new Thickness(Tokens.Space3, 0, Tokens.Space3, Tokens.Space3),
             Children =
             {
-                Table("DRIVERS' CHAMPIONSHIP", _viewModel.Drivers),
+                Table("DRIVERS' CHAMPIONSHIP", _viewModel.Drivers, openCareer: true),
                 Table("CONSTRUCTORS' CHAMPIONSHIP", _viewModel.Constructors),
                 Causes(),
             },
@@ -157,7 +160,10 @@ public sealed class StandingsPage : ContentPage
         return layout;
     }
 
-    private static View Table(string title, System.Collections.ObjectModel.ObservableCollection<StandingDisplayRow> rows)
+    private View Table(
+        string title,
+        System.Collections.ObjectModel.ObservableCollection<StandingDisplayRow> rows,
+        bool openCareer = false)
     {
         var list = new VerticalStackLayout { Spacing = 0 };
 
@@ -187,6 +193,15 @@ public sealed class StandingsPage : ContentPage
             line.Add(detail, 2);
             line.Add(points, 3);
             SemanticProperties.SetDescription(line, row.AccessibleText);
+
+            if (openCareer && row.SubjectId.Length > 0)
+            {
+                var tap = new TapGestureRecognizer();
+                tap.Tapped += async (_, _) => await OpenCareerAsync(row);
+                line.GestureRecognizers.Add(tap);
+                SemanticProperties.SetHint(line, "Opens the driver's career sheet");
+            }
+
             list.Add(Surfaces.Row(line, Thickness.Zero));
         }
 
@@ -201,6 +216,24 @@ public sealed class StandingsPage : ContentPage
                 },
             },
             new Thickness(0, 0, 0, Tokens.Space2));
+    }
+
+    private async Task OpenCareerAsync(StandingDisplayRow row)
+    {
+        try
+        {
+            if (_services.GetService(typeof(DriverCareerPage)) is not DriverCareerPage page)
+            {
+                return;
+            }
+
+            page.Select(row.SubjectId, row.Name);
+            await Shell.Current.Navigation.PushAsync(page);
+        }
+        catch (Exception exception)
+        {
+            F1App.Services.Diagnostics.Write("PAGE", exception, "standings -> driver");
+        }
     }
 
     private View Causes()

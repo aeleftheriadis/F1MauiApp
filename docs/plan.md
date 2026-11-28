@@ -636,7 +636,13 @@ if the domain records move again.
    (about 24 s, `1:14.773` for a long one) — not the ~2.4 s stationary time F1's graphics show — and a stop over a
    minute is written `m:ss.mmm`, which a plain `double.TryParse` silently loses. Both fixed and pinned; pit-stop
    names now come from the same race's classification instead of showing `max_verstappen`.
-5. **Identity pages** (circuit, driver, team) — after Plan E's research says which fields have sources.
+5. **Identity pages — research DONE, driver page DONE 2026-11-28.** `docs/research/2026-11-28-identity-sources.md` is
+   one real request per field. The driver sheet is built (`JolpicaDriverCareerClient` + a page reached from a standings
+   row): identity, career wins and seasons from **three unpaged requests**, titles from the cached champions because
+   Jolpica refuses a cross-season standings read (`season_year` required, 400 twice). The team page waits on a curated
+   name-lineage table — without it Toro Rosso/AlphaTauri/RB would split one team's titles across three names — and the
+   circuit page needs nothing new beyond the winners client it already has. No car screen: no source carries chassis,
+   engine or weight.
 6. **Explicitly out of scope**: other racing series (Blacktop's free endpoints would allow it, but this app is F1 and
    a series selector is a product decision, not an endpoint), `team_radio` (licensing), every `hobby`-tier endpoint,
    and odds.

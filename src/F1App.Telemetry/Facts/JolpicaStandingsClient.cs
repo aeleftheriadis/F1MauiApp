@@ -121,7 +121,8 @@ public sealed class JolpicaStandingsClient
                 row.Constructor?.Name ?? row.Constructor?.ConstructorId ?? "unknown",
                 row.Constructor?.Nationality ?? string.Empty,
                 ReadDouble(row.Points),
-                ReadInt(row.Wins) ?? 0));
+                ReadInt(row.Wins) ?? 0,
+                row.Constructor?.ConstructorId ?? string.Empty));
         }
 
         return builder.ToImmutable();

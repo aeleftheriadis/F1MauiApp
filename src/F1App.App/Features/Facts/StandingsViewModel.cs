@@ -7,7 +7,13 @@ using F1App.Telemetry.Facts;
 namespace F1App.Features.Facts;
 
 /// <summary>One pre-formatted line of a championship table.</summary>
-public sealed record StandingDisplayRow(string Position, string Name, string Detail, string Points, string AccessibleText);
+public sealed record StandingDisplayRow(
+    string Position,
+    string Name,
+    string Detail,
+    string Points,
+    string AccessibleText,
+    string SubjectId = "");
 
 /// <summary>One pre-formatted line of the status history.</summary>
 public sealed record StatusDisplayRow(string Count, string Status, string AccessibleText);
@@ -191,6 +197,7 @@ public sealed partial class StandingsViewModel : ObservableObject
             row.Name,
             row.Detail,
             points,
-            $"{position}. {row.Name}, {row.Detail}, {points} points, {row.Wins} wins");
+            $"{position}. {row.Name}, {row.Detail}, {points} points, {row.Wins} wins",
+            row.SubjectId);
     }
 }

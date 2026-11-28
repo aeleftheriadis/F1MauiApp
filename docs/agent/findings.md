@@ -447,3 +447,17 @@ Measured on `/{season}/{round}/pitstops.json`, the endpoint the race-detail scre
   now maps the id through the same race's classification, which it fetches anyway, so the board reads "Max Verstappen".
 
 A board of 30 stops with 30 measured values and no ids was confirmed for 2024 Bahrain through `tools/pitboard-check.cs`.
+
+## 2026-11-28 — identity pages: the API's two refusals, and what they cost
+
+`/drivers/{id}/driverStandings/1.json` and `/drivers/{id}/driverStandings.json` both answer **400** (the second says
+`Missing one of the required parameters ['season_year']`). So a driver's title count is one request per season if asked
+of the API. The career sheet therefore reads titles from the **cached champions** the Facts screen writes, and prints
+"not read" when that cache is cold instead of "none" — a distinction the tests keep.
+
+Cheap facts confirmed: career wins are `MRData.total` of `results/1.json`, **one row, no paging** (Verstappen 75, McLaren
+202 from a single call). Identity endpoints return name, code, number, birth date, nationality and a Wikipedia URL —
+and for circuits, coordinates but **no geometry** (that stays OpenF1, 2023+).
+
+Absent everywhere: chassis, engine, gearbox, weight, logos, mid-season upgrades, and any FIA rule text beyond titles and
+links. The research file records each with the reason, so no car screen gets built on hope.
