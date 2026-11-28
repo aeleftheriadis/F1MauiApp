@@ -18,6 +18,9 @@ namespace F1App.Telemetry.Facts;
 /// </remarks>
 public sealed class JolpicaDriverCareerClient
 {
+    private const int ResultPageSize = 100;
+    private const int MaxResultPages = 10;
+
     private readonly HttpClient _http;
     private readonly RequestGate _gate;
 
@@ -94,6 +97,80 @@ public sealed class JolpicaDriverCareerClient
                 .Select(static season => season!.Value)
                 .Order()],
             []);
+    }
+
+    /// <summary>
+    /// Every race of a driver's career, a hundred rows at a time.
+    /// </summary>
+    /// <remarks>
+    /// Measured 2026-11-28: a modern career is ~254 rows, so three pages — a deliberate read with progress, never
+    /// something a page does on appear. A failed page aborts the whole table: half a career listed as a career would be
+    /// a wrong fact rather than a smaller one.
+    /// </remarks>
+    /// <param name="driverId">Jolpica driver id.</param>
+    /// <param name="progress">Called with (pages done, pages expected) after each page.</param>
+    /// <param name="cancellationToken">Cancels between pages.</param>
+    public async Task<FetchResult<System.Collections.Immutable.ImmutableArray<CareerResultRow>>> GetResultsAsync(
+        string driverId,
+        Action<int, int>? progress,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(driverId);
+
+        var rows = System.Collections.Immutable.ImmutableArray.CreateBuilder<CareerResultRow>(300);
+        var seen = 0;
+        var total = int.MaxValue;
+
+        for (var page = 0; page < MaxResultPages && seen < total; page++)
+        {
+            var payload = await GetAsync(
+                string.Create(CultureInfo.InvariantCulture,
+                    $"https://api.jolpi.ca/ergast/f1/drivers/{Uri.EscapeDataString(driverId)}/results.json?limit={ResultPageSize}&offset={page * ResultPageSize}"),
+                FactsJsonContext.Default.JolpicaSeasonResultsPayload,
+                cancellationToken).ConfigureAwait(false);
+
+            if (payload is not JolpicaSeasonResultsPayload results)
+            {
+                return payload switch
+                {
+                    HttpFailure failure => failure,
+                    RateLimited limited => limited,
+                    _ => new HttpFailure(204, $"no results published for {driverId}"),
+                };
+            }
+
+            total = ReadInt(results.MrData?.Total) ?? 0;
+            progress?.Invoke(page + 1, (total + ResultPageSize - 1) / ResultPageSize);
+
+            var races = results.MrData?.RaceTable?.Races ?? [];
+
+            if (races.Count == 0)
+            {
+                break;
+            }
+
+            foreach (var race in races)
+            {
+                foreach (var result in race.Results ?? [])
+                {
+                    rows.Add(new CareerResultRow(
+                        ReadInt(race.Season) ?? 0,
+                        ReadInt(race.Round) ?? 0,
+                        race.RaceName ?? string.Empty,
+                        ReadInt(result.Position),
+                        result.PositionText ?? string.Empty,
+                        double.TryParse(result.Points, NumberStyles.Float, CultureInfo.InvariantCulture, out var points)
+                            ? points
+                            : 0,
+                        result.Constructor?.Name ?? result.Constructor?.ConstructorId ?? string.Empty,
+                        result.Status ?? string.Empty));
+                }
+
+                seen += race.Results?.Count ?? 0;
+            }
+        }
+
+        return rows.ToImmutable();
     }
 
     private static string Join(string? given, string? family) =>

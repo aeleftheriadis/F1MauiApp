@@ -649,8 +649,9 @@ if the domain records move again.
    Verified on the 2024 British Grand Prix: Silverstone, 52.0786/-1.0169, 61 races, 34 winning drivers, Hamilton 9.
    No car screen: no source carries chassis, engine or weight.
 6. **Identity pages — all three done 2026-11-28** (driver, team, circuit), each from two or three unpaged reads plus
-   something the app already cached. What remains from Plan E is the career-results table on the driver sheet and the
-   pre-2011 pit-stop coverage audit, both recorded in `docs/agent/tasks.md`.
+   something the app already cached. The **career-results table** landed the same day: three paged reads behind a
+   button, cached for a day (Verstappen: 254 races, cold 2.3 s, warm 0.01 s, every row carrying its season and race).
+   What remains from Plan E is the pre-2011 pit-stop coverage audit, recorded in `docs/agent/tasks.md`.
 7. **Explicitly out of scope**: other racing series (Blacktop's free endpoints would allow it, but this app is F1 and
    a series selector is a product decision, not an endpoint), `team_radio` (licensing), every `hobby`-tier endpoint,
    and odds.

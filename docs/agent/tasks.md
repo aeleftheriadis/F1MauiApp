@@ -118,8 +118,11 @@ Open items from docs/plan.md (source of truth for detail and status):
 - [x] Plan K step 5c — circuit page, done 2026-11-28. Resolved by race date (the app holds no Jolpica circuit id),
       identity in one read, winners from the cached circuit history, reached from a race detail's Toolbar item.
       Verified: Silverstone, 61 races, 34 winning drivers, Hamilton 9. Suite 235 green.
-- [ ] Plan K step 6 — the two remaining Plan E items: career-results table on the driver sheet (3 paged reads behind a
-      button) and the pre-2011 pit-stop coverage audit (read-only, one request per decade).
+- [x] Plan K step 6a — career-results table on the driver sheet, done 2026-11-28. `JolpicaDriverCareerClient.GetResultsAsync`
+      (paged, progress-reporting) + `DriverResultsService` (24 h cache, `driver_results` table, schema 6). Verified:
+      Verstappen 254 races, cold 2.3 s / 3 pages, warm 0.01 s. Suite 237 green.
+- [ ] Plan K step 6b — pre-2011 pit-stop coverage audit: read-only, one request per decade, records which seasons
+      publish stops and which publish durations (2010 answers zero stops, 2011 answers 45 with durations — widen it).
 - [x] Corrected `StatusClassifier`: result rows say "Lapped", not "+1 Lap" (138 such rows in 2024 were being counted as
       retirements). 2024 now reads 425 classified / 54 not; both spellings pinned by tests.
 - [ ] Fan out lanes E (circuit page), F (career results table), G (pit-stop coverage audit), H (reviewer on the five

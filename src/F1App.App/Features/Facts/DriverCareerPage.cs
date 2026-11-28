@@ -6,6 +6,7 @@ namespace F1App.Features.Facts;
 public sealed class DriverCareerPage : ContentPage
 {
     private readonly DriverCareerViewModel _viewModel;
+    private readonly Button _loadResults;
     private bool _loaded;
 
     public DriverCareerPage(DriverCareerViewModel viewModel)
@@ -17,6 +18,22 @@ public sealed class DriverCareerPage : ContentPage
         Title = "Driver";
         BackgroundColor = Themes.Current.Background;
         SafeAreaEdges = SafeAreaEdges.Container;
+
+        _loadResults = new Button
+        {
+            Text = "Load career results",
+            BackgroundColor = Themes.Current.SurfaceRaised,
+            TextColor = Themes.Current.TextPrimary,
+            CornerRadius = 6,
+            HeightRequest = 40,
+            FontSize = 13,
+        };
+
+        SemanticProperties.SetDescription(
+            _loadResults,
+            "Load every race of this career: reads about three pages from Jolpica, then cached");
+
+        _loadResults.Clicked += async (_, _) => await LoadResultsAsync();
 
         Content = BuildContent();
         A11y.WatchStatus(_viewModel, nameof(DriverCareerViewModel.Status), () => _viewModel.Status);
@@ -41,6 +58,21 @@ public sealed class DriverCareerPage : ContentPage
 
         _loaded = true;
         _ = LoadAsync();
+    }
+
+    private async Task LoadResultsAsync()
+    {
+        try
+        {
+            await _viewModel.LoadResultsAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            _viewModel.ResultsStatus = $"career results unavailable: {exception.GetType().Name}";
+            F1App.Services.Diagnostics.Write("PAGE", exception, "driver career results");
+        }
+
+        Content = BuildContent();
     }
 
     private async Task LoadAsync()
@@ -77,6 +109,12 @@ public sealed class DriverCareerPage : ContentPage
             },
         };
 
+        Surfaces.Detach(_loadResults);
+
+        var results = new VerticalStackLayout { Spacing = 0 };
+        BindableLayout.SetItemsSource(results, _viewModel.Results);
+        BindableLayout.SetItemTemplate(results, new DataTemplate(BuildFactRow));
+
         var facts = new VerticalStackLayout { Spacing = 0 };
         BindableLayout.SetItemsSource(facts, _viewModel.Facts);
         BindableLayout.SetItemTemplate(facts, new DataTemplate(BuildFactRow));
@@ -110,6 +148,18 @@ public sealed class DriverCareerPage : ContentPage
                                 {
                                     Surfaces.Mono("CAREER", Tokens.FontCaption, Themes.Current.TextSecondary),
                                     facts,
+                                },
+                            },
+                            Thickness.Zero),
+                        Surfaces.Card(
+                            new VerticalStackLayout
+                            {
+                                Spacing = Tokens.Space1,
+                                Children =
+                                {
+                                    Surfaces.Mono("CAREER RESULTS", Tokens.FontCaption, Themes.Current.TextSecondary),
+                                    _viewModel.Results.Count == 0 ? _loadResults : results,
+                                    Surfaces.Mono(_viewModel.ResultsStatus, 10, Themes.Current.TextSecondary),
                                 },
                             },
                             Thickness.Zero),

@@ -15,7 +15,7 @@ namespace F1App.Telemetry.Facts;
 /// </remarks>
 public sealed class SqliteFactsCache
 {
-    private const int SchemaVersion = 5;
+    private const int SchemaVersion = 6;
 
     private readonly string _connectionString;
 
@@ -628,6 +628,64 @@ public sealed class SqliteFactsCache
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Reads a cached career table for one driver, or null when it is absent or stale.</summary>
+    /// <remarks>
+    /// The body is JSON of the rows, not the rendered table: three paged requests are what this saves, and formatting the
+    /// rows again costs nothing.
+    /// </remarks>
+    public async Task<string?> ReadDriverResultsAsync(
+        string driverId,
+        DateTimeOffset now,
+        TimeSpan maxAge,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(driverId);
+
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureSchemaAsync(connection, cancellationToken).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT body
+            FROM driver_results
+            WHERE driver_id = $driver AND fetched_at >= $since
+            """;
+        command.Parameters.AddWithValue("$driver", driverId);
+        command.Parameters.AddWithValue("$since", (now - maxAge).ToString("O", CultureInfo.InvariantCulture));
+
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+    }
+
+    /// <summary>Stores a driver's career table.</summary>
+    public async Task WriteDriverResultsAsync(
+        string driverId,
+        string body,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(driverId);
+        ArgumentNullException.ThrowIfNull(body);
+
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureSchemaAsync(connection, cancellationToken).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            INSERT INTO driver_results (driver_id, body, fetched_at)
+            VALUES ($driver, $body, $now)
+            ON CONFLICT(driver_id) DO UPDATE SET body = excluded.body, fetched_at = excluded.fetched_at
+            """;
+        command.Parameters.AddWithValue("$driver", driverId);
+        command.Parameters.AddWithValue("$body", body);
+        command.Parameters.AddWithValue("$now", now.ToString("O", CultureInfo.InvariantCulture));
+
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     private static async Task EnsureSchemaAsync(SqliteConnection connection, CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
@@ -663,6 +721,11 @@ public sealed class SqliteFactsCache
                  winning_time TEXT    NOT NULL,
                  fetched_at   TEXT    NOT NULL,
                  PRIMARY KEY (season, round)
+             );
+             CREATE TABLE IF NOT EXISTS driver_results (
+                 driver_id  TEXT    NOT NULL PRIMARY KEY,
+                 body       TEXT    NOT NULL,
+                 fetched_at TEXT    NOT NULL
              );
              CREATE TABLE IF NOT EXISTS lap_charts (
                  season     INTEGER NOT NULL,

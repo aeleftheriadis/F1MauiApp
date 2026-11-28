@@ -492,3 +492,13 @@ all published figures.
 
 Jolpica still publishes no geometry for a circuit, so the page states the venue and does not draw a shape; the outline
 on the Track screen is a car's GPS loop and stays there.
+
+## 2026-11-28 — the career table: 254 rows, and the season that is not in the season payload
+
+`/drivers/{id}/results.json` returns races that each carry `season` and `round`, unlike the season-wide
+`/{season}/results.json` whose race rows do not (the season is the request). Sharing one DTO for both meant adding
+`season` to the race row, which is harmless for the season reader and necessary for the career one.
+
+Cost measured: a modern career is **254 rows / 3 pages**, cold **2.3 s** — the burst allowance covers three requests, so
+this read is much cheaper than the lap chart's twelve — and warm **0.01 s** from a `driver_results` cache (schema 6).
+Rows come newest-first on screen; the debut row reads `2015 R1 Australian Grand Prix R Toro Rosso`, which is right.

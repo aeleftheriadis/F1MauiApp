@@ -124,6 +124,10 @@ public static class MauiProgram
             sp.GetRequiredService<JolpicaLapTimesClient>(),
             sp.GetService<SqliteFactsCache>(),
             TimeProvider.System));
+        builder.Services.AddSingleton(sp => new DriverResultsService(
+            sp.GetRequiredService<JolpicaDriverCareerClient>(),
+            sp.GetService<SqliteFactsCache>(),
+            TimeProvider.System));
         builder.Services.AddSingleton(sp => new SeasonStatusService(
             sp.GetRequiredService<JolpicaSeasonResultsClient>(),
             sp.GetService<SqliteFactsCache>(),

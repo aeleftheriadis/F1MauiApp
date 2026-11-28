@@ -19,20 +19,28 @@ public sealed record CareerFactRow(string Label, string Value, string Accessible
 public sealed partial class DriverCareerViewModel : ObservableObject
 {
     private readonly JolpicaDriverCareerClient _client;
+    private readonly DriverResultsService _results;
     private readonly SqliteFactsCache? _cache;
     private readonly TimeProvider _clock;
 
-    public DriverCareerViewModel(JolpicaDriverCareerClient client, SqliteFactsCache? cache, TimeProvider clock)
+    public DriverCareerViewModel(
+        JolpicaDriverCareerClient client,
+        DriverResultsService results,
+        SqliteFactsCache? cache,
+        TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(results);
         ArgumentNullException.ThrowIfNull(clock);
 
         _client = client;
+        _results = results;
         _cache = cache;
         _clock = clock;
         Headline = "driver";
         Subhead = string.Empty;
         Status = "no driver selected";
+        ResultsStatus = "career results not loaded";
     }
 
     /// <summary>Jolpica's driver id for the sheet being shown.</summary>
@@ -40,6 +48,9 @@ public sealed partial class DriverCareerViewModel : ObservableObject
 
     /// <summary>The name to show while the read is in flight.</summary>
     public ObservableCollection<CareerFactRow> Facts { get; } = [];
+
+    /// <summary>Every race of the career, newest first, once someone asks for it.</summary>
+    public ObservableCollection<CareerFactRow> Results { get; } = [];
 
     [ObservableProperty]
     public partial string Headline { get; set; }
@@ -53,6 +64,10 @@ public sealed partial class DriverCareerViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
+    /// <summary>Progress of the career read: three paged requests is a wait worth reporting.</summary>
+    [ObservableProperty]
+    public partial string ResultsStatus { get; set; }
+
     /// <summary>Sets which driver to show; the page calls this before loading.</summary>
     public void Select(string driverId, string displayName)
     {
@@ -60,7 +75,9 @@ public sealed partial class DriverCareerViewModel : ObservableObject
         Headline = displayName;
         Subhead = string.Empty;
         Facts.Clear();
+        Results.Clear();
         Status = "not loaded";
+        ResultsStatus = "career results not loaded";
     }
 
     /// <summary>Loads the career once.</summary>
@@ -104,6 +121,76 @@ public sealed partial class DriverCareerViewModel : ObservableObject
             IsBusy = false;
         }
     }
+
+    /// <summary>
+    /// Reads the whole career, a hundred rows per page, and lists it newest first. A second call after success does
+    /// nothing, because the rows are already on screen.
+    /// </summary>
+    public async Task LoadResultsAsync(CancellationToken cancellationToken)
+    {
+        if (DriverId.Length == 0)
+        {
+            ResultsStatus = "no driver selected";
+            return;
+        }
+
+        if (Results.Count > 0)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        ResultsStatus = "career results: starting";
+
+        try
+        {
+            var fromCache = false;
+            var loaded = await _results
+                .GetAsync(DriverId, ReportProgress, cached => fromCache = cached, cancellationToken)
+                .ConfigureAwait(true);
+
+            if (loaded is not System.Collections.Immutable.ImmutableArray<CareerResultRow> rows)
+            {
+                ResultsStatus = loaded switch
+                {
+                    HttpFailure failure => $"career results unavailable ({failure.StatusCode}): {failure.Reason}",
+                    RateLimited limited => $"rate limited, retry in {limited.RetryAfterSeconds}s",
+                    _ => "career results not published",
+                };
+                return;
+            }
+
+            Results.Clear();
+
+            foreach (var row in rows.OrderByDescending(static race => race.Season).ThenByDescending(static race => race.Round))
+            {
+                var place = row.Position is { } position
+                    ? position.ToString(CultureInfo.InvariantCulture)
+                    : row.PositionText.Length > 0 ? row.PositionText : "—";
+
+                var detail = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{row.Season} {row.RaceName} · {row.Constructor} · {row.Status}");
+
+                Results.Add(new CareerFactRow(
+                    place,
+                    detail,
+                    string.Create(CultureInfo.InvariantCulture,
+                        $"{place}, {row.Season} {row.RaceName}, {row.Constructor}, {row.Status}")));
+            }
+
+            ResultsStatus = fromCache
+                ? $"{rows.Length} races · cached"
+                : string.Create(CultureInfo.InvariantCulture, $"{rows.Length} races");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private void ReportProgress(int done, int expected) =>
+        ResultsStatus = string.Create(CultureInfo.InvariantCulture, $"career results: page {done} of {expected}");
 
     /// <summary>
     /// Seasons this driver won, from the cached champions list — no request.

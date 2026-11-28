@@ -35,3 +35,22 @@ public sealed record DriverCareer(
     int Wins,
     ImmutableArray<int> Seasons,
     ImmutableArray<int> TitleSeasons);
+
+/// <summary>One race of a driver's career, as the archive published it.</summary>
+/// <param name="Season">Season.</param>
+/// <param name="Round">Round within that season.</param>
+/// <param name="RaceName">Grand prix name.</param>
+/// <param name="Position">Finishing position, null when the entry is not classified.</param>
+/// <param name="PositionText">The published text, which is what a retirement actually says.</param>
+/// <param name="Points">Points scored.</param>
+/// <param name="Constructor">Team entered with.</param>
+/// <param name="Status">Published status: <c>Finished</c>, <c>Lapped</c>, <c>Engine</c>.</param>
+public sealed record CareerResultRow(
+    int Season,
+    int Round,
+    string RaceName,
+    int? Position,
+    string PositionText,
+    double Points,
+    string Constructor,
+    string Status);
