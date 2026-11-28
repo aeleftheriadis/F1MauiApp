@@ -44,14 +44,14 @@
       },
       "Microsoft.Maui.Controls": {
         "type": "Direct",
-        "requested": "[11.0.0, )",
-        "resolved": "11.0.0",
-        "contentHash": "RPIOv53WKcZsHAKX7M1THkKo0joMU+59Xjvh5y9gkneuSneFwyLH1ysMzgkXp953PpTHjsgKv9Mar1HAqPCl6w==",
+        "requested": "[11.0.10, )",
+        "resolved": "11.0.10",
+        "contentHash": "m8dSbm1glGbRR1OuEFtAbjdvfF0G+QCS0Zzk4rajodA3YMHHQLbPMHYlhkV/bCYP0Rmkex6k/U5e70lDzzPeGA==",
         "dependencies": {
-          "Microsoft.Maui.Controls.Build.Tasks": "11.0.0",
-          "Microsoft.Maui.Controls.Core": "11.0.0",
-          "Microsoft.Maui.Controls.Xaml": "11.0.0",
-          "Microsoft.Maui.Resizetizer": "11.0.0"
+          "Microsoft.Maui.Controls.Build.Tasks": "11.0.10",
+          "Microsoft.Maui.Controls.Core": "11.0.10",
+          "Microsoft.Maui.Controls.Xaml": "11.0.10",
+          "Microsoft.Maui.Resizetizer": "11.0.10"
         }
       },
       "Microsoft.NET.ILLink.Tasks": {
@@ -260,45 +260,45 @@
       },
       "Microsoft.Maui.Controls.Build.Tasks": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "wSzFB7UxQ893RFG0hrzGpQ61cYkb9PUf/W+IPoPOobGepoZLSsrVqbQA/2OyufF0uKjjmqMR0kR3BtZ4fQ2GXg==",
+        "resolved": "11.0.10",
+        "contentHash": "wJGLFJll/P1ULfAUUKPjP0jk4MitcWErPgix6CJ2lAruBJ9PtYPJAAijprChsdEmXc6kygyCF+/LZeovc0g+QQ==",
         "dependencies": {
-          "Microsoft.Maui.Controls.Core": "11.0.0",
-          "Microsoft.Maui.Controls.Xaml": "11.0.0"
+          "Microsoft.Maui.Controls.Core": "11.0.10",
+          "Microsoft.Maui.Controls.Xaml": "11.0.10"
         }
       },
       "Microsoft.Maui.Controls.Core": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "YARxYgeUUvBzK1vmwk6OYdircF5qg2w6FQyzrxlS+H1oJck+Ma2ZNxRNKGFemqDBuyseAky5I5OzUk03jkdWgQ==",
+        "resolved": "11.0.10",
+        "contentHash": "JoVweYr6OLcBqJ2aetDgg2YJ4EUjDjUfWvRgAo/ItrfKt5F9omXsWqWntpKnMYG+DwuZKglW+oJM+WX6a6KG2A==",
         "dependencies": {
           "Microsoft.Extensions.Configuration": "11.0.0",
           "Microsoft.Extensions.DependencyInjection": "11.0.0",
           "Microsoft.Extensions.Logging": "11.0.0",
-          "Microsoft.Maui.Core": "11.0.0",
+          "Microsoft.Maui.Core": "11.0.10",
           "Xamarin.AndroidX.DynamicAnimation": "1.1.0.6"
         }
       },
       "Microsoft.Maui.Controls.Xaml": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "0fC0wnIAgSWwl2fEyt1Yl6O06BIR/OHG3RMIXvWH9nsZ0XHMnIx6fxA7C4nR/s4qEUtq8ZR8RKtgbnhFrOAB+w==",
+        "resolved": "11.0.10",
+        "contentHash": "L1gA6+1p4dnQO1p7U0XdeB6jMTg1A2icqx84wySo+j1p71aG94taeypRRvA35Is4hIguHFkwsyL8qRCXEX8dIg==",
         "dependencies": {
           "Microsoft.Extensions.Configuration": "11.0.0",
-          "Microsoft.Maui.Controls.Core": "11.0.0",
-          "Microsoft.Maui.Core": "11.0.0"
+          "Microsoft.Maui.Controls.Core": "11.0.10",
+          "Microsoft.Maui.Core": "11.0.10"
         }
       },
       "Microsoft.Maui.Core": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "OxnR6Rdt5AlRUP3R7OuSX7PSl0rt+dC+NvWr5twcVSqoEhGGt64A75QaBWzgnLgPlxZ29DCNoAGnhAikAuCf6A==",
+        "resolved": "11.0.10",
+        "contentHash": "ng8htrhLSADrfYdxBEx9FWAWubKTYQY1awnj4adCXH1oAKyvG/+S/+ElQI/rOEzr7tjJ2mV2WYhZBg4CFl5ezA==",
         "dependencies": {
           "Microsoft.Extensions.Configuration": "11.0.0",
           "Microsoft.Extensions.DependencyInjection": "11.0.0",
           "Microsoft.Extensions.Logging": "11.0.0",
-          "Microsoft.Maui.Essentials": "11.0.0",
-          "Microsoft.Maui.Graphics": "11.0.0",
+          "Microsoft.Maui.Essentials": "11.0.10",
+          "Microsoft.Maui.Graphics": "11.0.10",
           "Xamarin.Android.Glide": "5.0.7.1",
           "Xamarin.AndroidX.Lifecycle.LiveData": "2.11.0.1",
           "Xamarin.AndroidX.Navigation.Common": "2.9.8.1",
@@ -311,10 +311,10 @@
       },
       "Microsoft.Maui.Essentials": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "aQ4jXv2asaoHayU8YVW2o0/hc+dySGlsg3ZG17jotPFv5rU5E5mAJ385EXuZz9SytgAIf+GqYuahBSYXNQB/BQ==",
+        "resolved": "11.0.10",
+        "contentHash": "fgDI6YxGvauO1lDuxmG4XeFtcgYALLRjZccjyCqEWZ8a1KBxTvGRC6Tj0bwTw2cW0jjJuRjACFszH3hF0N3F2w==",
         "dependencies": {
-          "Microsoft.Maui.Graphics": "11.0.0",
+          "Microsoft.Maui.Graphics": "11.0.10",
           "Xamarin.AndroidX.Activity": "1.13.0.1",
           "Xamarin.AndroidX.Browser": "1.10.0.1",
           "Xamarin.AndroidX.Credentials": "1.6.0.1",
@@ -324,13 +324,13 @@
       },
       "Microsoft.Maui.Graphics": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "P0NXFdWF5Vl9T9CkEbCqOV4OjF5Q2LroRTYWIlFRusHFBFtMkCMsHuBmEcBEz/bX44hXoDOYkpzvAmKGILZSyg=="
+        "resolved": "11.0.10",
+        "contentHash": "HUFRoiHZw41lEW98J6BNROoLZr7y8uYv9HNZQollXishe9fHiIMEJ241FA/0FXKFQ6ZvQC+b2Mo6WeJyOqXFjw=="
       },
       "Microsoft.Maui.Resizetizer": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "piz4txO3zu7PXbdmU/i7qGrDQV85isr4DxpFyGoqgzVtcu/7gX7WluR8V/2LeVBa/zbvczRtSyq6wg8JLnsUOA=="
+        "resolved": "11.0.10",
+        "contentHash": "NgtbQCTwHgcachJsMC8AGOgW0V7SKEU2YxyhGXVl7sGecKaeN2R89QlbRrgY0KttuYa5LZ71kGTXIMkmu6+LFw=="
       },
       "Polly.Extensions": {
         "type": "Transitive",
@@ -1714,14 +1714,14 @@
       },
       "Microsoft.Maui.Controls": {
         "type": "Direct",
-        "requested": "[11.0.0, )",
-        "resolved": "11.0.0",
-        "contentHash": "RPIOv53WKcZsHAKX7M1THkKo0joMU+59Xjvh5y9gkneuSneFwyLH1ysMzgkXp953PpTHjsgKv9Mar1HAqPCl6w==",
+        "requested": "[11.0.10, )",
+        "resolved": "11.0.10",
+        "contentHash": "m8dSbm1glGbRR1OuEFtAbjdvfF0G+QCS0Zzk4rajodA3YMHHQLbPMHYlhkV/bCYP0Rmkex6k/U5e70lDzzPeGA==",
         "dependencies": {
-          "Microsoft.Maui.Controls.Build.Tasks": "11.0.0",
-          "Microsoft.Maui.Controls.Core": "11.0.0",
-          "Microsoft.Maui.Controls.Xaml": "11.0.0",
-          "Microsoft.Maui.Resizetizer": "11.0.0"
+          "Microsoft.Maui.Controls.Build.Tasks": "11.0.10",
+          "Microsoft.Maui.Controls.Core": "11.0.10",
+          "Microsoft.Maui.Controls.Xaml": "11.0.10",
+          "Microsoft.Maui.Resizetizer": "11.0.10"
         }
       },
       "Microsoft.NET.ILLink.Tasks": {
@@ -1922,63 +1922,63 @@
       },
       "Microsoft.Maui.Controls.Build.Tasks": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "wSzFB7UxQ893RFG0hrzGpQ61cYkb9PUf/W+IPoPOobGepoZLSsrVqbQA/2OyufF0uKjjmqMR0kR3BtZ4fQ2GXg==",
+        "resolved": "11.0.10",
+        "contentHash": "wJGLFJll/P1ULfAUUKPjP0jk4MitcWErPgix6CJ2lAruBJ9PtYPJAAijprChsdEmXc6kygyCF+/LZeovc0g+QQ==",
         "dependencies": {
-          "Microsoft.Maui.Controls.Core": "11.0.0",
-          "Microsoft.Maui.Controls.Xaml": "11.0.0"
+          "Microsoft.Maui.Controls.Core": "11.0.10",
+          "Microsoft.Maui.Controls.Xaml": "11.0.10"
         }
       },
       "Microsoft.Maui.Controls.Core": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "YARxYgeUUvBzK1vmwk6OYdircF5qg2w6FQyzrxlS+H1oJck+Ma2ZNxRNKGFemqDBuyseAky5I5OzUk03jkdWgQ==",
+        "resolved": "11.0.10",
+        "contentHash": "JoVweYr6OLcBqJ2aetDgg2YJ4EUjDjUfWvRgAo/ItrfKt5F9omXsWqWntpKnMYG+DwuZKglW+oJM+WX6a6KG2A==",
         "dependencies": {
           "Microsoft.Extensions.Configuration": "11.0.0",
           "Microsoft.Extensions.DependencyInjection": "11.0.0",
           "Microsoft.Extensions.Logging": "11.0.0",
-          "Microsoft.Maui.Core": "11.0.0"
+          "Microsoft.Maui.Core": "11.0.10"
         }
       },
       "Microsoft.Maui.Controls.Xaml": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "0fC0wnIAgSWwl2fEyt1Yl6O06BIR/OHG3RMIXvWH9nsZ0XHMnIx6fxA7C4nR/s4qEUtq8ZR8RKtgbnhFrOAB+w==",
+        "resolved": "11.0.10",
+        "contentHash": "L1gA6+1p4dnQO1p7U0XdeB6jMTg1A2icqx84wySo+j1p71aG94taeypRRvA35Is4hIguHFkwsyL8qRCXEX8dIg==",
         "dependencies": {
           "Microsoft.Extensions.Configuration": "11.0.0",
-          "Microsoft.Maui.Controls.Core": "11.0.0",
-          "Microsoft.Maui.Core": "11.0.0"
+          "Microsoft.Maui.Controls.Core": "11.0.10",
+          "Microsoft.Maui.Core": "11.0.10"
         }
       },
       "Microsoft.Maui.Core": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "OxnR6Rdt5AlRUP3R7OuSX7PSl0rt+dC+NvWr5twcVSqoEhGGt64A75QaBWzgnLgPlxZ29DCNoAGnhAikAuCf6A==",
+        "resolved": "11.0.10",
+        "contentHash": "ng8htrhLSADrfYdxBEx9FWAWubKTYQY1awnj4adCXH1oAKyvG/+S/+ElQI/rOEzr7tjJ2mV2WYhZBg4CFl5ezA==",
         "dependencies": {
           "Microsoft.Extensions.Configuration": "11.0.0",
           "Microsoft.Extensions.DependencyInjection": "11.0.0",
           "Microsoft.Extensions.Logging": "11.0.0",
-          "Microsoft.Maui.Essentials": "11.0.0",
-          "Microsoft.Maui.Graphics": "11.0.0"
+          "Microsoft.Maui.Essentials": "11.0.10",
+          "Microsoft.Maui.Graphics": "11.0.10"
         }
       },
       "Microsoft.Maui.Essentials": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "aQ4jXv2asaoHayU8YVW2o0/hc+dySGlsg3ZG17jotPFv5rU5E5mAJ385EXuZz9SytgAIf+GqYuahBSYXNQB/BQ==",
+        "resolved": "11.0.10",
+        "contentHash": "fgDI6YxGvauO1lDuxmG4XeFtcgYALLRjZccjyCqEWZ8a1KBxTvGRC6Tj0bwTw2cW0jjJuRjACFszH3hF0N3F2w==",
         "dependencies": {
-          "Microsoft.Maui.Graphics": "11.0.0"
+          "Microsoft.Maui.Graphics": "11.0.10"
         }
       },
       "Microsoft.Maui.Graphics": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "P0NXFdWF5Vl9T9CkEbCqOV4OjF5Q2LroRTYWIlFRusHFBFtMkCMsHuBmEcBEz/bX44hXoDOYkpzvAmKGILZSyg=="
+        "resolved": "11.0.10",
+        "contentHash": "HUFRoiHZw41lEW98J6BNROoLZr7y8uYv9HNZQollXishe9fHiIMEJ241FA/0FXKFQ6ZvQC+b2Mo6WeJyOqXFjw=="
       },
       "Microsoft.Maui.Resizetizer": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "piz4txO3zu7PXbdmU/i7qGrDQV85isr4DxpFyGoqgzVtcu/7gX7WluR8V/2LeVBa/zbvczRtSyq6wg8JLnsUOA=="
+        "resolved": "11.0.10",
+        "contentHash": "NgtbQCTwHgcachJsMC8AGOgW0V7SKEU2YxyhGXVl7sGecKaeN2R89QlbRrgY0KttuYa5LZ71kGTXIMkmu6+LFw=="
       },
       "Polly.Extensions": {
         "type": "Transitive",
@@ -2202,14 +2202,14 @@
       },
       "Microsoft.Maui.Controls": {
         "type": "Direct",
-        "requested": "[11.0.0, )",
-        "resolved": "11.0.0",
-        "contentHash": "RPIOv53WKcZsHAKX7M1THkKo0joMU+59Xjvh5y9gkneuSneFwyLH1ysMzgkXp953PpTHjsgKv9Mar1HAqPCl6w==",
+        "requested": "[11.0.10, )",
+        "resolved": "11.0.10",
+        "contentHash": "m8dSbm1glGbRR1OuEFtAbjdvfF0G+QCS0Zzk4rajodA3YMHHQLbPMHYlhkV/bCYP0Rmkex6k/U5e70lDzzPeGA==",
         "dependencies": {
-          "Microsoft.Maui.Controls.Build.Tasks": "11.0.0",
-          "Microsoft.Maui.Controls.Core": "11.0.0",
-          "Microsoft.Maui.Controls.Xaml": "11.0.0",
-          "Microsoft.Maui.Resizetizer": "11.0.0"
+          "Microsoft.Maui.Controls.Build.Tasks": "11.0.10",
+          "Microsoft.Maui.Controls.Core": "11.0.10",
+          "Microsoft.Maui.Controls.Xaml": "11.0.10",
+          "Microsoft.Maui.Resizetizer": "11.0.10"
         }
       },
       "SkiaSharp.Views.Maui.Controls": {
@@ -2417,46 +2417,46 @@
       },
       "Microsoft.Maui.Controls.Build.Tasks": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "wSzFB7UxQ893RFG0hrzGpQ61cYkb9PUf/W+IPoPOobGepoZLSsrVqbQA/2OyufF0uKjjmqMR0kR3BtZ4fQ2GXg==",
+        "resolved": "11.0.10",
+        "contentHash": "wJGLFJll/P1ULfAUUKPjP0jk4MitcWErPgix6CJ2lAruBJ9PtYPJAAijprChsdEmXc6kygyCF+/LZeovc0g+QQ==",
         "dependencies": {
-          "Microsoft.Maui.Controls.Core": "11.0.0",
-          "Microsoft.Maui.Controls.Xaml": "11.0.0"
+          "Microsoft.Maui.Controls.Core": "11.0.10",
+          "Microsoft.Maui.Controls.Xaml": "11.0.10"
         }
       },
       "Microsoft.Maui.Controls.Core": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "YARxYgeUUvBzK1vmwk6OYdircF5qg2w6FQyzrxlS+H1oJck+Ma2ZNxRNKGFemqDBuyseAky5I5OzUk03jkdWgQ==",
+        "resolved": "11.0.10",
+        "contentHash": "JoVweYr6OLcBqJ2aetDgg2YJ4EUjDjUfWvRgAo/ItrfKt5F9omXsWqWntpKnMYG+DwuZKglW+oJM+WX6a6KG2A==",
         "dependencies": {
           "Microsoft.Extensions.Configuration": "11.0.0",
           "Microsoft.Extensions.DependencyInjection": "11.0.0",
           "Microsoft.Extensions.Logging": "11.0.0",
-          "Microsoft.Maui.Core": "11.0.0"
+          "Microsoft.Maui.Core": "11.0.10"
         }
       },
       "Microsoft.Maui.Controls.Xaml": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "0fC0wnIAgSWwl2fEyt1Yl6O06BIR/OHG3RMIXvWH9nsZ0XHMnIx6fxA7C4nR/s4qEUtq8ZR8RKtgbnhFrOAB+w==",
+        "resolved": "11.0.10",
+        "contentHash": "L1gA6+1p4dnQO1p7U0XdeB6jMTg1A2icqx84wySo+j1p71aG94taeypRRvA35Is4hIguHFkwsyL8qRCXEX8dIg==",
         "dependencies": {
           "Microsoft.Extensions.Configuration": "11.0.0",
-          "Microsoft.Maui.Controls.Core": "11.0.0",
-          "Microsoft.Maui.Core": "11.0.0"
+          "Microsoft.Maui.Controls.Core": "11.0.10",
+          "Microsoft.Maui.Core": "11.0.10"
         }
       },
       "Microsoft.Maui.Core": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "OxnR6Rdt5AlRUP3R7OuSX7PSl0rt+dC+NvWr5twcVSqoEhGGt64A75QaBWzgnLgPlxZ29DCNoAGnhAikAuCf6A==",
+        "resolved": "11.0.10",
+        "contentHash": "ng8htrhLSADrfYdxBEx9FWAWubKTYQY1awnj4adCXH1oAKyvG/+S/+ElQI/rOEzr7tjJ2mV2WYhZBg4CFl5ezA==",
         "dependencies": {
           "Microsoft.Extensions.Configuration": "11.0.0",
           "Microsoft.Extensions.DependencyInjection": "11.0.0",
           "Microsoft.Extensions.Logging": "11.0.0",
           "Microsoft.Graphics.Win2D": "1.4.0",
-          "Microsoft.Maui.Essentials": "11.0.0",
-          "Microsoft.Maui.Graphics": "11.0.0",
-          "Microsoft.Maui.Graphics.Win2D.WinUI.Desktop": "11.0.0",
+          "Microsoft.Maui.Essentials": "11.0.10",
+          "Microsoft.Maui.Graphics": "11.0.10",
+          "Microsoft.Maui.Graphics.Win2D.WinUI.Desktop": "11.0.10",
           "Microsoft.Web.WebView2": "1.0.4258.31",
           "Microsoft.Windows.SDK.BuildTools": "10.0.28000.2705",
           "Microsoft.Windows.SDK.BuildTools.WinApp": "0.7.1",
@@ -2465,18 +2465,18 @@
       },
       "Microsoft.Maui.Essentials": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "aQ4jXv2asaoHayU8YVW2o0/hc+dySGlsg3ZG17jotPFv5rU5E5mAJ385EXuZz9SytgAIf+GqYuahBSYXNQB/BQ==",
+        "resolved": "11.0.10",
+        "contentHash": "fgDI6YxGvauO1lDuxmG4XeFtcgYALLRjZccjyCqEWZ8a1KBxTvGRC6Tj0bwTw2cW0jjJuRjACFszH3hF0N3F2w==",
         "dependencies": {
-          "Microsoft.Maui.Graphics": "11.0.0",
+          "Microsoft.Maui.Graphics": "11.0.10",
           "Microsoft.Web.WebView2": "1.0.4258.31",
           "Microsoft.WindowsAppSDK": "2.5.1"
         }
       },
       "Microsoft.Maui.Graphics": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "P0NXFdWF5Vl9T9CkEbCqOV4OjF5Q2LroRTYWIlFRusHFBFtMkCMsHuBmEcBEz/bX44hXoDOYkpzvAmKGILZSyg==",
+        "resolved": "11.0.10",
+        "contentHash": "HUFRoiHZw41lEW98J6BNROoLZr7y8uYv9HNZQollXishe9fHiIMEJ241FA/0FXKFQ6ZvQC+b2Mo6WeJyOqXFjw==",
         "dependencies": {
           "Microsoft.Graphics.Win2D": "1.4.0",
           "Microsoft.IO.RecyclableMemoryStream": "3.0.1",
@@ -2485,18 +2485,18 @@
       },
       "Microsoft.Maui.Graphics.Win2D.WinUI.Desktop": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "QbJUGyMBcuMFbV5khanY1Yo6pKwoBTnezjZgFkBZl7rEPVJ5MlwhTpUEW1ogX5CTAfSnG1TMJjXsM8ktYukLbw==",
+        "resolved": "11.0.10",
+        "contentHash": "EczArZEBn42/EImyfGOG5g4xyUMIqAJ6Qv/mKmB9gR07SrkjwEkOpZQn1+MgRJZcGxrJmdsrvG35/lvDTiFTbw==",
         "dependencies": {
           "Microsoft.Graphics.Win2D": "1.4.0",
-          "Microsoft.Maui.Graphics": "11.0.0",
+          "Microsoft.Maui.Graphics": "11.0.10",
           "Microsoft.WindowsAppSDK": "2.5.1"
         }
       },
       "Microsoft.Maui.Resizetizer": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "piz4txO3zu7PXbdmU/i7qGrDQV85isr4DxpFyGoqgzVtcu/7gX7WluR8V/2LeVBa/zbvczRtSyq6wg8JLnsUOA=="
+        "resolved": "11.0.10",
+        "contentHash": "NgtbQCTwHgcachJsMC8AGOgW0V7SKEU2YxyhGXVl7sGecKaeN2R89QlbRrgY0KttuYa5LZ71kGTXIMkmu6+LFw=="
       },
       "Microsoft.Web.WebView2": {
         "type": "Transitive",

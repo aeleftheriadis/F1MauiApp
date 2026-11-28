@@ -339,3 +339,16 @@ Evidence, measurements and dead ends. Newest last.
     free tier, which `AGENTS.md` excludes as a candidate and forbids embedding in the client. `BlacktopClient` is
     therefore keyed at construction, refuses to call without one (`403`, no request), and is wired to nothing in the
     app yet.
+
+- 2026-11-28 **MAUI Controls was ten servicing releases behind, because the version was inherited from the workload.**
+  `Directory.Packages.props` used `$(MauiVersion)`, which the installed workload set answers with **11.0.0**; NuGet
+  had **11.0.10** (measured). MAUI ships servicing fixes as NuGet independently of the workload, so the workload is
+  unchanged at `maui-windows 11.0.0/11.0.100` and only the libraries move. Pinned to `11.0.10` in the props file, so
+  the version is reviewable in a diff instead of following whatever SDK happens to be installed.
+  Release notes checked (11.0.10, 370 commits): the items that touch this app are CollectionView fixes - including
+  `[NET 11][Windows] CollectionView crashes when multiple CollectionViews share the same ObservableCollection`, which
+  is the shape of the NEWS-tab crash fixed here on 2026-11-22 - plus `MauiWinUIApplication` properties marked
+  obsolete and `Microsoft.Maui.Graphics` obsolete projects removed. **Nothing we use is among the obsoletions**: the
+  build reports 0 warnings, and this repo treats obsolete API as an error.
+  Verified after the bump: 189/189 tests, Windows app build 0 errors 0 warnings, smoke walk 0 PAGE/CRASH, and the
+  Archive screenshot draws its 1 100-row CollectionView plus the all-time wins table.

@@ -6,9 +6,11 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
 
-  <!-- MAUI package versions track the workload; MauiVersion is supplied by the .NET SDK. -->
+  <!-- MAUI Controls is pinned, not inherited from the workload: the workload set installed here is 11.0.0 while
+       servicing releases ship as NuGet, so $(MauiVersion) would freeze the app ten patch releases behind. The
+       workload's MSBuild targets stay at their own version; only the libraries move. -->
   <ItemGroup Label="MAUI">
-    <PackageVersion Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageVersion Include="Microsoft.Maui.Controls" Version="11.0.10" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="SkiaSharp.Views.Maui.Controls" Version="4.158.0" />
   </ItemGroup>
