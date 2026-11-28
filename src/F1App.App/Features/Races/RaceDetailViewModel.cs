@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -19,18 +20,26 @@ public sealed record RaceDetailRow(string Lead, string Name, string Detail, stri
 public sealed partial class RaceDetailViewModel : ObservableObject
 {
     private readonly JolpicaRaceDetailClient _client;
+    private readonly JolpicaLapTimesClient _lapClient;
     private readonly TimeProvider _timeProvider;
+    private ImmutableDictionary<string, DriverLabel>? _labels;
 
-    public RaceDetailViewModel(JolpicaRaceDetailClient client, TimeProvider timeProvider)
+    public RaceDetailViewModel(
+        JolpicaRaceDetailClient client,
+        JolpicaLapTimesClient lapClient,
+        TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(lapClient);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _client = client;
+        _lapClient = lapClient;
         _timeProvider = timeProvider;
         Headline = "race";
         Subhead = string.Empty;
         Status = "loading";
+        ChartStatus = "lap chart not built";
     }
 
     /// <summary>Selection, set by whoever navigates here: season and round.</summary>
@@ -45,6 +54,9 @@ public sealed partial class RaceDetailViewModel : ObservableObject
 
     public ObservableCollection<RaceDetailRow> PitStops { get; } = [];
 
+    /// <summary>Each driver's fastest lap, fastest first, once the chart has been built.</summary>
+    public ObservableCollection<RaceDetailRow> BestLaps { get; } = [];
+
     [ObservableProperty]
     public partial string Headline { get; set; }
 
@@ -56,6 +68,19 @@ public sealed partial class RaceDetailViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
+
+    /// <summary>The plotted running order, null until someone asks for it.</summary>
+    [ObservableProperty]
+    public partial LapChartData? Chart { get; set; }
+
+    /// <summary>Progress of the lap read: twelve paged requests is a wait worth reporting.</summary>
+    [ObservableProperty]
+    public partial string ChartStatus { get; set; }
+
+    /// <summary>True when there is a chart to draw.</summary>
+    public bool HasChart => Chart is { IsEmpty: false };
+
+    partial void OnChartChanged(LapChartData? value) => OnPropertyChanged(nameof(HasChart));
 
     /// <summary>Sets which race to show; the page calls this before loading.</summary>
     public void Select(int season, int round)
@@ -105,6 +130,99 @@ public sealed partial class RaceDetailViewModel : ObservableObject
         }
 
         IsBusy = false;
+    }
+
+    /// <summary>
+    /// Reads the race's lap timings and builds the running order. Twelve paged requests, so this is a deliberate
+    /// action rather than something the screen does on appear; a second call after success does nothing.
+    /// </summary>
+    public async Task BuildLapChartAsync(CancellationToken cancellationToken)
+    {
+        if (Season == 0 || Round == 0)
+        {
+            ChartStatus = "no race selected";
+            return;
+        }
+
+        if (Chart is { IsEmpty: false })
+        {
+            ChartStatus = DescribeChart(Chart);
+            return;
+        }
+
+        IsBusy = true;
+        ChartStatus = "lap chart: starting";
+
+        var laps = await _lapClient
+            .GetRaceLapsAsync(Season, Round, ReportProgress, cancellationToken)
+            .ConfigureAwait(true);
+
+        if (laps is not ImmutableArray<LapTimeRow> rows)
+        {
+            ChartStatus = laps switch
+            {
+                HttpFailure failure => $"lap chart unavailable ({failure.StatusCode}): {failure.Reason}",
+                RateLimited limited => $"rate limited, retry in {limited.RetryAfterSeconds}s",
+                _ => "lap chart not published",
+            };
+            IsBusy = false;
+            return;
+        }
+
+        _labels ??= await LoadLabelsAsync(cancellationToken).ConfigureAwait(true);
+
+        var chart = LapChartBuilder.Build(rows, _labels);
+        Chart = chart;
+        Fill(BestLaps, chart.BestLaps.Select(ToBestLapRow));
+        ChartStatus = DescribeChart(chart);
+        IsBusy = false;
+    }
+
+    private void ReportProgress(int done, int expected) =>
+        ChartStatus = string.Create(CultureInfo.InvariantCulture, $"lap chart: page {done} of {expected}");
+
+    private async Task<ImmutableDictionary<string, DriverLabel>> LoadLabelsAsync(CancellationToken cancellationToken)
+    {
+        var labels = await _lapClient.GetDriverLabelsAsync(Season, cancellationToken).ConfigureAwait(true);
+
+        // A season's codes are a nicety: without them the chart still plots, labelled by first letters of the id.
+        return labels is ImmutableDictionary<string, DriverLabel> known
+            ? known
+            : ImmutableDictionary<string, DriverLabel>.Empty;
+    }
+
+    private string DescribeChart(LapChartData chart)
+    {
+        var laps = string.Create(CultureInfo.InvariantCulture, $"{chart.LapCount} laps");
+
+        return chart.SessionBestSeconds is { } best
+            ? string.Create(CultureInfo.InvariantCulture, $"{laps} · fastest {FormatLap(best)}")
+            : $"{laps} · no fastest lap published";
+    }
+
+    private RaceDetailRow ToBestLapRow(BestLap lap)
+    {
+        var name = _labels is not null && _labels.TryGetValue(lap.DriverId, out var label)
+            ? label.FamilyName
+            : lap.DriverId;
+
+        var gap = lap.GapToBest <= 0 ? "—" : string.Create(CultureInfo.InvariantCulture, $"+{lap.GapToBest:F3}");
+
+        return new RaceDetailRow(
+            gap,
+            name,
+            string.Create(CultureInfo.InvariantCulture, $"lap {lap.Lap} · {FormatLap(lap.Seconds)}"),
+            string.Create(CultureInfo.InvariantCulture,
+                $"{name}, lap {lap.Lap}, {FormatLap(lap.Seconds)}, {gap} behind the fastest"));
+    }
+
+    /// <summary>Formats seconds the way a timing screen does: m:ss.mmm.</summary>
+    private static string FormatLap(double seconds)
+    {
+        var minutes = (int)(seconds / 60);
+        var rest = seconds - (minutes * 60);
+
+        return string.Create(CultureInfo.InvariantCulture, $"{minutes}:{rest:00.000}");
     }
 
     /// <summary>"12 rows" or "not published" - an empty section is a gap in the source, not an empty race.</summary>

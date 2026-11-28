@@ -614,8 +614,13 @@ if the domain records move again.
    Jolpica gap answers 200, sprint is buildable, `laps` costs 12 paged reads per race, `championship_teams` is usable,
    `team_radio` is blocked by its host, and `is_cancelled` turned out to be the cause of the calendar disagreement —
    fixed in `OpenF1WeekendLoader` with two tests.
-2. **Lap chart and lap times** — the biggest gap. `laps` is one paged read per race, cached; the chart follows the
-   guidance above with a data table beneath it. One request per race opened.
+2. **Lap chart and lap times — DONE 2026-11-28.** `JolpicaLapTimesClient` pages the race, `LapChartBuilder` turns the
+   timings into the published running order and each driver's fastest lap, and the Race detail screen plots it with a
+   fastest-laps table under the chart. Because the read is twelve paged requests, it is a button with page progress,
+   not something the screen does on appear. Verified against 2024 Bahrain through the shipped code: 12 pages,
+   1 129 rows, 57 laps, 20 lines, fastest lap VER 1:32.608, and 11 missing positions — the retirements, not a hole in
+   the parse. **Follow-up:** the chart lives in a transient view model, so leaving and reopening the race re-reads all
+   twelve pages; it belongs in the SQLite facts cache.
 3. **Standings and status facts** — two cheap extensions of the record book.
 4. **Pit-stop boards, and weather/race control moved onto Timing** — the two half-done items already listed.
 5. **Identity pages** (circuit, driver, team) — after Plan E's research says which fields have sources.

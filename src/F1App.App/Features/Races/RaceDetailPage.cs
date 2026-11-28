@@ -11,6 +11,8 @@ namespace F1App.Features.Races;
 public sealed class RaceDetailPage : ContentPage
 {
     private readonly RaceDetailViewModel _viewModel;
+    private readonly LapChartCanvas _lapCanvas;
+    private readonly Button _buildChart;
     private bool _loaded;
 
     public RaceDetailPage(RaceDetailViewModel viewModel)
@@ -22,6 +24,23 @@ public sealed class RaceDetailPage : ContentPage
         Title = "Race";
         BackgroundColor = Themes.Current.Background;
         SafeAreaEdges = SafeAreaEdges.Container;
+
+        _lapCanvas = new LapChartCanvas();
+        _buildChart = new Button
+        {
+            Text = "Build lap chart",
+            BackgroundColor = Themes.Current.SurfaceRaised,
+            TextColor = Themes.Current.TextPrimary,
+            CornerRadius = 6,
+            HeightRequest = 40,
+            FontSize = 13,
+        };
+
+        SemanticProperties.SetDescription(
+            _buildChart,
+            "Build the lap chart: reads the whole race, twelve requests to Jolpica");
+
+        _buildChart.Clicked += async (_, _) => await BuildChartAsync();
 
         Content = BuildContent();
 
@@ -81,6 +100,8 @@ public sealed class RaceDetailPage : ContentPage
             },
         };
 
+        Surfaces.Detach(_lapCanvas, _buildChart);
+
         var sections = new VerticalStackLayout
         {
             Spacing = Tokens.Space2,
@@ -90,6 +111,8 @@ public sealed class RaceDetailPage : ContentPage
                 Section("CLASSIFICATION", _viewModel.Classification),
                 Section("QUALIFYING", _viewModel.Qualifying),
                 Section("PIT STOPS", _viewModel.PitStops),
+                Section("FASTEST LAPS", _viewModel.BestLaps),
+                ChartSection(),
             },
         };
 
@@ -115,6 +138,52 @@ public sealed class RaceDetailPage : ContentPage
             2);
 
         return layout;
+    }
+
+    /// <summary>
+    /// The lap chart: a button that starts the read, its progress, and the plot once it has data.
+    /// </summary>
+    /// <remarks>
+    /// The read is twelve paged requests at Jolpica's pace, so it is started by hand and reports each page. Once the
+    /// chart exists the button is gone and the plot plus the fastest-lap table are what the screen shows.
+    /// </remarks>
+    private View ChartSection()
+    {
+        var body = new VerticalStackLayout { Spacing = Tokens.Space1 };
+
+        body.Add(Surfaces.Text("LAP CHART", 11, Themes.Current.TextSecondary, bold: true));
+
+        if (_viewModel.HasChart)
+        {
+            body.Add(_lapCanvas);
+            _lapCanvas.Show(_viewModel.Chart);
+        }
+        else
+        {
+            body.Add(_buildChart);
+        }
+
+        body.Add(Surfaces.Mono(
+            _viewModel.ChartStatus,
+            10,
+            Themes.Current.TextSecondary));
+
+        return Surfaces.Card(body, new Thickness(0, 0, 0, Tokens.Space2));
+    }
+
+    private async Task BuildChartAsync()
+    {
+        try
+        {
+            await _viewModel.BuildLapChartAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            _viewModel.ChartStatus = $"lap chart unavailable: {exception.GetType().Name}";
+            Diagnostics.Write("PAGE", exception, "lap chart");
+        }
+
+        Content = BuildContent();
     }
 
     /// <summary>

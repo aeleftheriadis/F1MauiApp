@@ -111,6 +111,7 @@ public static class MauiProgram
         // the published 500/hour it takes about ten minutes the first time, and is then cached for good.
         builder.Services.AddSingleton(sp => new JolpicaRaceVaultClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
         builder.Services.AddSingleton(sp => new JolpicaSeasonResultsClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
+        builder.Services.AddSingleton(sp => new JolpicaLapTimesClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
         builder.Services.AddSingleton<ChampionsService>();
         builder.Services.AddSingleton<RaceVaultService>();
         builder.Services.AddSingleton<TeammateDuelService>();

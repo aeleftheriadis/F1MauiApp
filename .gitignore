@@ -28,3 +28,6 @@ appsettings.*.local.json
 secrets.json
 *.dev.vars
 .localtoken
+
+# Implicit project that dotnet run creates beside a file-based C# check script.
+tools/packages.lock.json

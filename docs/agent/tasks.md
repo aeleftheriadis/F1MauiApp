@@ -90,4 +90,9 @@ Open items from docs/plan.md (source of truth for detail and status):
 - [x] Cancelled rounds shown as upcoming — fixed 2026-11-28. `OpenF1Meeting.IsCancelled` added;
       `OpenF1WeekendLoader` drops cancelled meetings before choosing the round, failing open if the meetings
       request fails. 2 new tests, suite 195 green, Windows build 0 errors / 0 warnings.
-- [ ] Plan K step 2 — Lap chart + lap times from Jolpica `laps` (next).
+- [x] Plan K step 2 — Lap chart + fastest laps on Race detail, done 2026-11-28. `JolpicaLapTimesClient` (12 pages per
+      race, progress-reporting), `LapChartBuilder` (pure), `LapChartCanvas` (colour *and* dash per line, three direct
+      labels), button-driven because of the cost. Verified on 2024 Bahrain: 1 129 rows, 57 laps, VER 1:32.608.
+      Suite 205 green, Windows build 0/0, format clean.
+- [ ] Cache the lap chart in `SqliteFactsCache` — a revisit currently re-reads twelve pages (Transient view model).
+

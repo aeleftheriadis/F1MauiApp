@@ -376,3 +376,18 @@ fails, `OpenF1WeekendLoaderTests` covers both paths. 195 tests green, Windows bu
 per race and honours `limit`, so a full race is 12 paged reads — cache the assembled result for 24 h; `status` holds
 136 distinct codes; `sprint` answers 200 with `total=0` on a weekend without one, so "no sprint" is a state, not an
 error; `team_radio` rows are free but every URL is on `livetiming.formula1.com`, so it stays closed.
+
+## 2026-11-28 — lap chart built, and what the real payload proved
+
+`laps` pages by **timing row, not by lap**: `limit=1000` still returns 100 rows, which is five laps of a twenty-car
+race, so a 57-lap race is 12 requests and about 95 s at the 8/min gate. That cost is why the chart is a button with
+"page n of 12" progress instead of an on-appear load.
+
+Run through the shipped client and builder (`tools/lapchart-check.cs`, 2024 round 1): 12 pages, **1 129 rows**,
+57 laps, 20 series, 20 fastest laps, session best **VER 1:32.608** — which is Verstappen's real fastest lap that
+evening, so the parse and the paging agree with a fact outside the code. **11 missing positions** across all series:
+the arithmetic (57 × 20 = 1 140 − 1 129) says those are the retirements, so the gaps in the lines are the race, not a
+parsing hole.
+
+Known gap, deliberately left: the chart is held in a transient view model, so revisiting a race re-reads all twelve
+pages. It belongs in `SqliteFactsCache` next.
