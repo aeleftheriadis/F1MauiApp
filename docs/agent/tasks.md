@@ -82,8 +82,12 @@ Open items from docs/plan.md (source of truth for detail and status):
       `season_poles_sync` tables, `ComputeRecords` pole table, Archive section "MOST POLES · DRIVERS · SINCE 1994".
       Verified live: 2024 = 24 poles, 1992 = none (Jolpica publishes no qualifying before 1994). Open: podiums and
       fastest laps, ~385 requests / ~48 min once, to be done together because one pass yields both.
-- [ ] Plan K: full endpoint coverage of OpenF1 / Jolpica / Blacktop, one screen per dataset that has data — PLANNED
-      ONLY 2026-11-28 (docs/plan.md §K). Order: endpoint audit with one real request each → lap chart and lap times
-      (Jolpica `laps`, the biggest gap) → standings and status facts → pit-stop boards and weather/race control on
-      Timing → identity pages after Plan E's research. Out of scope: other series, team radio (licensing), every
-      Blacktop hobby-tier endpoint (402), odds.
+- [ ] Plan K: full endpoint coverage of OpenF1 / Jolpica / Blacktop (docs/plan.md §K). Step 1 done, next is the lap chart.
+      Out of scope: other series, team radio (closed, ADR-009 host), every Blacktop hobby-tier endpoint (402), odds.
+- [x] Plan K step 1 — endpoint audit, done 2026-11-28. `docs/research/2026-11-28-endpoints.md`: Jolpica `laps`
+      (1 129 rows/race, 12 paged reads), `status` (136 statuses), `sprint` (200 with total=0 when absent), and the
+      identity endpoints all answer 200; `championship_teams` is usable (11 rows); `team_radio` is closed.
+- [x] Cancelled rounds shown as upcoming — fixed 2026-11-28. `OpenF1Meeting.IsCancelled` added;
+      `OpenF1WeekendLoader` drops cancelled meetings before choosing the round, failing open if the meetings
+      request fails. 2 new tests, suite 195 green, Windows build 0 errors / 0 warnings.
+- [ ] Plan K step 2 — Lap chart + lap times from Jolpica `laps` (next).

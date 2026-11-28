@@ -352,3 +352,27 @@ Evidence, measurements and dead ends. Newest last.
   build reports 0 warnings, and this repo treats obsolete API as an error.
   Verified after the bump: 189/189 tests, Windows app build 0 errors 0 warnings, smoke walk 0 PAGE/CRASH, and the
   Archive screenshot draws its 1 100-row CollectionView plus the all-time wins table.
+
+## 2026-11-28 — endpoint audit: two corrections, one defect
+
+**Correction 1 (mine).** I wrote in the first draft of plan §K that `championship_teams`, `team_radio` and
+`meetings?year=2026` answer 404. They answer 404 **only with `&limit=` appended** — OpenF1 does not document a `limit`
+parameter and rejects it with `{"detail":"No results found."}`. All three answer 200 without it. Lesson that generalises:
+a 404 from OpenF1 means a bad query or a session with no data, so it must be re-probed without invented parameters
+before it is recorded as an endpoint being unavailable. Also: `curl` on this box fails every call with error 43
+(`CURLE_BAD_FUNCTION_ARGUMENT`) — use Python for probes, not curl.
+
+**Correction 2 (the plan's, now fixed in `AGENTS.md` and `plan.md` §K/§K.6).** The 2026 calendar disagreement was
+attributed to Jolpica being incomplete. It is not: the two rounds it lacks are **cancelled** (Bahrain, race day
+2026-04-12; Saudi Arabia, 2026-04-19), which OpenF1 keeps with `is_cancelled: true` and all five sessions published —
+hence 25 race sessions for 23 races. OpenF1 owning the circuit list still holds; the reason does not.
+
+**Defect found and fixed.** `is_cancelled` existed in the payload and nowhere in `src`, so `OpenF1WeekendLoader` picked
+the current-or-next round from sessions alone. A clock inside 10–12 April 2026 selected a cancelled Bahrain Grand Prix
+as "this weekend". Fixed: `OpenF1Meeting.IsCancelled`, filter before selection, fail open when the meetings request
+fails, `OpenF1WeekendLoaderTests` covers both paths. 195 tests green, Windows build 0 errors / 0 warnings.
+
+**Measured facts worth keeping** (full table in `docs/research/2026-11-28-endpoints.md`): Jolpica `laps` is 1 129 rows
+per race and honours `limit`, so a full race is 12 paged reads — cache the assembled result for 24 h; `status` holds
+136 distinct codes; `sprint` answers 200 with `total=0` on a weekend without one, so "no sprint" is a state, not an
+error; `team_radio` rows are free but every URL is on `livetiming.formula1.com`, so it stays closed.

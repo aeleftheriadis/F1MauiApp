@@ -534,7 +534,7 @@ F1.com's UI/UX; do it with this harness's skills.
 
 | Endpoint | State | Feeds |
 | --- | --- | --- |
-| `meetings` | used | circuit icons, flags, circuit type. `is_cancelled` and `gmt_offset` still unused — a cancelled round currently reads as "upcoming" |
+| `meetings` | used | circuit icons, flags, circuit type, and (since 2026-11-28) `is_cancelled`: a cancelled round used to read as "upcoming", see K.6. `gmt_offset` still unused |
 | `sessions`, `drivers` | used | timetable, session picker, Paddock list |
 | `location`, `car_data` | used | Track map geometry, Pit wall speed trace, Compare |
 | `laps`, `intervals`, `position` | used | Timing tower, Results sectors |
@@ -542,8 +542,8 @@ F1.com's UI/UX; do it with this harness's skills.
 | `race_control`, `weather` | used | Pit wall header and message strip; **not yet on Timing**, and flags are not sorted ahead of car events |
 | `session_result`, `starting_grid`, `overtakes` | used | Results OFFICIAL column, places ±N, overtake counts |
 | `championship_drivers` | used | Paddock dossier title/points/swing |
-| `championship_teams` | **unused, verified**: 11 rows, 10 of 11 matching Jolpica by name | a constructors' title line on the team card; needs a name map for "Racing Bulls" |
-| `team_radio` | **blocked** | clips hosted on `livetiming.formula1.com` — the host ADR-009 keeps off, not an open asset. No screen until the licence question is answered |
+| `championship_teams` | **unused, verified 2026-11-28**: 11 rows for Budapest 2026, 10 of 11 matching Jolpica by name | a constructors' title line on the team card; needs a name map for "Racing Bulls". A 404 means "this session has no data", not a dead endpoint |
+| `team_radio` | **verified 2026-11-28 and blocked**: 36 rows for Budapest 2026, and every `recording_url` points at `livetiming.formula1.com/static/…` — the host ADR-009 keeps off | no screen: the rows are free, the audio is not an open asset |
 
 Cost: OpenF1 is anonymous **except during a live session**, when every call answers 401 (§F). Anything built on it
 must degrade to the Blacktop timetable with `telemetry: false`, which the seam already supports (§H).
@@ -558,11 +558,11 @@ must degrade to the Blacktop timetable with `telemetry: false`, which the seam a
 | `/{season}/{round}/pitstops.json` | used | race detail pit stops |
 | `driverStandings`, `constructorStandings` | used | champions wall, Paddock dossier |
 | `circuits/{id}/results/1` | used | winners-per-circuit on the Track screen |
-| **`/{season}/{round}/laps.json`** | **unused** | per-lap times and a **lap chart** — the one big Jolpica feature with no screen yet |
-| **`/status.json`** | **unused** | retirements and finishes by status: a real fact table from one cheap endpoint |
-| **`/drivers/{id}`, `/constructors/{id}`, `/circuits/{id}`** | **unused** | identity pages: names, nationality, dates. No images, no specifications |
-| **`/seasons.json`** | **unused** | a seasons index; the Archive already implies one and may not need a screen |
-| `sprint` results | **unverified** | sprint weekends have no classification screen; measure before promising one |
+| **`/{season}/{round}/laps.json`** | **verified 2026-11-28**: 1 129 rows for 2024 R1, `limit` honoured | per-lap times and a **lap chart** — the one big Jolpica feature with no screen yet. Cost: **12 paged reads per race** at 100 rows |
+| **`/status.json`** | **verified**: 136 distinct statuses | retirements and finishes by status: a real fact table from one cheap endpoint |
+| **`/drivers/{id}`, `/constructors/{id}`, `/circuits/{id}`** | **verified**: 200 with `DriverTable` / `ConstructorTable` / `CircuitTable` | identity pages: names, nationality, dates. No images, no specifications |
+| **`/seasons.json`** | **verified**: `SeasonTable` | a seasons index; the Archive already implies one and may not need a screen |
+| `sprint` results | **verified 2026-11-28**: 20 rows for 2024 R5, and `total=0` with HTTP 200 for a weekend without one | sprint classification, with a stated "no sprint this weekend" state rather than an error |
 | Paging | measured | results and qualifying cap at 100 rows and `?limit=1000` is ignored; every season-wide read must page |
 
 ### K.3 Blacktop — 43 documented paths, of which the free plan answers twelve
@@ -610,9 +610,10 @@ if the domain records move again.
 
 ### K.5 Order, with the cost of each step
 
-1. **Endpoint audit** — one real request per endpoint in K.1–K.3 not already used, recorded in
-   `docs/research/2026-11-28-endpoints.md` (source, auth, rate limit, licence, payload shape, free or paid, verdict).
-   Nothing is designed from an unverified row. About 20 requests.
+1. **Endpoint audit — DONE 2026-11-28.** `docs/research/2026-11-28-endpoints.md` holds one real request per row: every
+   Jolpica gap answers 200, sprint is buildable, `laps` costs 12 paged reads per race, `championship_teams` is usable,
+   `team_radio` is blocked by its host, and `is_cancelled` turned out to be the cause of the calendar disagreement —
+   fixed in `OpenF1WeekendLoader` with two tests.
 2. **Lap chart and lap times** — the biggest gap. `laps` is one paged read per race, cached; the chart follows the
    guidance above with a data table beneath it. One request per race opened.
 3. **Standings and status facts** — two cheap extensions of the record book.
@@ -621,3 +622,21 @@ if the domain records move again.
 6. **Explicitly out of scope**: other racing series (Blacktop's free endpoints would allow it, but this app is F1 and
    a series selector is a product decision, not an endpoint), `team_radio` (licensing), every `hobby`-tier endpoint,
    and odds.
+
+### K.6 What the audit changed, and the one defect it found
+
+Measured 2026-11-28, full table in `docs/research/2026-11-28-endpoints.md`:
+
+* **OpenF1 has no `limit` parameter.** Appending one returns 404 `{"detail":"No results found."}`. Three rows in the
+  first draft of §K were therefore wrong, and by this project's own rule a 404 from OpenF1 means "bad query or empty
+  session", never "endpoint gone".
+* **The calendar disagreement was misattributed.** The two 2026 rounds Jolpica lacks are **cancelled** (Bahrain and
+  Saudi Arabia, race days 2026-04-12 and 2026-04-19), which OpenF1 keeps in the list with `is_cancelled: true` and all
+  five sessions still published — hence its 25 race sessions against 23 real races. Jolpica is not incomplete here; it
+  is right to omit races that will not run.
+* **Defect fixed:** `OpenF1Meeting` gained `IsCancelled` and `OpenF1WeekendLoader` drops cancelled meetings before
+  choosing the current-or-next round. Until 2026-11-28, a clock inside 10–12 April 2026 chose a cancelled Bahrain
+  Grand Prix. Fails open: if the meetings request itself fails, selection behaves as before. `OpenF1WeekendLoaderTests`
+  covers both paths; the suite is 195 tests, the Windows build 0 errors and 0 warnings.
+* **`team_radio` closed for good:** 36 free rows, every audio URL on `livetiming.formula1.com` — the host ADR-009 keeps
+  off. Not a licensing question left open; the answer is no.

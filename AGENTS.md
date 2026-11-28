@@ -17,9 +17,11 @@ Every data source must be public, free and anonymous: **no API key, no OAuth, no
 | Blacktop (`api.ocblacktop.com/v1`) — measured 2026-11-28, **not used by the app** | calendar with full session schedules, drivers, teams, seasons, standings, session results on the free plan; lap-times, lap-chart, F1 sub-lap telemetry and live timing are `402` (`requiredTier: hobby`) | **`x-api-key` header** — an account and, above the free plan, a paid tier. Present in `AGENTS.md` terms that is *not* a candidate, and a sideloaded app cannot keep the key; `BlacktopClient` takes it at construction and refuses to call without one | 60/min and 7 500/month, advertised in `x-ratelimit-*` headers (measured) |
 | Jolpica-F1 (`api.jolpi.ca/ergast/f1`) | calendar, results, standings, champions, race vault, race detail | none | **published**: burst 4/s, sustained **500/hour** (`jolpica/jolpica-f1/docs/rate_limits.md`, checked 2026-11-22). One shared gate paced at 8/min (480/hour) with burst 4, because the cap is per IP; plus the 24 h cache |
 
-**Measured disagreement:** for 2026 OpenF1 lists 25 race sessions and Jolpica 23; the two Jolpica lacks
-are 2026-04-12 and 2026-04-19. Jolpica is the incomplete source here, so **OpenF1 owns the circuit list**
-and Jolpica supplies the round number where it agrees. `CalendarReconciler` joins on race date, never on
+**Measured disagreement, corrected 2026-11-28:** for 2026 OpenF1 lists 25 race sessions and Jolpica 23; the two
+Jolpica lacks are 2026-04-12 and 2026-04-19 — **Bahrain and Saudi Arabia, both cancelled**, which OpenF1 keeps with
+`is_cancelled: true` and their sessions still published. Jolpica is not incomplete here; OpenF1's 25 is inflated by
+two races that will not run. **OpenF1 still owns the circuit list**, and `is_cancelled` is the flag to key on
+(evidence: `docs/research/2026-11-28-endpoints.md`). `CalendarReconciler` joins on race date, never on
 name ("Sakhir" vs "bahrain"), and the Track screen shows how many meetings the other calendar does not have.
 
 Two Jolpica quirks, both measured: the cross-season filter `driverStandings/1.json` answers **400** — only
