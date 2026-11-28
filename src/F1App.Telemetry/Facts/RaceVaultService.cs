@@ -71,9 +71,14 @@ public sealed class RaceVaultService : IDisposable
             ? []
             : await _cache.ReadPolesAsync(cancellationToken).ConfigureAwait(false);
 
+        // Podiums and fastest laps come from classifications already on disk, so this stays a local read.
+        var classifications = _cache is null
+            ? []
+            : await _cache.ReadAllSeasonResultsAsync(cancellationToken).ConfigureAwait(false);
+
         return new RaceVaultSnapshot(
             races,
-            ComputeRecords(races, poles),
+            ComputeRecords(races, poles, classifications),
             races.IsEmpty ? "archive not synced yet" : null);
     }
 
@@ -221,9 +226,11 @@ public sealed class RaceVaultService : IDisposable
     /// <summary>Computes the record book, including poles where the provider publishes qualifying.</summary>
     /// <param name="races">Every race in the vault.</param>
     /// <param name="poles">Pole positions already synced; empty means "no qualifying data yet".</param>
+    /// <param name="classifications">Synced classification rows; empty means podiums and fastest laps are not known.</param>
     public static VaultRecords ComputeRecords(
         ImmutableArray<ArchivedRace> races,
-        ImmutableArray<(int Season, int Round, string Driver)> poles)
+        ImmutableArray<(int Season, int Round, string Driver)> poles,
+        ImmutableArray<RaceResultRow> classifications = default)
     {
         var seasons = races.Select(static race => race.Season).Distinct().Count();
         var driverWins = CountWins(races, static race => race.Winner);
@@ -249,7 +256,53 @@ public sealed class RaceVaultService : IDisposable
             driverWins,
             constructorWins,
             poleRecords,
-            FirstPoleSeason);
+            FirstPoleSeason,
+            CountFromClassifications(classifications, static row => row.Position is >= 1 and <= 3),
+            CountFromClassifications(classifications, static row => row.FastestLapRank == 1),
+            classifications.IsDefaultOrEmpty ? 0 : classifications.Min(static row => row.Season));
+    }
+
+    /// <summary>
+    /// Counts how often each driver satisfied <paramref name="counts"/>, with the seasons spanned.
+    /// </summary>
+    /// <remarks>
+    /// Podiums and fastest laps both come out of the classification rows the archive already syncs, so no extra endpoint
+    /// is involved — only the seasons someone has actually synced. That is why the screen names the era instead of
+    /// claiming all time.
+    /// </remarks>
+    private static ImmutableArray<PoleRecord> CountFromClassifications(
+        ImmutableArray<RaceResultRow> rows,
+        Func<RaceResultRow, bool> counts)
+    {
+        if (rows.IsDefaultOrEmpty)
+        {
+            return [];
+        }
+
+        var byDriver = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+
+        foreach (var row in rows)
+        {
+            if (!counts(row))
+            {
+                continue;
+            }
+
+            if (!byDriver.TryGetValue(row.DriverName, out var seasons))
+            {
+                seasons = [];
+                byDriver[row.DriverName] = seasons;
+            }
+
+            seasons.Add(row.Season);
+        }
+
+        return byDriver
+            .Select(static pair => new PoleRecord(pair.Key, pair.Value.Count, pair.Value.Min(), pair.Value.Max()))
+            .OrderByDescending(static record => record.Poles)
+            .ThenByDescending(static record => record.LastSeason)
+            .ThenBy(static record => record.Driver, StringComparer.Ordinal)
+            .ToImmutableArray();
     }
 
     private static ImmutableArray<WinRecord> CountWins(

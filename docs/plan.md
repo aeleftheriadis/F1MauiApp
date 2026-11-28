@@ -512,10 +512,19 @@ Archive shows as **"MOST POLES · DRIVERS · SINCE 1994"** — the era, not "all
 **Verified against the live provider**, not a fixture: 2024 returns 24 poles across rounds 1–24 (Verstappen 10,
 Norris 8, Russell 3, Leclerc 2), and 1992 correctly returns none rather than an error.
 
-**Still open, and priced:** podiums need the full classification per race — the `season_results` table and its client
-already exist but hold one season (2026, 462 rows). Filling 1950→ is ~77 seasons × 5 pages ≈ 385 requests ≈ 48
-minutes of paced fetching, once. Fastest laps would ride the same pass (the payload carries `FastestLap`), so those
-two should be done together, and not before someone decides the 48 minutes are worth it.
+**Podiums and fastest laps — BUILT 2026-11-28.** They need no new endpoint: the payload's `FastestLap` block rides the
+same result rows the archive already syncs, so `RaceResultRow` gained `FastestLapRank`/`FastestLapSeconds`, the
+`season_results` table gained two columns (schema 7, an `ALTER` guarded by the table's own description), and
+`RaceVaultService.ComputeRecords` counts podiums (`position` 1–3) and fastest laps (`rank` 1). The Archive shows
+**"MOST PODIUMS · SINCE {year}"** and **"MOST FASTEST LAPS · SINCE {year}"**, where the year is the first *synced*
+season — the table grows as seasons are opened, and never claims to be all-time.
+
+Verified on 2024 through the shipped client: 479 rows, **462 carrying the fastest-lap block** — the 17 that do not are
+the non-classified entries — giving Verstappen 14 podiums (Leclerc 13, Norris 13, Sainz 9, Piastri 8) and Norris 6 fastest
+laps. Those match the published season.
+
+**Still open, and priced:** a full 1950→ backfill is ~77 seasons × 5 pages ≈ 385 requests ≈ 48 minutes, once, if the
+record book should cover the whole sport rather than the seasons someone has opened.
 
 ## K. Full coverage: every endpoint of all three providers, each with the screen it earns — PLANNED 2026-11-28
 

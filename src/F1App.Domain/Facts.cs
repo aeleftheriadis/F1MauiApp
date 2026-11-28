@@ -46,16 +46,22 @@ public sealed record PoleRecord(string Driver, int Poles, int FirstSeason, int L
 /// The season the pole table starts at. Jolpica has no qualifying data before 1994 (measured 2026-11-28: 1991-1993
 /// answer with zero rows), so an "all-time poles" claim would be false and the screen says "since 1994" instead.
 /// </param>
+/// <param name="PodiumRecords">Podium finishes per driver, over the seasons whose classifications were synced.</param>
+/// <param name="FastestLapRecords">Fastest laps per driver, over the same seasons.</param>
+/// <param name="ClassifiedSince">First season with a synced classification; 0 when none is synced yet.</param>
 public sealed record VaultRecords(
     int Races,
     int Seasons,
     ImmutableArray<WinRecord> DriverWins,
     ImmutableArray<WinRecord> ConstructorWins,
     ImmutableArray<PoleRecord> PoleRecords,
-    int PolesSince)
+    int PolesSince,
+    ImmutableArray<PoleRecord> PodiumRecords,
+    ImmutableArray<PoleRecord> FastestLapRecords,
+    int ClassifiedSince)
 {
-    /// <summary>Record book before any pole data has been synced.</summary>
-    public static VaultRecords Empty { get; } = new(0, 0, [], [], [], 0);
+    /// <summary>Record book before any pole or classification data has been synced.</summary>
+    public static VaultRecords Empty { get; } = new(0, 0, [], [], [], 0, [], [], 0);
 }
 
 /// <summary>One driver's classification in one race, as Jolpica publishes it.</summary>
@@ -69,7 +75,9 @@ public sealed record RaceResultRow(
     int? Position,
     string PositionText,
     int? Grid,
-    string Status);
+    string Status,
+    int? FastestLapRank = null,
+    double? FastestLapSeconds = null);
 
 /// <summary>How two teammates compared over one season, race by race.</summary>
 /// <param name="DriverId">The driver the duel is told from.</param>

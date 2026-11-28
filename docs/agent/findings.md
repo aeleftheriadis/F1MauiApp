@@ -534,3 +534,24 @@ the one it checks.
 
 **Checked and clean:** no `async void`, no `.Result`/`.Wait()`/`Thread.Sleep` in the added lines; no page nests a
 `CollectionView` inside a `ScrollView`; every UI event handler awaits inside try/catch and logs through `Diagnostics`.
+
+## 2026-11-28 — podiums and fastest laps: free, but bounded by the rows that carry the block
+
+No new endpoint was needed. The `FastestLap` block already rides the classification rows the archive syncs, so:
+`RaceResultRow` gained `FastestLapRank`/`FastestLapSeconds`, `season_results` gained two columns (schema 7), and one
+`ComputeRecords` call counts podiums and fastest laps alongside wins and poles.
+
+Two measured details matter:
+
+* **17 of 479 rows in 2024 carry no `FastestLap` block** — the non-classified entries — so a fastest-lap total is
+  bounded by the rows that publish it, not by the race count. Counting `rank == 1` is right; assuming one fastest lap
+  per race would not be.
+* **Coverage follows synced seasons, not the calendar.** The tables say "since {first synced season}" and grow as seasons
+  are opened; a full 1950→ pass is priced at ~385 requests (~48 min) and remains a decision, not an assumption.
+
+Verified on 2024: Verstappen 14 podiums (Leclerc 13, Norris 13, Sainz 9, Piastri 8), Norris 6 fastest laps — published
+figures. `tools/records-check.cs` re-runs it.
+
+Also fixed while doing this: the v7 migration first failed on every **new** database with *"duplicate column
+fastest_lap_rank"*, because `CREATE TABLE` already had the columns and the `ALTER` ran anyway. The column add now reads
+`PRAGMA table_info` first.

@@ -142,6 +142,30 @@ public sealed partial class ArchiveViewModel : ObservableObject
             AddPoles(Records, snapshot.Records.PoleRecords);
         }
 
+        // Podiums and fastest laps cover only the seasons whose classifications are synced, so each section names its
+        // first season instead of implying it spans the sport.
+        if (!snapshot.Records.PodiumRecords.IsEmpty)
+        {
+            Records.Add(new RecordRow(
+                string.Empty,
+                string.Create(CultureInfo.InvariantCulture, $"MOST PODIUMS · DRIVERS · SINCE {snapshot.Records.ClassifiedSince}"),
+                string.Empty,
+                "podium finishes",
+                IsSection: true));
+            AddPoles(Records, snapshot.Records.PodiumRecords);
+        }
+
+        if (!snapshot.Records.FastestLapRecords.IsEmpty)
+        {
+            Records.Add(new RecordRow(
+                string.Empty,
+                string.Create(CultureInfo.InvariantCulture, $"MOST FASTEST LAPS · DRIVERS · SINCE {snapshot.Records.ClassifiedSince}"),
+                string.Empty,
+                "fastest laps",
+                IsSection: true));
+            AddPoles(Records, snapshot.Records.FastestLapRecords);
+        }
+
         Status = snapshot.Problem
             ?? string.Create(
                 CultureInfo.InvariantCulture,

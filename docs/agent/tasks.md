@@ -138,3 +138,8 @@ Open items from docs/plan.md (source of truth for detail and status):
 - [x] Reviewer pass over the 13 commits of 2026-11-28, done inline (no subagent available). Fixed: a reused
       `CollectionView` re-parented on every content rebuild, and schema migrations replaying an older destructive step on
       an additive bump. Two weak test assertions tightened.
+- [x] Plan J second half — podiums and fastest laps, done 2026-11-28. Parsed from the `FastestLap` block already in the
+      season-results payload; `season_results` schema 7; Archive shows both tables labelled with the first synced season.
+      Verified on 2024: VER 14 podiums, NOR 6 fastest laps, 462/479 rows carrying the block.
+- [ ] Optional: 1950→ classification backfill (~385 requests, ~48 min once) so the podium and fastest-lap tables cover
+      the whole sport rather than the seasons someone has opened.

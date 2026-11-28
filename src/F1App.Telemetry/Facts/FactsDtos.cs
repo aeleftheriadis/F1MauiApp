@@ -133,7 +133,16 @@ internal sealed record JolpicaSeasonResult(
     [property: JsonPropertyName("grid")] string? Grid,
     [property: JsonPropertyName("status")] string? Status,
     [property: JsonPropertyName("Driver")] JolpicaDriverRef? Driver,
-    [property: JsonPropertyName("Constructor")] JolpicaConstructorRef? Constructor);
+    [property: JsonPropertyName("Constructor")] JolpicaConstructorRef? Constructor,
+    [property: JsonPropertyName("FastestLap")] JolpicaFastestLap? FastestLap);
+
+/// <summary>The <c>FastestLap</c> block of a result row: its rank and its time.</summary>
+internal sealed record JolpicaFastestLap(
+    [property: JsonPropertyName("rank")] string? Rank,
+    [property: JsonPropertyName("Time")] JolpicaLapTime? Time);
+
+internal sealed record JolpicaLapTime(
+    [property: JsonPropertyName("time")] string? Time);
 
 /// <summary>
 /// Jolpica's payload for <c>/{season}/results/1.json</c>: every race of a season with its winner.
