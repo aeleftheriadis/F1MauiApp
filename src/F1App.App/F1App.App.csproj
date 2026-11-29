@@ -31,6 +31,10 @@
     <MauiFont Include="Resources\Fonts\*" />
   </ItemGroup>
 
+  <PropertyGroup Condition="'$(Configuration)' != 'Debug'">
+    <AilohaAssets>all</AilohaAssets>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
@@ -44,8 +48,12 @@
          secret; a local build has no DSN and therefore sends nothing, which is the default the project wants. -->
     <AssemblyMetadata Include="SentryDsn" Value="$(SentryDsn)" Condition="'$(SentryDsn)' != ''" />
     <PackageReference Include="SkiaSharp.Views.Maui.Controls" />
-    <!-- Debug builds only: not merely unregistered in release, but not shipped at all. -->
-    <PackageReference Include="Ailoha.Agent.Maui" Condition="'$(Configuration)' == 'Debug'" />
+    <!-- Debug builds only: not merely unregistered in release, but not shipped at all.
+         Excluded rather than conditioned out of the graph: a NuGet lock file is per project, not per configuration, so a
+         conditional reference made every Release restore record a different graph and rewrite packages.lock.json — it
+         churned three times in one session. Excluding the assets keeps one graph for both configurations and still keeps
+         the package out of a release build. -->
+    <PackageReference Include="Ailoha.Agent.Maui" ExcludeAssets="$(AilohaAssets)" />
   </ItemGroup>
 
   <ItemGroup>
