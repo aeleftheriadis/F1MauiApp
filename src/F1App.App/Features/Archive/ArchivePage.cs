@@ -98,9 +98,6 @@ public sealed class ArchivePage : ContentPage
         onThisDay.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.OnThisDay));
         onThisDay.Padding = new Thickness(Tokens.Space4, Tokens.Space1);
 
-        var empty = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
-        empty.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.EmptyMessage));
-
         var races = new CollectionView
         {
             ItemsSource = _viewModel.Races,
@@ -108,7 +105,7 @@ public sealed class ArchivePage : ContentPage
             ItemTemplate = new DataTemplate(BuildRaceRow),
             SelectionMode = SelectionMode.None,
             BackgroundColor = Themes.Current.Background,
-            EmptyView = empty,
+            EmptyView = EmptyState(),
         };
         races.SetBinding(IsVisibleProperty, nameof(ArchiveViewModel.ShowRaces));
 
@@ -123,12 +120,19 @@ public sealed class ArchivePage : ContentPage
             IsVisibleProperty,
             new Binding(nameof(ArchiveViewModel.ShowRaces), converter: new InverseBoolConverter()));
 
+        var syncPanel = SyncPanel();
+
         // Both lists live in the same cell; the segmented header decides which is on screen.
         var lists = new Grid { BackgroundColor = Themes.Current.Background, Children = { races, records } };
 
         var refresh = new RefreshView { Content = lists };
-        refresh.SetBinding(RefreshView.IsRefreshingProperty, nameof(ArchiveViewModel.IsBusy), mode: BindingMode.OneWay);
-        refresh.Command = new Command(async () => await LoadAsync());
+        refresh.Command = new Command(async () =>
+        {
+            await LoadAsync();
+
+            // The pull spinner is the reader's; the vault download has its own progress above the list.
+            refresh.IsRefreshing = false;
+        });
 
         // Wide: races and the record book are both visible, so the segment is not needed. Phone: one at a time.
         if (_width.IsWide)
@@ -156,6 +160,7 @@ public sealed class ArchivePage : ContentPage
                 RowDefinitions =
                 {
                     new RowDefinition(GridLength.Auto),
+                    new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Star),
                     new RowDefinition(GridLength.Auto),
                 },
@@ -173,14 +178,13 @@ public sealed class ArchivePage : ContentPage
             split.Add(refresh, 0);
             split.Add(records, 1);
 
-            wideLayout.Add(split, 0, 1);
+            wideLayout.Add(syncPanel, 0, 1);
+            Grid.SetColumnSpan(syncPanel, 2);
+            wideLayout.Add(split, 0, 2);
             Grid.SetColumnSpan(split, 2);
 
-            var wideStatus = Surfaces.StatusBar(
-                _viewModel,
-                nameof(ArchiveViewModel.Status),
-                nameof(ArchiveViewModel.IsBusy));
-            wideLayout.Add(wideStatus, 0, 2);
+            var wideStatus = RestingStatus();
+            wideLayout.Add(wideStatus, 0, 3);
             Grid.SetColumnSpan(wideStatus, 2);
             return wideLayout;
         }
@@ -189,6 +193,7 @@ public sealed class ArchivePage : ContentPage
         {
             RowDefinitions =
             {
+                new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Star),
@@ -204,14 +209,106 @@ public sealed class ArchivePage : ContentPage
 
         layout.Add(search, 0, 1);
         layout.Add(decade, 1, 1);
-        layout.Add(refresh, 0, 2);
+        layout.Add(syncPanel, 0, 2);
+        Grid.SetColumnSpan(syncPanel, 2);
+        layout.Add(refresh, 0, 3);
         Grid.SetColumnSpan(refresh, 2);
 
-        var status = Surfaces.StatusBar(_viewModel, nameof(ArchiveViewModel.Status), nameof(ArchiveViewModel.IsBusy));
-        layout.Add(status, 0, 3);
+        var status = RestingStatus();
+        layout.Add(status, 0, 4);
         Grid.SetColumnSpan(status, 2);
 
         return layout;
+    }
+
+    /// <summary>
+    /// What an empty list says, and — when there is nothing to show because nothing was ever downloaded — the
+    /// button that starts the download.
+    /// </summary>
+    /// <remarks>
+    /// A bare monospace "no races match" was the first thing a new reader saw. The empty state is the only screen
+    /// that can explain where the data comes from, so it explains, and it offers the action instead of telling the
+    /// reader to find one.
+    /// </remarks>
+    private View EmptyState()
+    {
+        var title = Surfaces.Text(string.Empty, Tokens.FontSubtitle, Themes.Current.TextPrimary, bold: true);
+        title.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.EmptyTitle));
+        title.HorizontalTextAlignment = TextAlignment.Center;
+
+        var body = Surfaces.Text(string.Empty, Tokens.FontBody, Themes.Current.TextSecondary);
+        body.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.EmptyMessage));
+        body.HorizontalTextAlignment = TextAlignment.Center;
+
+        var download = new Button
+        {
+            AutomationId = "archive.download",
+            Text = "Download the archive",
+            BackgroundColor = Themes.Current.Live,
+            TextColor = Colors.White,
+            FontSize = Tokens.FontBody,
+            FontAttributes = FontAttributes.Bold,
+            HeightRequest = Tokens.MinTouchTarget,
+        };
+        download.SetBinding(VisualElement.IsVisibleProperty, nameof(ArchiveViewModel.CanDownload));
+        download.SetBinding(Button.CommandProperty, nameof(ArchiveViewModel.DownloadCommand));
+
+        var stack = new VerticalStackLayout
+        {
+            Spacing = Tokens.Space3,
+            Padding = new Thickness(Tokens.Space6, Tokens.Space6),
+            VerticalOptions = LayoutOptions.Center,
+            Children = { title, body, download },
+        };
+
+        return new Grid { Children = { stack } };
+    }
+
+    /// <summary>The archive download's own progress, shown while it runs and gone afterwards.</summary>
+    private View SyncPanel()
+    {
+        var title = Surfaces.Text("Downloading the archive", Tokens.FontBody, Themes.Current.TextPrimary, bold: true);
+
+        var bar = new ProgressBar
+        {
+            ProgressColor = Themes.Current.Live,
+            HeightRequest = 4,
+            VerticalOptions = LayoutOptions.Center,
+            BindingContext = _viewModel,
+        };
+        bar.SetBinding(ProgressBar.ProgressProperty, nameof(ArchiveViewModel.SyncFraction));
+        SemanticProperties.SetDescription(bar, "Seasons downloaded");
+
+        var caption = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
+        caption.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.SyncCaption));
+
+        var card = Surfaces.Card(
+            new VerticalStackLayout { Spacing = Tokens.Space2, Children = { title, bar, caption } },
+            new Thickness(Tokens.Space3));
+
+        card.SetBinding(VisualElement.IsVisibleProperty, nameof(ArchiveViewModel.IsSyncing));
+        return card;
+    }
+
+    /// <summary>
+    /// The strip along the bottom: how many races are stored, or why the archive could not be read.
+    /// </summary>
+    /// <remarks>
+    /// Hidden while the download runs — the panel above the list owns that sentence, and a strip repeating
+    /// "archive not synced yet" under a progress bar reads like a second, contradictory message.
+    /// </remarks>
+    private View RestingStatus()
+    {
+        var status = Surfaces.StatusBar(
+            _viewModel,
+            nameof(ArchiveViewModel.Status),
+            nameof(ArchiveViewModel.IsBusy));
+
+        status.SetBinding(
+            VisualElement.IsVisibleProperty,
+            new Binding(nameof(ArchiveViewModel.IsSyncing), converter: new InverseBoolConverter()));
+
+        return status;
     }
 
     /// <summary>The two views: the races vault and the record book.</summary>

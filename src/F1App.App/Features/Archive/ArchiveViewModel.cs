@@ -48,6 +48,7 @@ public sealed partial class ArchiveViewModel : ObservableObject
         _service = service;
         _timeProvider = timeProvider;
         Status = "not loaded";
+        DownloadCommand = new Command(async () => await LoadAsync(CancellationToken.None));
         ShowRaces = true;
         Decades.Add("ALL");
         DecadeIndex = 0;
@@ -58,6 +59,9 @@ public sealed partial class ArchiveViewModel : ObservableObject
 
     /// <summary>The record book: section titles and win tables, one scroll.</summary>
     public ObservableCollection<RecordRow> Records { get; } = [];
+
+    /// <summary>Starts the archive download, for the empty state's button.</summary>
+    public Command DownloadCommand { get; }
 
     /// <summary>Decade filter: "ALL" plus one entry per decade the vault holds.</summary>
     public ObservableCollection<string> Decades { get; } = [];
@@ -77,15 +81,36 @@ public sealed partial class ArchiveViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ShowRaces { get; set; }
 
+    /// <summary>Heading over the empty list.</summary>
+    [ObservableProperty]
+    public partial string EmptyTitle { get; set; } = "No races match";
+
     /// <summary>
-    /// What the empty list means: nothing has been downloaded, or the filters excluded everything.
+    /// What the empty list means: nothing has been downloaded, a download is running, or the filters excluded
+    /// everything.
     /// </summary>
     /// <remarks>
     /// A fresh install showed "no races match" over an empty archive, which describes a filter result that never
     /// happened — the first thing a new reader sees, and the wrong thing to tell them.
     /// </remarks>
     [ObservableProperty]
-    public partial string EmptyMessage { get; set; } = "no races match";
+    public partial string EmptyMessage { get; set; } = string.Empty;
+
+    /// <summary>True while the archive itself is downloading, as distinct from a search or a pull-to-refresh.</summary>
+    [ObservableProperty]
+    public partial bool IsSyncing { get; set; }
+
+    /// <summary>Seasons downloaded so far as a 0..1 fraction, for the progress bar.</summary>
+    [ObservableProperty]
+    public partial double SyncFraction { get; set; }
+
+    /// <summary>"4 of 77 seasons · 28 races so far".</summary>
+    [ObservableProperty]
+    public partial string SyncCaption { get; set; } = string.Empty;
+
+    /// <summary>True when the empty list can offer the download: nothing is stored and nothing is running.</summary>
+    [ObservableProperty]
+    public partial bool CanDownload { get; set; }
 
     /// <summary>"On this day" line, empty when no race in the vault shares today's date.</summary>
     [ObservableProperty]
@@ -94,19 +119,34 @@ public sealed partial class ArchiveViewModel : ObservableObject
     /// <summary>Loads the vault from the cache, then syncs in the background when seasons are missing.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
+        // The page, the empty state's button and pull-to-refresh all land here; one download at a time.
+        if (IsSyncing)
+        {
+            return;
+        }
+
         IsBusy = true;
 
         try
         {
             _progress = new Progress<VaultSyncProgress>(p =>
-                Status = $"syncing archive: {p.SeasonsDone}/{p.SeasonsTotal} seasons, {p.Races} races");
+            {
+                SyncFraction = p.SeasonsTotal > 0 ? (double)p.SeasonsDone / p.SeasonsTotal : 0;
+                SyncCaption = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{p.SeasonsDone} of {p.SeasonsTotal} seasons · {p.Races} races so far");
+                RefreshEmptyState();
+            });
 
             var snapshot = await _service.LoadAsync(cancellationToken).ConfigureAwait(true);
             Render(snapshot);
 
             if (await _service.NeedsSyncAsync(cancellationToken).ConfigureAwait(true))
             {
+                IsSyncing = true;
                 IsBusy = true;
+                RefreshEmptyState();
+
                 var problem = await _service.SyncAsync(_progress, cancellationToken).ConfigureAwait(true);
 
                 var refreshed = await _service.LoadAsync(cancellationToken).ConfigureAwait(true);
@@ -120,7 +160,34 @@ public sealed partial class ArchiveViewModel : ObservableObject
         }
         finally
         {
+            IsSyncing = false;
             IsBusy = false;
+            RefreshEmptyState();
+        }
+    }
+
+    /// <summary>Chooses what the empty list says: downloading, never downloaded, or nothing matches.</summary>
+    private void RefreshEmptyState()
+    {
+        CanDownload = _all.Count == 0 && !IsSyncing;
+
+        if (_all.Count == 0 && IsSyncing)
+        {
+            // The panel above the list says exactly this; repeating it in the empty state read as two messages.
+            // Only the download's own emptiness stands down — a search that matches nothing still says so.
+            EmptyTitle = string.Empty;
+            EmptyMessage = string.Empty;
+        }
+        else if (_all.Count == 0)
+        {
+            EmptyTitle = "The archive is empty";
+            EmptyMessage = "Every championship race since 1950 is downloaded once, then kept on this device. "
+                + "It takes about ten minutes the first time.";
+        }
+        else
+        {
+            EmptyTitle = "No races match";
+            EmptyMessage = "Try another search, or a different decade.";
         }
     }
 
@@ -256,7 +323,7 @@ public sealed partial class ArchiveViewModel : ObservableObject
                 F1App.Telemetry.Media.CountryFlags.For(race.Country)?.ToString()));
         }
 
-        EmptyMessage = _all.Count == 0 ? "the archive has not been downloaded yet" : "no races match";
+        RefreshEmptyState();
 
         Status = Races.Count == _all.Count
             ? string.Create(CultureInfo.InvariantCulture, $"{Races.Count} races")
