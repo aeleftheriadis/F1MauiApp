@@ -1,7 +1,10 @@
 name: ci
 
-# The pull-request gate: build, the full test suite, the formatting of the projects that can be format-verified without
-# an Android SDK (the MAUI app cannot, see AGENTS.md), and every live check still compiling.
+# The pull-request gate: build, the full test suite, the formatting of the projects that can be format-verified, every
+# live check still compiling, and — since 2026-11-29 — the MAUI app head compiled for all three platforms. Until that
+# date the app project was not in CI at all, so 79 of one branch's 222 changed files could have merged without
+# compiling; `release-alpha.yml` only finds that out after the merge. Compiling is cheaper than packaging: no signing,
+# no keystore, no artifact, and a broken `#if WINDOWS` or an Android-only API misuse still fails here.
 #
 # Pushes to `master` are deliberately not gated here — release-alpha.yml runs these same tests before it publishes, and
 # gating the same commit twice buys nothing. `master` is this repository's default branch; the filters used to name
@@ -93,6 +96,97 @@ jobs:
 
       - name: Test
         run: dotnet test tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj -c Release --logger "console;verbosity=normal"
+
+  changes:
+    # Which projects a pull request touches. Only iOS is path-filtered: macOS minutes cost ten times the Linux ones, so
+    # that job is worth skipping on a docs-only change. Android and Windows are cheap enough to always run, and a
+    # decision to skip a compile is how a broken merge happens.
+    name: what changed
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.filter.outputs.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            app:
+              - 'src/**'
+              - 'Directory.Build.props'
+              - 'Directory.Packages.props'
+              - 'global.json'
+
+  app-android:
+    name: android app compiles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # No cache, deliberately: a stale workload cache that satisfies the install step but not the build produces a
+      # failure nobody can reproduce. Two minutes per run buys a result that means what it says.
+      - name: Install the Android workload
+        run: |
+          dotnet workload install maui-android
+          dotnet workload list
+
+      - name: Build the app
+        run: dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Release
+
+  app-windows:
+    name: windows app compiles
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - name: Install the Windows workload
+        run: |
+          dotnet workload install maui-windows
+          dotnet workload list
+
+      # WindowsPackageType=None is how release-alpha publishes it; compiling the same shape is the only way a
+      # packaged-only API misuse shows up here rather than after the merge.
+      - name: Build the app
+        shell: pwsh
+        run: dotnet build src/F1App.App/F1App.App.csproj -f net11.0-windows10.0.19041.0 -c Release -p:WindowsPackageType=None
+
+  app-ios:
+    name: ios app compiles
+    needs: [changes]
+    if: needs.changes.outputs.app == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - name: Install the iOS workload
+        run: |
+          dotnet workload install maui-ios
+          dotnet workload list
+
+      # The simulator identifier, not a device one: no provisioning profile exists for an alpha, and the point here is
+      # whether the code compiles, not whether it can be installed.
+      - name: Build the app
+        run: dotnet build src/F1App.App/F1App.App.csproj -f net11.0-ios -c Release -p:RuntimeIdentifier=iossimulator-arm64
 
   benchmarks:
     name: benchmarks run (not a gate)
