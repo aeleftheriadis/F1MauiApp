@@ -197,3 +197,9 @@ Open items from docs/plan.md (source of truth for detail and status):
       9.05 KB → 7.19 KB allocated, time unchanged; goldens byte-identical. Marker array on the animated track map replaced
       by a reused buffer (unmeasured by nature: app-side). ADR-029 corrected: only the map animates, so only its 408 µs is
       a frame cost.
+- [ ] Android UI lane BLOCKED 2026-11-29: emulator pixel_7_-_api_36_0 (API 36, x86_64) + uiautomator2 10.4.1 set up, but
+      F1App crashes at startup (`shellitem_coordinator not found`, MAUI's handler-based Android Shell) and a stock
+      `dotnet new maui` app cannot even initialize CoreCLR there (`80070002`). Environment failure, not app-attributable.
+      Next: physical device, arm64 image, or API 35 — and the template must start before anything else is measurable.
+- [ ] The shipped Android APK is unverified on a device. It compiles, installs and starts, then crashes before drawing.
+      Do not call the Android artifact working until the lane above runs.

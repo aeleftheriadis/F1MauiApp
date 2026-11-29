@@ -81,3 +81,70 @@ stops at the pane — and the form is covered by the unit tests (URL building, p
 Not because of WinAppDriver any more. **A hosted runner is not a live, unlocked desktop session**, and UI Automation needs
 one. If that changes, run these flows against the published Windows artifact with the same commands, and keep the job
 non-blocking until it has been green repeatedly.
+
+---
+
+# Android (attempted, blocked by the environment)
+
+The Android lane was attempted on 2026-11-29 and **could not be established**, for a reason that is not about this
+repository's code. Recorded in full so the next person does not repeat the work.
+
+## What was set up successfully
+
+| Step | Result |
+| --- | --- |
+| SDK | `C:\Program Files (x86)\Android\android-sdk` — note the `ANDROID_HOME` env var on this machine points at a path that **does not exist** (`…\AppData\Local\Android\Sdk`), so both `appium` and `adb` must be started with `ANDROID_HOME` overridden |
+| Emulator | AVD `pixel_7_-_api_36_0` boots headless (`-no-window -gpu swiftshader_indirect`), Android **16**, `sdk_gphone64_x86_64` |
+| Driver | `appium driver install uiautomator2` → **10.4.1**; the Appium server must be **restarted** afterwards or it answers `Could not find a driver for automationName 'UiAutomator2'` |
+| Session | `UiAutomator2` session created against `com.companyname.f1mauiapp` / `crc6423ba25389b48a36e.MainActivity` (≈54 s cold) |
+| APK | `com.companyname.f1mauiapp-Signed.apk` installs and launches |
+
+## What blocks it
+
+**`F1App` crashes at startup on Android.** Logcat, verbatim:
+
+```
+E AndroidRuntime: android.runtime.JavaProxyThrowable: [System.InvalidOperationException]: shellitem_coordinator not found
+E AndroidRuntime:   at Microsoft.Maui.Controls.Handlers.ShellItemWrapperFragment.OnCreateView(ShellItemWrapperFragment.Android.cs:52)
+```
+
+Investigated, with one variable changed per build:
+
+| Change | Result |
+| --- | --- |
+| Five bottom tabs (as shipped) | crashes |
+| **One** tab only | crashes — so not the number of tabs |
+| Flyout instead of `TabBar` on phones | crashes — so not the shell *shape* |
+| `Microsoft.Maui.Controls` pinned 11.0.10 → **11.0.0** (the installed workload set's version) | crashes — so not the pin-vs-workload split |
+
+`App.CreateWindow` sets no `MainPage` and returns a single shell, so there is no double-attach.
+
+**The decisive test:** a stock `dotnet new maui` template app, built for `net11.0-android` on this machine, **also fails to
+start** on this emulator — before any MAUI code runs:
+
+```
+F monodroid: Abort at host.cc:452:4 … Runtime_initInternal
+F DEBUG: Abort message: 'Failed to initialize CoreCLR. Error code: 80070002'
+```
+
+So this emulator/ABI/SDK combination cannot run a `net11.0-android` MAUI app at all. Neither observation is trustworthy
+evidence about this repository: the Shell exception cannot be attributed to the app while the runtime under it is
+failing for a template.
+
+## What to try next
+
+1. **A physical device**, or an **arm64** system image, or an emulator on **API 35** — the stock template must start first;
+   until it does, nothing else is measurable.
+2. Then re-run the Shell question. If `shellitem_coordinator not found` persists on a working runtime, it is a real
+   framework defect in the .NET 11 handler-based Android Shell (`ShellHandler`/`ShellItemHandler` replaced the legacy
+   renderers in MAUI 11; `dotnet/maui` had follow-ups landing through October 2026, and the newest published
+   `Microsoft.Maui.Controls` is 11.0.10, so no fixed package exists to move to).
+3. Only then add `tests/F1App.UITests.Android`. The flows can mirror the Windows ones, and on a phone the `More` list
+   already carries `more.<route>` ids on its rows — so the report form, which the desktop flyout could not reach, *is*
+   scriptable there.
+
+## What this means for the shipped APK
+
+`release-alpha.yml` has been publishing an Android APK whose behaviour on a device is **unverified**. It compiles, the
+package installs, and the process starts — then crashes before drawing. Do not present the Android artifact as working
+until step 1 above passes.

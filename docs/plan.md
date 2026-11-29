@@ -848,3 +848,17 @@ group exposes only its first item until expanded — clicking the group's name n
 
 That last measurement exposed a **product bug**: `Report a problem` existed only in the phone's `More` list and was
 missing from the hand-built desktop flyout, so a desktop user had no way to open it. Fixed in `AddDesktopFlyout`.
+
+### R5. Android lane attempted, blocked by the environment, 2026-11-29
+
+Set up: SDK at `C:\Program Files (x86)\Androidndroid-sdk` (the `ANDROID_HOME` env var points at a nonexistent path),
+AVD `pixel_7_-_api_36_0` headless, `uiautomator2` 10.4.1, session created, APK installed and launched.
+
+`F1App` crashes at startup: `System.InvalidOperationException: shellitem_coordinator not found`, from MAUI's
+`ShellItemWrapperFragment.OnCreateView` — the .NET 11 handler-based Android Shell. Eliminated one variable per build: one
+tab instead of five, flyout instead of TabBar, and `Microsoft.Maui.Controls` 11.0.0 instead of 11.0.10. All crash.
+
+Decisive: a stock `dotnet new maui` app cannot start on this emulator either — `Failed to initialize CoreCLR. Error code:
+80070002`. With the runtime failing under a template, the Shell exception is not evidence about this app. Recorded in
+`docs/deploy/ui-tests.md` with the next steps (physical device, arm64 image, or API 35) — and with the honest consequence
+that the published Android APK is unverified on a device.
