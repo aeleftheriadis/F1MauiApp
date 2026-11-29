@@ -205,3 +205,8 @@ Open items from docs/plan.md (source of truth for detail and status):
       fixed via `Services.Feedback.Click()`, which swallows the two expected exceptions. `VIBRATE` is deliberately **not**
       requested — the app gives up the buzz rather than the permission. Manifest no longer declares INTERNET twice.
 - [ ] iOS UI automation is not attempted: Apple's `xcuitest` driver requires macOS.
+- [ ] Accepted, not fixed: `android.permission.USE_BIOMETRIC` appears in the APK although nothing uses biometrics — it comes
+      from `Xamarin.AndroidX.Biometric` 1.1.0.33, pulled in transitively by MAUI. Removing it with `tools:node="remove"` was
+      considered and **declined 2026-11-29**: it is a manifest-merger override against a library's own manifest, silently
+      breaks on an SDK/MAUI bump, and dresses an upstream issue up as a local decision. Evidence in `findings.md`.
+

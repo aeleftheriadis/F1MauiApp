@@ -567,3 +567,19 @@ Weather comes from OpenF1's per-session samples, resolved by race date. Coverage
 states the era. The trap: `OpenF1Client.GetSeasonSessionsAsync` **throws** `ArgumentOutOfRangeException` for a year before
 2023 — it does not return an empty answer — so asking it for a 1974 race would have failed the entire race page. The
 client now returns a 204 for that era without making a request, and a test asserts the handler saw none.
+
+## `USE_BIOMETRIC` in the APK comes from MAUI, and is left alone, 2026-11-29 #android
+
+Measured on the shipped APK (`aapt2 dump permissions`): besides our own `android.permission.INTERNET` the manifest carries
+`android.permission.USE_BIOMETRIC`, which **nothing in this app calls**. Traced with `dotnet list package
+--include-transitive -f net11.0-android` → `Xamarin.AndroidX.Biometric` **1.1.0.33**, a transitive MAUI dependency, and its
+own merged manifest (`obj/Debug/net11.0-android/lp/182/jl/AndroidManifest.xml`) declares the permission for us.
+
+**Dead end: removing it with `<uses-permission … tools:node="remove" />`.** It works — the permission disappears from the
+APK — but it is a manifest-merger override aimed at a library's manifest. It depends on the library keeping the same
+declaration shape, it produces no error when it stops matching, and it sits in our manifest looking like a decision about
+biometrics. Declined (user, 2026-11-29) and reverted.
+
+**Consequence:** the store listing shows a biometrics permission this app cannot use. The real fix is MAUI dropping the
+dependency; `androidx.biometric` also brings `USE_FINGERPRINT` through `androidx.core`. Re-check after any MAUI bump.
+
