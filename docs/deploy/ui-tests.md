@@ -177,12 +177,12 @@ embedded — see the Fast Deployment note above; a debug install cannot run here
 
 | Screen | Captured | Verdict |
 | --- | --- | --- |
-| Season (light) | `10-season-light.png` | clean. App bar clear of the status bar; 5 tabs legible above the gesture pill; hero, NEXT RACE card and round rows all readable at this width. The year picker renders as a bare underlined field, which reads as a text input rather than a picker |
-| Season (dark) | `20-season-dark.png` | clean; the same picker note |
-| Pit wall (dark) | `21-pitwall-dark.png` | layout holds at 1080 px — four stat cards across, FOCUS row, tower headers and the Timing/Focus/News/Media row. Captured while the replay was still loading, so the tower body is empty: **during that first load the tower shows headers and no rows and says nothing**, which a new reader can mistake for a bug |
-| Archive (light) | `12-archive-light.png`, re-checked after `pm clear` | the empty state used to read "no races match" over an archive that had never been downloaded — fixed, now "the archive has not been downloaded yet" with the sync progress beside it, verified live. The "ALL" filter is another bare underlined field |
-| Report (light) | `15-report-light.png` | the attach switch now shares a line with its heading instead of floating unlabelled under it, verified after the fix |
-| More (light) | `14-more-light.png` | ten rows, every one reachable; no clipping |
+| Season (light) | `10-season-light.jpg` | clean. App bar clear of the status bar; 5 tabs legible above the gesture pill; hero, NEXT RACE card and round rows all readable at this width. The year picker renders as a bare underlined field, which reads as a text input rather than a picker |
+| Season (dark) | checked in the same pass, not retained as evidence | clean; the same picker note |
+| Pit wall (dark) | `21-pitwall-dark.jpg` | layout holds at 1080 px — four stat cards across, FOCUS row, tower headers and the Timing/Focus/News/Media row. Captured while the replay was still loading, so the tower body is empty: **during that first load the tower shows headers and no rows and says nothing**, which a new reader can mistake for a bug |
+| Archive (light) | `12-archive-light.jpg`, re-checked after `pm clear` | the empty state used to read "no races match" over an archive that had never been downloaded — fixed, now "the archive has not been downloaded yet" with the sync progress beside it, verified live. The "ALL" filter is another bare underlined field |
+| Report (light) | `15-report-light.jpg` | the attach switch now shares a line with its heading instead of floating unlabelled under it, verified after the fix |
+| More (light) | `14-more-light.jpg` | ten rows, every one reachable; no clipping |
 
 **Measured, not eyeballed: colour contrast.** `LiveText #B3122A` on white = **4.97:1**, `TextSecondary #475569` on
 `#F4F6F9` = **5.53:1**, dark `LiveText #FF5C5C` on `#15151E` = **5.99:1**, dark `TextSecondary` = **6.00:1**. All pass
