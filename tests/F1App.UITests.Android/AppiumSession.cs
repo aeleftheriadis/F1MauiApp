@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using OpenQA.Selenium.Appium;
 using OpenQA.Selenium.Appium.Android;
+using OpenQA.Selenium.Appium.Android.Interfaces;
 
 namespace F1App.UITests.Android;
 
@@ -31,6 +32,9 @@ public sealed class AppiumSession
     /// <summary>Launcher activity, as resolved on the emulator.</summary>
     public const string AppActivity = "crc6423ba25389b48a36e.MainActivity";
 
+    /// <summary>How long a lookup waits for its element before reporting it missing.</summary>
+    internal static readonly TimeSpan ImplicitWait = TimeSpan.FromSeconds(15);
+
     internal static AndroidDriver? Driver { get; private set; }
 
     [OneTimeSetUp]
@@ -53,7 +57,11 @@ public sealed class AppiumSession
         options.AddAdditionalAppiumOption("newCommandTimeout", 180);
 
         Driver = new AndroidDriver(new Uri("http://127.0.0.1:4723/"), options, TimeSpan.FromSeconds(240));
-        Driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(15);
+        Driver.Manage().Timeouts().ImplicitWait = ImplicitWait;
+
+        // uiautomator answers a query only once the window is idle: the timing tower rewrites its status line 30
+        // times a second and a focused Entry blinks, so on those screens every query stalled until it failed.
+        ((IHasSettings)Driver).SetSetting("waitForIdleTimeout", 0);
     }
 
     [OneTimeTearDown]

@@ -86,9 +86,9 @@ non-blocking until it has been green repeatedly.
 
 # Android (working, Appium uiautomator2)
 
-`tests/F1App.UITests.Android` holds three smoke flows and **passes 3/3** on an emulator. On a phone the destinations live
-in the `More` list, whose rows carry `AutomationId`s — so this lane reaches the report form that the desktop flyout could
-not.
+`tests/F1App.UITests.Android` holds six flows — three smoke, three interaction — and **passes 6/6** on an emulator
+(~30 s). On a phone the destinations live in the `More` list, whose rows carry `AutomationId`s — so this lane reaches
+the report form that the desktop flyout could not.
 
 ## Setup
 
@@ -150,6 +150,36 @@ a 153 MB APK with none is the signature of the broken case.
 | A bottom tab | `MobileBy.AccessibilityId("More")` | the tab's accessible name |
 | A page control | `MobileBy.Id("com.companyname.f1mauiapp:id/report.title")` | a MAUI `AutomationId` surfaces as the **resource-id**, fully qualified — *not* as an accessibility id |
 | A `More` row | `MobileBy.Id("…:id/more.report")` | the row `Grid` reports `clickable="false"` yet still responds to `Click()` |
+| A MAUI `Picker` | `MobileBy.ClassName("android.widget.EditText")` | its text is the selected item, its `hint` is the `Title`; the list it opens is `android:id/text1` rows |
+| The timing tower's session | `MobileBy.AccessibilityId("Data source: a recorded session loaded from OpenF1")` | the `SemanticProperties.Description` of the badge; its `.Text` is the session label |
+| A pushed page's back arrow | `MobileBy.AccessibilityId("Navigate up")` | **on a pushed page the tab bar is drawn but swallows taps** — pop first, then switch tabs |
+
+**uiautomator waits for the window to be idle, and two screens never are.** The timing tower rewrites its status
+line 30 times a second, and a focused `Entry` keeps a blinking cursor after the keyboard closes; on both, every query
+stalled for its 10 s idle timeout and then failed *(`ERROR: could not get idle state`)*. The session therefore sets
+`waitForIdleTimeout` to `0` — without it neither the tower nor a typed query can be read at all.
+
+## The three interaction flows
+
+These assert a **change**, not a presence: each reads a value, performs the tap or the typing, and requires a
+different value afterwards, so a handler that is never wired fails the test. All three were checked by disabling the
+interaction and watching them fail.
+
+| Test | Before → after |
+| --- | --- |
+| `ReplayingASessionFromResultsMovesTheTimingTowerToIt` | the tower's badge names the session playing → names the session picked on Results and replayed (and is not the `no data ·` failure label) |
+| `SearchingTheArchiveEmptiesTheRaceListAndClearingItBringsItBack` | no `No races match` → it appears for a query that matches nothing → clearing brings the list back |
+| `TheArchiveSegmentSwapsTheListUnderneathIt` | the record book is absent under `RACES` → present under `RECORDS` → gone again |
+
+**Compare is deliberately not covered, and cannot be.** Picking a car changes only its two Skia traces; the one text
+the screen owns (`n cars · k samples · hh:mm:ss`) is refreshed from the replay, not from the pick, and the picker's
+own selected text updates even when its `SelectedIndexChanged` handler is dead — an assertion there would pass on a
+broken build. The traces stay covered by the offscreen visual tests.
+
+The replay flow needs OpenF1 (the weekend timetable, then the 30 s window). The **Results classification is not
+covered by a flow** because no session of the Qatar weekend publishes `positions` or `intervals` — measured
+2026-11-29: `laps`, `stints`, `pit`, `drivers` answer 200, those two answer 404 — so the screen honestly says
+*"timing unavailable: 404"* and its table stays empty on every session.
 
 ## The two bugs this lane found
 
@@ -167,7 +197,7 @@ Both were invisible to every other test and to a desktop build:
 ## Not in CI
 
 An emulator inside CI is slow and flaky for reasons unrelated to this code. Run it locally before a release; the flows take
-about 9 s once the emulator is warm.
+about 30 s once the emulator is warm — a minute of that is the replay the first flow loads.
 
 ## Phone visual pass, 2026-11-29 (partial)
 
