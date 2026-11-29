@@ -225,4 +225,9 @@ Open items from docs/plan.md (source of truth for detail and status):
       sum of the team's two drivers' `session_result` points (11/11 teams, deltas summing to the race's 101-point pot).
       Evidence: `docs/research/2026-11-29-endpoint-closure.md`.
 - [x] `§G` heading corrected: the proxy decision was never pending — it was built and never deployed or wired.
-
+- [ ] Revisit `dotnet/maui-labs` when its packages leave prerelease — survey in
+      `docs/research/2026-11-29-maui-labs-tooling.md`. Nothing to do today: the useful parts are the **accessibility
+      skill** (meets the TalkBack gap) and **`Microsoft.Maui.Build.AppProjectReference`** (would kill the hand-probed
+      artifact paths in the Windows UI test and in the release workflow's upload steps). Its DevFlow agent is **not**
+      wanted: `Ailoha.Agent.Maui` already is this app's in-app agent, and two would be one too many. Adopt only on all
+      four conditions in the doc, pinned to exact versions.
