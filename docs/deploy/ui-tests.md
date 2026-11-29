@@ -252,17 +252,17 @@ A read-only review of `50-`, `51-`, `53-` … `58-` produced 17 findings. The si
 | Compare: axis type at **10 device pixels** | ~3.8 dp, a third of the 12 pt floor, the smallest text on any screen | `CompareRenderer` takes the size from its caller, which multiplies the caption size by the display density (the library renders without a device, ADR-029) | 72 |
 | Compare: the axis had its ends in opposite corners | origin top-left, end below the bottom-right | both on one baseline under the plot | 72 |
 
-### The one finding that is not closed: Compare's blank plot
+### The finding that is now closed: Compare's blank plot
 
 The chart drew its grid and no traces. The renderer is covered by a golden test and draws, and the page invalidates the
 surface on every trace rebuild, so the suspicion fell on the data. The screen now **states** the condition instead of
 drawing an empty grid — "this replay window carries no speed samples" — which is the renderer's own contract ("an axis
 with no data reads as a failed load"). That message is what the emulator shows, so the traces really are flat.
 
-**Why, and what is still unverified:** `Pit wall` reports "FASTEST 286 kph" for the same session, which argues the samples
-do carry speed somewhere; `OpenF1ReplayLoader` maps `SpeedKph: car.Speed ?? 0`, so a driver whose neighbouring
-`car_data` row has no `speed` silently becomes 0. Three attempts to ask the provider directly
-(`/v1/car_data?session_key=11424&driver_number=4`) returned no connection from this workstation, so the discriminator
-— provider has no speed for that window, or `Nearest()` pairs the position with a row that has none — is **not settled**.
-Next step: one successful `car_data` read for Lusail Qualifying (session 11424) and a check of the driver's speed range.
+**Settled 2026-11-29** (`docs/research/2026-11-29-compare-speed.md`, measurement and verdict): the provider does carry
+speed for that window — 2 288 `car_data` rows, 0 null speeds, 0–312 kph, every location row paired. The plot is flat
+because the two cars the screen picks by default, car 1 (Norris) and car 3 (Verstappen), are `speed 0 / gear 0 / rpm 0`
+for all 104 samples of it: they were in the garage. Nineteen of the twenty-two cars move in the same window. So the
+loader is right and the sentence is wrong — the fix (default the pickers to cars that move, and name the two cars when a
+trace is flat rather than blaming the window) is in `CompareViewModel`/`ComparePage` and is **not applied yet**.
 
