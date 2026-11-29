@@ -21,10 +21,8 @@ A red test on `master` publishes nothing: `android`, `windows` and `ios` all `ne
 | --- | --- |
 | `core` | domain and telemetry restore, build in Release, the telemetry suite, and `dotnet format --verify-no-changes` on the four projects that can be format-verified without an Android SDK |
 | `winui` | the renderer's 13 golden-image tests, on Windows. Not on Linux: `libSkiaSharp` is not on the image, and the goldens are pixel comparisons rendered on Windows, so a Linux font stack could not match them honestly |
-| `changes` | whether a pull request touches `src/**` or the build props — the filter for the iOS job only |
 | `app-android` | the MAUI app compiled for `net11.0-android` on Linux |
 | `app-windows` | the MAUI app compiled for `net11.0-windows10.0.19041.0`, unpackaged, on Windows |
-| `app-ios` | the MAUI app compiled for the iOS simulator on macOS — only when `changes` says the app was touched, because macOS minutes cost ten times the Linux ones |
 | `live-checks` | every `tools/*.cs` still compiles. Those are file-based C# apps that read the real providers; they need the network, so they are compiled here and run by hand |
 
 **Corrected 2026-11-29.** This section used to say the MAUI app was *deliberately* not in CI, and that was true of the
@@ -45,6 +43,15 @@ Two things that had to change for those jobs to exist at all, both found by thei
    `NuGetLockFilePath`; each is a reviewable diff of the graph its own host actually uses. Only the Windows one is
    committed today, because that is the host this was written on; the others appear the first time CI or a Mac restores,
    and until they exist NuGet simply writes them.
+
+**No iOS job, and that is a third finding, measured the same way.** The iOS compile was written and run: the workload
+band .NET for iOS 27.2 requires **Xcode 27.2**, and `macos-latest` ships Xcode 26.0 through 26.6 — every version below
+the requirement, so `xcode-select` cannot close the gap and the build fails inside the SDK before compiling a line. A
+check that can never pass is worse than no check, so the job is gone from the gate rather than left red; the reason is
+written where the job was. `release-alpha.yml` keeps its iOS build, opt-in, on the same image — it will fail for the same
+reason the first time the box is ticked, loudly, which is the correct place for that discovery. Bringing iOS into this
+gate needs either a pinned workload band whose Xcode requirement the image satisfies (compiling against an older iOS SDK
+than the app ships with), or a runner image with Xcode 27.2.
 
 The app project still cannot be format-verified on a machine without the Android SDK, per `AGENTS.md`.
 
