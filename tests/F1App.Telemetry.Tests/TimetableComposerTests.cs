@@ -112,6 +112,24 @@ public sealed class TimetableComposerTests
     }
 
     [Fact]
+    public async Task LoadAsync_NoGatewayConfigured_ReturnsTheScheduleTheLoaderReturnedOnItsOwn()
+    {
+        var composer = Composer(OpenF1Sessions, HttpStatusCode.OK, BlacktopEvents, hasKey: false);
+
+        var timetable = UnionAssert.Success(await composer.LoadAsync(2026, CancellationToken.None));
+
+        // Same fixture, same clock, through the loader the four screens used before the composer existed. With no
+        // gateway configured the composer must be a pass-through: a fresh install sees exactly what it saw before.
+        var old = UnionAssert.Success(await Loader(OpenF1Sessions, HttpStatusCode.OK).LoadAsync(2026, CancellationToken.None));
+
+        Assert.Equal(old.MeetingKey, timetable.Schedule.MeetingKey);
+        Assert.Equal(old.MeetingName, timetable.Schedule.MeetingName);
+        Assert.Equal(old.Circuit, timetable.Schedule.Circuit);
+        Assert.Equal<SessionSlot>(old.Sessions, timetable.Schedule.Sessions);
+        Assert.True(timetable.TelemetryAvailable);
+    }
+
+    [Fact]
     public async Task LoadAsync_OpenF1RefusesAndNoGatewayConfigured_SurfacesOpenF1sOwnReason()
     {
         var composer = Composer(OpenF1Sessions, HttpStatusCode.Unauthorized, BlacktopEvents, hasKey: false);
@@ -153,6 +171,13 @@ public sealed class TimetableComposerTests
                     DateTimeOffset.UnixEpoch.AddHours(1),
                     "scheduled"))
                 .ToImmutableArray());
+
+    private static OpenF1WeekendLoader Loader(string openF1Body, HttpStatusCode openF1Status) =>
+        new(
+            new OpenF1Client(
+                new HttpClient(new FixedHandler(openF1Body, openF1Status)),
+                RequestGate.ForRequestsPerMinute(6000, TimeProvider.System, burst: 10)),
+            TimeProvider.System);
 
     private static TimetableComposer Composer(
         string openF1Body,

@@ -62,6 +62,10 @@ public sealed class ResultsPage : ContentPage
         };
 
         _replayButton = replay;
+
+        // No button at all rather than a dead one: a disabled Button keeps its colours on both platforms, so the only
+        // unambiguous "this cannot be replayed" is its absence plus the sentence the status line carries.
+        replay.SetBinding(IsVisibleProperty, nameof(ResultsViewModel.CanReplay));
         Content = BuildContent();
 
         // The palette swap is the C# equivalent of a dictionary swap: rebuild from the new palette.

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
+using F1App.Services;
 using F1App.Telemetry.Weekend;
 using F1App.Theme;
 
@@ -40,16 +41,16 @@ public sealed partial class SessionRow : ObservableObject
 /// <summary>Drives the weekend hub: which meeting, which session, how long until it.</summary>
 public sealed partial class WeekendViewModel : ObservableObject
 {
-    private readonly OpenF1WeekendLoader _loader;
+    private readonly TimetableComposer _composer;
     private readonly TimeProvider _timeProvider;
     private WeekendSchedule? _schedule;
 
-    public WeekendViewModel(OpenF1WeekendLoader loader, TimeProvider timeProvider)
+    public WeekendViewModel(TimetableComposer composer, TimeProvider timeProvider)
     {
-        ArgumentNullException.ThrowIfNull(loader);
+        ArgumentNullException.ThrowIfNull(composer);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
-        _loader = loader;
+        _composer = composer;
         _timeProvider = timeProvider;
 
         Headline = "race weekend";
@@ -82,14 +83,15 @@ public sealed partial class WeekendViewModel : ObservableObject
         if (_schedule is null || force)
         {
             IsBusy = true;
-            Status = "loading timetable from OpenF1";
+            Status = "loading timetable";
 
             var year = _timeProvider.GetUtcNow().Year;
-            var loaded = await _loader.LoadAsync(year, cancellationToken).ConfigureAwait(true);
+            var loaded = await _composer.LoadAsync(year, cancellationToken).ConfigureAwait(true);
 
             switch (loaded)
             {
-                case WeekendSchedule schedule:
+                case WeekendTimetable timetable:
+                    var schedule = timetable.Schedule;
                     _schedule = schedule;
                     Headline = schedule.MeetingName;
                     Sessions.Clear();
@@ -99,11 +101,12 @@ public sealed partial class WeekendViewModel : ObservableObject
                         Sessions.Add(new SessionRow(session.Name, session.Type, session.Start, session.End));
                     }
 
-                    Status = $"{schedule.Circuit.Name}, {schedule.Circuit.Country} · times shown in your timezone";
+                    var where = $"{schedule.Circuit.Name}, {schedule.Circuit.Country} · times shown in your timezone";
+                    Status = timetable.TelemetryAvailable ? where : $"{where} · {TimetableNotice.TimingsOnly}";
                     break;
 
                 case HttpFailure failure:
-                    Status = $"no timetable: OpenF1 returned {failure.StatusCode}: {failure.Reason}";
+                    Status = $"no timetable: {failure.StatusCode}: {failure.Reason}";
                     IsBusy = false;
                     return;
 

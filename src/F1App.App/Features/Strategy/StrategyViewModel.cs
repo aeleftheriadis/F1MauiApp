@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
+using F1App.Services;
 using F1App.Theme;
 using F1App.Telemetry.Strategy;
 using F1App.Telemetry.Weekend;
@@ -24,16 +25,16 @@ public sealed partial class StrategyViewModel : ObservableObject
     /// </remarks>
     private double _stripWidth = 320d;
 
-    private readonly OpenF1WeekendLoader _weekendLoader;
+    private readonly TimetableComposer _composer;
     private readonly OpenF1StrategyLoader _strategyLoader;
     private WeekendSchedule? _schedule;
 
-    public StrategyViewModel(OpenF1WeekendLoader weekendLoader, OpenF1StrategyLoader strategyLoader)
+    public StrategyViewModel(TimetableComposer composer, OpenF1StrategyLoader strategyLoader)
     {
-        ArgumentNullException.ThrowIfNull(weekendLoader);
+        ArgumentNullException.ThrowIfNull(composer);
         ArgumentNullException.ThrowIfNull(strategyLoader);
 
-        _weekendLoader = weekendLoader;
+        _composer = composer;
         _strategyLoader = strategyLoader;
 
         Headline = "strategy";
@@ -65,25 +66,35 @@ public sealed partial class StrategyViewModel : ObservableObject
 
         Status = "loading the weekend timetable";
         var year = DateTimeOffset.UtcNow.Year;
-        var loaded = await _weekendLoader.LoadAsync(year, cancellationToken).ConfigureAwait(true);
+        var loaded = await _composer.LoadAsync(year, cancellationToken).ConfigureAwait(true);
 
-        if (loaded is not WeekendSchedule schedule)
+        switch (loaded)
         {
-            Status = "timetable unavailable";
-            return -1;
+            case WeekendTimetable timetable:
+                _schedule = timetable.Schedule;
+                Headline = _schedule.MeetingName;
+                SessionNames.Clear();
+
+                foreach (var slot in _schedule.Sessions)
+                {
+                    SessionNames.Add(slot.Name);
+                }
+
+                // A stint board needs telemetry: say so before the picker is used, not after an empty screen.
+                Status = timetable.TelemetryAvailable
+                    ? "pick a session"
+                    : $"pick a session · {TimetableNotice.TimingsOnly}";
+                return 0;
+            case HttpFailure failure:
+                Status = $"timetable unavailable: {failure.Reason}";
+                return -1;
+            case RateLimited limited:
+                Status = $"rate limited; retry in {limited.RetryAfterSeconds}s";
+                return -1;
+            default:
+                Status = "timetable unavailable";
+                return -1;
         }
-
-        _schedule = schedule;
-        Headline = schedule.MeetingName;
-        SessionNames.Clear();
-
-        foreach (var slot in schedule.Sessions)
-        {
-            SessionNames.Add(slot.Name);
-        }
-
-        Status = "pick a session";
-        return 0;
     }
 
     /// <summary>Loads the strategy of the session at <paramref name="index"/>.</summary>
@@ -99,7 +110,7 @@ public sealed partial class StrategyViewModel : ObservableObject
 
         if (slot.SessionKey is not { } sessionKey)
         {
-            Status = $"no stint data for {slot.Name} ({slot.Source} publishes the timetable only)";
+            Status = $"no stint data for {slot.Name} ({slot.Source}) · {TimetableNotice.TimingsOnly}";
             IsBusy = false;
             return;
         }
