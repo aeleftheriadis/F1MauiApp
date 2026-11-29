@@ -28,7 +28,7 @@ Two Jolpica quirks, both measured: the cross-season filter `driverStandings/1.js
 `/{season}/driverStandings/1.json` works, so the champions wall costs one request per season — and the
 champions are cached for 24 hours rather than fetched per screen.
 | OpenF1 image URLs (`drivers.headshot_url`, `meetings.circuit_image`, `meetings.country_flag`) | driver portraits, track-layout icons, country flags — served from `media.formula1.com` | none (the URLs ship in the OpenF1 payloads) | same OpenF1 budget; the media host itself answered 200 to every probe with no key |
-| News feeds (9, see `NewsFeedReader.All`) | headlines as links only, never article bodies | none | per-publisher; some publishers 403 a non-browser agent |
+| News feeds (13, see `NewsSources.All`) | headlines as links only, never article bodies | none | per-publisher; some publishers 403 a non-browser agent. Four added 2026-11-29 for coverage the nine lacked — broadcaster (Sky), junior formulae (Formula Scout), non-English technical (FormulaPassion), engineering (Racecar Engineering) — each re-verified with the app's own user agent; audit in `docs/research/2026-11-29-news-feeds.md` |
 
 **r/formula1 removed 2026-11-22, measured:** Reddit answers `404` for `/r/formula1/.rss`, `429` for
 `/r/formula1.rss` and a `302` for `old.reddit.com` to anonymous clients — a feed behind a login is not a candidate.

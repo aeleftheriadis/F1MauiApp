@@ -34,8 +34,18 @@ public static class NewsSources
 {
     /// <summary>Every configured feed.</summary>
     /// <remarks>
+    /// <para>
     /// r/formula1 was removed on 2026-11-22: Reddit now answers 404 for <c>/.rss</c>, 429 for <c>.rss</c> and a
     /// 302 for the old host, to anonymous clients. A source that needs a key or a login is not a candidate.
+    /// </para>
+    /// <para>
+    /// Four were added on 2026-11-29, each for a gap the nine above leave: <b>Sky Sports</b> is a broadcaster feed that
+    /// publishes through a race weekend (eight of its twenty items were clips, three live blogs), <b>Formula Scout</b>
+    /// covers the junior ladder, which nothing here did, <b>FormulaPassion</b> is the first non-English source and has
+    /// a technical-analysis desk, and <b>Racecar Engineering</b> is engineering rather than paddock news at a weekly
+    /// cadence. All four were probed again with this app's own user agent before being added; the full audit, including
+    /// the eighteen candidates rejected with the status each answered, is <c>docs/research/2026-11-29-news-feeds.md</c>.
+    /// </para>
     /// </remarks>
     public static readonly ImmutableArray<NewsSource> All =
     [
@@ -48,6 +58,10 @@ public static class NewsSources
         new("Crash.net", "https://www.crash.net/rss/f1", NewsKind.Article),
         new("Motorsport Week", "https://www.motorsportweek.com/feed/", NewsKind.Article),
         new("F1 on YouTube", "https://www.youtube.com/feeds/videos.xml?channel_id=UCB_qr75-ydFVKSF9Dmo6izg", NewsKind.Video),
+        new("Sky Sports", "https://www.skysports.com/rss/12433", NewsKind.Article),
+        new("Formula Scout", "https://formulascout.com/feed/", NewsKind.Article),
+        new("FormulaPassion", "https://www.formulapassion.it/f1/feed", NewsKind.Article),
+        new("Racecar Engineering", "https://www.racecar-engineering.com/feed/", NewsKind.Article),
     ];
 }
 

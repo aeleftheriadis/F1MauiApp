@@ -235,6 +235,17 @@ public static class MauiProgram
         builder.Services.AddTransient<DriverCareerPage>();
         builder.Services.AddTransient<TeamCareerViewModel>();
         builder.Services.AddTransient<TeamCareerPage>();
+        builder.Services.AddSingleton(sp => new JolpicaSeasonPitStopsClient(
+            sp.GetRequiredService<HttpClient>(),
+            jolpicaGate));
+        builder.Services.AddSingleton(sp => new SeasonPitStopsService(
+            sp.GetRequiredService<JolpicaSeasonPitStopsClient>(),
+            sp.GetRequiredService<JolpicaLapTimesClient>(),
+            sp.GetRequiredService<IRaceCalendarStore>(),
+            sp.GetRequiredService<SqliteFactsCache>(),
+            sp.GetRequiredService<TimeProvider>()));
+        builder.Services.AddTransient<PitStopLeadersViewModel>();
+        builder.Services.AddTransient<PitStopLeadersPage>();
         builder.Services.AddTransient<CircuitRecordViewModel>();
         builder.Services.AddTransient<CircuitRecordPage>();
         builder.Services.AddSingleton<MorePage>();

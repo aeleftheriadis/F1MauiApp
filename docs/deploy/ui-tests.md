@@ -346,3 +346,16 @@ earlier passes only ever used `input swipe`, which is not a finger; this is the 
 switch is reachable at all (see `docs/agent/findings.md`: it exposes no `checkable` node), and whether the Strategy
 strip's per-block descriptions double-announce against its row description.
 
+## §E pit-stop board on the device, 2026-11-29
+
+`96-facts-toolbar.jpg` — Facts now carries Standings, Pit stops and Refresh; three toolbar items still fit at 360 dp.
+`97-pit-loading.jpg` — a cold board reading "race 19 of 23", with no empty card beside it (a card saying "nothing to
+rank" while the season is still being read is a claim about data that has not arrived).
+`98-pit-leaders.jpg` — 2026: "quickest 20 of 901 timed stops over 23 races", Dutch Grand Prix 12.1 s first, Azerbaijan's
+five 15.1 s stops on lap 36. The status line states the two things a reader would otherwise assume wrongly: the time is
+the **whole pit-lane stop** and the series begins in **2011**.
+
+Two defects the device found that the unit tests could not: the page built its layout once and never rebuilt after the
+load, so the board stayed empty beside a status line saying the season had been read; and the first status sentence ran
+past the right edge and was truncated mid-word, so it was shortened rather than wrapped.
+

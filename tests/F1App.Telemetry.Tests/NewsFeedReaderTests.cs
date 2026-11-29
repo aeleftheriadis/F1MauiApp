@@ -5,6 +5,20 @@ namespace F1App.Telemetry.Tests;
 
 public sealed class NewsFeedReaderTests
 {
+    [Fact]
+    public void EveryConfiguredSource_IsHttpsAndAsksForNothing()
+    {
+        // A source is only a candidate if it is keyless and public, so the list itself is the claim worth guarding:
+        // a plain-http feed or a duplicate URL would be a contract violation that no parser test would catch. The
+        // status of each feed is not asserted here - that needs the network, and the audit that measured it lives in
+        // docs/research/2026-11-29-news-feeds.md.
+        Assert.Equal(13, NewsSources.All.Length);
+        Assert.All(NewsSources.All, source => Assert.StartsWith("https://", source.Url, StringComparison.Ordinal));
+        Assert.All(NewsSources.All, source => Assert.DoesNotContain("key=", source.Url, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(NewsSources.All.Length, NewsSources.All.Select(static source => source.Url).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(NewsSources.All.Length, NewsSources.All.Select(static source => source.Name).Distinct(StringComparer.Ordinal).Count());
+    }
+
     private static readonly NewsSource Source = new("Test", "https://example.test/feed", NewsKind.Article);
 
     private const string Rss = """

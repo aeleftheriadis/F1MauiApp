@@ -21,6 +21,8 @@ public sealed class FactsPage : ContentPage
         // Facts is the record book's front door; the tables behind it are one tap away.
         ToolbarItems.Add(new ToolbarItem("Standings", "Standings", async () =>
             await Shell.Current.GoToAsync("standings")));
+        ToolbarItems.Add(new ToolbarItem("Pit stops", "Pit stops", async () =>
+            await Shell.Current.GoToAsync("pitstops")));
 
         Content = BuildContent();
 

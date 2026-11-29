@@ -348,6 +348,29 @@ against a citable source; the mid-season-changes screen does not appear at all u
 that is the expected outcome. Inside a screen that *does* exist, a missing field is simply not drawn; it is never
 filled with a plausible-looking guess.
 
+### Status 2026-11-29: the research pass is done, and two of the four screens are settled
+
+`docs/research/2026-11-29-dossier-fields.md` answers the three open rows with real requests, and the answers are not the
+ones this section hoped for:
+
+- **Car specifications: no screen.** Wikidata has 573 car items; an engine is recorded for **30** of them and a weight
+  for **7** (1.2 %), a gearbox for none — the property does not exist. Wikipedia's infobox has the whole set for the
+  RB20, but it is HTML rendered from a template, unversioned and unvalidated, and §E's own rule says a field with no
+  citable machine-readable source is not built. A car section showing an engine for a tenth of the grid and nothing
+  else would be a screen that explains its own emptiness.
+- **Mid-season changes: no screen**, unchanged: no citable feed exists, and inventing a timeline is out.
+- **Regulations reading list: builds.** `fia.com/regulation/category/110` answers 200 server-rendered with 88 PDF
+  links covering 2018–2027, each with a title, a section, an issue and a date. No licence was located (`legal-notice`
+  is a 404), so titles, dates and links only — which is exactly what §E permits. **Not yet built**: it is the next
+  piece of this section.
+- **Pit-stop board: built 2026-11-29.** A season's quickest stops, from the endpoint the race screen already reads, with
+  the era stated on screen. The 2011 boundary is an *absence*, not missing durations: `/2010/1/pitstops.json` answers
+  200 with zero stops. One request per race (43 stops of 2024 Bahrain arrive in one page at `limit=100`), so a season is
+  ~23 paced reads, kept for a day. Verified on the device against 2026: 901 timed stops over 23 races, the Dutch
+  Grand Prix's 12.1 s first (a short pit lane) and Azerbaijan's five 15.1 s stops on lap 36 (a safety-car scramble).
+  What it shows is the **whole pit-lane stop**, because that is what Jolpica publishes — about 24 s, not the ~2.4 s
+  stationary time F1's graphics show — and the screen says so once rather than on every row.
+
 ### Order, when this starts on its own branch
 
 1. **Research pass first**, as a background agent per the `research` skill, writing
