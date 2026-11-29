@@ -115,14 +115,66 @@ public sealed partial class CompareViewModel : ObservableObject
             Right = null;
         }
 
-        EmptyReason = Left is null && Right is null
-            ? "this replay window carries no speed samples"
-            : "no replay loaded";
+        EmptyReason = (Left, Right) switch
+        {
+            (null, null) when session.Samples.Length == 0 => "no replay loaded",
+            (null, null) when AnyCarMoved(session) => "both picked cars are stationary in this window — pick another",
+            (null, null) => "this replay window carries no speed samples",
+            _ => "no replay loaded",
+        };
+    }
+
+    /// <summary>
+    /// Sensible default picks: the two cars that actually moved in this window.
+    /// </summary>
+    /// <remarks>
+    /// The pickers used to default to the first two entries of a list sorted by car number, which on Lusail qualifying is
+    /// NOR and VER — both parked for the whole 30-second window (speed 0, gear 0, 104 samples each). Two flat traces draw
+    /// as an empty plot, and the screen blamed the window: "this replay window carries no speed samples", when 19 of the
+    /// 22 cars moved in it. Ordering by speed span makes the default the interesting comparison instead of a coincidence
+    /// of car numbering.
+    /// </remarks>
+    public (int Left, int Right) SuggestPicks()
+    {
+        var session = _runner.Loaded;
+
+        if (session is null || session.Samples.IsEmpty)
+        {
+            return (0, 0);
+        }
+
+        var moving = session.Samples
+            .GroupBy(static sample => sample.DriverNumber)
+            .Select(group => (Driver: group.Key, Span: group.Max(static s => s.SpeedKph) - group.Min(static s => s.SpeedKph)))
+            .Where(static pair => pair.Span > 0)
+            .OrderByDescending(static pair => pair.Span)
+            .ThenBy(static pair => pair.Driver)
+            .Select(static pair => (int)pair.Driver)
+            .ToArray();
+
+        var order = session.Samples
+            .Select(static sample => (int)sample.DriverNumber)
+            .Distinct()
+            .OrderBy(static number => number)
+            .ToArray();
+
+        if (moving.Length < 2)
+        {
+            return (0, order.Length > 1 ? 1 : 0);
+        }
+
+        return (Array.IndexOf(order, moving[0]), Array.IndexOf(order, moving[1]));
     }
 
     /// <summary>The reason the plot is empty, for the renderer to print instead of a bare axis.</summary>
     [ObservableProperty]
     public partial string EmptyReason { get; set; } = "no replay loaded";
+
+    /// <summary>True when at least one car in the window has a non-zero speed span.</summary>
+    private static bool AnyCarMoved(ReplaySession session) =>
+        session.Samples
+            .GroupBy(static sample => sample.DriverNumber)
+            .Any(group => group.Max(static s => s.SpeedKph) > group.Min(static s => s.SpeedKph));
 
     /// <summary>Highest speed minus lowest: zero means the trace is a flat line with no information in it.</summary>
     private static double SpeedSpan(SpeedTrace trace) =>

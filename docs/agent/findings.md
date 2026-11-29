@@ -669,3 +669,19 @@ wrapped in `Surfaces.Field`.
 Rule: **on Android, a flattened input must be given a surface.** `Surfaces.Field` is that surface, and it is now used by
 every picker as well. A future `Entry` or `Picker` without it will look like a sentence.
 
+## Compare was flat because its defaults were parked cars, 2026-11-29 #data #ui
+
+The chart drew a grid and no traces. Three candidates were plausible — provider has no speeds, the loader pairs positions
+with speedless rows, the renderer mis-maps — and the measurement killed all three for the general case:
+
+* `/v1/car_data?session_key=11424` → **360 206 rows, 22 drivers × 16 373, 0 null speeds**;
+* inside the replay's 30 s window: **2 288 car rows, 2 420 location rows, 0–312 kph**, and replaying the pairing rule
+  exactly, **2 420 of 2 420** location rows pair within tolerance, none falling back to `?? 0`;
+* cars **1 (NOR)** and **3 (VER)**: `speed 0 / gear 0 / rpm 0` for all 104 samples of that window.
+
+The Compare pickers defaulted to the first two entries of a list sorted by car number. Those two cars. So the screen drew
+two flat lines along the floor and said "this replay window carries no speed samples", which was false for 19 of 22 cars.
+
+**Lesson:** a default chosen by ordering is an assumption about the data. When a screen's first view is empty, check what it
+selected before checking what it drew.
+

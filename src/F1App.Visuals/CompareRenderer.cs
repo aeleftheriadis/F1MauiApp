@@ -150,8 +150,9 @@ public sealed class CompareRenderer : IDisposable
 
         _paint.Style = SKPaintStyle.Fill;
         _paint.Color = palette.TextSecondary;
-        // Both ends sit on the same baseline under the plot: the axis read as two corners before, which is not an axis.
-        var baseline = pad + height + (float)(_font.Size * 1.3);
+        // Both ends sit on the same baseline, inside the plot's bottom edge: the axis read as two corners before, and a
+        // baseline below the plot collided with the legend along the canvas's own bottom.
+        var baseline = pad + height - 6f;
         canvas.DrawText("0", pad, baseline, SKTextAlign.Left, _font, _paint);
         canvas.DrawText(
             $"{maxSeconds.ToString("F0", CultureInfo.InvariantCulture)}s",

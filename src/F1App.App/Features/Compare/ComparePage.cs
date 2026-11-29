@@ -99,8 +99,9 @@ public sealed class ComparePage : ContentPage, IDisposable
 
         if (_viewModel.Drivers.Count > 0)
         {
-            _left.SelectedIndex = 0;
-            _right.SelectedIndex = Math.Min(1, _viewModel.Drivers.Count - 1);
+            var (left, right) = _viewModel.SuggestPicks();
+            _left.SelectedIndex = Math.Max(0, left);
+            _right.SelectedIndex = Math.Max(0, right);
             _viewModel.LeftIndex = _left.SelectedIndex;
             _viewModel.RightIndex = _right.SelectedIndex;
             _viewModel.Build();

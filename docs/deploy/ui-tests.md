@@ -266,3 +266,21 @@ for all 104 samples of it: they were in the garage. Nineteen of the twenty-two c
 loader is right and the sentence is wrong — the fix (default the pickers to cars that move, and name the two cars when a
 trace is flat rather than blaming the window) is in `CompareViewModel`/`ComparePage` and is **not applied yet**.
 
+## Second review round: the P2s, and the Compare question settled, 2026-11-29
+
+| Finding | Resolution | Evidence |
+| --- | --- | --- |
+| **Compare drew an empty plot** | **Settled, and it was not the renderer, the page or the loader.** The provider returns 360 206 `car_data` rows for that session with **zero null speeds**; inside the 30 s window 2 288 car rows and 2 420 location rows pair 2 420/2 420. Cars **1 (NOR)** and **3 (VER)** are `speed 0 / gear 0` for all 104 samples — parked — and the pickers defaulted to the first two entries of a list sorted by car number, i.e. exactly those two. 19 of the other 20 cars move, up to 312 kph | the defaults now follow the **speed span**, so the opening view is the most interesting comparison rather than a coincidence of numbering; the empty message names which case it is ("both picked cars are stationary in this window") instead of blaming the window. `75-compare-traces.jpg` shows ALB vs LEC with two real traces |
+| News and Paddock list rows were cards | flat `Surfaces.Row`s, as the app's own rule says; Paddock's dossier stays a card, its photo frame now uses `Tokens.RadiusCard` | `81-news-rows.jpg`, `83-paddock-rows.jpg` |
+| Paddock's F1 media credit at 9 pt, roster at 10 pt | `Tokens.FontCaption`. The remaining **59 sub-floor sites** across PitWall (24), `F1Components` (8), SeasonHub (7), RaceDetail (6), Facts (9) and Paddock (5) are mapped in the review and left for a pass of their own | `83-paddock-rows.jpg` |
+| Timing's brake indicator: colour-only, in an unlabelled column | a `BRK` **text** marker in a `BRK` column, coloured with the palette's text-legible red — presence of text is the signal, colour only styles it | `84-timing-brk.jpg` |
+| Timing: two-digit positions collided with the 3 dp team rule | position moved to its own cell beside the rule, and header/rows now build from one width-and-caption pair so they cannot drift | `84-timing-brk.jpg` |
+| Timing's closing line was ingest counters | removed from the screen; the store still counts for diagnostics | `84-timing-brk.jpg` |
+| Two contradictory race-control flags shown as current | the tower asks for one message, and the service ranks flags first then newest | `84-timing-brk.jpg` shows one flag |
+| Settings printed `not tested`, and its live-feed switch had no label | the sentinel is silent until there is something to say; the switch has a visible label in a star/auto row | `82-settings-switch.jpg` |
+
+**Note for whoever touches a timing table next: there are two of them.** `Features/TimingTower/*` is the *Timing*
+destination (`# DRIVER SPEED GEAR DRS THR BRK`); `PitWallPage` builds its own tower (`POS DRIVER GAP INT TIRE SECT KM/H G`)
+with its own row template. They are deliberately different tables, not duplicates of one, but a fix to "the tower" means
+deciding which one is meant — the brake and position findings were both about the Timing destination.
+
