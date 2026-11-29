@@ -398,7 +398,16 @@ outage and reads as one.
 Archive → race detail with fewer columns (no sectors, no tyre age, no intervals) and needs the weekend's OpenF1
 session key mapped back to a `(season, round)` pair. Worth doing only if the signpost proves people miss it.
 
-## G. A backend in front of a keyed source? — OPTIONS MEASURED 2026-11-28, DECISION PENDING
+## G. A backend in front of a keyed source? — DECIDED 2026-11-28, HEADING CORRECTED 2026-11-29
+
+**Closed 2026-11-29:** the "DECISION PENDING" heading was stale. The decision was taken the same day the options were
+measured — a *personal* Cloudflare Worker holding the key — and it survives; what is missing is not the decision but
+the **deployment** and the **wiring**. `tools/blacktop-proxy/wrangler.toml` still carries
+`REPLACE_WITH_YOUR_KV_NAMESPACE_ID`, `docs/deploy/blacktop-proxy.md` says "Status: not deployed", and `MauiProgram`
+registers neither `BlacktopClient` nor `TimetableComposer`, so no build of this app talks to any gateway today. The
+licensing limit is the durable one: pointing a *distributed* build at the owner's Worker would redistribute Blacktop's
+data, so a shipped build may point only at a Worker the reader runs, or at nothing. Full argument and file evidence in
+`docs/research/2026-11-29-endpoint-closure.md`.
 
 The question: Blacktop needs a key, a sideloaded app cannot keep one, so does the data have to be served from a
 server? Three shapes, and only one of them needs hosting at all.
@@ -552,7 +561,7 @@ F1.com's UI/UX; do it with this harness's skills.
 | `race_control`, `weather` | used | Pit wall **and Timing** (2026-11-28, one shared reader), flags ranked ahead of car events |
 | `session_result`, `starting_grid`, `overtakes` | used | Results OFFICIAL column, places ±N, overtake counts |
 | `championship_drivers` | used | Paddock dossier title/points/swing |
-| `championship_teams` | **unused, verified 2026-11-28**: 11 rows for Budapest 2026, 10 of 11 matching Jolpica by name | a constructors' title line on the team card; needs a name map for "Racing Bulls". A 404 means "this session has no data", not a dead endpoint |
+| `championship_teams` | **no screen, closed 2026-11-29**: re-measured, 11 rows for Hungary 2026 | **Redundant with Standings.** Its only increment is a constructors' in-race swing, and that swing equals the sum of the team's two drivers' `session_result` points — checked for 11 of 11 teams, and the eleven deltas sum to the race's whole 101-point pot. The line it was meant to feed ("title seasons" on the team card) is already drawn from the cached champions. Evidence: `docs/research/2026-11-29-endpoint-closure.md` |
 | `team_radio` | **verified 2026-11-28 and blocked**: 36 rows for Budapest 2026, and every `recording_url` points at `livetiming.formula1.com/static/…` — the host ADR-009 keeps off | no screen: the rows are free, the audio is not an open asset |
 
 Cost: OpenF1 is anonymous **except during a live session**, when every call answers 401 (§F). Anything built on it
