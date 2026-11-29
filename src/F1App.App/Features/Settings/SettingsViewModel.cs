@@ -64,6 +64,38 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Whether this build can report at all: the DSN was injected at build time.</summary>
     public bool CanReportCrashes => Diagnostics.SentryConfigured;
 
+    /// <summary>Base address of the reader's own Blacktop gateway; empty means off.</summary>
+    public string GatewayAddress
+    {
+        get => _settings.GatewayAddress;
+        set
+        {
+            if (_settings.GatewayAddress == value)
+            {
+                return;
+            }
+
+            _settings.GatewayAddress = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>The <c>x-proxy-token</c> that gateway expects; empty means off.</summary>
+    public string GatewayToken
+    {
+        get => _settings.GatewayToken;
+        set
+        {
+            if (_settings.GatewayToken == value)
+            {
+                return;
+            }
+
+            _settings.GatewayToken = value;
+            OnPropertyChanged();
+        }
+    }
+
     [ObservableProperty]
     public partial string Observation { get; set; }
 

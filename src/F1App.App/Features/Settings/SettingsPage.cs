@@ -106,6 +106,7 @@ public sealed class SettingsPage : ContentPage
                     testButton,
                     observation,
                     CrashSection(),
+                    GatewaySection(_viewModel),
                     Section("NEWS SOURCES"),
                     sources,
                     Section("NOT INCLUDED"),
@@ -156,6 +157,61 @@ public sealed class SettingsPage : ContentPage
                     TextColor = Themes.Current.TextSecondary,
                 },
                 toggle,
+            },
+        };
+    }
+
+    /// <summary>
+    /// The reader's own Blacktop gateway: address and token, both optional. The app ships no provider key, so a Worker
+    /// the reader deploys is the only door to that source - and empty means the app uses the open sources alone.
+    /// </summary>
+    private static View GatewaySection(SettingsViewModel viewModel)
+    {
+        var address = new Entry
+        {
+            Placeholder = "https://your-worker.workers.dev",
+            PlaceholderColor = Themes.Current.TextSecondary,
+            TextColor = Themes.Current.TextPrimary,
+            BackgroundColor = Colors.Transparent,
+            Keyboard = Keyboard.Url,
+            FontFamily = Tokens.MonoFont,
+            FontSize = Tokens.FontCaption,
+            VerticalOptions = LayoutOptions.Center,
+            Margin = new Thickness(Tokens.Space3, 0),
+        };
+        address.SetBinding(Entry.TextProperty, nameof(SettingsViewModel.GatewayAddress), BindingMode.TwoWay);
+        SemanticProperties.SetDescription(address, "Your gateway's base address, for example its workers.dev address");
+
+        var token = new Entry
+        {
+            Placeholder = "gateway token",
+            IsPassword = true,
+            PlaceholderColor = Themes.Current.TextSecondary,
+            TextColor = Themes.Current.TextPrimary,
+            BackgroundColor = Colors.Transparent,
+            FontFamily = Tokens.MonoFont,
+            FontSize = Tokens.FontCaption,
+            VerticalOptions = LayoutOptions.Center,
+            Margin = new Thickness(Tokens.Space3, 0),
+        };
+        token.SetBinding(Entry.TextProperty, nameof(SettingsViewModel.GatewayToken), BindingMode.TwoWay);
+        SemanticProperties.SetDescription(token, "Your gateway's token, stored on this device; not a provider key");
+
+        return new VerticalStackLayout
+        {
+            Spacing = Tokens.Space2,
+            Children =
+            {
+                Section("GATEWAY (OPTIONAL)"),
+                new Label
+                {
+                    Text = "The app cannot keep a provider key, so this address is a Worker you run yourself " +
+                           "(tools/blacktop-proxy) and it carries your token instead. Leave both empty for none.",
+                    FontSize = Tokens.FontCaption,
+                    TextColor = Themes.Current.TextSecondary,
+                },
+                Surfaces.Field(address, Tokens.MinTouchTarget),
+                Surfaces.Field(token, Tokens.MinTouchTarget),
             },
         };
     }

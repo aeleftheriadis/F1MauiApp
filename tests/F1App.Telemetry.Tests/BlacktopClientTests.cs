@@ -120,6 +120,59 @@ public sealed class BlacktopClientTests
         Assert.Contains("year=2026", handler.LastUri.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task GetFormulaOneEventsAsync_ThroughAGateway_SendsItsTokenToTheProxysRouteAndNoProviderKey()
+    {
+        var handler = new CountingHandler(EventsPayload, HttpStatusCode.OK);
+        var client = new BlacktopClient(
+            new HttpClient(handler),
+            Gate(),
+            "reader-token",
+            "https://reader.workers.dev");
+
+        await client.GetFormulaOneEventsAsync(2026, CancellationToken.None);
+
+        // The Worker's own route, which holds the provider key server-side, and no x-api-key leaving the device.
+        Assert.Equal("https://reader.workers.dev/f1/events?year=2026", handler.LastUri!.ToString());
+        Assert.Equal("reader-token", handler.LastProxyTokenHeader);
+        Assert.Null(handler.LastApiKeyHeader);
+        Assert.DoesNotContain("reader-token", handler.LastUri.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetSessionResultsAsync_ThroughAGateway_UsesTheProxysResultsRoute()
+    {
+        var handler = new CountingHandler(ResultsPayload, HttpStatusCode.OK);
+        var client = new BlacktopClient(
+            new HttpClient(handler),
+            Gate(),
+            "reader-token",
+            "https://reader.workers.dev/");
+
+        var rows = UnionAssert.Success(
+            await client.GetSessionResultsAsync("e2", "s-race", CancellationToken.None));
+
+        Assert.Equal(2, rows.Length);
+        Assert.Equal("https://reader.workers.dev/f1/results?event=e2&session=s-race", handler.LastUri!.ToString());
+    }
+
+    [Fact]
+    public async Task AGatewayAddressWithoutAToken_IsOffAndMakesNoRequest()
+    {
+        var handler = new CountingHandler(EventsPayload, HttpStatusCode.OK);
+        var client = new BlacktopClient(
+            new HttpClient(handler),
+            Gate(),
+            apiKey: null,
+            proxyBaseAddress: "https://reader.workers.dev");
+
+        Assert.False(client.HasKey);
+        var failure = UnionAssert.Failure(await client.GetFormulaOneEventsAsync(2026, CancellationToken.None));
+
+        Assert.Equal(403, failure.StatusCode);
+        Assert.Equal(0, handler.Requests);
+    }
+
     private static BlacktopClient Client(string body, HttpStatusCode status) =>
         new(new HttpClient(new CountingHandler(body, status)), Gate(), "test-key");
 
@@ -133,13 +186,18 @@ public sealed class BlacktopClientTests
 
         public string? LastApiKeyHeader { get; private set; }
 
+        public string? LastProxyTokenHeader { get; private set; }
+
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
             Requests++;
             LastUri = request.RequestUri;
-            LastApiKeyHeader = request.Headers.TryGetValues("x-api-key", out var values) ? values.FirstOrDefault() : null;
+            LastApiKeyHeader = request.Headers.TryGetValues("x-api-key", out var keys) ? keys.FirstOrDefault() : null;
+            LastProxyTokenHeader = request.Headers.TryGetValues("x-proxy-token", out var tokens)
+                ? tokens.FirstOrDefault()
+                : null;
 
             return Task.FromResult(new HttpResponseMessage(status)
             {

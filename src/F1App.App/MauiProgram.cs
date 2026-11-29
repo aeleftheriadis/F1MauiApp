@@ -76,6 +76,11 @@ public static class MauiProgram
         var jolpicaGate = RequestGate.ForRequestsPerMinute(
             ProviderLimits.JolpicaPerMinute, TimeProvider.System, burst: ProviderLimits.JolpicaBurst);
 
+        // Blacktop needs a provider key and this app ships none: the only caller that may hold one is a Worker the
+        // reader runs themselves (tools/blacktop-proxy), and the client sends that Worker's token instead.
+        var blacktopGate = RequestGate.ForRequestsPerMinute(
+            ProviderLimits.BlacktopPerMinute, TimeProvider.System, burst: ProviderLimits.BlacktopBurst);
+
         // Pacing is the gate's job; this pipeline retries what pacing cannot fix (timeouts, 5xx) and stops
         // calling a provider that is failing outright. It never retries a 429 - that is a throttle, not a fault.
         var openF1Resilience = OpenF1Resilience.Create();
@@ -173,6 +178,16 @@ public static class MauiProgram
         builder.Services.AddSingleton(sp => new OpenF1WeekendLoader(
             sp.GetRequiredService<OpenF1Client>(),
             sp.GetRequiredService<TimeProvider>()));
+
+        // An empty gateway address is the default and means off: the client then answers "no key" without a request
+        // and the composer returns OpenF1's own answer, which is exactly how the app behaved before a gateway existed.
+        // The address and token are read once, when the client is first resolved; editing them later needs a restart.
+        builder.Services.AddSingleton(sp => new BlacktopClient(
+            sp.GetRequiredService<HttpClient>(),
+            blacktopGate,
+            sp.GetRequiredService<AppSettings>().GatewayToken,
+            sp.GetRequiredService<AppSettings>().GatewayAddress));
+        builder.Services.AddSingleton<TimetableComposer>();
 
         builder.Services.AddSingleton(sp => new NewsService(
             sp.GetRequiredService<HttpClient>(),

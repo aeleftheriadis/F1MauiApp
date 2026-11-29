@@ -65,7 +65,7 @@ public sealed class TimetableComposerTests
     }
 
     [Fact]
-    public async Task LoadAsync_OpenF1RefusesAndNoTimetableKey_SurfacesOpenF1sOwnReason()
+    public async Task LoadAsync_OpenF1RefusesAndNoGatewayConfigured_SurfacesOpenF1sOwnReason()
     {
         var composer = Composer(OpenF1Sessions, HttpStatusCode.Unauthorized, BlacktopEvents, hasKey: false);
 
@@ -114,7 +114,10 @@ public sealed class TimetableComposerTests
         var blacktop = new BlacktopClient(
             new HttpClient(new FixedHandler(blacktopBody, HttpStatusCode.OK)),
             RequestGate.ForRequestsPerMinute(6000, TimeProvider.System, burst: 10),
-            hasKey ? "test-key" : null);
+            // The app holds no provider key: a configured fallback is a gateway the reader runs, and no key with
+            // no address is what a fresh install has.
+            hasKey ? "gateway-token" : string.Empty,
+            hasKey ? "https://gateway.example/" : string.Empty);
 
         return new TimetableComposer(
             new OpenF1WeekendLoader(openF1, TimeProvider.System),
