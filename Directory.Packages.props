@@ -41,7 +41,7 @@
     <!-- Preview on purpose: 0.15.8, the current stable, throws NotImplementedException validating a net11.0 benchmark
          (its RuntimeMoniker enum predates .NET 11). 0.16.0-preview.1 runs the project unchanged. See
          docs/research/2026-11-28-testing.md. -->
-    <PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.1" />
+    <PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
   </ItemGroup>
 
   <ItemGroup Label="UI tests">
