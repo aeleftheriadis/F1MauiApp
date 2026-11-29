@@ -170,7 +170,7 @@ public sealed class PaddockPage : ContentPage
         var frame = new Border
         {
             StrokeThickness = 1,
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 12 },
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = Tokens.RadiusCard },
             BackgroundColor = Themes.Current.SurfaceMuted,
             Margin = new Thickness(0, Tokens.Space1, 0, 0),
             Content = _portrait,
@@ -222,7 +222,7 @@ public sealed class PaddockPage : ContentPage
                     PhotoFrame(),
                     _carCard,
                     _noPhoto,
-                    Bind(Surfaces.Mono(string.Empty, 9, Themes.Current.TextSecondary),
+                    Bind(Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
                         Label.TextProperty, nameof(PaddockViewModel.PortraitCaption)),
                 },
             },
@@ -296,10 +296,10 @@ public sealed class PaddockPage : ContentPage
         var name = Bind(Surfaces.Text("—", Tokens.FontBody, Themes.Current.TextPrimary, bold: true),
             Label.TextProperty, nameof(PaddockDriver.Name));
 
-        var team = Bind(Surfaces.Mono("—", 10, Themes.Current.TextSecondary),
+        var team = Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary),
             Label.TextProperty, nameof(PaddockDriver.Team));
 
-        var label = Bind(Surfaces.Mono("—", 10, Themes.Current.TeleCyan, bold: true),
+        var label = Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TeleCyan, bold: true),
             Label.TextProperty, nameof(PaddockDriver.Label));
 
         var body = new Grid
@@ -327,7 +327,7 @@ public sealed class PaddockPage : ContentPage
         body.Add(label, 2);
         body.SetRowSpan(label, 2);
 
-        return Surfaces.Card(body, new Thickness(Tokens.Space3, Tokens.Space1));
+        return Surfaces.Row(body, Thickness.Zero);
     }
 
     private static T Bind<T>(T target, BindableProperty property, string path)
