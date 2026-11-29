@@ -873,7 +873,8 @@ Two bugs fell out of the first run, both Android-only and invisible to every oth
 
 1. `HapticFeedback.Perform` threw `PermissionException` (no `VIBRATE` permission) **before** the work it acknowledged: every
    row in `More` was dead on Android, and the season hub reported a weekend tap as "replay unavailable: PermissionException".
-   Fixed with the permission plus `Services.Feedback.Click()` swallowing `PermissionException`/`FeatureNotSupportedException`.
+   Fixed with `Services.Feedback.Click()` swallowing `PermissionException`/`FeatureNotSupportedException`. `VIBRATE` is
+   deliberately **not** requested: the app gives up the buzz rather than the permission.
 2. `INTERNET` was declared twice in the manifest.
 
 Verified after the fix: 269 telemetry, 13 visual, 3 Windows, 3 Android — all green; app builds both TFMs; format clean.

@@ -750,4 +750,6 @@ hand-built desktop flyout, so on a desktop the page could not be opened at all.
 The Android lane then did the same thing, twice, on the platform that actually ships: `HapticFeedback.Perform` threw a
 `PermissionException` (`VIBRATE` undeclared) *before* the navigation and replay it was acknowledging, so the entire `More`
 list was dead and a weekend tap answered "replay unavailable"; and the manifest declared `INTERNET` twice. Both are now
-fixed, and `tests/F1App.UITests.Android` passes three flows in about nine seconds.
+fixed, and `tests/F1App.UITests.Android` passes three flows in about nine seconds. **`VIBRATE` is not requested**: a
+vibration is not worth a permission, so Android simply has none — the fix was to stop treating feedback as a precondition,
+not to ask for the permission.

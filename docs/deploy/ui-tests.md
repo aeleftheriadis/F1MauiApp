@@ -138,9 +138,10 @@ Both were invisible to every other test and to a desktop build:
 1. **`HapticFeedback.Perform` threw before navigation** — `PermissionException: You need to declare using the permission:
    android.permission.VIBRATE`. In `MorePage` it ran *before* `GoToAsync`, so **every row in the More list was dead on
    Android**; in `SeasonHubPage` it ran before the replay, so selecting a weekend failed and reported it as
-   *"replay unavailable: PermissionException"*, pointing at the wrong cause. Fixed by declaring `VIBRATE` and routing both
-   call sites through `Services.Feedback.Click()`, which swallows `PermissionException` and `FeatureNotSupportedException`:
-   feedback is a courtesy, never a precondition.
+   *"replay unavailable: PermissionException"*, pointing at the wrong cause. Fixed by routing both call sites through
+   `Services.Feedback.Click()`, which swallows `PermissionException` and `FeatureNotSupportedException`: feedback is a
+   courtesy, never a precondition. **`VIBRATE` is deliberately not requested** — a buzz is not worth a permission, so
+   Android simply has no haptics.
 2. The manifest declared `android.permission.INTERNET` **twice**. Removed.
 
 ## Not in CI

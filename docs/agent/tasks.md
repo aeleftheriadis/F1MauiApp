@@ -202,5 +202,6 @@ Open items from docs/plan.md (source of truth for detail and status):
       installed with bare `adb install` aborts with `Failed to initialize CoreCLR 80070002`. Use `-t:Install`.
 - [x] Two Android bugs found and fixed by that lane: `HapticFeedback.Perform` threw a PermissionException (no VIBRATE
       declared) *before* navigating, so the whole More list was dead and the season hub reported "replay unavailable";
-      fixed via `Services.Feedback.Click()` + the permission. Manifest no longer declares INTERNET twice.
+      fixed via `Services.Feedback.Click()`, which swallows the two expected exceptions. `VIBRATE` is deliberately **not**
+      requested — the app gives up the buzz rather than the permission. Manifest no longer declares INTERNET twice.
 - [ ] iOS UI automation is not attempted: Apple's `xcuitest` driver requires macOS.
