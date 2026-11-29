@@ -795,3 +795,19 @@ mistake: **GitHub Actions** (one, optional — `SENTRY_DSN`), **Cloudflare Worke
 `BLACKTOP_CACHE` KV id which is config not a secret), and **API keys** (none). The Worker section is real, not
 speculative: `tools/blacktop-proxy` is written and verified locally, `BlacktopClient` already sends `x-proxy-token`, and
 the doc records that the token must never be baked into a released build if the app is ever wired to it.
+
+## R. UI tests and performance tests — DONE 2026-11-28
+
+Researched first (`docs/research/2026-11-28-testing.md`), then built all three phases.
+
+* **Benchmarks** (`benchmarks/F1App.Benchmarks`, 6 classes): timing-frame parse, snapshot store, ring buffer,
+  `CrashDigest`/`IssueReport`, payload cache, lap-chart render. CI job uploads artifacts and never gates on timing. First
+  real numbers: lap chart redraw **2.36 ms / 9 KB** for 20 cars × 60 laps; parse of a 20-car frame 8.1 ms single-shot;
+  cache miss 174 µs vs write+read 4.5 ms.
+* **Visual tests** (`src/F1App.Visuals` + 5 xUnit tests): the drawing moved out of the MAUI exe (ADR-029), rendered
+  offscreen, compared to a committed geometry-only golden. ~90 ms, no device.
+* **Appium** (`tests/F1App.UITests.Windows`, 3 flows + `AutomationId`s + `docs/deploy/ui-tests.md`): compiles, has never
+  run, needs WinAppDriver 1.2.1 — an archived component, which is why it stays out of CI.
+
+Two of my own research claims were wrong and are corrected in the research file: BDN 0.15.8 cannot run net11 (preview
+needed), and `Task`-returning benchmarks report `NA` (blocked instead; plus a SQLite pooling bug that discarded whole runs).

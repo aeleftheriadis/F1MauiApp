@@ -683,3 +683,42 @@ and no data-processing agreement. Reporting depends on the network, the quota an
 those fails the user experience is unchanged, because the file log and the GitHub-issue path do not go through Sentry. The
 app also now carries a dependency whose SDK is initialised before anything else — a broken DSN is caught and degrades to
 file logging, and `Diagnostics` never throws.
+
+---
+
+## ADR-029 — Drawing moves to `F1App.Visuals` so the surfaces can be tested and measured offscreen
+
+**Status:** accepted. Applies to the lap chart; the Track, Compare and Pit-wall surfaces are the same pattern still to be
+converted.
+
+**Context.** Every SkiaSharp call site lived inside `src/F1App.App`, which is `OutputType=Exe` with only platform TFMs
+(`net11.0-android;net11.0-ios;net11.0-windows…`). A `net11.0` test project cannot reference it, so no drawing could be
+asserted and none could be benchmarked. The only alternative was Appium on a device for every visual change — expensive,
+flaky, and blind to the thing that actually breaks (geometry, not window chrome).
+
+**Decision.** A new `src/F1App.Visuals` (`net11.0`, `SkiaSharp` only, no MAUI) holds the drawing:
+
+* `LapChartRenderer.Draw(SKCanvas, width, height, LapChartData, ChartPalette, bool drawText = true)` — the moved body,
+  unchanged;
+* `ChartPalette` — a plain `SKColor` record, because the app's palette is a MAUI `Color` record. The app maps theme →
+  palette in `Theme/ChartPalettes.cs`, so a renderer never reads a theme;
+* `LapChartCanvas` (app) keeps the `SKCanvasView`, feeds the renderer and maps the palette. It is now ~40 lines of wiring.
+
+`drawText` exists for one reason: glyph rasterisation is the least portable part of Skia, so goldens are rendered with
+text off and the text path is asserted separately (`LabelsChangeTheImageOnlyWhenTextIsDrawn`). A golden containing text
+would pass on the machine that made it and fail on the Ubuntu runner for a reason that is not a regression.
+
+**Evidence.** `tests/F1App.Visuals.Tests` (5 tests, ~90 ms, no device): an empty chart is exactly the background colour; a
+chart with no laps is treated as empty; two drivers produce their two distinct palette colours; a chart matching its
+committed golden is byte-identical (`goldens/lapchart-two-drivers.png`, 5.7 KB, geometry only); and a label change moves no
+pixel with text off while it does with text on. The app builds for `net11.0-windows10.0.19041.0` **and** `net11.0-android`
+with 0 warnings, and `dotnet format --verify-no-changes` is clean on the new library and its tests.
+
+The render benchmark also produced the first number this project has ever had for a draw call: **2.36 ms and 9 KB per
+redraw** of 20 cars over 60 laps on a 320×200 raster surface — about 15% of a 60 fps budget for one surface, measured, not
+guessed.
+
+**Consequences.** One real refactor, and three surfaces still to move: Track markers, Compare traces and the Pit-wall
+drawing. Until they do, they remain untestable and unmeasured, which is a gap now visible rather than assumed. Goldens must
+be regenerated deliberately (`F1APP_APPROVE_GOLDENS=1`) and committed; a legitimately changed chart shows up as a red test
+until someone approves the new image, which is the intended friction.

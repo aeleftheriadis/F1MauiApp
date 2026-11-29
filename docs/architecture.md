@@ -99,8 +99,12 @@ Three rules the diagram is there to make obvious:
 ```
 src/F1App.Domain/        net11.0   pure records + closed hierarchies, no IO, no framework
 src/F1App.Telemetry/     net11.0   providers (OpenF1, Jolpica, Wikimedia, RSS), state, caches
-src/F1App.App/           MAUI      pages, view models, SkiaSharp surfaces, DI, theming
+src/F1App.Visuals/       net11.0   SkiaSharp drawing, no MAUI: testable and benchmarkable offscreen (ADR-029)
+src/F1App.App/           MAUI      pages, view models, SKCanvasView wiring, DI, theming
 tests/F1App.Telemetry.Tests        xUnit over Domain + Telemetry
+tests/F1App.Visuals.Tests          xUnit over the drawings: offscreen golden images, no device
+tests/F1App.UITests.Windows        Appium smoke flows, opt-in, not in CI
+benchmarks/F1App.Benchmarks        BenchmarkDotNet over Telemetry + Visuals
 ```
 
 Dependencies point inward: `App → Telemetry → Domain`, and Domain references nothing. Every network call,

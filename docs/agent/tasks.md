@@ -179,3 +179,10 @@ Open items from docs/plan.md (source of truth for detail and status):
 - [x] Secrets doc widened, 2026-11-28: three stores documented separately — GitHub Actions (`SENTRY_DSN`, optional),
       Cloudflare Worker (`BLACKTOP_KEY`, `PROXY_TOKEN`, `BLACKTOP_CACHE` id), and API keys (none). Counts verified against
       the register rows rather than asserted.
+- [x] Testing strategy + all three phases, 2026-11-28: research file with primary sources; benchmarks project (6 classes,
+      CI artifacts, no gating); `F1App.Visuals` extraction (ADR-029) with 5 offscreen golden tests; Appium Windows project
+      with 3 smoke flows and `AutomationId`s. 274 tests total. Verified: both test suites, app builds for windows+android,
+      format clean on 4 projects.
+- [ ] Convert the remaining three surfaces into `F1App.Visuals`: Track markers, Compare traces, Pit-wall drawing. Until
+      then they are untested and unmeasured.
+- [ ] The Appium lane has never executed: WinAppDriver 1.2.1 is not installed and no session has been started.

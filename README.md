@@ -70,8 +70,12 @@ SQLite for caches · xUnit.
 ```
 src/F1App.Domain/      net11.0   records and pure rules — no IO, no framework
 src/F1App.Telemetry/   net11.0   providers, clients, caches, rate limiting
-src/F1App.App/         MAUI      pages, view models, SkiaSharp, DI, theming
-tests/F1App.Telemetry.Tests      xUnit over Domain + Telemetry (249 tests)
+src/F1App.Visuals/     net11.0   SkiaSharp drawing, no MAUI — testable offscreen
+src/F1App.App/         MAUI      pages, view models, canvas wiring, DI, theming
+tests/F1App.Telemetry.Tests      xUnit over Domain + Telemetry
+tests/F1App.Visuals.Tests        xUnit over the drawings: golden PNGs, no device
+tests/F1App.UITests.Windows      Appium smoke flows — opt-in, not in CI
+benchmarks/F1App.Benchmarks      BenchmarkDotNet over Telemetry + Visuals
 tools/*.cs                       live checks: file-based C# apps that read the real providers
 docs/                            the reasoning, measured
 ```
@@ -97,8 +101,9 @@ The full diagram — every client, cache, table and schema — is in [`docs/arch
 ### Quick start
 
 ```bash
-# the data layer and its tests need nothing but the SDK
+# the data layer, the drawings and their tests need nothing but the SDK — no emulator, no device
 dotnet test tests/F1App.Telemetry.Tests
+dotnet test tests/F1App.Visuals.Tests
 
 # the app: pick a target
 dotnet build src/F1App.App/F1App.App.csproj -f net11.0-windows10.0.19041.0
@@ -108,6 +113,17 @@ dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android
 MAUI needs its workload (`dotnet workload install maui-android` / `maui-windows` / `maui-ios`) and, for Android, a JDK 17
 and the Android SDK. Central package management is on: versions live in `Directory.Packages.props`, and no csproj carries
 a `Version` attribute.
+
+### Tests, and what each layer proves
+
+| Suite | Runs where | Proves |
+| --- | --- | --- |
+| `tests/F1App.Telemetry.Tests` | 1 s, any machine | parsing, mapping, caches, failure unions — what the screens *say* |
+| `tests/F1App.Visuals.Tests` | ~90 ms, any machine | the drawn surfaces: offscreen `SKSurface`, committed golden PNGs, **geometry only** so a font difference on another OS is not a false failure |
+| `benchmarks/F1App.Benchmarks` | CI job, artifacts only | latency and allocation of the hot paths. Never a gate: runner neighbours move a mean more than any regression |
+| `tests/F1App.UITests.Windows` | opt-in, needs Appium + WinAppDriver | that a tap reaches a page and the accessibility tree exposes it. Three flows, no content assertions |
+
+`docs/research/2026-11-28-testing.md` explains why that split, what it costs, and what was rejected.
 
 ### Checks you can run against the real providers
 
@@ -147,8 +163,9 @@ Versions are derived, never hand-edited: `0.1.0-alpha.<run number>`. Details and
 | Alpha releases are prereleases with derived versions | [ADR-025](docs/adr.md) |
 | The trace stays local, and a report is a button the user presses | [ADR-027](docs/adr.md) |
 | Sentry, opt-in per build by DSN, path-scrubbed, with a visible toggle | [ADR-028](docs/adr.md) |
+| Drawing lives in a `net11.0` library, so surfaces are testable offscreen | [ADR-029](docs/adr.md) |
 
-All 28 decisions, each with its evidence and its cost, are in [`docs/adr.md`](docs/adr.md).
+All 29 decisions, each with its evidence and its cost, are in [`docs/adr.md`](docs/adr.md).
 
 ---
 
@@ -186,6 +203,8 @@ Every count on screen carries the span it actually covers. The ones that surpris
 | [`docs/research/`](docs/research/) | one file per measured provider question — endpoint audits, identity sources |
 | [`docs/deploy/services.md`](docs/deploy/services.md) | every service, what each needs, how to provision Sentry, and the verification steps |
 | [`docs/deploy/secrets.md`](docs/deploy/secrets.md) | every credential the project can involve: one optional GitHub secret, the Cloudflare Worker's two, and why there are no API keys |
+| [`docs/deploy/ui-tests.md`](docs/deploy/ui-tests.md) | the Appium prerequisites, the three flows, and why the lane is opt-in |
+| [`docs/research/2026-11-28-testing.md`](docs/research/2026-11-28-testing.md) | the testing strategy: UI and performance options, costs, and what was chosen |
 | [`docs/agents/`](docs/agents/) | where issues live, the triage vocabulary, how agents should read the domain docs |
 | [`AGENTS.md`](AGENTS.md) | the project's rules, for humans and agents alike |
 
