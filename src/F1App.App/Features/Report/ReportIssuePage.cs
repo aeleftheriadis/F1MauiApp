@@ -41,6 +41,7 @@ public sealed class ReportIssuePage : ContentPage
 
         _title = new Entry
         {
+            AutomationId = "report.title",
             Placeholder = "One line: what went wrong?",
             PlaceholderColor = Themes.Current.TextSecondary,
             TextColor = Themes.Current.TextPrimary,
@@ -52,6 +53,7 @@ public sealed class ReportIssuePage : ContentPage
 
         _details = new Editor
         {
+            AutomationId = "report.details",
             Placeholder = "What happened, and what did you expect instead?",
             PlaceholderColor = Themes.Current.TextSecondary,
             TextColor = Themes.Current.TextPrimary,
@@ -84,6 +86,7 @@ public sealed class ReportIssuePage : ContentPage
     {
         var open = new Button
         {
+            AutomationId = "report.open",
             Text = "Open on GitHub",
             BackgroundColor = Themes.Current.Live,
             TextColor = Themes.Current.Background,
@@ -94,6 +97,7 @@ public sealed class ReportIssuePage : ContentPage
 
         var copy = new Button
         {
+            AutomationId = "report.copy",
             Text = "Copy instead",
             BackgroundColor = Themes.Current.SurfaceMuted,
             TextColor = Themes.Current.TextPrimary,
@@ -144,6 +148,7 @@ public sealed class ReportIssuePage : ContentPage
     {
         var chip = new Button
         {
+            AutomationId = $"report.kind.{kind}",
             Text = text,
             HeightRequest = Tokens.MinTouchTarget,
             BackgroundColor = Themes.Current.SurfaceMuted,
