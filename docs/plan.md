@@ -400,6 +400,18 @@ session key mapped back to a `(season, round)` pair. Worth doing only if the sig
 
 ## G. A backend in front of a keyed source? — DECIDED 2026-11-28, HEADING CORRECTED 2026-11-29
 
+**Wired 2026-11-29:** the four screens now read `TimetableComposer` instead of `OpenF1WeekendLoader` — Results, Strategy,
+the Weekend hub and `DefaultSessionResolver` — and a timetable that came from Blacktop says so: the replay button is
+**absent** rather than disabled (an explicitly-coloured MAUI button keeps its colours when disabled, so absence is the
+unambiguous "nothing to replay"), and one shared sentence — "this timetable is timings only" — appears in all three
+screens' status lines. A refused round keeps the composer's reason instead of collapsing into "no timetable"; Results had
+been dropping `HttpFailure.Reason` entirely, so a `502` would have read as a bare code. The token moved from
+`Preferences` to `SecureStorage`, with a one-time migration of anything an older build left behind, a cached read (the
+API has no synchronous form and the client factory is synchronous), and a failure that reads as "no gateway" rather than
+crashing or dropping the address. The restart is stated on the screen rather than engineered away. The Worker's own
+`endTime ?? startTime` is fixed for parity. Untestable here: the whole path against a deployed Worker — while the default,
+no-gateway behaviour is pinned by a test comparing the composer's output with the old loader's.
+
 **Closed 2026-11-29:** the "DECISION PENDING" heading was stale. The decision was taken the same day the options were
 measured — a *personal* Cloudflare Worker holding the key — and it survives; what is missing is not the decision but
 the **deployment** and the **wiring**. `tools/blacktop-proxy/wrangler.toml` still carries
