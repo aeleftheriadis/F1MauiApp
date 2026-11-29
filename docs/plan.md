@@ -937,6 +937,12 @@ device-specific haptics and OEM chrome are not.
 **Cost.** An hour, no code. **Done means** a table of the ten destinations × (phone screenshot, verdict, what changed) in
 `docs/deploy/ui-tests.md`, and every "changed" item either fixed or recorded as accepted.
 
+**Status 2026-11-29: DONE, over two rounds.** Every destination captured in both themes; eight screens reviewed read-only by
+a separate pass, which produced 17 findings with file and line — six P1, all fixed and re-captured. The pass also proved
+its own worth the hard way: one of the P1s was **mine**, a flattening helper that removed five pickers' fills. Keyboard
+insets and a real 80 ms fling were checked on the device. §S.1's "done means" table is in `docs/deploy/ui-tests.md`; what
+remains is TalkBack, which no screenshot can answer.
+
 ### S.2 Native Android crash frames
 
 **What is already proven.** Managed exceptions are scrubbed before they leave: `Diagnostics.ScrubPaths` walks
