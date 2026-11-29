@@ -1,12 +1,10 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using F1App.Domain;
 using F1App.Services;
 using F1App.Telemetry.Replay;
 
 namespace F1App.Features.Compare;
-
-/// <summary>A driver's speed trace over the replay window.</summary>
-public sealed record SpeedTrace(string Label, double[] SecondsFromStart, double[] SpeedKph);
 
 /// <summary>Head-to-head speed comparison for the session being replayed.</summary>
 public sealed partial class CompareViewModel : ObservableObject

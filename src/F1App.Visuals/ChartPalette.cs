@@ -14,9 +14,11 @@ namespace F1App.Visuals;
 public sealed record ChartPalette(
     SKColor Background,
     SKColor Border,
+    SKColor TextPrimary,
     SKColor TextSecondary,
     SKColor Live,
     SKColor SectorBest,
+    SKColor SectorPersonal,
     SKColor TeleCyan,
     SKColor TeleLime,
     SKColor TelePurple,

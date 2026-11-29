@@ -1,5 +1,5 @@
 using F1App.Theme;
-using SkiaSharp;
+using F1App.Visuals;
 using SkiaSharp.Views.Maui;
 using SkiaSharp.Views.Maui.Controls;
 
@@ -16,8 +16,7 @@ public sealed class ComparePage : ContentPage, IDisposable
     private readonly SKCanvasView _canvas;
     private readonly Picker _left;
     private readonly Picker _right;
-    private readonly SKFont _font = new(SKTypeface.Default, 11);
-    private readonly SKPaint _paint = new() { IsAntialias = true, Style = SKPaintStyle.Stroke };
+    private readonly CompareRenderer _renderer = new();
     private readonly IDispatcherTimer _timer;
     private bool _disposed;
 
@@ -85,8 +84,7 @@ public sealed class ComparePage : ContentPage, IDisposable
 
         _timer.Stop();
         _canvas.PaintSurface -= OnPaintSurface;
-        _font.Dispose();
-        _paint.Dispose();
+        _renderer.Dispose();
         _disposed = true;
     }
 
@@ -166,121 +164,14 @@ public sealed class ComparePage : ContentPage, IDisposable
         return picker;
     }
 
-    private void OnPaintSurface(object? sender, SKPaintSurfaceEventArgs e)
-    {
-        var canvas = e.Surface.Canvas;
-        canvas.Clear(Themes.Current.Background.ToSKColor());
-
-        var left = _viewModel.Left;
-        var right = _viewModel.Right;
-
-        if (left is null && right is null)
-        {
-            _paint.Style = SKPaintStyle.Fill;
-            _paint.Color = Themes.Current.TextSecondary.ToSKColor();
-            canvas.DrawText(
-                "no replay loaded",
-                e.Info.Width / 2f,
-                e.Info.Height / 2f,
-                SKTextAlign.Center,
-                _font,
-                _paint);
-            return;
-        }
-
-        var pad = 32f;
-        var width = e.Info.Width - (pad * 2);
-        var height = e.Info.Height - (pad * 2);
-
-        var maxSeconds = Math.Max(MaxSeconds(left), MaxSeconds(right));
-        const double maxSpeed = 360;
-
-        if (maxSeconds <= 0 || width <= 0 || height <= 0)
-        {
-            return;
-        }
-
-        DrawAxis(canvas, pad, width, height, maxSeconds);
-
-        DrawTrace(canvas, left, Themes.Current.Live.ToSKColor(), pad, width, height, maxSeconds, maxSpeed);
-        DrawTrace(canvas, right, Themes.Current.SectorPersonal.ToSKColor(), pad, width, height, maxSeconds, maxSpeed);
-
-        _paint.Style = SKPaintStyle.Fill;
-        _paint.Color = Themes.Current.TextSecondary.ToSKColor();
-        canvas.DrawText(
-            $"{left?.Label ?? "—"} (red) vs {right?.Label ?? "—"} (green) · speed kph vs seconds",
-            pad,
-            e.Info.Height - 10,
-            SKTextAlign.Left,
-            _font,
-            _paint);
-    }
-
-    private void DrawAxis(SKCanvas canvas, float pad, float width, float height, double maxSeconds)
-    {
-        _paint.Style = SKPaintStyle.Stroke;
-        _paint.StrokeWidth = 1;
-        _paint.Color = Themes.Current.Border.ToSKColor();
-
-        for (var step = 0; step <= 4; step++)
-        {
-            var y = pad + (height * step / 4f);
-            canvas.DrawLine(pad, y, pad + width, y, _paint);
-        }
-
-        _paint.Style = SKPaintStyle.Fill;
-        _paint.Color = Themes.Current.TextSecondary.ToSKColor();
-        canvas.DrawText("0", 4, pad + 12, SKTextAlign.Left, _font, _paint);
-        canvas.DrawText(
-            $"{maxSeconds:F0}s",
-            pad + width - 30,
-            pad + height + 14,
-            SKTextAlign.Left,
-            _font,
-            _paint);
-    }
-
-    private void DrawTrace(
-        SKCanvas canvas,
-        SpeedTrace? trace,
-        SKColor colour,
-        float pad,
-        float width,
-        float height,
-        double maxSeconds,
-        double maxSpeed)
-    {
-        if (trace is null || trace.SecondsFromStart.Length < 2)
-        {
-            return;
-        }
-
-        using var builder = new SKPathBuilder();
-
-        for (var i = 0; i < trace.SecondsFromStart.Length; i++)
-        {
-            var x = pad + (float)(trace.SecondsFromStart[i] / maxSeconds * width);
-            var y = pad + height - (float)(trace.SpeedKph[i] / maxSpeed * height);
-
-            if (i == 0)
-            {
-                builder.MoveTo(x, y);
-            }
-            else
-            {
-                builder.LineTo(x, y);
-            }
-        }
-
-        _paint.Style = SKPaintStyle.Stroke;
-        _paint.StrokeWidth = 2;
-        _paint.Color = colour;
-        using var path = builder.Snapshot();
-        canvas.DrawPath(path, _paint);
-    }
-
-    private static double MaxSeconds(SpeedTrace? trace) =>
-        trace is null || trace.SecondsFromStart.Length == 0 ? 0 : trace.SecondsFromStart[^1];
+    private void OnPaintSurface(object? sender, SKPaintSurfaceEventArgs e) =>
+        _renderer.Draw(
+            e.Surface.Canvas,
+            e.Info.Width,
+            e.Info.Height,
+            _viewModel.Left,
+            _viewModel.Right,
+            ChartPalettes.From(Themes.Current));
 
     private static T Bind<T>(T target, BindableProperty property, string path)
         where T : BindableObject

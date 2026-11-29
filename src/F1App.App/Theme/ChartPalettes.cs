@@ -17,9 +17,11 @@ internal static class ChartPalettes
     public static ChartPalette From(Palette palette) => new(
         Background: palette.Background.ToSKColor(),
         Border: palette.Border.ToSKColor(),
+        TextPrimary: palette.TextPrimary.ToSKColor(),
         TextSecondary: palette.TextSecondary.ToSKColor(),
         Live: palette.Live.ToSKColor(),
         SectorBest: palette.SectorBest.ToSKColor(),
+        SectorPersonal: palette.SectorPersonal.ToSKColor(),
         TeleCyan: palette.TeleCyan.ToSKColor(),
         TeleLime: palette.TeleLime.ToSKColor(),
         TelePurple: palette.TelePurple.ToSKColor(),

@@ -26,9 +26,11 @@ public sealed class LapChartRenderTests
     private static readonly ChartPalette Palette = new(
         Background: new SKColor(0x0F, 0x11, 0x14),
         Border: new SKColor(0x2A, 0x2E, 0x35),
+        TextPrimary: new SKColor(0xF2, 0xF4, 0xF7),
         TextSecondary: new SKColor(0x9A, 0xA2, 0xAD),
         Live: new SKColor(0xE8, 0x00, 0x2D),
         SectorBest: new SKColor(0x9B, 0x5C, 0xFF),
+        SectorPersonal: new SKColor(0x00, 0xA8, 0x6B),
         TeleCyan: new SKColor(0x00, 0xD2, 0xBE),
         TeleLime: new SKColor(0xC6, 0xF5, 0x00),
         TelePurple: new SKColor(0xB8, 0x6B, 0xFF),

@@ -1,6 +1,8 @@
+using System.Globalization;
 using F1App.Domain;
 using F1App.Telemetry;
 using F1App.Theme;
+using F1App.Visuals;
 using SkiaSharp;
 using SkiaSharp.Views.Maui;
 using SkiaSharp.Views.Maui.Controls;
@@ -25,14 +27,9 @@ public sealed class TrackMapPage : ContentPage, IDisposable
     private readonly TelemetrySnapshotStore _store;
     private readonly IDispatcherTimer _markerTimer;
     private readonly TelemetryFrame[] _frameBuffer = new TelemetryFrame[TelemetrySnapshotStore.MaxDriverNumber];
-    private readonly SKFont _markerFont = new(SKTypeface.Default, 9);
+    private readonly TrackRenderer _renderer = new();
     private readonly SKCanvasView _canvas;
     private readonly Picker _picker;
-    private readonly SKFont _captionFont = new(SKTypeface.Default, 12);
-    private readonly SKPaint _strokePaint = new() { IsAntialias = true, Style = SKPaintStyle.Stroke };
-    private readonly SKPaint _textPaint = new() { IsAntialias = true };
-    private SKPath? _centreline;
-    private TrackOutline? _outlineSource;
     private bool _loaded;
     private readonly WidthSwitch _width;
     private bool _disposed;
@@ -120,11 +117,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _canvas.PaintSurface -= OnPaintSurface;
         _markerTimer.Stop();
-        _markerFont.Dispose();
-        _centreline?.Dispose();
-        _captionFont.Dispose();
-        _strokePaint.Dispose();
-        _textPaint.Dispose();
+        _renderer.Dispose();
         _disposed = true;
     }
 
@@ -274,86 +267,46 @@ public sealed class TrackMapPage : ContentPage, IDisposable
 
     private void OnPaintSurface(object? sender, SKPaintSurfaceEventArgs e)
     {
-        var canvas = e.Surface.Canvas;
-        canvas.Clear(Themes.Current.Background.ToSKColor());
+        var markers = _viewModel.IsReplayCircuit ? CollectMarkers() : [];
 
-        var outline = _viewModel.Outline;
-        if (outline is null)
-        {
-            _textPaint.Color = Themes.Current.TextSecondary.ToSKColor();
-            canvas.DrawText(
-                _viewModel.IsBusy ? "loading circuit…" : "no circuit selected",
-                e.Info.Width / 2f,
-                e.Info.Height / 2f,
-                SKTextAlign.Center,
-                _captionFont,
-                _textPaint);
-            return;
-        }
-
-        EnsureCentreline(outline);
-
-        var scale = Math.Min(e.Info.Width, e.Info.Height) * 0.86f;
-        var offsetX = (e.Info.Width - scale) / 2f;
-        var offsetY = (e.Info.Height - scale) / 2f;
-
-        canvas.Save();
-        canvas.Translate(offsetX, offsetY);
-        canvas.Scale(scale);
-
-        _strokePaint.Color = Themes.Current.TextSecondary.ToSKColor();
-        _strokePaint.StrokeWidth = 4f / scale;
-
-        if (_centreline is not null)
-        {
-            canvas.DrawPath(_centreline, _strokePaint);
-        }
-
-        // Start/finish marker, taken from the first recorded sample rather than from a guess.
-        canvas.Restore();
-
-        var start = outline.Points[0];
-        _textPaint.Color = Themes.Current.Live.ToSKColor();
-        canvas.DrawCircle(offsetX + (start.X * scale), offsetY + (start.Y * scale), 5f, _textPaint);
-
-        if (_viewModel.IsReplayCircuit)
-        {
-            DrawMarkers(canvas, offsetX, offsetY, scale);
-        }
+        _renderer.Draw(
+            e.Surface.Canvas,
+            e.Info.Width,
+            e.Info.Height,
+            _viewModel.Outline,
+            markers,
+            _viewModel.IsReplayCircuit,
+            ChartPalettes.From(Themes.Current),
+            _viewModel.IsBusy ? "loading circuit…" : "no circuit selected");
     }
 
-    private void DrawMarkers(SKCanvas canvas, float offsetX, float offsetY, float scale)
+    /// <summary>
+    /// The cars on the map, resolved here because this is where a driver number becomes a code and a team colour.
+    /// </summary>
+    /// <remarks>
+    /// Stack-allocated: this runs on every redraw, and a twenty-entry array per frame is exactly the kind of per-frame
+    /// cost the render benchmarks now make visible.
+    /// </remarks>
+    private TrackMarker[] CollectMarkers()
     {
         var count = _store.ReadInto(_frameBuffer);
+        var markers = new TrackMarker[count];
 
-        for (var i = 0; i < count; i++)
+        for (var index = 0; index < count; index++)
         {
-            ref readonly var frame = ref _frameBuffer[i];
-            var x = offsetX + (frame.X * scale);
-            var y = offsetY + (frame.Y * scale);
-
+            ref readonly var frame = ref _frameBuffer[index];
             var identity = _viewModel.LoadedDriver(frame.DriverNumber);
 
-            _textPaint.Color = frame.Braking
-                ? Themes.Current.Live.ToSKColor()
-                : identity is null ? Themes.Current.TextPrimary.ToSKColor() : ParseColour(identity.TeamColorHex);
-            canvas.DrawCircle(x, y, 9f, _textPaint);
-
-            _textPaint.Color = Themes.Current.Background.ToSKColor();
-            canvas.DrawCircle(x, y, 7f, _textPaint);
-
-            _textPaint.Color = frame.Drs == DrsState.Active
-                ? Themes.Current.SectorPersonal.ToSKColor()
-                : Themes.Current.TextPrimary.ToSKColor();
-
-            canvas.DrawText(
-                identity?.Code ?? frame.DriverNumber.ToString("00", System.Globalization.CultureInfo.InvariantCulture),
-                x,
-                y + 3f,
-                SKTextAlign.Center,
-                _markerFont,
-                _textPaint);
+            markers[index] = new TrackMarker(
+                X: frame.X,
+                Y: frame.Y,
+                Code: identity?.Code ?? frame.DriverNumber.ToString("00", CultureInfo.InvariantCulture),
+                Colour: identity is null ? Themes.Current.TextPrimary.ToSKColor() : ParseColour(identity.TeamColorHex),
+                Braking: frame.Braking,
+                DrsActive: frame.Drs == DrsState.Active);
         }
+
+        return markers;
     }
 
     private static SKColor ParseColour(string hex)
@@ -366,35 +319,6 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         {
             return Themes.Current.TextPrimary.ToSKColor();
         }
-    }
-
-    private void EnsureCentreline(TrackOutline outline)
-    {
-        if (ReferenceEquals(outline, _outlineSource) || outline.Points.IsEmpty)
-        {
-            return;
-        }
-
-        _centreline?.Dispose();
-        using var builder = new SKPathBuilder();
-
-        for (var i = 0; i < outline.Points.Length; i++)
-        {
-            var point = outline.Points[i];
-
-            if (i == 0)
-            {
-                builder.MoveTo(point.X, point.Y);
-            }
-            else
-            {
-                builder.LineTo(point.X, point.Y);
-            }
-        }
-
-        builder.Close();
-        _centreline = builder.Detach();
-        _outlineSource = outline;
     }
 
     private static T Bind<T>(T target, BindableProperty property, string path)

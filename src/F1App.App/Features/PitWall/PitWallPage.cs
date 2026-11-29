@@ -2,8 +2,10 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using F1App.Features.News;
 using F1App.Services;
+using F1App.Domain;
+using F1App.Telemetry.Replay;
 using F1App.Theme;
-using SkiaSharp;
+using F1App.Visuals;
 using SkiaSharp.Views.Maui;
 using SkiaSharp.Views.Maui.Controls;
 
@@ -41,8 +43,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
     private readonly IDispatcherTimer _tick;
 
     private SKCanvasView? _focusCanvas;
-    private SKFont? _font;
-    private SKPaint? _paint;
+    private readonly CompareRenderer _focusRenderer = new();
     private Grid? _body;
     private Section _section = Section.Timing;
     private Button[] _sectionButtons = [];
@@ -125,8 +126,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
 
         _focusCanvas?.PaintSurface -= OnFocusPaint;
 
-        _font?.Dispose();
-        _paint?.Dispose();
+        _focusRenderer.Dispose();
     }
 
     private async Task LoadAsync()
@@ -652,88 +652,68 @@ public sealed class PitWallPage : ContentPage, IDisposable
         return pane;
     }
 
+    /// <summary>
+    /// The focused driver's speed over the session window.
+    /// </summary>
+    /// <remarks>
+    /// Shares <see cref="CompareRenderer"/> with the Compare screen rather than keeping a second near-identical plot: the
+    /// only differences are the message when there is nothing to draw and the footer, which are parameters now. One trace,
+    /// one grid, one 360 kph ceiling.
+    /// </remarks>
     private void OnFocusPaint(object? sender, SKPaintSurfaceEventArgs e)
     {
-        _font ??= new SKFont(SKTypeface.Default, 10);
-        _paint ??= new SKPaint { IsAntialias = true };
-
-        var canvas = e.Surface.Canvas;
-        canvas.Clear(Themes.Current.Background.ToSKColor());
-
         var session = _runner.Loaded;
+        var trace = session is null || _viewModel.FocusDriverNumber == 0
+            ? null
+            : BuildTrace(session, _viewModel.FocusDriverNumber);
 
-        if (session is null || _viewModel.FocusDriverNumber == 0)
-        {
-            _paint.Style = SKPaintStyle.Fill;
-            _paint.Color = Themes.Current.TextSecondary.ToSKColor();
-            canvas.DrawText("no telemetry yet", e.Info.Width / 2f, e.Info.Height / 2f, SKTextAlign.Center, _font, _paint);
-            return;
-        }
+        _focusRenderer.Draw(
+            e.Surface.Canvas,
+            e.Info.Width,
+            e.Info.Height,
+            trace,
+            null,
+            ChartPalettes.From(Themes.Current),
+            emptyMessage: "no telemetry yet",
+            footer: trace is null ? string.Empty : Footer(trace));
+    }
 
+    private static SpeedTrace BuildTrace(ReplaySession session, int driverNumber)
+    {
         var samples = session.Samples
-            .Where(sample => sample.DriverNumber == _viewModel.FocusDriverNumber)
+            .Where(sample => sample.DriverNumber == driverNumber)
             .OrderBy(sample => sample.Time)
             .ToArray();
 
-        if (samples.Length < 2)
+        if (samples.Length == 0)
         {
-            return;
+            return new SpeedTrace(string.Empty, [], []);
         }
 
-        var pad = 10f;
-        var width = e.Info.Width - (pad * 2);
-        var height = e.Info.Height - (pad * 2.5f);
         var origin = samples[0].Time;
-        var span = (samples[^1].Time - origin).TotalSeconds;
+        var seconds = new double[samples.Length];
+        var speeds = new double[samples.Length];
 
-        if (span <= 0 || width <= 0 || height <= 0)
+        for (var index = 0; index < samples.Length; index++)
         {
-            return;
+            seconds[index] = (samples[index].Time - origin).TotalSeconds;
+            speeds[index] = samples[index].SpeedKph;
         }
 
-        _paint.Style = SKPaintStyle.Stroke;
-        _paint.StrokeWidth = 1;
-        _paint.Color = Themes.Current.Border.ToSKColor();
+        return new SpeedTrace(driverNumber.ToString("00", CultureInfo.InvariantCulture), seconds, speeds);
+    }
 
-        for (var step = 0; step <= 4; step++)
+    private static string Footer(SpeedTrace trace)
+    {
+        if (trace.SpeedKph.Length == 0)
         {
-            var y = pad + (height * step / 4f);
-            canvas.DrawLine(pad, y, pad + width, y, _paint);
+            return string.Empty;
         }
 
-        using var builder = new SKPathBuilder();
-
-        for (var i = 0; i < samples.Length; i++)
-        {
-            var x = pad + (float)((samples[i].Time - origin).TotalSeconds / span * width);
-            var y = pad + height - (samples[i].SpeedKph / 360f * height);
-
-            if (i == 0)
-            {
-                builder.MoveTo(x, y);
-            }
-            else
-            {
-                builder.LineTo(x, y);
-            }
-        }
-
-        _paint.StrokeWidth = 2;
-        _paint.Color = Themes.Current.TeleCyan.ToSKColor();
-        using var path = builder.Snapshot();
-        canvas.DrawPath(path, _paint);
-
-        _paint.Style = SKPaintStyle.Fill;
-        _paint.Color = Themes.Current.TextSecondary.ToSKColor();
-        canvas.DrawText(
-            string.Create(
-                CultureInfo.InvariantCulture,
-                $"{samples.Min(static s => s.SpeedKph)}–{samples.Max(static s => s.SpeedKph)} kph over {span:F0}s"),
-            pad,
-            e.Info.Height - 3,
-            SKTextAlign.Left,
-            _font,
-            _paint);
+        var span = trace.SecondsFromStart[^1];
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{trace.SpeedKph.Min()}–{trace.SpeedKph.Max()} kph over {span:F0}s");
     }
 
     // ------------------------------------------------------------------ news
