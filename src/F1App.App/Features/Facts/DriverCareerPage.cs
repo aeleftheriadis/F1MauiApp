@@ -124,7 +124,7 @@ public sealed class DriverCareerPage : ContentPage
                     Label.TextProperty,
                     nameof(DriverCareerViewModel.Headline)),
                 Bind(
-                    Surfaces.Mono(string.Empty, 10, Themes.Current.TextSecondary),
+                    Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
                     Label.TextProperty,
                     nameof(DriverCareerViewModel.Subhead)),
             },
@@ -182,7 +182,7 @@ public sealed class DriverCareerPage : ContentPage
                     _viewModel.Results.Count == 0
                         ? _loadResults
                         : Bind(
-                            Surfaces.Mono(string.Empty, 10, Themes.Current.TextSecondary),
+                            Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
                             Label.TextProperty,
                             nameof(DriverCareerViewModel.ResultsStatus)),
                 },
@@ -244,7 +244,7 @@ public sealed class DriverCareerPage : ContentPage
             Padding = new Thickness(0, 6),
         };
 
-        var label = Surfaces.Mono(string.Empty, 10, Themes.Current.TextSecondary);
+        var label = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
         label.SetBinding(Label.TextProperty, nameof(CareerFactRow.Label));
 
         var value = Surfaces.Text(string.Empty, Tokens.FontBody, Themes.Current.TextPrimary, bold: true);

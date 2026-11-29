@@ -71,7 +71,7 @@ public sealed class TeamCareerPage : ContentPage
                     Label.TextProperty,
                     nameof(TeamCareerViewModel.Headline)),
                 Bind(
-                    Surfaces.Mono(string.Empty, 10, Themes.Current.TextSecondary),
+                    Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
                     Label.TextProperty,
                     nameof(TeamCareerViewModel.Subhead)),
             },
@@ -146,7 +146,7 @@ public sealed class TeamCareerPage : ContentPage
             Padding = new Thickness(0, 6),
         };
 
-        var label = Surfaces.Mono(string.Empty, 10, Themes.Current.TextSecondary);
+        var label = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
         label.SetBinding(Label.TextProperty, nameof(CareerFactRow.Label));
 
         var value = Surfaces.Text(string.Empty, Tokens.FontBody, Themes.Current.TextPrimary, bold: true);

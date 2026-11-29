@@ -285,7 +285,7 @@ public sealed class StandingsPage : ContentPage
                 {
                     Surfaces.Mono("NON-FINISHES BY STATUS", Tokens.FontCaption, Themes.Current.TextSecondary),
                     _viewModel.Causes.Count == 0 ? _loadCauses : list,
-                    Surfaces.Mono(_viewModel.CauseHeadline, 10, Themes.Current.TextSecondary),
+                    Surfaces.Mono(_viewModel.CauseHeadline, Tokens.FontCaption, Themes.Current.TextSecondary),
                 },
             },
             new Thickness(0, 0, 0, Tokens.Space2));

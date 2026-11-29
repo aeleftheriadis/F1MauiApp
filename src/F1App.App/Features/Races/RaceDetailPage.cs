@@ -100,7 +100,7 @@ public sealed class RaceDetailPage : ContentPage
                     Label.TextProperty,
                     nameof(RaceDetailViewModel.Headline)),
                 Bind(
-                    Surfaces.Mono(string.Empty, 10, Themes.Current.TextSecondary),
+                    Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
                     Label.TextProperty,
                     nameof(RaceDetailViewModel.Subhead)),
             },
@@ -156,10 +156,10 @@ public sealed class RaceDetailPage : ContentPage
             {
                 Surfaces.Mono("WEATHER", Tokens.FontCaption, Themes.Current.TextSecondary),
                 Bind(
-                    Surfaces.Mono(string.Empty, 10, Themes.Current.TextPrimary),
+                    Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextPrimary),
                     Label.TextProperty,
                     nameof(RaceDetailViewModel.Weather)),
-                Surfaces.Mono("conditions: OpenF1", 9, Themes.Current.TextSecondary),
+                Surfaces.Mono("conditions: OpenF1", Tokens.FontCaption, Themes.Current.TextSecondary),
             },
         },
         new Thickness(0, 0, 0, Tokens.Space2));
@@ -175,7 +175,7 @@ public sealed class RaceDetailPage : ContentPage
     {
         var body = new VerticalStackLayout { Spacing = Tokens.Space1 };
 
-        body.Add(Surfaces.Text("LAP CHART", 11, Themes.Current.TextSecondary, bold: true));
+        body.Add(Surfaces.Text("LAP CHART", Tokens.FontCaption, Themes.Current.TextSecondary, bold: true));
 
         if (_viewModel.HasChart)
         {
@@ -264,7 +264,7 @@ public sealed class RaceDetailPage : ContentPage
                 {
                     Text = note ?? string.Empty,
                     IsVisible = !string.IsNullOrEmpty(note),
-                    FontSize = 10,
+                    FontSize = Tokens.FontCaption,
                     FontFamily = Tokens.MonoFont,
                     TextColor = Themes.Current.TextSecondary,
                     Padding = new Thickness(0, 0, 0, Tokens.Space1),
@@ -288,7 +288,7 @@ public sealed class RaceDetailPage : ContentPage
             nameof(RaceDetailRow.Name));
 
         var detail = Bind(
-            Surfaces.Mono("—", 10, Themes.Current.TextSecondary),
+            Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary),
             Label.TextProperty,
             nameof(RaceDetailRow.Detail));
 

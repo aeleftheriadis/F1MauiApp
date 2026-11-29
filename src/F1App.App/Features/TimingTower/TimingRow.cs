@@ -29,6 +29,7 @@ public sealed partial class TimingRow : ObservableObject
 
         Speed = "—";
         Gear = "—";
+        Throttle = "—";
         Brake = string.Empty;
         Drs = string.Empty;
         AccessibleText = string.Empty;
@@ -51,8 +52,9 @@ public sealed partial class TimingRow : ObservableObject
     [ObservableProperty]
     public partial string Gear { get; set; }
 
+    /// <summary>The throttle percentage as text: a bar's fill is unreadable at zero and invisible to a screen reader.</summary>
     [ObservableProperty]
-    public partial double Throttle { get; set; }
+    public partial string Throttle { get; set; }
 
     /// <summary>"BRK" while the brake is down, empty otherwise: a marker, so braking is never colour alone.</summary>
     [ObservableProperty]
@@ -69,7 +71,7 @@ public sealed partial class TimingRow : ObservableObject
     {
         Speed = frame.SpeedKph.ToString(CultureInfo.InvariantCulture);
         Gear = frame.Gear.ToString(CultureInfo.InvariantCulture);
-        Throttle = frame.ThrottlePercent / 100d;
+        Throttle = frame.ThrottlePercent.ToString(CultureInfo.InvariantCulture) + "%";
         Brake = frame.Braking ? "BRK" : string.Empty;
         Drs = frame.Drs == DrsState.Active ? "DRS" : string.Empty;
 

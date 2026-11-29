@@ -227,14 +227,9 @@ public sealed class TimingTowerPage : ContentPage
         var drs = Cell(Themes.Current.SectorPersonal, TextAlignment.Start, size: Tokens.FontCaption);
         drs.SetBinding(Label.TextProperty, nameof(TimingRow.Drs));
 
-        var throttle = new ProgressBar
-        {
-            ProgressColor = Themes.Current.SectorPersonal,
-            BackgroundColor = Themes.Current.SurfaceMuted,
-            HeightRequest = 4,
-            VerticalOptions = LayoutOptions.Center,
-        };
-        throttle.SetBinding(ProgressBar.ProgressProperty, nameof(TimingRow.Throttle));
+        // Text, like DRS and BRK, so throttle is never carried by a bar's fill alone.
+        var throttle = Cell(Themes.Current.SectorPersonal, TextAlignment.End, size: Tokens.FontCaption);
+        throttle.SetBinding(Label.TextProperty, nameof(TimingRow.Throttle));
 
         // Text, like DRS, so braking is never carried by the red bar alone.
         var brake = Cell(Themes.Current.LiveText, TextAlignment.Start, size: Tokens.FontCaption);

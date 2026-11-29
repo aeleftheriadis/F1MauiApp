@@ -71,7 +71,7 @@ public sealed class CircuitRecordPage : ContentPage
                     Label.TextProperty,
                     nameof(CircuitRecordViewModel.Headline)),
                 Bind(
-                    Surfaces.Mono(string.Empty, 10, Themes.Current.TextSecondary),
+                    Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
                     Label.TextProperty,
                     nameof(CircuitRecordViewModel.Subhead)),
             },
@@ -126,7 +126,7 @@ public sealed class CircuitRecordPage : ContentPage
                                     Surfaces.Mono("WINNERS HERE", Tokens.FontCaption, Themes.Current.TextSecondary),
                                     winners,
                                     Bind(
-                                        Surfaces.Mono(string.Empty, 10, Themes.Current.TextSecondary),
+                                        Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
                                         Label.TextProperty,
                                         nameof(CircuitRecordViewModel.WinnersStatus)),
                                 },
@@ -165,7 +165,7 @@ public sealed class CircuitRecordPage : ContentPage
             Padding = new Thickness(0, 6),
         };
 
-        var label = Surfaces.Mono(string.Empty, 10, Themes.Current.TextSecondary);
+        var label = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
         label.SetBinding(Label.TextProperty, nameof(CareerFactRow.Label));
 
         var value = Surfaces.Text(string.Empty, Tokens.FontBody, Themes.Current.TextPrimary, bold: true);
