@@ -199,6 +199,10 @@ Both were invisible to every other test and to a desktop build:
 An emulator inside CI is slow and flaky for reasons unrelated to this code. Run it locally before a release; the flows take
 about 30 s once the emulator is warm — a minute of that is the replay the first flow loads.
 
+**Windows flows, run for the first time 2026-11-29:** all three passed once the harness was fixed — it hardcoded the
+`win10-x64` runtime folder while an unpackaged build lands in `win-x64`, so the suite had always reported three failures
+that were one wrong path. It probes both now and names what it looked for. 9 s for the three.
+
 **One measured flake, 2026-11-29:** the first run straight after `adb install` failed one flow; the next three runs passed
 6/6. The flow carrying the risk is `ReplayingASessionFromResultsMovesTheTimingTowerToIt`, which needs the app to have loaded
 a replay from OpenF1 — a timetable read plus a 30-second session window — and right after an install it is still doing

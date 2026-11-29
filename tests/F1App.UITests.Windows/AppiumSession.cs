@@ -31,12 +31,33 @@ public sealed class AppiumSession
     internal static WindowsDriver? Driver { get; private set; }
 
     /// <summary>The published executable, or <c>F1APP_EXE</c> when set.</summary>
+    /// <remarks>
+    /// The runtime identifier is <em>probed</em>, never hardcoded: an unpackaged build lands in <c>win-x64</c> and a
+    /// packaged one in <c>win10-x64</c>, and a hardcoded identifier means the suite reports three failures that are
+    /// really one wrong path — which is exactly what it did until 2026-11-29.
+    /// </remarks>
     private static string AppPath =>
-        Environment.GetEnvironmentVariable("F1APP_EXE")
-        ?? Path.Combine(
-            AppContext.BaseDirectory,
-            "..", "..", "..", "..", "..",
-            "src", "F1App.App", "bin", "Debug", "net11.0-windows10.0.19041.0", "win10-x64", "F1App.App.exe");
+        Environment.GetEnvironmentVariable("F1APP_EXE") ?? ProbeExecutable();
+
+    private static string ProbeExecutable()
+    {
+        var root = Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "src", "F1App.App", "bin", "Debug", "net11.0-windows10.0.19041.0"));
+
+        foreach (var rid in new[] { "win-x64", "win10-x64" })
+        {
+            var candidate = Path.Combine(root, rid, "F1App.App.exe");
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        throw new FileNotFoundException(
+            $"No F1App.App.exe under {root} in a known runtime folder. Build it first (see docs/deploy/ui-tests.md), " +
+            "or set F1APP_EXE.");
+    }
 
     [OneTimeSetUp]
     public void StartSession()
