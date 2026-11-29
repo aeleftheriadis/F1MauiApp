@@ -48,7 +48,7 @@
     <!-- Appium is Microsoft's documented route for .NET MAUI UI testing. NUnit, not xUnit: the official sample and the
          community templates are NUnit, and a second runner is the price of the documented shape. -->
     <PackageVersion Include="Appium.WebDriver" Version="9.0.0" />
-    <PackageVersion Include="NUnit" Version="4.3.2" />
+    <PackageVersion Include="NUnit" Version="4.6.1" />
     <PackageVersion Include="NUnit3TestAdapter" Version="5.0.0" />
   </ItemGroup>
 
