@@ -28,6 +28,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
     private readonly IDispatcherTimer _markerTimer;
     private readonly TelemetryFrame[] _frameBuffer = new TelemetryFrame[TelemetrySnapshotStore.MaxDriverNumber];
     private readonly TrackRenderer _renderer = new();
+    private readonly TrackMarker[] _markers = new TrackMarker[TelemetrySnapshotStore.MaxDriverNumber + 1];
     private readonly SKCanvasView _canvas;
     private readonly Picker _picker;
     private bool _loaded;
@@ -267,7 +268,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
 
     private void OnPaintSurface(object? sender, SKPaintSurfaceEventArgs e)
     {
-        var markers = _viewModel.IsReplayCircuit ? CollectMarkers() : [];
+        var markers = _viewModel.IsReplayCircuit ? CollectMarkers() : ReadOnlySpan<TrackMarker>.Empty;
 
         _renderer.Draw(
             e.Surface.Canvas,
@@ -284,20 +285,20 @@ public sealed class TrackMapPage : ContentPage, IDisposable
     /// The cars on the map, resolved here because this is where a driver number becomes a code and a team colour.
     /// </summary>
     /// <remarks>
-    /// Stack-allocated: this runs on every redraw, and a twenty-entry array per frame is exactly the kind of per-frame
-    /// cost the render benchmarks now make visible.
+    /// Writes into a reused buffer and hands back a span: the map is invalidated from a timer, so allocating a
+    /// twenty-entry array here was one allocation per frame for the life of the session. The renderer takes a span
+    /// precisely so this need not be an array at all.
     /// </remarks>
-    private TrackMarker[] CollectMarkers()
+    private ReadOnlySpan<TrackMarker> CollectMarkers()
     {
         var count = _store.ReadInto(_frameBuffer);
-        var markers = new TrackMarker[count];
 
         for (var index = 0; index < count; index++)
         {
             ref readonly var frame = ref _frameBuffer[index];
             var identity = _viewModel.LoadedDriver(frame.DriverNumber);
 
-            markers[index] = new TrackMarker(
+            _markers[index] = new TrackMarker(
                 X: frame.X,
                 Y: frame.Y,
                 Code: identity?.Code ?? frame.DriverNumber.ToString("00", CultureInfo.InvariantCulture),
@@ -306,7 +307,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
                 DrsActive: frame.Drs == DrsState.Active);
         }
 
-        return markers;
+        return _markers.AsSpan(0, count);
     }
 
     private static SKColor ParseColour(string hex)

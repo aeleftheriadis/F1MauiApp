@@ -1,4 +1,3 @@
-using System.Globalization;
 using F1App.Domain;
 using SkiaSharp;
 
@@ -184,7 +183,4 @@ public sealed class TrackRenderer : IDisposable
         return _centreline;
     }
 
-    /// <summary>The code to draw inside a dot, or the car number padded when the driver is unknown.</summary>
-    internal static string LabelFor(string? code, int driverNumber) =>
-        code ?? driverNumber.ToString("00", CultureInfo.InvariantCulture);
 }

@@ -717,13 +717,26 @@ pixel with text off while it does with text on. The app builds for `net11.0-wind
 with 0 warnings, and `dotnet format --verify-no-changes` is clean on the new library and its tests.
 
 The render benchmarks produced the first numbers this project has ever had for a draw call, all on a 320×200 raster
-surface: the **lap chart 2.37 ms and 9 KB** for 20 cars over 60 laps — about 15% of a 60 fps budget for one surface;
-**track map 408 µs and 3 KB** for a 400-point centreline and twenty cars; **compare 1.85 ms and 1 KB** for two 400-sample
-traces. Measured, not guessed.
+surface: the **lap chart 2.37 ms and 9 KB** for 20 cars over 60 laps; **track map 408 µs and 3 KB** for a 400-point
+centreline and twenty cars; **compare 1.85 ms and 1 KB** for two 400-sample traces. Measured, not guessed.
+
+**Correction, same day:** these were first written as "about 15% of a 60 fps budget", which was wrong about the shape of
+the problem. The lap chart and the compare plot are **static** surfaces — they redraw when a selection changes, so 2.37 ms
+is paid once and never noticed. Only the track map and the pit-wall focus chart are invalidated from a timer, and the map
+is the one that matters: **408 µs per frame**. Budgets are only a budget for the surfaces that animate.
 
 `tests/F1App.Visuals.Tests` grew to 13 tests covering all three renders. Two fixtures had to be corrected against the real
 pipeline rather than a plausible one: track points are stored in **unit space** (the loader maps raw GPS through
 `TrackBounds.ToUnitSpace`), so a fixture in metres drew off-canvas.
+
+**An optimisation, and what it was worth.** The lap chart allocated the series colours as an array, a dash effect and a
+path per series on every draw. Caching the dash effects per series and moving the colours to a stack span took the
+allocation from **9.05 KB to 7.19 KB and left the time unchanged** (2.38 ms, inside the error bar) — the remaining cost is
+rasterisation, not allocation, so the change is worth taking and not worth celebrating. The goldens were **byte-identical
+after it**, which is the useful part: a behaviour-preserving optimisation proved by an image comparison rather than by
+reading the diff. Separately, `TrackMapPage` was allocating a twenty-entry marker array on every timer tick; the renderer
+already took a span, so it now fills a reused buffer — that one is *not* measured, because it lives in the app where no
+benchmark can reach it, and it is recorded as such.
 
 **Consequences.** Three goldens now guard the drawn UI (`lapchart-two-drivers`, `track-two-markers`,
 `compare-two-traces`), all geometry-only and all regenerated deliberately with `F1APP_APPROVE_GOLDENS=1` — a legitimately

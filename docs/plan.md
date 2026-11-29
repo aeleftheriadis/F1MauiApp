@@ -822,3 +822,14 @@ paints, fonts and path caches.
 Measurements on a 320×200 raster surface: lap chart **2.37 ms / 9 KB** (20 cars × 60 laps), track map **408 µs / 3 KB**
 (400-point centreline, 20 cars), compare **1.85 ms / 1 KB** (two 400-sample traces). 13 visual tests, three goldens.
 282 tests in total; app builds for windows and android; format clean on five projects.
+
+### R3. Measured optimisation, and a framing correction, 2026-11-28
+
+The lap chart's per-draw colour array, dash effect and path are the allocation story: caching the dash effects and moving
+the colours to a stack span took it from **9.05 KB to 7.19 KB with no change in time** (2.38 ms, inside the error bar) —
+so the remaining cost is rasterisation, not allocation. The goldens stayed **byte-identical**, which is the proof that the
+change did not move a pixel.
+
+Corrected my own framing: the ADR called 2.37 ms "15% of a 60 fps budget", but the lap chart is static — it redraws on
+selection. Only the map (408 µs) and the pit-wall chart animate. `TrackMapPage` was also allocating a marker array per
+timer tick; it now fills a reused buffer. That one is unmeasured by nature (app-side), and is recorded that way.

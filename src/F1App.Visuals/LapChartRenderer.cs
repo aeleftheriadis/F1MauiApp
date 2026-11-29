@@ -21,6 +21,7 @@ public sealed class LapChartRenderer : IDisposable
     private static readonly int[] DashCycle = [1, 1, 1, 1, 1, 1, 4, 4, 4, 4, 4, 4, 1, 1, 1, 1, 1, 1, 1, 1];
     private static readonly int[] DashShorts = [0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 1, 1, 1, 1, 1, 1, 1, 1];
 
+    private readonly SKPathEffect?[] _dashEffects = new SKPathEffect?[20];
     private readonly SKPaint _line = new() { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.6f };
     private readonly SKPaint _grid = new() { IsAntialias = false, Style = SKPaintStyle.Stroke, StrokeWidth = 1 };
     private readonly SKFont _font = new(SKTypeface.Default, 10);
@@ -108,11 +109,12 @@ public sealed class LapChartRenderer : IDisposable
                 _text);
         }
 
-        var colours = new[]
-        {
+        // Stack-allocated: this is a per-redraw path, and a six-element array per frame was 9 KB of the measured cost.
+        ReadOnlySpan<SKColor> colours =
+        [
             palette.TeleCyan, palette.TeleYellow, palette.SectorBest,
             palette.TelePurple, palette.TeleLime, palette.Live,
-        };
+        ];
 
         for (var s = 0; s < chart.Series.Length; s++)
         {
@@ -146,10 +148,9 @@ public sealed class LapChartRenderer : IDisposable
             }
 
             _line.Color = colours[s % colours.Length];
-            _line.PathEffect = gap > 0 ? SKPathEffect.CreateDash([dash, gap], 0) : null;
+            _line.PathEffect = DashFor(s, dash, gap);
             using var path = builder.Detach();
             canvas.DrawPath(path, _line);
-            _line.PathEffect?.Dispose();
             _line.PathEffect = null;
 
             // The three leading lines are labelled where they end; the rest are named in the legend below.
@@ -163,9 +164,28 @@ public sealed class LapChartRenderer : IDisposable
         _line.PathEffect = null;
     }
 
+    /// <summary>
+    /// The dash effect for a series, created once and reused — a dashed line's pattern never changes between frames, and
+    /// <see cref="SKPathEffect.CreateDash"/> is a native allocation that was happening on every redraw.
+    /// </summary>
+    private SKPathEffect? DashFor(int index, int dash, int gap)
+    {
+        if (gap <= 0 || index >= _dashEffects.Length)
+        {
+            return null;
+        }
+
+        return _dashEffects[index] ??= SKPathEffect.CreateDash([dash, gap], 0);
+    }
+
     /// <summary>Releases the drawing resources.</summary>
     public void Dispose()
     {
+        foreach (var effect in _dashEffects)
+        {
+            effect?.Dispose();
+        }
+
         _line.Dispose();
         _grid.Dispose();
         _font.Dispose();

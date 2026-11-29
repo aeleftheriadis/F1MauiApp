@@ -189,3 +189,7 @@ Open items from docs/plan.md (source of truth for detail and status):
 - [ ] Untested by any golden: the *interaction* side (selecting a driver actually changing the trace, a tap opening the
       right race). That is the Appium lane, still never run.
 - [ ] The Appium lane has never executed: WinAppDriver 1.2.1 is not installed and no session has been started.
+- [x] Measured optimisation, 2026-11-28: dash effects cached per series and colours moved to a stack span → lap chart
+      9.05 KB → 7.19 KB allocated, time unchanged; goldens byte-identical. Marker array on the animated track map replaced
+      by a reused buffer (unmeasured by nature: app-side). ADR-029 corrected: only the map animates, so only its 408 µs is
+      a frame cost.
