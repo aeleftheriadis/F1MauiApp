@@ -16,7 +16,7 @@ public sealed partial class CompareViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(runner);
         _runner = runner;
 
-        Headline = "compare";
+        Headline = string.Empty;
         Status = "waiting for a replay";
         LeftIndex = -1;
         RightIndex = -1;
@@ -77,7 +77,7 @@ public sealed partial class CompareViewModel : ObservableObject
             Drivers.Add(label);
         }
 
-        Headline = $"compare · {session.Label}";
+        Headline = session.Label;
         Status = $"{numbers.Length} cars · {session.Samples.Length} samples · {session.From.ToLocalTime():HH:mm:ss}";
 
         return true;

@@ -169,7 +169,11 @@ public sealed class StrategyPage : ContentPage
             FontSize = Tokens.FontCaption,
             FontFamily = Tokens.MonoFont,
             TextColor = Themes.Current.TextSecondary,
-            LineBreakMode = LineBreakMode.TailTruncation,
+
+            // Two lines rather than an ellipsis: on a four-stint row the truncated tail was the last stint's lap range, so
+            // the sighted reader lost a fact the screen reader still got in full. A board may be tall; it may not lie.
+            LineBreakMode = LineBreakMode.WordWrap,
+            MaxLines = 2,
         };
         summary.SetBinding(Label.TextProperty, nameof(StrategyRow.Summary));
 
