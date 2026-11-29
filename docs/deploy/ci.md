@@ -19,12 +19,34 @@ A red test on `master` publishes nothing: `android`, `windows` and `ios` all `ne
 
 | Job | What it proves |
 | --- | --- |
-| `core` | domain and telemetry restore, build in Release, the full test suite, and `dotnet format --verify-no-changes` on the two projects that can be format-verified without an Android SDK |
+| `core` | domain and telemetry restore, build in Release, the telemetry suite, and `dotnet format --verify-no-changes` on the four projects that can be format-verified without an Android SDK |
+| `winui` | the renderer's 13 golden-image tests, on Windows. Not on Linux: `libSkiaSharp` is not on the image, and the goldens are pixel comparisons rendered on Windows, so a Linux font stack could not match them honestly |
+| `changes` | whether a pull request touches `src/**` or the build props — the filter for the iOS job only |
+| `app-android` | the MAUI app compiled for `net11.0-android` on Linux |
+| `app-windows` | the MAUI app compiled for `net11.0-windows10.0.19041.0`, unpackaged, on Windows |
+| `app-ios` | the MAUI app compiled for the iOS simulator on macOS — only when `changes` says the app was touched, because macOS minutes cost ten times the Linux ones |
 | `live-checks` | every `tools/*.cs` still compiles. Those are file-based C# apps that read the real providers; they need the network, so they are compiled here and run by hand |
 
-The MAUI app is deliberately not in CI: its build needs the Android workload and a platform SDK, which is what
-`release-alpha.yml` pays for. This matches `AGENTS.md` — the app project cannot be format-verified on a machine without
-the Android SDK.
+**Corrected 2026-11-29.** This section used to say the MAUI app was *deliberately* not in CI, and that was true of the
+workflow but wrong as a policy: the app is 79 of the files in a typical branch, and `release-alpha.yml` only compiled it
+*after* the merge. The three `app-*` jobs compile it before. They compile rather than package — no signing, no keystore,
+no artifact — which is enough for an `#if WINDOWS` that does not compile or an Android-only API used elsewhere.
+
+Two things that had to change for those jobs to exist at all, both found by their first run:
+
+1. **`net11.0-ios` was listed unconditionally**, so *every* host restored an iOS framework and failed on a workload it
+   could not have — the Android job asked for an iOS workload pack on Linux, the iOS job asked for the Android workload on
+   macOS. `-f` cannot exclude a framework that restore has already failed on. Each framework is now listed only where its
+   workload can exist: Android everywhere, Apple on macOS, Windows on Windows. `release-alpha.yml` had the same defect
+   waiting for its first master push.
+2. **A host-conditioned framework list means a host-conditioned dependency graph**, and a NuGet lock file is per project.
+   One shared name would have every host rewriting the others' file — the churn this repository already paid for once.
+   `F1App.App` therefore keeps **one lock file per host** (`packages.windows|macos|linux.lock.json`), named by
+   `NuGetLockFilePath`; each is a reviewable diff of the graph its own host actually uses. Only the Windows one is
+   committed today, because that is the host this was written on; the others appear the first time CI or a Mac restores,
+   and until they exist NuGet simply writes them.
+
+The app project still cannot be format-verified on a machine without the Android SDK, per `AGENTS.md`.
 
 ## `release-alpha.yml` — an alpha prerelease
 

@@ -8,6 +8,14 @@
     <TargetFrameworks>net11.0-android</TargetFrameworks>
     <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))">$(TargetFrameworks);net11.0-ios</TargetFrameworks>
     <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net11.0-windows10.0.19041.0</TargetFrameworks>
+
+    <!-- One lock file per host, because the framework list above is per host and a NuGet lock file records the graph of
+         exactly the frameworks that were restored. Sharing one name would make each host rewrite the others' file on
+         every restore - the churn this project already paid for once with a conditional reference. Named per host, each
+         file stays a reviewable diff of the graph its own host actually uses. -->
+    <NuGetLockFilePath Condition="$([MSBuild]::IsOSPlatform('windows'))">packages.windows.lock.json</NuGetLockFilePath>
+    <NuGetLockFilePath Condition="$([MSBuild]::IsOSPlatform('osx'))">packages.macos.lock.json</NuGetLockFilePath>
+    <NuGetLockFilePath Condition="$([MSBuild]::IsOSPlatform('linux'))">packages.linux.lock.json</NuGetLockFilePath>
     <OutputType>Exe</OutputType>
     <RootNamespace>F1App</RootNamespace>
     <UseMaui>true</UseMaui>
