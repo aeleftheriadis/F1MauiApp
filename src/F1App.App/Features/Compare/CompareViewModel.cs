@@ -101,7 +101,32 @@ public sealed partial class CompareViewModel : ObservableObject
 
         Left = TraceFor(session, numbers, LeftIndex);
         Right = TraceFor(session, numbers, RightIndex);
+
+        // A flat trace is not a picture: at zero speed every point lands on the bottom axis and the plot reads as an
+        // empty grid, which the renderer's own contract forbids. If the replay window carries no speed for a driver,
+        // say so, and name it, rather than drawing a line along the floor.
+        if (Left is not null && SpeedSpan(Left) == 0)
+        {
+            Left = null;
+        }
+
+        if (Right is not null && SpeedSpan(Right) == 0)
+        {
+            Right = null;
+        }
+
+        EmptyReason = Left is null && Right is null
+            ? "this replay window carries no speed samples"
+            : "no replay loaded";
     }
+
+    /// <summary>The reason the plot is empty, for the renderer to print instead of a bare axis.</summary>
+    [ObservableProperty]
+    public partial string EmptyReason { get; set; } = "no replay loaded";
+
+    /// <summary>Highest speed minus lowest: zero means the trace is a flat line with no information in it.</summary>
+    private static double SpeedSpan(SpeedTrace trace) =>
+        trace.SpeedKph.Length == 0 ? 0 : trace.SpeedKph.Max() - trace.SpeedKph.Min();
 
     private static SpeedTrace? TraceFor(ReplaySession session, int[] numbers, int index)
     {

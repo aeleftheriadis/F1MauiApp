@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
+using F1App.Theme;
 using F1App.Telemetry.Strategy;
 using F1App.Telemetry.Weekend;
 
@@ -15,7 +16,13 @@ public sealed record StrategyRow(string Code, IReadOnlyList<StintBlock> Blocks, 
 /// <summary>Tyre strategy for a chosen session.</summary>
 public sealed partial class StrategyViewModel : ObservableObject
 {
-    private const double PixelsPerLap = 5d;
+    /// <summary>Width the strip column is given by the page; the lap scale is derived from it.</summary>
+    /// <remarks>
+    /// A fixed 5 dp per lap used 42 % of the column on a 31-lap session and pushed the last stints of a long race past
+    /// the column edge, where a horizontal stack clips them. Scale is computed per session instead: the longest stint
+    /// run fills the column, so a lap is as wide as the screen allows.
+    /// </remarks>
+    private double _stripWidth = 320d;
 
     private readonly OpenF1WeekendLoader _weekendLoader;
     private readonly OpenF1StrategyLoader _strategyLoader;
@@ -108,6 +115,13 @@ public sealed partial class StrategyViewModel : ObservableObject
             case StrategyTimeline timeline:
                 Rows.Clear();
 
+                var longest = timeline.Drivers.Length == 0
+                    ? 1
+                    : timeline.Drivers.Max(static driver => driver.Stints.Sum(
+                        static stint => Math.Max(1, stint.LapEnd - stint.LapStart + 1)));
+
+                _pixelsPerLap = Math.Clamp(_stripWidth / Math.Max(1, longest), 1d, 12d);
+
                 foreach (var driver in timeline.Drivers)
                 {
                     Rows.Add(ToRow(driver));
@@ -131,17 +145,39 @@ public sealed partial class StrategyViewModel : ObservableObject
     }
 
     /// <summary>Pirelli's compound colours, so the strip reads the way a fan expects.</summary>
+    /// <summary>dp per lap: the strip column divided by the longest row, so the widest strip fits exactly.</summary>
+    private double _pixelsPerLap = 5d;
+
+    /// <summary>
+    /// Tells the board how wide its strip column is; the scale is recomputed on the next read.
+    /// </summary>
+    /// <param name="width">Width of the strip column in dp.</param>
+    /// <remarks>
+    /// A fixed 5 dp per lap used 42 % of the column on a 31-lap session, and pushed the closing stints of a long race
+    /// past the column edge, where a horizontal stack clips them without a word. Derived from the width instead, a lap
+    /// is as wide as the screen allows and the whole race always fits.
+    /// </remarks>
+    public void SetStripWidth(double width)
+    {
+        if (width <= 0 || Math.Abs(width - _stripWidth) < 1)
+        {
+            return;
+        }
+
+        _stripWidth = width;
+    }
+
     private static Color ColourOf(string compound) => compound.ToUpperInvariant() switch
     {
         "SOFT" => Color.FromArgb("#EF4444"),
         "MEDIUM" => Color.FromArgb("#FBBF24"),
-        "HARD" => Color.FromArgb("#E5E7EB"),
+        "HARD" => Themes.Current.TyreHard,
         "INTERMEDIATE" => Color.FromArgb("#22C55E"),
         "WET" => Color.FromArgb("#3B82F6"),
-        _ => Color.FromArgb("#6B7280"),
+        _ => Themes.Current.TyreUnknown,
     };
 
-    private static StrategyRow ToRow(DriverStrategy driver)
+    private StrategyRow ToRow(DriverStrategy driver)
     {
         var blocks = new List<StintBlock>(driver.Stints.Length);
         var summary = new List<string>(driver.Stints.Length);
@@ -151,7 +187,7 @@ public sealed partial class StrategyViewModel : ObservableObject
             var laps = Math.Max(1, stint.LapEnd - stint.LapStart + 1);
             blocks.Add(new StintBlock(
                 stint.Compound,
-                laps * PixelsPerLap,
+                laps * _pixelsPerLap,
                 ColourOf(stint.Compound),
                 stint.Compound.Length > 0 ? stint.Compound[..1] : "?",
                 $"{stint.Compound}, laps {stint.LapStart} to {stint.LapEnd}"));

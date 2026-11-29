@@ -28,7 +28,7 @@ public sealed class ResultsPage : ContentPage
             Title = "Session",
             TextColor = Themes.Current.TextPrimary,
             TitleColor = Themes.Current.TextSecondary,
-            BackgroundColor = Themes.Current.SurfaceMuted,
+            BackgroundColor = Colors.Transparent,
             MinimumHeightRequest = Tokens.MinPickerHeight,
             HorizontalOptions = LayoutOptions.Fill,
         };
@@ -126,7 +126,7 @@ public sealed class ResultsPage : ContentPage
                     FontAttributes = FontAttributes.Bold,
                     TextColor = Themes.Current.TextPrimary,
                 }, Label.TextProperty, nameof(ResultsViewModel.Headline)),
-                _picker,
+                Surfaces.Field(_picker, Tokens.MinTouchTarget),
                 _replayButton,
                 Surfaces.StatusBar(_viewModel, nameof(ResultsViewModel.Status), nameof(ResultsViewModel.IsBusy)),
             },
@@ -139,6 +139,12 @@ public sealed class ResultsPage : ContentPage
             SelectionMode = SelectionMode.None,
             BackgroundColor = Themes.Current.Background,
             Header = BuildColumnHeader(_width.IsWide),
+
+            // A header over zero rows is not an empty state: it is a table that looks broken. Say what is missing.
+            EmptyView = Surfaces.Text(
+                "No classification for this session yet. Pick another session, or reload in a moment.",
+                Tokens.FontBody,
+                Themes.Current.TextSecondary),
         };
 
         var layout = new Grid

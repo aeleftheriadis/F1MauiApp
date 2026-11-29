@@ -658,3 +658,14 @@ restore with a different RuntimeIdentifier rewrites the file's per-RID sections 
 the Debug-only package did for configurations. Any publish therefore leaves a lock diff that looks like a dependency
 change and is not one.
 
+## Flattening a field also removed its fill, 2026-11-29 #android #ui #regression
+
+`FlatFields.Install()` sets `handler.PlatformView.Background = null` for every Entry, Editor and **Picker** on Android.
+That removes the Material underline — and it removes the fill with it, because `BackgroundColor` is painted by the same
+drawable. Five pickers (Results, Strategy, Compare ×2, Settings) became invisible as controls: no edge, no chevron,
+just body text where a control should be. The archive and the report form were fine only because they had already been
+wrapped in `Surfaces.Field`.
+
+Rule: **on Android, a flattened input must be given a surface.** `Surfaces.Field` is that surface, and it is now used by
+every picker as well. A future `Entry` or `Picker` without it will look like a sentence.
+

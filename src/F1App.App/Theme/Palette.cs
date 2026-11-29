@@ -31,6 +31,12 @@ public sealed record Palette
 
     public required Color SectorSlow { get; init; }
 
+    /// <summary>HARD tyre: the darkest shade that still reads as Pirelli's white against this palette's page.</summary>
+    public required Color TyreHard { get; init; }
+
+    /// <summary>Tyre of unknown compound, which must still be visible as a block.</summary>
+    public required Color TyreUnknown { get; init; }
+
     /// <summary>Chrome for the shell flyout and navigation bar.</summary>
     public required Color Chrome { get; init; }
 
@@ -73,6 +79,8 @@ public static class Palettes
         SectorBest = Color.FromArgb("#A855F7"),
         SectorPersonal = Color.FromArgb("#22C55E"),
         SectorSlow = Color.FromArgb("#FBBF24"),
+        TyreHard = Color.FromArgb("#E2E8F0"),
+        TyreUnknown = Color.FromArgb("#6B7280"),
         Chrome = Color.FromArgb("#1E1E23"),
         TeleCyan = Color.FromArgb("#00E5F5"),
         TeleLime = Color.FromArgb("#39FF14"),
@@ -96,6 +104,12 @@ public static class Palettes
         SectorBest = Color.FromArgb("#6D28D9"),
         SectorPersonal = Color.FromArgb("#15803D"),
         SectorSlow = Color.FromArgb("#B45309"),
+
+        // Tyre compounds. HARD is Pirelli's white, which on this near-white background is 1.15:1 — invisible as a block.
+        // These are the darkest shades that still read as white and grey against the page, and the block's letter carries
+        // the information anyway: a strip must never depend on its fill alone.
+        TyreHard = Color.FromArgb("#64748B"),
+        TyreUnknown = Color.FromArgb("#475569"),
         Chrome = Color.FromArgb("#FFFFFF"),
         TeleCyan = Color.FromArgb("#0E7490"),
         TeleLime = Color.FromArgb("#15803D"),

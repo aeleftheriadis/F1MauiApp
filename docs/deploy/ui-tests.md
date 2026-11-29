@@ -237,3 +237,32 @@ itself span the pull animation; both are now driven by the pull alone, as the Ar
 Android's startup watchdog fires at about that point — `ANR in com.companyname.f1mauiapp … Reason: failed to complete
 startup`. Do not `am force-stop` a start that is still loading; wait, or the watchdog verdict is confused with the app's.
 
+## The eight screens reviewed, and the P1s they held, 2026-11-29
+
+A read-only review of `50-`, `51-`, `53-` … `58-` produced 17 findings. The six P1s are fixed and re-captured as
+`70-results-fixed.jpg`, `71-strategy-fixed.jpg`, `72-compare-fixed.jpg`, `73-settings-fixed.jpg`.
+
+| Finding | What was wrong | Fix | Verified |
+| --- | --- | --- | --- |
+| **The reviewer's #4 — my own regression** | Five pickers rendered as loose body text: `FlatFields` nulls the platform view's background drawable, which is the same drawable MAUI paints `BackgroundColor` with. Results, Strategy, Compare (×2) and Settings lost their field entirely | each wrapped in `Surfaces.Field`, the helper already used by Archive and Report, with `BackgroundColor = Transparent` inside | screenshots 70-73 |
+| Results showed `404: Not Found` | the provider's status code and reason phrase, verbatim, in the sentence slot where an explanation belongs | a 404 now reads "no classification published for this session yet"; anything else "results unavailable right now: …" | 70 |
+| Results had no empty state | a column header over zero rows, which reads as a broken table | an `EmptyView` that says what is missing and what to do | 70 |
+| Strategy: HARD stints at **1.15:1** | `#E5E7EB` on the near-white page: three consecutive HARD stints looked like an empty row, and a raw hex contradicted the token rule | `Palette.TyreHard` / `TyreUnknown` per theme, the darkest shades that still read as white and grey | 71 — BEA's four HARD stints are countable |
+| Strategy: a fixed **5 dp per lap** | 42 % of the column used on a 31-lap session, and any race over ~67 laps pushed its last stints past the clip | one lap = strip column ÷ the longest row's lap count, fed from `OnSizeAllocated` | 71 — 31 laps fill the width |
+| Compare: axis type at **10 device pixels** | ~3.8 dp, a third of the 12 pt floor, the smallest text on any screen | `CompareRenderer` takes the size from its caller, which multiplies the caption size by the display density (the library renders without a device, ADR-029) | 72 |
+| Compare: the axis had its ends in opposite corners | origin top-left, end below the bottom-right | both on one baseline under the plot | 72 |
+
+### The one finding that is not closed: Compare's blank plot
+
+The chart drew its grid and no traces. The renderer is covered by a golden test and draws, and the page invalidates the
+surface on every trace rebuild, so the suspicion fell on the data. The screen now **states** the condition instead of
+drawing an empty grid — "this replay window carries no speed samples" — which is the renderer's own contract ("an axis
+with no data reads as a failed load"). That message is what the emulator shows, so the traces really are flat.
+
+**Why, and what is still unverified:** `Pit wall` reports "FASTEST 286 kph" for the same session, which argues the samples
+do carry speed somewhere; `OpenF1ReplayLoader` maps `SpeedKph: car.Speed ?? 0`, so a driver whose neighbouring
+`car_data` row has no `speed` silently becomes 0. Three attempts to ask the provider directly
+(`/v1/car_data?session_key=11424&driver_number=4`) returned no connection from this workstation, so the discriminator
+— provider has no speed for that window, or `Nearest()` pairs the position with a row that has none — is **not settled**.
+Next step: one successful `car_data` read for Lusail Qualifying (session 11424) and a check of the driver's speed range.
+

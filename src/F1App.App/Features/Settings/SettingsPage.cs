@@ -44,7 +44,7 @@ public sealed class SettingsPage : ContentPage
             Title = "Theme",
             TextColor = Themes.Current.TextPrimary,
             TitleColor = Themes.Current.TextSecondary,
-            BackgroundColor = Themes.Current.SurfaceMuted,
+            BackgroundColor = Colors.Transparent,
             MinimumHeightRequest = Tokens.MinPickerHeight,
             ItemsSource = _viewModel.ThemeModes,
         };
@@ -93,7 +93,7 @@ public sealed class SettingsPage : ContentPage
                 Children =
                 {
                     Section("APPEARANCE"),
-                    themePicker,
+                    Surfaces.Field(themePicker, Tokens.MinTouchTarget),
                     Section("LIVE FEED (EXPERIMENTAL)"),
                     new Label
                     {

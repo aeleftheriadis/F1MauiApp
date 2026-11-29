@@ -19,8 +19,28 @@ public sealed class CompareRenderer : IDisposable
 {
     private const double MaxSpeedKph = 360;
 
+
     private readonly SKPaint _paint = new() { IsAntialias = true };
-    private readonly SKFont _font = new(SKTypeface.Default, 10);
+    /// <summary>Type for the axis figures and the legend, in device pixels.</summary>
+    /// <remarks>
+    /// A raw Skia canvas measures in device pixels: a flat 10 drew about 3.8 dp of type on a 2.6-density phone, a third
+    /// of the app's 12 pt floor and the smallest text on any screen. The caller supplies the size because this library
+    /// renders without a device (ADR-029) and cannot ask one for its density.
+    /// </remarks>
+    private readonly SKFont _font;
+
+    /// <summary>Creates a renderer whose axis type is 12 device pixels — the headless default.</summary>
+    public CompareRenderer()
+        : this(12f)
+    {
+    }
+
+    /// <summary>Creates a renderer with axis type of a given size in device pixels.</summary>
+    /// <param name="fontSize">Pixel size for the axis figures and the legend; pass the app's caption size times density.</param>
+    public CompareRenderer(float fontSize)
+    {
+        _font = new SKFont(SKTypeface.Default, fontSize);
+    }
 
     /// <summary>Draws the comparison, clearing the canvas to the palette's background first.</summary>
     /// <param name="canvas">Canvas to draw on.</param>
@@ -130,12 +150,14 @@ public sealed class CompareRenderer : IDisposable
 
         _paint.Style = SKPaintStyle.Fill;
         _paint.Color = palette.TextSecondary;
-        canvas.DrawText("0", 4, pad + 12, SKTextAlign.Left, _font, _paint);
+        // Both ends sit on the same baseline under the plot: the axis read as two corners before, which is not an axis.
+        var baseline = pad + height + (float)(_font.Size * 1.3);
+        canvas.DrawText("0", pad, baseline, SKTextAlign.Left, _font, _paint);
         canvas.DrawText(
             $"{maxSeconds.ToString("F0", CultureInfo.InvariantCulture)}s",
-            pad + width - 30,
-            pad + height + 14,
-            SKTextAlign.Left,
+            pad + width,
+            baseline,
+            SKTextAlign.Right,
             _font,
             _paint);
     }
@@ -159,7 +181,13 @@ public sealed class CompareRenderer : IDisposable
         for (var i = 0; i < trace.SecondsFromStart.Length; i++)
         {
             var x = pad + (float)(trace.SecondsFromStart[i] / maxSeconds * width);
-            var y = pad + height - (float)(trace.SpeedKph[i] / MaxSpeedKph * height);
+
+            // Clamped: a speed above the axis maximum would otherwise be drawn above the canvas, and a reader would see
+            // an empty plot while the status line insisted there was data.
+            var y = Math.Clamp(
+                pad + height - (float)(trace.SpeedKph[i] / MaxSpeedKph * height),
+                pad,
+                pad + height);
 
             if (i == 0)
             {

@@ -182,7 +182,12 @@ public sealed partial class ResultsViewModel : ObservableObject
 
             case HttpFailure failure:
                 Rows.Clear();
-                Status = $"timing unavailable: {failure.StatusCode}: {failure.Reason}";
+
+                // The provider's status code is not an explanation a reader can act on. A 404 means this session has no
+                // classification published yet, which is a state worth naming; anything else is a failure with a name.
+                Status = failure.StatusCode == 404
+                    ? "no classification published for this session yet"
+                    : $"results unavailable right now: {failure.Reason}";
                 break;
 
             case RateLimited limited:

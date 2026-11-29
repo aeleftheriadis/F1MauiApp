@@ -16,7 +16,9 @@ public sealed class ComparePage : ContentPage, IDisposable
     private readonly SKCanvasView _canvas;
     private readonly Picker _left;
     private readonly Picker _right;
-    private readonly CompareRenderer _renderer = new();
+    // Device pixels, not points: the renderer draws on a raw Skia canvas and cannot ask a device for its density.
+    private readonly CompareRenderer _renderer =
+        new((float)(Tokens.FontCaption * DeviceDisplay.MainDisplayInfo.Density));
     private readonly IDispatcherTimer _timer;
     private bool _disposed;
 
@@ -123,8 +125,8 @@ public sealed class ComparePage : ContentPage, IDisposable
                     FontAttributes = FontAttributes.Bold,
                     TextColor = Themes.Current.TextPrimary,
                 }, Label.TextProperty, nameof(CompareViewModel.Headline)),
-                _left,
-                _right,
+                Surfaces.Field(_left, Tokens.MinTouchTarget),
+                Surfaces.Field(_right, Tokens.MinTouchTarget),
                 Bind(new Label
                 {
                     FontSize = Tokens.FontCaption,
@@ -156,7 +158,7 @@ public sealed class ComparePage : ContentPage, IDisposable
             Title = title,
             TextColor = Themes.Current.TextPrimary,
             TitleColor = Themes.Current.TextSecondary,
-            BackgroundColor = Themes.Current.SurfaceMuted,
+            BackgroundColor = Colors.Transparent,
             MinimumHeightRequest = Tokens.MinPickerHeight,
         };
 
@@ -164,14 +166,17 @@ public sealed class ComparePage : ContentPage, IDisposable
         return picker;
     }
 
-    private void OnPaintSurface(object? sender, SKPaintSurfaceEventArgs e) =>
+    private void OnPaintSurface(object? sender, SKPaintSurfaceEventArgs e)
+    {
         _renderer.Draw(
             e.Surface.Canvas,
             e.Info.Width,
             e.Info.Height,
             _viewModel.Left,
             _viewModel.Right,
-            ChartPalettes.From(Themes.Current));
+            ChartPalettes.From(Themes.Current),
+            _viewModel.EmptyReason);
+    }
 
     private static T Bind<T>(T target, BindableProperty property, string path)
         where T : BindableObject

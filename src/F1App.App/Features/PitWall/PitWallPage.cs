@@ -43,7 +43,8 @@ public sealed class PitWallPage : ContentPage, IDisposable
     private readonly IDispatcherTimer _tick;
 
     private SKCanvasView? _focusCanvas;
-    private readonly CompareRenderer _focusRenderer = new();
+    private readonly CompareRenderer _focusRenderer =
+        new((float)(Tokens.FontCaption * DeviceDisplay.MainDisplayInfo.Density));
     private Grid? _body;
     private Section _section = Section.Timing;
     private Button[] _sectionButtons = [];
