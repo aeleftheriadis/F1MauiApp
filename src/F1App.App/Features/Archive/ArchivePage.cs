@@ -128,6 +128,7 @@ public sealed class ArchivePage : ContentPage
             new Binding(nameof(ArchiveViewModel.ShowRaces), converter: new InverseBoolConverter()));
 
         var syncPanel = SyncPanel();
+        var coveragePanel = CoveragePanel();
 
         // Both lists live in the same cell; the segmented header decides which is on screen.
         var lists = new Grid { BackgroundColor = Themes.Current.Background, Children = { races, records } };
@@ -168,6 +169,7 @@ public sealed class ArchivePage : ContentPage
                 {
                     new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Auto),
+                    new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Star),
                     new RowDefinition(GridLength.Auto),
                 },
@@ -188,11 +190,13 @@ public sealed class ArchivePage : ContentPage
 
             wideLayout.Add(syncPanel, 0, 1);
             Grid.SetColumnSpan(syncPanel, 2);
-            wideLayout.Add(split, 0, 2);
+            wideLayout.Add(coveragePanel, 0, 2);
+            Grid.SetColumnSpan(coveragePanel, 2);
+            wideLayout.Add(split, 0, 3);
             Grid.SetColumnSpan(split, 2);
 
             var wideStatus = RestingStatus();
-            wideLayout.Add(wideStatus, 0, 3);
+            wideLayout.Add(wideStatus, 0, 4);
             Grid.SetColumnSpan(wideStatus, 2);
             return wideLayout;
         }
@@ -201,6 +205,7 @@ public sealed class ArchivePage : ContentPage
         {
             RowDefinitions =
             {
+                new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Auto),
@@ -219,11 +224,13 @@ public sealed class ArchivePage : ContentPage
         layout.Add(decadeField, 1, 1);
         layout.Add(syncPanel, 0, 2);
         Grid.SetColumnSpan(syncPanel, 2);
-        layout.Add(refresh, 0, 3);
+        layout.Add(coveragePanel, 0, 3);
+        Grid.SetColumnSpan(coveragePanel, 2);
+        layout.Add(refresh, 0, 4);
         Grid.SetColumnSpan(refresh, 2);
 
         var status = RestingStatus();
-        layout.Add(status, 0, 4);
+        layout.Add(status, 0, 5);
         Grid.SetColumnSpan(status, 2);
 
         return layout;
@@ -270,6 +277,57 @@ public sealed class ArchivePage : ContentPage
         };
 
         return new Grid { Children = { stack } };
+    }
+
+    /// <summary>
+    /// How much of the sport the podium and fastest-lap tables cover, with the action that fills in the rest.
+    /// </summary>
+    /// <remarks>
+    /// Those tables are computed from season classifications, which are cached per season only once something opens
+    /// that season. Without this strip a reader who has looked at one race sees a "MOST PODIUMS" table that looks like
+    /// the record book of the whole sport. It states the coverage and offers the 38-minute pass as a choice.
+    /// </remarks>
+    private View CoveragePanel()
+    {
+        var caption = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
+        caption.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.CoverageCaption));
+
+        var running = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
+        running.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.BackfillCaption));
+        running.SetBinding(
+            VisualElement.IsVisibleProperty,
+            nameof(ArchiveViewModel.IsBackfilling));
+
+        var fill = new Button
+        {
+            AutomationId = "archive.fill-records",
+            Text = "Fill in the rest",
+            BackgroundColor = Themes.Current.SurfaceMuted,
+            TextColor = Themes.Current.TextPrimary,
+            FontSize = Tokens.FontCaption,
+            HeightRequest = Tokens.MinTouchTarget,
+        };
+        fill.SetBinding(Button.CommandProperty, nameof(ArchiveViewModel.BackfillCommand));
+        fill.SetBinding(
+            VisualElement.IsVisibleProperty,
+            new Binding(nameof(ArchiveViewModel.HasMissingClassifications)));
+
+        var card = Surfaces.Card(
+            new VerticalStackLayout
+            {
+                Spacing = Tokens.Space2,
+                Children = { caption, running, fill },
+            },
+            new Thickness(Tokens.Space3));
+
+        // Only meaningful on the records view: the races list does not depend on classifications.
+        card.SetBinding(
+            VisualElement.IsVisibleProperty,
+            new Binding(
+                nameof(ArchiveViewModel.ShowRaces),
+                converter: new InverseBoolConverter()));
+
+        return card;
     }
 
     /// <summary>The archive download's own progress, shown while it runs and gone afterwards.</summary>

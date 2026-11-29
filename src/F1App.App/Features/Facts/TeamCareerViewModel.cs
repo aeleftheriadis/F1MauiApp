@@ -57,7 +57,7 @@ public sealed partial class TeamCareerViewModel : ObservableObject
         Headline = displayName;
         Subhead = string.Empty;
         Facts.Clear();
-        Status = "not loaded";
+        Status = string.Empty;
     }
 
     /// <summary>Loads the record once.</summary>

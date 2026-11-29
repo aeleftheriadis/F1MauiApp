@@ -51,8 +51,12 @@ public sealed class NewsPage : ContentPage
 
         // Pull-to-refresh is the gesture every platform's list has; the toolbar item stays for keyboard users.
         var refresh = new RefreshView { Content = _list! };
-        refresh.SetBinding(RefreshView.IsRefreshingProperty, nameof(NewsViewModel.IsBusy), mode: BindingMode.OneWay);
-        refresh.Command = new Command(async () => await RefreshAsync(force: false));
+        
+        refresh.Command = new Command(async () =>
+        {
+            await RefreshAsync(force: false);
+            refresh.IsRefreshing = false;
+        });
 
         var layout = new Grid
         {

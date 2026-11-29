@@ -216,4 +216,13 @@ Open items from docs/plan.md (source of truth for detail and status):
       from `Xamarin.AndroidX.Biometric` 1.1.0.33, pulled in transitively by MAUI. Removing it with `tools:node="remove"` was
       considered and **declined 2026-11-29**: it is a manifest-merger override against a library's own manifest, silently
       breaks on an SDK/MAUI bump, and dresses an upstream issue up as a local decision. Evidence in `findings.md`.
+- [x] Records backfill, 2026-11-29: podiums and fastest laps were already shipped (my earlier reading of the vault
+      client missed `JolpicaSeasonResultsClient`); the gap was **coverage** — a season's classifications are cached only
+      once something opens it. `SeasonRecordsBackfill` now fetches the missing seasons through the existing client and
+      table, explicitly and resumably (303 pages, ~38 min at the gate), and the records view states "classifications
+      cover N of 77 seasons" with a "Fill in the rest" action. 273 telemetry tests pass.
+- [x] `championship_teams` closed as **no screen**: its only increment is a constructors' in-race swing that equals the
+      sum of the team's two drivers' `session_result` points (11/11 teams, deltas summing to the race's 101-point pot).
+      Evidence: `docs/research/2026-11-29-endpoint-closure.md`.
+- [x] `§G` heading corrected: the proxy decision was never pending — it was built and never deployed or wired.
 

@@ -76,7 +76,7 @@ public sealed partial class DriverCareerViewModel : ObservableObject
         Subhead = string.Empty;
         Facts.Clear();
         Results.Clear();
-        Status = "not loaded";
+        Status = string.Empty;
         ResultsStatus = "career results not loaded";
     }
 

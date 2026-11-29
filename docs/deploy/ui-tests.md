@@ -191,9 +191,17 @@ embedded — see the Fast Deployment note above; a debug install cannot run here
 AA for small text, so the light palette needed no change — the orange in the round rows looked marginal in a screenshot
 and is not.
 
-**Not captured in this pass:** Paddock, Results, Strategy, Track, Compare, Timing, Facts, News, Settings. Also unverified:
-keyboard insets (nothing was typed on the device beyond the Appium run), and a real finger flick on the 1 158-row archive
-(only `input swipe` was used, which is not a finger).
+| Track | `52-track.jpg`, `60-track-headline.jpg` | **fixed here:** the headline "2026 season · 25 circuits · 2 not in the Jolpica calendar" was cut off at the screen edge mid-word, because a `Label` inside a `HorizontalStackLayout` gets its full desired width and never wraps. It sits in a `Grid` star column now and takes two lines. The Commons photograph, its attribution and the GPS outline render |
+| Archive, records | `61-records-coverage.jpg` | **added here:** the podium and fastest-lap tables now say how much of the sport they cover — "classifications cover 1 of 77 seasons" — with a "Fill in the rest" action, because those tables are computed only from seasons someone has opened |
+| Results, Strategy, Compare, Timing, Facts, News, Settings, Paddock | `50-`, `51-`, `53-` … `58-` in the same folder | **captured, not yet reviewed.** They are on disk for the next pass; no verdict is claimed for them |
+
+**Defects found in the unreviewed set, already fixed:** `Facts` was captured mid-load and printed "**not loaded**" in its
+monospace status strip — an internal sentinel reaching the reader, which it shared with six other view models, all now
+silent until they have something to say. The `Facts` and `News` pull spinners were bound to `IsBusy`, so a load that ran by
+itself span the pull animation; both are now driven by the pull alone, as the Archive already was.
+
+**Still unverified:** keyboard insets beyond the report form, and a real finger flick on the 1 158-row archive (only
+`input swipe` was used, which is not a finger).
 
 **Timing note for whoever repeats this:** this emulator takes 20–30 s to show its first frame with a Release build, and
 Android's startup watchdog fires at about that point — `ANR in com.companyname.f1mauiapp … Reason: failed to complete

@@ -36,19 +36,22 @@ public sealed record RecordRow(string Rank, string Name, string Numbers, string 
 public sealed partial class ArchiveViewModel : ObservableObject
 {
     private readonly RaceVaultService _service;
+    private readonly SeasonRecordsBackfill? _backfill;
     private readonly TimeProvider _timeProvider;
     private IReadOnlyList<ArchivedRace> _all = [];
     private Progress<VaultSyncProgress>? _progress;
 
-    public ArchiveViewModel(RaceVaultService service, TimeProvider timeProvider)
+    public ArchiveViewModel(RaceVaultService service, SeasonRecordsBackfill? backfill, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _service = service;
+        _backfill = backfill;
         _timeProvider = timeProvider;
-        Status = "not loaded";
+        Status = string.Empty;
         DownloadCommand = new Command(async () => await LoadAsync(CancellationToken.None));
+        BackfillCommand = new Command(async () => await BackfillAsync());
         ShowRaces = true;
         Decades.Add("ALL");
         DecadeIndex = 0;
@@ -62,6 +65,32 @@ public sealed partial class ArchiveViewModel : ObservableObject
 
     /// <summary>Starts the archive download, for the empty state's button.</summary>
     public Command DownloadCommand { get; }
+
+    /// <summary>Fills in the classifications behind the podium and fastest-lap tables.</summary>
+    public Command BackfillCommand { get; }
+
+    /// <summary>
+    /// How much of the sport the classification-based records cover, e.g. "24 of 77 seasons".
+    /// </summary>
+    /// <remarks>
+    /// Those two tables are computed from season results, which are cached per season only once something opens it.
+    /// A reader who has looked at two races has records over two seasons, and a ranked table that does not say so
+    /// reads as if it covered the whole sport.
+    /// </remarks>
+    [ObservableProperty]
+    public partial string CoverageCaption { get; set; } = string.Empty;
+
+    /// <summary>True when there are vault seasons whose classifications are not stored.</summary>
+    [ObservableProperty]
+    public partial bool HasMissingClassifications { get; set; }
+
+    /// <summary>True while the classification backfill runs.</summary>
+    [ObservableProperty]
+    public partial bool IsBackfilling { get; set; }
+
+    /// <summary>"season 2019 of 53 · 12 400 rows so far", while the backfill runs.</summary>
+    [ObservableProperty]
+    public partial string BackfillCaption { get; set; } = string.Empty;
 
     /// <summary>Decade filter: "ALL" plus one entry per decade the vault holds.</summary>
     public ObservableCollection<string> Decades { get; } = [];
@@ -191,6 +220,53 @@ public sealed partial class ArchiveViewModel : ObservableObject
         }
     }
 
+    /// <summary>States how much of the sport the two classification-based tables cover, and whether more is reachable.</summary>
+    private void UpdateCoverage(VaultRecords records)
+    {
+        var total = records.Seasons;
+        var covered = records.ClassifiedSeasons;
+
+        CoverageCaption = total == 0
+            ? string.Empty
+            : string.Create(CultureInfo.InvariantCulture, $"classifications cover {covered} of {total} seasons");
+        HasMissingClassifications = _backfill is not null && covered < total;
+    }
+
+    /// <summary>
+    /// Fetches the missing classifications, one season at a time, saying what it is doing.
+    /// </summary>
+    /// <remarks>
+    /// Explicit rather than automatic: the full pass is 303 pages, about 38 minutes at the shared gate, and that is not
+    /// a wait a screen may impose on its own. Resumable, so stopping halfway keeps every season that landed.
+    /// </remarks>
+    private async Task BackfillAsync()
+    {
+        if (_backfill is null || IsBackfilling)
+        {
+            return;
+        }
+
+        IsBackfilling = true;
+        BackfillCaption = "finding the missing seasons";
+
+        try
+        {
+            var progress = new Progress<VaultSyncProgress>(p => BackfillCaption = string.Create(
+                CultureInfo.InvariantCulture,
+                $"season {p.SeasonsDone} of {p.SeasonsTotal} · {p.Races} rows so far"));
+
+            var problem = await _backfill.BackfillAsync(progress, CancellationToken.None).ConfigureAwait(true);
+            var refreshed = await _service.LoadAsync(CancellationToken.None).ConfigureAwait(true);
+            Render(refreshed);
+            BackfillCaption = problem ?? CoverageCaption;
+            Status = problem ?? CoverageCaption;
+        }
+        finally
+        {
+            IsBackfilling = false;
+        }
+    }
+
     partial void OnSearchTextChanged(string value) => Filter();
 
     partial void OnDecadeIndexChanged(int value) => Filter();
@@ -220,8 +296,8 @@ public sealed partial class ArchiveViewModel : ObservableObject
             AddPoles(Records, snapshot.Records.PoleRecords);
         }
 
-        // Podiums and fastest laps cover only the seasons whose classifications are synced, so each section names its
-        // first season instead of implying it spans the sport.
+        // Podiums and fastest laps cover only the seasons whose classifications are synced — and those are whichever
+        // seasons someone opened, not a contiguous run — so each section states the count, not a start year.
         if (!snapshot.Records.PodiumRecords.IsEmpty)
         {
             Records.Add(new RecordRow(
@@ -232,6 +308,8 @@ public sealed partial class ArchiveViewModel : ObservableObject
                 IsSection: true));
             AddPoles(Records, snapshot.Records.PodiumRecords);
         }
+
+        UpdateCoverage(snapshot.Records);
 
         if (!snapshot.Records.FastestLapRecords.IsEmpty)
         {

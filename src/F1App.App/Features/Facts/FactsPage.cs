@@ -44,8 +44,14 @@ public sealed class FactsPage : ContentPage
         var status = Surfaces.StatusBar(_viewModel, nameof(FactsViewModel.Status), nameof(FactsViewModel.IsBusy));
 
         var refresh = new RefreshView { Content = list };
-        refresh.SetBinding(RefreshView.IsRefreshingProperty, nameof(FactsViewModel.IsBusy), mode: BindingMode.OneWay);
-        refresh.Command = new Command(async () => await LoadAsync(force: true));
+        
+        refresh.Command = new Command(async () =>
+        {
+            await LoadAsync(force: true);
+
+            // The pull's own spinner; a load that runs by itself must not spin it.
+            refresh.IsRefreshing = false;
+        });
 
         var layout = new Grid
         {

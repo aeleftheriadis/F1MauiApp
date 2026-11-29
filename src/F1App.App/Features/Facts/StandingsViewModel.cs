@@ -52,7 +52,7 @@ public sealed partial class StandingsViewModel : ObservableObject
 
         Seasons = seasons;
         SelectedSeason = 0;
-        Status = "not loaded";
+        Status = string.Empty;
         CauseHeadline = string.Empty;
     }
 

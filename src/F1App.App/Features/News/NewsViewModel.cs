@@ -25,7 +25,7 @@ public sealed partial class NewsViewModel : ObservableObject
         _service = service;
         _timeProvider = timeProvider;
 
-        Status = "not loaded";
+        Status = string.Empty;
     }
 
     /// <summary>Headlines, newest first.</summary>

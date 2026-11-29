@@ -66,7 +66,7 @@ public sealed partial class CircuitRecordViewModel : ObservableObject
         Subhead = string.Empty;
         Facts.Clear();
         Winners.Clear();
-        Status = "not loaded";
+        Status = string.Empty;
         WinnersStatus = string.Empty;
     }
 
