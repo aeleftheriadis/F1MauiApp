@@ -284,3 +284,40 @@ destination (`# DRIVER SPEED GEAR DRS THR BRK`); `PitWallPage` builds its own to
 with its own row template. They are deliberately different tables, not duplicates of one, but a fix to "the tower" means
 deciding which one is meant — the brake and position findings were both about the Timing destination.
 
+## Type floor sweep, 2026-11-29
+
+The review mapped **59 sub-floor sites**; the three Paddock ones were fixed first, and this pass cleared the rest:
+
+| File set | Sites | Note |
+| --- | --- | --- |
+| `Features/PitWall/PitWallPage.cs` | 24 | tower captions, tyre glyph and age, conditions, focus row, news and media headers, section buttons |
+| `Theme/F1Components.cs` | 8 | including all three `F1MediaCredit` lines at 9 pt — the **shared** component, so the credit is now 12 pt everywhere it is drawn |
+| `Features/Season/SeasonHubPage.cs` | 7 | subhead, NEXT RACE, hero detail, round code/circuit/when/state |
+| `Features/Races/RaceDetailPage.cs` | 6 | including the 9 pt "conditions: OpenF1" attribution |
+| `Features/Facts/*` | 9 | CircuitRecord 3, DriverCareer 3, TeamCareer 2, Standings 1 |
+| `Features/Paddock/PaddockPage.cs` | 3 | the dossier lines the first pass left |
+
+Nothing shrank to compensate. The one real risk was the Pit wall's fixed columns, so they were measured at 12 pt in the
+platform mono face (7.2 dp per character) before the change: `DRIVER` 43 in 54, `KM/H` 29 in 40, a seven-character gap 50
+in 58, tyre age 22 in the 25 dp left beside the badge. `91-pitwall-12pt.jpg` and `90-season-12pt.jpg` confirm it on the
+device.
+
+**Also cleared:** `THR` on the Timing tower was the last colour-only signal — a coloured bar with no text, so a
+colour-blind reader got nothing and nobody could tell it from the DRS bar. It is now a text cell (`85%`, `—` before the
+first sample) under its existing caption, styled but not carried by colour. The only colour-only mark left is the team
+rule, which is identity rather than information.
+
+**And the last picker outside a surface:** the Season hub's year picker still rendered as loose text, because `FlatFields`
+removes the platform's underline and the fill with it. `92-season-picker.jpg`. Every picker in the app now sits in
+`Surfaces.Field`.
+
+## §G's blocker, removed 2026-11-29
+
+`BlacktopSession` now carries the provider's `endTime`, and `TimetableComposer` **refuses a round it cannot place in time**
+rather than inventing `Start == End` — `HttpFailure(502, "Blacktop published no session window for …")`, with the reason
+(that `WeekendPhaseCalculator` reads `now >= End` as finished) stated at the enforcement point. The old
+`DateTimeOffset.MinValue` start fallback was the same defect in one line and is gone. Four new assertions, 279 telemetry
+tests. The page-side wiring that remains is a checklist in `docs/research/2026-11-29-gateway-wiring.md`: four loader call
+sites, the replay-disabled line, rendering the 502 reason, token storage, and the same `endTime ?? startTime` habit in
+`tools/blacktop-proxy/src/index.js:248`.
+

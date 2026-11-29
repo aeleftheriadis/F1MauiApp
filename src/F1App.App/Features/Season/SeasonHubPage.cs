@@ -31,7 +31,7 @@ public sealed class SeasonHubPage : ContentPage
             AutomationId = "SeasonYearPicker",
             TextColor = Themes.Current.TextPrimary,
             TitleColor = Themes.Current.TextSecondary,
-            BackgroundColor = Themes.Current.SurfaceMuted,
+            BackgroundColor = Colors.Transparent,
             MinimumHeightRequest = Tokens.MinPickerHeight,
             ItemsSource = (System.Collections.IList)_viewModel.Years,
             SelectedIndex = _viewModel.YearIndex,
@@ -134,7 +134,9 @@ public sealed class SeasonHubPage : ContentPage
                 },
                 Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary),
                     Label.TextProperty, nameof(SeasonHubViewModel.Subhead)),
-                _year,
+                // The last picker outside a surface: FlatFields removes the platform's underline and the fill with it,
+                // so a bare picker reads as loose text. This one is the app's home screen.
+                Surfaces.Field(_year, Tokens.MinTouchTarget),
             },
         };
 
