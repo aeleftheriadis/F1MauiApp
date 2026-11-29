@@ -85,6 +85,9 @@ jobs:
           dotnet workload install maui-android
           dotnet workload list
 
+      # PublishDir is relative to the PROJECT, not to the workspace: measured 2026-11-29, `-p:PublishDir=out/android/`
+      # writes to src/F1App.App/out/android/ and every upload below would look at an empty folder. Hence the absolute
+      # paths, and `if-no-files-found: error` stays on to catch it if this ever regresses.
       - name: Publish the APK
         # Signed with the debug key on purpose: this is an alpha, and shipping a release keystore in CI would be worse
         # than an unsigned-for-production build. The artifact says so in its name.
@@ -94,7 +97,7 @@ jobs:
             -p:ApplicationDisplayVersion=${{ needs.version.outputs.value }} \
             -p:ApplicationVersion=${{ github.run_number }} \
             -p:AndroidPackageFormats=apk \
-            -p:PublishDir=out/android/ \
+            -p:PublishDir=${{ github.workspace }}/out/android/ \
             -p:SentryDsn=${{ secrets.SENTRY_DSN }}
 
       - uses: actions/upload-artifact@v4
@@ -129,7 +132,7 @@ jobs:
             -p:ApplicationDisplayVersion=${{ needs.version.outputs.value }} `
             -p:ApplicationVersion=${{ github.run_number }} `
             -p:WindowsPackageType=None `
-            -p:PublishDir=out/windows/ `
+            -p:PublishDir=${{ github.workspace }}/out/windows/ `
             -p:SentryDsn=${{ secrets.SENTRY_DSN }}
 
       - name: Zip the folder
@@ -168,7 +171,7 @@ jobs:
             -p:RuntimeIdentifier=iossimulator-arm64 \
             -p:ApplicationDisplayVersion=${{ needs.version.outputs.value }} \
             -p:ApplicationVersion=${{ github.run_number }} \
-            -p:PublishDir=out/ios/ \
+            -p:PublishDir=${{ github.workspace }}/out/ios/ \
             -p:SentryDsn=${{ secrets.SENTRY_DSN }}
 
       - name: Zip the app bundle
