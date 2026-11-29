@@ -14,6 +14,8 @@ public sealed class AppSettings
     private const string GatewayAddressKey = "blacktop_gateway_address";
     private const string GatewayTokenKey = "blacktop_gateway_token";
 
+    private string? _gatewayToken;
+
     /// <summary>Whether the unofficial Formula 1 live-timing feed may be used.</summary>
     public bool LiveFeedEnabled
     {
@@ -48,9 +50,64 @@ public sealed class AppSettings
     }
 
     /// <summary>The reader's own <c>x-proxy-token</c> for that gateway; empty means none.</summary>
+    /// <remarks>
+    /// <see cref="SecureStorage"/>, not <see cref="Preferences"/>: this token is the only thing between the reader's
+    /// 250 provider requests a day and anyone who copies it, and Preferences is plain text in app storage. The store
+    /// has no synchronous read while the client and the Entry are built and bound synchronously, so the value is read
+    /// once and kept in memory. A store that is unavailable reads as "no gateway" rather than crashing, and a failed
+    /// write leaves the value in memory for the next edit to retry; the address is unaffected because it is not secret
+    /// and stays in Preferences.
+    /// </remarks>
     public string GatewayToken
     {
-        get => Preferences.Get(GatewayTokenKey, string.Empty);
-        set => Preferences.Set(GatewayTokenKey, value?.Trim() ?? string.Empty);
+        get => _gatewayToken ??= ReadGatewayToken();
+        set
+        {
+            var token = value?.Trim() ?? string.Empty;
+            _gatewayToken = token;
+
+            try
+            {
+                if (token.Length == 0)
+                {
+                    SecureStorage.Default.Remove(GatewayTokenKey);
+                }
+                else
+                {
+                    SecureStorage.Default.SetAsync(GatewayTokenKey, token).GetAwaiter().GetResult();
+                }
+            }
+            catch (Exception)
+            {
+                // A store that refuses the write must not take the app down with it.
+            }
+        }
+    }
+
+    private static string ReadGatewayToken()
+    {
+        try
+        {
+            var stored = SecureStorage.Default.GetAsync(GatewayTokenKey).GetAwaiter().GetResult();
+            if (!string.IsNullOrEmpty(stored))
+            {
+                return stored;
+            }
+
+            // Earlier builds wrote this token to Preferences; move it instead of leaving a plain copy behind.
+            var legacy = Preferences.Get(GatewayTokenKey, string.Empty);
+            if (legacy.Length == 0)
+            {
+                return string.Empty;
+            }
+
+            SecureStorage.Default.SetAsync(GatewayTokenKey, legacy).GetAwaiter().GetResult();
+            Preferences.Remove(GatewayTokenKey);
+            return legacy;
+        }
+        catch (Exception)
+        {
+            return string.Empty;
+        }
     }
 }

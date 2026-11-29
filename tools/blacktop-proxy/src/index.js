@@ -245,7 +245,8 @@ function timetableFromBlacktop(payload) {
       name: session.name,
       type: session.type,
       start: session.startTime,
-      end: session.endTime ?? session.startTime,
+      // A session with no end is not a session with zero duration: null says "no window", as it does on the OpenF1 side.
+      end: session.endTime ?? null,
     })),
   }));
 

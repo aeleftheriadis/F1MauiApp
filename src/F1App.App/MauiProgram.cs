@@ -181,7 +181,8 @@ public static class MauiProgram
 
         // An empty gateway address is the default and means off: the client then answers "no key" without a request
         // and the composer returns OpenF1's own answer, which is exactly how the app behaved before a gateway existed.
-        // The address and token are read once, when the client is first resolved; editing them later needs a restart.
+        // The address and token are read once, when the client is first resolved; editing them later needs a restart,
+        // which is why the gateway fields on the Settings screen say exactly that.
         builder.Services.AddSingleton(sp => new BlacktopClient(
             sp.GetRequiredService<HttpClient>(),
             blacktopGate,

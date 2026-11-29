@@ -219,7 +219,7 @@ public sealed class SettingsPage : ContentPage
             Margin = new Thickness(Tokens.Space3, 0),
         };
         token.SetBinding(Entry.TextProperty, nameof(SettingsViewModel.GatewayToken), BindingMode.TwoWay);
-        SemanticProperties.SetDescription(token, "Your gateway's token, stored on this device; not a provider key");
+        SemanticProperties.SetDescription(token, "Your gateway's token, kept in this device's secure storage; not a provider key");
 
         return new VerticalStackLayout
         {
@@ -230,7 +230,8 @@ public sealed class SettingsPage : ContentPage
                 new Label
                 {
                     Text = "The app cannot keep a provider key, so this address is a Worker you run yourself " +
-                           "(tools/blacktop-proxy) and it carries your token instead. Leave both empty for none.",
+                           "(tools/blacktop-proxy) and it carries your token instead. Leave both empty for none. " +
+                           "Both are read when the app starts, so a new address or token takes effect after a restart.",
                     FontSize = Tokens.FontCaption,
                     TextColor = Themes.Current.TextSecondary,
                 },
