@@ -644,3 +644,17 @@ The rule that would have caught all three: **a claim about cost or payload shape
 executes, so trace it from the entry point** — the screen, the sync, the event that fires — instead of from the class
 that looks like it should be involved.
 
+## `release-alpha.yml` would have failed its first run in two jobs, 2026-11-29 #ci #measured
+
+Never executed, so nobody found it. `-p:PublishDir=out/android/` is **project-relative**; measured here by publishing to
+`out/probe/` on the windows target, which wrote to `src/F1App.App/out/probe/`. Every upload step in the workflow read
+`out/...` from the workspace root, with `if-no-files-found: error` set — so the android job would have failed, and the
+windows job would have failed in `Compress-Archive` before it got that far. The ios job had the same shape.
+
+Fixed by publishing to `${github.workspace}/out/...`. Publish output also got a `.gitignore` entry, which it lacked.
+
+**Second trap in the same file, not yet fixed:** `packages.lock.json` for the app project is **RID-sensitive** — a
+restore with a different RuntimeIdentifier rewrites the file's per-RID sections (`iossimulator-x64` ↔ `ios-arm64`), just as
+the Debug-only package did for configurations. Any publish therefore leaves a lock diff that looks like a dependency
+change and is not one.
+
