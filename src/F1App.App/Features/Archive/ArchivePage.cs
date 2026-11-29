@@ -98,6 +98,9 @@ public sealed class ArchivePage : ContentPage
         onThisDay.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.OnThisDay));
         onThisDay.Padding = new Thickness(Tokens.Space4, Tokens.Space1);
 
+        var empty = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
+        empty.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.EmptyMessage));
+
         var races = new CollectionView
         {
             ItemsSource = _viewModel.Races,
@@ -105,7 +108,7 @@ public sealed class ArchivePage : ContentPage
             ItemTemplate = new DataTemplate(BuildRaceRow),
             SelectionMode = SelectionMode.None,
             BackgroundColor = Themes.Current.Background,
-            EmptyView = Surfaces.Mono("no races match", Tokens.FontCaption, Themes.Current.TextSecondary),
+            EmptyView = empty,
         };
         races.SetBinding(IsVisibleProperty, nameof(ArchiveViewModel.ShowRaces));
 

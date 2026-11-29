@@ -73,6 +73,9 @@ public sealed class ReportIssuePage : ContentPage
             HeightRequest = Tokens.MinTouchTarget,
             WidthRequest = Tokens.MinTouchTarget + 8,
         };
+        // The heading beside it labels it, and the second column keeps the two on one line.
+        Grid.SetColumn(_attach, 1);
+        _attach.AutomationId = "report.attach";
         SemanticProperties.SetDescription(_attach, "Attach the last crash from the app log to the report");
 
         _status = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
@@ -126,16 +129,24 @@ public sealed class ReportIssuePage : ContentPage
                     },
                     _title,
                     _details,
-                    Surfaces.Text("ATTACH THE LAST CRASH", Tokens.FontCaption, Themes.Current.TextSecondary, bold: true),
-                    _attach,
+                    new Grid
+                    {
+                        ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)],
+                        Children =
+                        {
+                            Surfaces.Text("ATTACH THE LAST CRASH", Tokens.FontCaption, Themes.Current.TextSecondary, bold: true),
+                            _attach,
+                        },
+                    },
                     _status,
                     open,
                     copy,
                     new Label
                     {
-                        Text = "Nothing is sent from this app. The button opens a prefilled issue in your browser and you "
-                            + "submit it; the crash excerpt above is exactly what will be in it, and your file paths are "
-                            + "already replaced with %USERPROFILE%.",
+                        Text = "Nothing is sent from this app: the button opens a prefilled issue in your browser and you "
+                            + "submit it. The excerpt above is exactly what goes in it, minus anything that identifies you - "
+                            + "paths inside your home directory read %USERPROFILE%. A path such as C:/a/_work/... is the "
+                            + "build machine that compiled the app, not your computer.",
                         FontSize = Tokens.FontCaption,
                         TextColor = Themes.Current.TextSecondary,
                     },

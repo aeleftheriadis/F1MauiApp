@@ -123,6 +123,26 @@ session therefore uses `noReset: true` so the driver does not wipe what was depl
 app.** That conclusion was wrong — the cause was Fast Deployment, not the platform. Corrected here because it sent a
 whole investigation down the wrong path.
 
+**And Fast Deployment has a second failure mode, which cost more than the first.** When the build pushes assemblies to
+`/data/local/tmp/fastdeploy2/…` instead of the app's own directory, SELinux refuses to execute them:
+
+```
+avc: denied { execute } for path="/data/local/tmp/fastdeploy2/com.companyname.f1mauiapp/0/x86_64/System.Net.Requests.dll"
+```
+
+The app then starts, draws nothing (an empty `action_bar_root` with no text in the accessibility tree), and dies when the
+startup watchdog fires: `ANR in com.companyname.f1mauiapp … Reason: failed to complete startup`. There is no managed
+exception and no tombstone, so every usual signal says "the emulator is broken" — it is not. `EmbedAssembliesIntoApk`
+did not take on an incremental build (the APK came out with no assembly store at all), so the reliable instruction is:
+
+```bash
+dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Release    # embeds lib/x86_64/libassembly-store.so
+adb install -r src/F1App.App/bin/Release/net11.0-android/com.companyname.f1mauiapp-Signed.apk
+```
+
+Verify the APK actually carries `lib/<abi>/libassembly-store.so` before blaming anything else — 45 MB with a store, versus
+a 153 MB APK with none is the signature of the broken case.
+
 ## Locator facts (measured, not documented anywhere)
 
 | What | How to find it | Note |
@@ -148,3 +168,32 @@ Both were invisible to every other test and to a desktop build:
 
 An emulator inside CI is slow and flaky for reasons unrelated to this code. Run it locally before a release; the flows take
 about 9 s once the emulator is warm.
+
+## Phone visual pass, 2026-11-29 (partial)
+
+AVD `pixel_7_-_api_36_0`, **1080×2400 @ 420 dpi**, Android 16, Release build (`lib/x86_64/libassembly-store.so`
+embedded — see the Fast Deployment note above; a debug install cannot run here). Screenshots in
+`docs/deploy/phone-pass/`. System theme toggled with `cmd uimode night yes|no`.
+
+| Screen | Captured | Verdict |
+| --- | --- | --- |
+| Season (light) | `10-season-light.png` | clean. App bar clear of the status bar; 5 tabs legible above the gesture pill; hero, NEXT RACE card and round rows all readable at this width. The year picker renders as a bare underlined field, which reads as a text input rather than a picker |
+| Season (dark) | `20-season-dark.png` | clean; the same picker note |
+| Pit wall (dark) | `21-pitwall-dark.png` | layout holds at 1080 px — four stat cards across, FOCUS row, tower headers and the Timing/Focus/News/Media row. Captured while the replay was still loading, so the tower body is empty: **during that first load the tower shows headers and no rows and says nothing**, which a new reader can mistake for a bug |
+| Archive (light) | `12-archive-light.png`, re-checked after `pm clear` | the empty state used to read "no races match" over an archive that had never been downloaded — fixed, now "the archive has not been downloaded yet" with the sync progress beside it, verified live. The "ALL" filter is another bare underlined field |
+| Report (light) | `15-report-light.png` | the attach switch now shares a line with its heading instead of floating unlabelled under it, verified after the fix |
+| More (light) | `14-more-light.png` | ten rows, every one reachable; no clipping |
+
+**Measured, not eyeballed: colour contrast.** `LiveText #B3122A` on white = **4.97:1**, `TextSecondary #475569` on
+`#F4F6F9` = **5.53:1**, dark `LiveText #FF5C5C` on `#15151E` = **5.99:1**, dark `TextSecondary` = **6.00:1**. All pass
+AA for small text, so the light palette needed no change — the orange in the round rows looked marginal in a screenshot
+and is not.
+
+**Not captured in this pass:** Paddock, Results, Strategy, Track, Compare, Timing, Facts, News, Settings. Also unverified:
+keyboard insets (nothing was typed on the device beyond the Appium run), and a real finger flick on the 1 158-row archive
+(only `input swipe` was used, which is not a finger).
+
+**Timing note for whoever repeats this:** this emulator takes 20–30 s to show its first frame with a Release build, and
+Android's startup watchdog fires at about that point — `ANR in com.companyname.f1mauiapp … Reason: failed to complete
+startup`. Do not `am force-stop` a start that is still loading; wait, or the watchdog verdict is confused with the app's.
+

@@ -29,7 +29,12 @@ Open items from docs/plan.md (source of truth for detail and status):
       starting_grid, overtakes, championship_drivers/teams (beta), team_radio (licensing). Measured available
       keylessly except team_radio's licensing question and starting_grid's qualifying-session key.
 - [x] Desktop visual pass via `F1APP_SHOTS=1` screenshots — 8 defects found and fixed 2026-11-22
-- [ ] Phone visual pass — planned in `docs/plan.md` §S.1: the forced arrangement is a layout claim, not a device claim; needs insets, thumb targets, system light theme, a 1 158-row flick and tab-bar legibility, at 1080×2400 on the AVD that already exists. An hour, no code, ends in a verdict table in `docs/deploy/ui-tests.md`.
+- [~] Phone visual pass — PARTIAL 2026-11-29 (§S.1). Six screens captured at 1080×2400 @420 dpi in both themes
+      (`docs/deploy/phone-pass/`), verdict table in `docs/deploy/ui-tests.md`. Three fixes came out of it: the attach
+      switch had no visible label and floated under its heading, the report footnote promised path replacement while the
+      excerpt showed build paths, and the Archive told a fresh install "no races match" when nothing had been downloaded
+      (verified live). Contrast measured rather than eyeballed: all pass AA. Still open: the nine screens not captured,
+      keyboard insets, and a real finger flick on the archive.
 - [x] Crash clicking the pit-wall NEWS tab — fixed 2026-11-22 (hidden Media CollectionView was being repopulated)
 - [x] F1.com look and feel, phase 1 — palette, Barlow Semi Condensed (OFL), media catalogue, image resolver,
       credited cutouts/cars on Paddock, circuit card on the Season hero (2026-11-22)

@@ -583,3 +583,42 @@ biometrics. Declined (user, 2026-11-29) and reverted.
 **Consequence:** the store listing shows a biometrics permission this app cannot use. The real fix is MAUI dropping the
 dependency; `androidx.biometric` also brings `USE_FINGERPRINT` through `androidx.core`. Re-check after any MAUI bump.
 
+## Fast Deployment's second failure mode: `/data/local/tmp` is not executable, 2026-11-29 #android #emulator
+
+After a normal `-t:Install`, the app started and drew **nothing** — an empty `action_bar_root`, no text in the
+accessibility tree — then died with `ANR in com.companyname.f1mauiapp … Reason: ProcessRecord{…} failed to complete
+startup`. No managed exception, no tombstone, `logcat -b crash` empty.
+
+The cause, from an SELinux audit line in the app's own log stream:
+
+```
+avc: denied { execute } for path="/data/local/tmp/fastdeploy2/com.companyname.f1mauiapp/0/x86_64/System.Net.Requests.dll"
+scontext=u:r:untrusted_app:s0 tcontext=u:object_r:shell_data_file:s0
+```
+
+Fast Deployment had put the assemblies under `/data/local/tmp/fastdeploy2/...`, which is `shell_data_file` — an app may
+not execute from there. Every assembly load failed, the UI thread never completed its first layout, and the watchdog
+killed it.
+
+`-p:EmbedAssembliesIntoApk=true` **did not work on an incremental build**: the resulting 153 MB APK contained no
+`libassembly-store.so` at all (checked with a zip listing, not with optimism). A Release build produced a 45 MB APK with
+`lib/x86_64/libassembly-store.so`, installed and ran. **When an Android build here misbehaves, list the APK's
+`lib/*/libassembly-store.so` before investigating the app.**
+
+This also re-frames the earlier `shellitem_coordinator not found` exception: it was a half-loaded assembly graph, not a
+.NET 11 Shell defect. Nothing in this app needed fixing for it.
+
+## A Release Android build rewrites `packages.lock.json`, 2026-11-29 #nuget #build
+
+`src/F1App.App/F1App.App.csproj` references `Ailoha.Agent.Maui` with `Condition="'$(Configuration)' == 'Debug'"`, and
+central package management keeps **one** lock file per project. So a `-c Release` restore records the Release graph and
+silently deletes ~110 lines (the Android-targeted Debug-only package and its transitive closure) from the locked graph;
+the next Debug restore puts them back.
+
+Observed exactly that: a Release build to get an installable APK dropped them, and the change was briefly committed
+before being reverted. **A lock-file diff that only removes `Ailoha.*` lines is this trap, not a real dependency change.**
+
+Consequence to check before trusting CI: if `release-alpha.yml` builds `-c Release` and the workflow runs with
+`Reinstate`/`LockedMode`, the mismatch surfaces as NU1004 rather than as churn. Either way, this is worth a look the first
+time the release workflow actually runs — which it still has not.
+

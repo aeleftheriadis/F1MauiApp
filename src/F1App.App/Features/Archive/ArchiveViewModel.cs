@@ -77,6 +77,16 @@ public sealed partial class ArchiveViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ShowRaces { get; set; }
 
+    /// <summary>
+    /// What the empty list means: nothing has been downloaded, or the filters excluded everything.
+    /// </summary>
+    /// <remarks>
+    /// A fresh install showed "no races match" over an empty archive, which describes a filter result that never
+    /// happened — the first thing a new reader sees, and the wrong thing to tell them.
+    /// </remarks>
+    [ObservableProperty]
+    public partial string EmptyMessage { get; set; } = "no races match";
+
     /// <summary>"On this day" line, empty when no race in the vault shares today's date.</summary>
     [ObservableProperty]
     public partial string OnThisDay { get; set; } = string.Empty;
@@ -245,6 +255,8 @@ public sealed partial class ArchiveViewModel : ObservableObject
                 // Null when the media host serves no flag for that country: nothing is drawn rather than a placeholder.
                 F1App.Telemetry.Media.CountryFlags.For(race.Country)?.ToString()));
         }
+
+        EmptyMessage = _all.Count == 0 ? "the archive has not been downloaded yet" : "no races match";
 
         Status = Races.Count == _all.Count
             ? string.Create(CultureInfo.InvariantCulture, $"{Races.Count} races")
