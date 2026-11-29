@@ -746,3 +746,8 @@ keeps only view wiring: the four pages lost their paints, fonts and path caches.
 which now runs on Appium's WinCore driver (no WinAppDriver, `AutomationName = "Wincore"`) and passes three flows; and it
 found a real bug the day it first ran: `Report a problem` was reachable from the phone's More list but absent from the
 hand-built desktop flyout, so on a desktop the page could not be opened at all.
+
+The Android lane then did the same thing, twice, on the platform that actually ships: `HapticFeedback.Perform` threw a
+`PermissionException` (`VIBRATE` undeclared) *before* the navigation and replay it was acknowledging, so the entire `More`
+list was dead and a weekend tap answered "replay unavailable"; and the manifest declared `INTERNET` twice. Both are now
+fixed, and `tests/F1App.UITests.Android` passes three flows in about nine seconds.

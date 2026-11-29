@@ -270,7 +270,7 @@ public sealed class SeasonHubPage : ContentPage
                 try
                 {
                     // Switching what every other screen follows is a real action: it gets feedback.
-                    HapticFeedback.Default.Perform(HapticFeedbackType.Click);
+                    Feedback.Click();
                     await _viewModel.ReplayAsync(round, CancellationToken.None);
                 }
                 catch (Exception exception)

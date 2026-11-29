@@ -84,67 +84,66 @@ non-blocking until it has been green repeatedly.
 
 ---
 
-# Android (attempted, blocked by the environment)
+# Android (working, Appium uiautomator2)
 
-The Android lane was attempted on 2026-11-29 and **could not be established**, for a reason that is not about this
-repository's code. Recorded in full so the next person does not repeat the work.
+`tests/F1App.UITests.Android` holds three smoke flows and **passes 3/3** on an emulator. On a phone the destinations live
+in the `More` list, whose rows carry `AutomationId`s — so this lane reaches the report form that the desktop flyout could
+not.
 
-## What was set up successfully
+## Setup
 
-| Step | Result |
+| Requirement | Measured here |
 | --- | --- |
-| SDK | `C:\Program Files (x86)\Android\android-sdk` — note the `ANDROID_HOME` env var on this machine points at a path that **does not exist** (`…\AppData\Local\Android\Sdk`), so both `appium` and `adb` must be started with `ANDROID_HOME` overridden |
-| Emulator | AVD `pixel_7_-_api_36_0` boots headless (`-no-window -gpu swiftshader_indirect`), Android **16**, `sdk_gphone64_x86_64` |
-| Driver | `appium driver install uiautomator2` → **10.4.1**; the Appium server must be **restarted** afterwards or it answers `Could not find a driver for automationName 'UiAutomator2'` |
-| Session | `UiAutomator2` session created against `com.companyname.f1mauiapp` / `crc6423ba25389b48a36e.MainActivity` (≈54 s cold) |
-| APK | `com.companyname.f1mauiapp-Signed.apk` installs and launches |
+| SDK | `C:\Program Files (x86)\Android\android-sdk` — **`ANDROID_HOME` on this machine points at a path that does not exist**, so `appium` and `adb` must both be started with it overridden |
+| Emulator | AVD `pixel_7_-_api_36_0`, Android 16, `sdk_gphone64_x86_64`, booted headless (`-no-window -gpu swiftshader_indirect`); ≈2.5 min to `sys.boot_completed` |
+| Driver | `appium driver install uiautomator2` → 10.4.1. **Restart the Appium server afterwards**, or it answers *"Could not find a driver for automationName 'UiAutomator2'"* |
+| App | `dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Debug -t:Install` |
 
-## What blocks it
-
-**`F1App` crashes at startup on Android.** Logcat, verbatim:
-
-```
-E AndroidRuntime: android.runtime.JavaProxyThrowable: [System.InvalidOperationException]: shellitem_coordinator not found
-E AndroidRuntime:   at Microsoft.Maui.Controls.Handlers.ShellItemWrapperFragment.OnCreateView(ShellItemWrapperFragment.Android.cs:52)
+```bash
+export ANDROID_HOME="C:/Program Files (x86)/Android/android-sdk"
+"$ANDROID_HOME/emulator/emulator" -avd pixel_7_-_api_36_0 -no-window -no-audio -gpu swiftshader_indirect &
+appium &                                   # started AFTER the driver install
+F1APP_UDID=emulator-5554 dotnet test tests/F1App.UITests.Android
 ```
 
-Investigated, with one variable changed per build:
+## The trap that cost an hour: Fast Deployment
 
-| Change | Result |
-| --- | --- |
-| Five bottom tabs (as shipped) | crashes |
-| **One** tab only | crashes — so not the number of tabs |
-| Flyout instead of `TabBar` on phones | crashes — so not the shell *shape* |
-| `Microsoft.Maui.Controls` pinned 11.0.10 → **11.0.0** (the installed workload set's version) | crashes — so not the pin-vs-workload split |
-
-`App.CreateWindow` sets no `MainPage` and returns a single shell, so there is no double-attach.
-
-**The decisive test:** a stock `dotnet new maui` template app, built for `net11.0-android` on this machine, **also fails to
-start** on this emulator — before any MAUI code runs:
+A Debug APK installed with a bare `adb install` **does not contain the managed assemblies** — the build pushes them into
+the app's data directory. Installed that way, the app aborts before any MAUI code runs:
 
 ```
 F monodroid: Abort at host.cc:452:4 … Runtime_initInternal
 F DEBUG: Abort message: 'Failed to initialize CoreCLR. Error code: 80070002'
 ```
 
-So this emulator/ABI/SDK combination cannot run a `net11.0-android` MAUI app at all. Neither observation is trustworthy
-evidence about this repository: the Shell exception cannot be attributed to the app while the runtime under it is
-failing for a template.
+That looks exactly like a broken emulator, and it is not: `-t:Install` (or `apk` from a Release build) fixes it. The
+session therefore uses `noReset: true` so the driver does not wipe what was deployed.
 
-## What to try next
+**An earlier version of this document concluded from that abort that the environment could not run any `net11.0-android`
+app.** That conclusion was wrong — the cause was Fast Deployment, not the platform. Corrected here because it sent a
+whole investigation down the wrong path.
 
-1. **A physical device**, or an **arm64** system image, or an emulator on **API 35** — the stock template must start first;
-   until it does, nothing else is measurable.
-2. Then re-run the Shell question. If `shellitem_coordinator not found` persists on a working runtime, it is a real
-   framework defect in the .NET 11 handler-based Android Shell (`ShellHandler`/`ShellItemHandler` replaced the legacy
-   renderers in MAUI 11; `dotnet/maui` had follow-ups landing through October 2026, and the newest published
-   `Microsoft.Maui.Controls` is 11.0.10, so no fixed package exists to move to).
-3. Only then add `tests/F1App.UITests.Android`. The flows can mirror the Windows ones, and on a phone the `More` list
-   already carries `more.<route>` ids on its rows — so the report form, which the desktop flyout could not reach, *is*
-   scriptable there.
+## Locator facts (measured, not documented anywhere)
 
-## What this means for the shipped APK
+| What | How to find it | Note |
+| --- | --- | --- |
+| A bottom tab | `MobileBy.AccessibilityId("More")` | the tab's accessible name |
+| A page control | `MobileBy.Id("com.companyname.f1mauiapp:id/report.title")` | a MAUI `AutomationId` surfaces as the **resource-id**, fully qualified — *not* as an accessibility id |
+| A `More` row | `MobileBy.Id("…:id/more.report")` | the row `Grid` reports `clickable="false"` yet still responds to `Click()` |
 
-`release-alpha.yml` has been publishing an Android APK whose behaviour on a device is **unverified**. It compiles, the
-package installs, and the process starts — then crashes before drawing. Do not present the Android artifact as working
-until step 1 above passes.
+## The two bugs this lane found
+
+Both were invisible to every other test and to a desktop build:
+
+1. **`HapticFeedback.Perform` threw before navigation** — `PermissionException: You need to declare using the permission:
+   android.permission.VIBRATE`. In `MorePage` it ran *before* `GoToAsync`, so **every row in the More list was dead on
+   Android**; in `SeasonHubPage` it ran before the replay, so selecting a weekend failed and reported it as
+   *"replay unavailable: PermissionException"*, pointing at the wrong cause. Fixed by declaring `VIBRATE` and routing both
+   call sites through `Services.Feedback.Click()`, which swallows `PermissionException` and `FeatureNotSupportedException`:
+   feedback is a courtesy, never a precondition.
+2. The manifest declared `android.permission.INTERNET` **twice**. Removed.
+
+## Not in CI
+
+An emulator inside CI is slow and flaky for reasons unrelated to this code. Run it locally before a release; the flows take
+about 9 s once the emulator is warm.

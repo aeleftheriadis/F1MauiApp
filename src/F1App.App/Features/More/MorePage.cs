@@ -71,7 +71,7 @@ public sealed class MorePage : ContentPage
             try
             {
                 // Selection feedback where the platform has it; a desktop or an emulator simply ignores it.
-                HapticFeedback.Default.Perform(HapticFeedbackType.Click);
+                Services.Feedback.Click();
                 await Shell.Current.GoToAsync(route);
             }
             catch (Exception exception)

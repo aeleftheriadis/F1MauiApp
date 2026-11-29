@@ -2,5 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.companyname.f1mauiapp" android:versionCode="1" android:versionName="1.0">
 	<application android:allowBackup="true" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:label="@string/app_name" android:supportsRtl="true"></application>
 	<uses-permission android:name="android.permission.INTERNET" />
-	<uses-permission android:name="android.permission.INTERNET" />
+	<!-- HapticFeedback.Perform needs this on Android; without it the call throws and every tap that used it as
+	     acknowledgement died before doing its work (found by running the app on an emulator, not by reading it). -->
+	<uses-permission android:name="android.permission.VIBRATE" />
 </manifest>

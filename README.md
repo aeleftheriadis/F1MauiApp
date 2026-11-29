@@ -121,7 +121,8 @@ a `Version` attribute.
 | `tests/F1App.Telemetry.Tests` | 1 s, any machine | parsing, mapping, caches, failure unions — what the screens *say* |
 | `tests/F1App.Visuals.Tests` | ~130 ms, any machine | all three drawn surfaces — lap chart, track map, compare plot: offscreen `SKSurface`, committed golden PNGs, **geometry only** so a font difference on another OS is not a false failure |
 | `benchmarks/F1App.Benchmarks` | CI job, artifacts only | latency and allocation of the hot paths. Never a gate: runner neighbours move a mean more than any regression |
-| `tests/F1App.UITests.Windows` | opt-in, needs Appium 4 + the WinCore driver and a live desktop | that a tap reaches a page and the accessibility tree exposes it. Three flows, verified locally, no content assertions |
+| `tests/F1App.UITests.Windows` | opt-in, needs Appium 4 + WinCore and a live desktop | that a tap reaches a page and the accessibility tree exposes it. Three flows, verified locally |
+| `tests/F1App.UITests.Android` | opt-in, needs Appium 4 + uiautomator2 and an emulator | the phone flows, including the report form. Three flows, verified locally |
 
 `docs/research/2026-11-28-testing.md` explains why that split, what it costs, and what was rejected.
 

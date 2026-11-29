@@ -862,3 +862,18 @@ Decisive: a stock `dotnet new maui` app cannot start on this emulator either —
 80070002`. With the runtime failing under a template, the Shell exception is not evidence about this app. Recorded in
 `docs/deploy/ui-tests.md` with the next steps (physical device, arm64 image, or API 35) — and with the honest consequence
 that the published Android APK is unverified on a device.
+
+### R6. Android UI lane runs, and pays for itself immediately, 2026-11-29
+
+`tests/F1App.UITests.Android` passes 3/3 (~9 s) on AVD `pixel_7_-_api_36_0`. The earlier "startup crash" was **Fast
+Deployment**: a Debug APK installed with bare `adb install` has no managed assemblies inside it and aborts with
+`Failed to initialize CoreCLR 80070002`. `-t:Install` fixes it, and the session uses `noReset` so the deployment survives.
+
+Two bugs fell out of the first run, both Android-only and invisible to every other test:
+
+1. `HapticFeedback.Perform` threw `PermissionException` (no `VIBRATE` permission) **before** the work it acknowledged: every
+   row in `More` was dead on Android, and the season hub reported a weekend tap as "replay unavailable: PermissionException".
+   Fixed with the permission plus `Services.Feedback.Click()` swallowing `PermissionException`/`FeatureNotSupportedException`.
+2. `INTERNET` was declared twice in the manifest.
+
+Verified after the fix: 269 telemetry, 13 visual, 3 Windows, 3 Android — all green; app builds both TFMs; format clean.
