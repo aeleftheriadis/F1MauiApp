@@ -75,6 +75,9 @@ public sealed class TimingTowerPage : ContentPage
                     TextColor = Themes.Current.TextPrimary,
                     Text = "Live timing",
                 },
+                Surfaces.PageIntro(
+                    "The full timing tower for the session being replayed. The Pit wall tab is the same session at a "
+                    + "glance; Results is where the session is chosen."),
             },
         };
         header.Children.Add(Bind(new Label

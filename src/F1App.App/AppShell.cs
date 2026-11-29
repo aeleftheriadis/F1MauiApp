@@ -44,18 +44,24 @@ namespace F1App;
 public sealed partial class AppShell : Shell
 {
     /// <summary>Screens a phone reaches from the More tab, in the order they are listed there.</summary>
-    internal static readonly (string Route, string Title, Type Page)[] Secondary =
+    /// <summary>Where each destination belongs, in the words the app uses on both shells.</summary>
+    /// <remarks>
+    /// The group is data, not layout: the desktop flyout draws it as a flyout section and the phone draws it as a
+    /// heading inside More, from this one list. Before 2026-11-29 each shell had its own ordering, so the same ten
+    /// destinations were grouped by question on a desktop and listed flat on a phone - two mental models of one app.
+    /// </remarks>
+    internal static readonly (string Route, string Title, string Group, Type Page)[] Secondary =
     [
-        ("weekend", "Weekend", typeof(WeekendPage)),
-        ("results", "Results", typeof(ResultsPage)),
-        ("strategy", "Strategy", typeof(StrategyPage)),
-        ("track", "Track", typeof(TrackMapPage)),
-        ("compare", "Compare", typeof(ComparePage)),
-        ("timing", "Timing", typeof(TimingTowerPage)),
-        ("facts", "Facts", typeof(FactsPage)),
-        ("news", "News", typeof(NewsPage)),
-        ("settings", "Settings", typeof(SettingsPage)),
-        ("report", "Report a problem", typeof(ReportIssuePage)),
+        ("weekend", "Weekend", "This race", typeof(WeekendPage)),
+        ("results", "Results", "This race", typeof(ResultsPage)),
+        ("strategy", "Strategy", "This race", typeof(StrategyPage)),
+        ("track", "Track", "The lap", typeof(TrackMapPage)),
+        ("compare", "Compare", "The lap", typeof(ComparePage)),
+        ("timing", "Timing", "The lap", typeof(TimingTowerPage)),
+        ("facts", "Facts", "Records", typeof(FactsPage)),
+        ("news", "News", "Elsewhere", typeof(NewsPage)),
+        ("settings", "Settings", "Elsewhere", typeof(SettingsPage)),
+        ("report", "Report a problem", "Elsewhere", typeof(ReportIssuePage)),
     ];
 
     private readonly IServiceProvider _services;
@@ -72,7 +78,7 @@ public sealed partial class AppShell : Shell
 
         // Every secondary screen is registered wherever it is not a tab, so the same route string works
         // from the More list on a phone and from the flyout on desktop.
-        foreach (var (route, _, page) in Secondary)
+        foreach (var (route, _, _, page) in Secondary)
         {
             Routing.RegisterRoute(route, new ServicesRouteFactory(_services, page));
         }
@@ -249,7 +255,7 @@ public sealed partial class AppShell : Shell
                 await WalkOneAsync($"//{route}", route);
             }
 
-            foreach (var (route, title, _) in Secondary)
+            foreach (var (route, title, _, _) in Secondary)
             {
                 // A registered route is pushed by its plain name; "more/{route}" would be resolved as a
                 // shell-relative path and rejected. Pop back to the tab afterwards so the stack stays flat.

@@ -132,6 +132,9 @@ public sealed class ResultsPage : ContentPage
                 }, Label.TextProperty, nameof(ResultsViewModel.Headline)),
                 Surfaces.Field(_picker, Tokens.MinTouchTarget),
                 _replayButton,
+                // The one stateful action in the app: pressing it changes what Timing and Track show, and neither of
+                // those screens is visible from here. Saying so costs one line and removes the guesswork.
+                Surfaces.PageIntro("Replaying a session switches the Timing tower and the Track map to it."),
                 Surfaces.StatusBar(_viewModel, nameof(ResultsViewModel.Status), nameof(ResultsViewModel.IsBusy)),
             },
         };

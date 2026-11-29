@@ -131,7 +131,20 @@ public static class Themes
             };
         }
 
-        Changed?.Invoke(null, EventArgs.Empty);
+        // Deferred by one turn of the dispatcher, and that is the fix for a crash, not a style choice. Apply is called
+        // synchronously from the theme Picker's own SelectedIndexChanged (the binding writes ThemeIndex, whose setter
+        // calls this), and every screen rebuilds by assigning page.Content - so raising Changed inline destroys the very
+        // control whose event is still on the stack. On the emulator that leaves a picker that no longer opens after two
+        // switches; on a device it takes the process down, because the Android view behind the Picker is disconnected
+        // while its callback is still dispatching.
+        if (MainThread.IsMainThread)
+        {
+            MainThread.BeginInvokeOnMainThread(() => Changed?.Invoke(null, EventArgs.Empty));
+        }
+        else
+        {
+            Changed?.Invoke(null, EventArgs.Empty);
+        }
     }
 
     private static AppTheme EffectiveTheme() => _mode switch

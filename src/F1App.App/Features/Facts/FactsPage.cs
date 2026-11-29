@@ -97,7 +97,20 @@ public sealed class FactsPage : ContentPage
         }
     }
 
-    private static View BuildColumnHeader() => new Label
+    private static View BuildColumnHeader() => new VerticalStackLayout
+    {
+        Spacing = Tokens.Space1,
+        Children =
+        {
+            // Standings and Pit stops exist only as toolbar items, so the page has to say that they exist.
+            Surfaces.PageIntro(
+                "One world champion per season, newest first. Standings and Pit stops, in the toolbar, open the "
+                + "season tables and the quickest pit-lane stops."),
+            ColumnHeaderLabel(),
+        },
+    };
+
+    private static Label ColumnHeaderLabel() => new()
     {
         Text = "WORLD CHAMPIONS",
         FontSize = Tokens.FontCaption,

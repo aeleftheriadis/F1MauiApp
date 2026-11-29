@@ -161,6 +161,23 @@ public static class Surfaces
         TextColor = colour,
     };
 
+    /// <summary>
+    /// One sentence under a screen's heading: what this screen is, and what it follows.
+    /// </summary>
+    /// <remarks>
+    /// Every destination gets one, because the app's headings are nouns a newcomer cannot resolve - "Pit wall",
+    /// "Facts", "Archive" - and a screen that shows data without saying what the data is makes the reader reverse-engineer
+    /// the app. It is body type at the caption size and secondary colour: present, never competing with the data.
+    /// </remarks>
+    public static Label PageIntro(string text) => new()
+    {
+        Text = text,
+        FontFamily = Tokens.BodyFont,
+        FontSize = Tokens.FontCaption,
+        TextColor = Themes.Current.TextSecondary,
+        LineBreakMode = LineBreakMode.WordWrap,
+    };
+
     /// <summary>Numeric label in the platform's monospaced face, so columns line up.</summary>
     public static Label Mono(string text, double size, Color colour, bool bold = false) => new()
     {
