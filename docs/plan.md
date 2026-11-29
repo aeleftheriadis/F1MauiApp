@@ -811,3 +811,14 @@ Researched first (`docs/research/2026-11-28-testing.md`), then built all three p
 
 Two of my own research claims were wrong and are corrected in the research file: BDN 0.15.8 cannot run net11 (preview
 needed), and `Task`-returning benchmarks report `NA` (blocked instead; plus a SQLite pooling bug that discarded whole runs).
+
+### R2. All four surfaces converted, 2026-11-28
+
+`TrackRenderer` (centreline cached against its outline, markers as ring + background dot + code), `CompareRenderer` (shared
+with the Pit-wall focus chart: its empty message and footer became parameters rather than a second near-identical plot),
+and `SpeedTrace` moved into `F1App.Domain` because `F1App.Visuals` cannot reference the app. The four pages lost their
+paints, fonts and path caches.
+
+Measurements on a 320×200 raster surface: lap chart **2.37 ms / 9 KB** (20 cars × 60 laps), track map **408 µs / 3 KB**
+(400-point centreline, 20 cars), compare **1.85 ms / 1 KB** (two 400-sample traces). 13 visual tests, three goldens.
+282 tests in total; app builds for windows and android; format clean on five projects.

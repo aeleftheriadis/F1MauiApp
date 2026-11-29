@@ -688,8 +688,10 @@ file logging, and `Diagnostics` never throws.
 
 ## ADR-029 — Drawing moves to `F1App.Visuals` so the surfaces can be tested and measured offscreen
 
-**Status:** accepted. Applies to the lap chart; the Track, Compare and Pit-wall surfaces are the same pattern still to be
-converted.
+**Status:** accepted — **and complete: all four surfaces are converted.** The lap chart came first; `TrackRenderer` (the
+map, with a centreline cached against its outline instance) and `CompareRenderer` (which the Pit-wall focus chart now uses
+too, with its empty message and footer as parameters) followed the same day. `SpeedTrace` moved from the Compare view model
+into `F1App.Domain` for the same reason: `F1App.Visuals` cannot reference the app.
 
 **Context.** Every SkiaSharp call site lived inside `src/F1App.App`, which is `OutputType=Exe` with only platform TFMs
 (`net11.0-android;net11.0-ios;net11.0-windows…`). A `net11.0` test project cannot reference it, so no drawing could be
@@ -714,11 +716,18 @@ committed golden is byte-identical (`goldens/lapchart-two-drivers.png`, 5.7 KB, 
 pixel with text off while it does with text on. The app builds for `net11.0-windows10.0.19041.0` **and** `net11.0-android`
 with 0 warnings, and `dotnet format --verify-no-changes` is clean on the new library and its tests.
 
-The render benchmark also produced the first number this project has ever had for a draw call: **2.36 ms and 9 KB per
-redraw** of 20 cars over 60 laps on a 320×200 raster surface — about 15% of a 60 fps budget for one surface, measured, not
-guessed.
+The render benchmarks produced the first numbers this project has ever had for a draw call, all on a 320×200 raster
+surface: the **lap chart 2.37 ms and 9 KB** for 20 cars over 60 laps — about 15% of a 60 fps budget for one surface;
+**track map 408 µs and 3 KB** for a 400-point centreline and twenty cars; **compare 1.85 ms and 1 KB** for two 400-sample
+traces. Measured, not guessed.
 
-**Consequences.** One real refactor, and three surfaces still to move: Track markers, Compare traces and the Pit-wall
-drawing. Until they do, they remain untestable and unmeasured, which is a gap now visible rather than assumed. Goldens must
-be regenerated deliberately (`F1APP_APPROVE_GOLDENS=1`) and committed; a legitimately changed chart shows up as a red test
-until someone approves the new image, which is the intended friction.
+`tests/F1App.Visuals.Tests` grew to 13 tests covering all three renders. Two fixtures had to be corrected against the real
+pipeline rather than a plausible one: track points are stored in **unit space** (the loader maps raw GPS through
+`TrackBounds.ToUnitSpace`), so a fixture in metres drew off-canvas.
+
+**Consequences.** Three goldens now guard the drawn UI (`lapchart-two-drivers`, `track-two-markers`,
+`compare-two-traces`), all geometry-only and all regenerated deliberately with `F1APP_APPROVE_GOLDENS=1` — a legitimately
+changed drawing is a red test until someone inspects and approves the new image, which is the intended friction. The app
+keeps only view wiring: the four pages lost their paints, fonts and path caches. What this still does not cover is
+*interaction* — a golden proves the chart draws its data, not that a tap selects the right driver; that is the Appium lane,
+which has never run.

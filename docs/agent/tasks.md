@@ -183,6 +183,9 @@ Open items from docs/plan.md (source of truth for detail and status):
       CI artifacts, no gating); `F1App.Visuals` extraction (ADR-029) with 5 offscreen golden tests; Appium Windows project
       with 3 smoke flows and `AutomationId`s. 274 tests total. Verified: both test suites, app builds for windows+android,
       format clean on 4 projects.
-- [ ] Convert the remaining three surfaces into `F1App.Visuals`: Track markers, Compare traces, Pit-wall drawing. Until
-      then they are untested and unmeasured.
+- [x] All four surfaces converted, 2026-11-28: `TrackRenderer` and `CompareRenderer` added (the Pit-wall focus chart
+      shares the latter instead of duplicating it), `SpeedTrace` moved to Domain. 13 visual tests, three goldens.
+      Measured: track 408 µs / 3 KB, compare 1.85 ms / 1 KB, lap chart 2.37 ms / 9 KB.
+- [ ] Untested by any golden: the *interaction* side (selecting a driver actually changing the trace, a tap opening the
+      right race). That is the Appium lane, still never run.
 - [ ] The Appium lane has never executed: WinAppDriver 1.2.1 is not installed and no session has been started.
