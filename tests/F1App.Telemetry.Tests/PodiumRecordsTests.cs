@@ -46,6 +46,25 @@ public sealed class PodiumRecordsTests
         Assert.True(records.PodiumRecords.IsDefaultOrEmpty);
         Assert.True(records.FastestLapRecords.IsDefaultOrEmpty);
         Assert.Equal(0, records.ClassifiedSince);
+        Assert.Equal("0 of 1 seasons", records.ClassificationCoverage);
+    }
+
+    [Fact]
+    public void ComputeRecords_StatesWhichShareOfTheVaultTheCountsCover()
+    {
+        var seasons = Enumerable.Range(2022, 3).Select(season => Placeholder with { Season = season });
+        var records = RaceVaultService.ComputeRecords(
+            [.. seasons],
+            [],
+            [
+                new RaceResultRow(2023, 1, "verstappen", "VER", "Max Verstappen", "red_bull", 1, "1", 1, "Finished", 1, 92.6),
+                new RaceResultRow(2024, 1, "norris", "NOR", "Lando Norris", "mclaren", 1, "1", 1, "Finished", 1, 92.6),
+            ]);
+
+        // Two of the three archived seasons have a classification, and the table must say so rather than imply all.
+        Assert.Equal(3, records.Seasons);
+        Assert.Equal(2, records.ClassifiedSeasons);
+        Assert.Equal("2 of 3 seasons", records.ClassificationCoverage);
     }
 
     [Fact]

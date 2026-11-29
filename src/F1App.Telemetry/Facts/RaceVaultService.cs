@@ -259,7 +259,10 @@ public sealed class RaceVaultService : IDisposable
             FirstPoleSeason,
             CountFromClassifications(classifications, static row => row.Position is >= 1 and <= 3),
             CountFromClassifications(classifications, static row => row.FastestLapRank == 1),
-            classifications.IsDefaultOrEmpty ? 0 : classifications.Min(static row => row.Season));
+            classifications.IsDefaultOrEmpty ? 0 : classifications.Min(static row => row.Season),
+            classifications.IsDefaultOrEmpty
+                ? 0
+                : classifications.Select(static row => row.Season).Distinct().Count());
     }
 
     /// <summary>

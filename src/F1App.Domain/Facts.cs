@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 
 namespace F1App.Domain;
 
@@ -49,6 +50,7 @@ public sealed record PoleRecord(string Driver, int Poles, int FirstSeason, int L
 /// <param name="PodiumRecords">Podium finishes per driver, over the seasons whose classifications were synced.</param>
 /// <param name="FastestLapRecords">Fastest laps per driver, over the same seasons.</param>
 /// <param name="ClassifiedSince">First season with a synced classification; 0 when none is synced yet.</param>
+/// <param name="ClassifiedSeasons">How many of <paramref name="Seasons"/> have a synced classification.</param>
 public sealed record VaultRecords(
     int Races,
     int Seasons,
@@ -58,10 +60,18 @@ public sealed record VaultRecords(
     int PolesSince,
     ImmutableArray<PoleRecord> PodiumRecords,
     ImmutableArray<PoleRecord> FastestLapRecords,
-    int ClassifiedSince)
+    int ClassifiedSince,
+    int ClassifiedSeasons)
 {
     /// <summary>Record book before any pole or classification data has been synced.</summary>
-    public static VaultRecords Empty { get; } = new(0, 0, [], [], [], 0, [], [], 0);
+    public static VaultRecords Empty { get; } = new(0, 0, [], [], [], 0, [], [], 0, 0);
+
+    /// <summary>
+    /// "24 of 77 seasons" - podiums and fastest laps count only the seasons whose classifications are stored, and a
+    /// reader must be able to see that share rather than read a partial table as the whole sport.
+    /// </summary>
+    public string ClassificationCoverage =>
+        string.Create(CultureInfo.InvariantCulture, $"{ClassifiedSeasons} of {Seasons} seasons");
 }
 
 /// <summary>One driver's classification in one race, as Jolpica publishes it.</summary>

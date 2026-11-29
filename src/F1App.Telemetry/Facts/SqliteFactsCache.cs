@@ -531,6 +531,31 @@ public sealed class SqliteFactsCache
         return builder.ToImmutable();
     }
 
+    /// <summary>Seasons whose classifications are already stored, oldest first.</summary>
+    /// <remarks>
+    /// Presence of rows is the resume marker: a season's write is one transaction, so a stored season is a whole season,
+    /// and an interrupted backfill simply finds it absent next time.
+    /// </remarks>
+    public async Task<ImmutableArray<int>> ReadSeasonResultSeasonsAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureSchemaAsync(connection, cancellationToken).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT DISTINCT season FROM season_results ORDER BY season";
+
+        var builder = ImmutableArray.CreateBuilder<int>(80);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            builder.Add(reader.GetInt32(0));
+        }
+
+        return builder.ToImmutable();
+    }
+
     /// <summary>When one season's classifications were last written, or <see langword="null"/> when never.</summary>
     public async Task<DateTimeOffset?> ReadSeasonResultsFetchedAtAsync(
         int season,
