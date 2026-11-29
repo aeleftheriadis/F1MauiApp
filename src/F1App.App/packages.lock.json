@@ -383,14 +383,6 @@
           "Xamarin.Kotlin.StdLib.Jdk8": "2.2.20"
         }
       },
-      "SkiaSharp": {
-        "type": "Transitive",
-        "resolved": "4.158.0",
-        "contentHash": "EcQW2hYO9N23HaU3JbuqLJOsowxt9uJBBTUvQK9hNvs+sJOz17IBE6gpd5L8R6RcbvalbuRtI4WslZSfS/edVQ==",
-        "dependencies": {
-          "SkiaSharp.NativeAssets.Android": "4.158.0"
-        }
-      },
       "SkiaSharp.NativeAssets.Android": {
         "type": "Transitive",
         "resolved": "4.158.0",
@@ -1653,6 +1645,13 @@
           "Polly.Core": "[8.9.1, )"
         }
       },
+      "f1app.visuals": {
+        "type": "Project",
+        "dependencies": {
+          "F1App.Domain": "[1.0.0, )",
+          "SkiaSharp": "[4.158.0, )"
+        }
+      },
       "Microsoft.Data.Sqlite": {
         "type": "CentralTransitive",
         "requested": "[11.0.0, )",
@@ -1669,6 +1668,15 @@
         "requested": "[8.9.1, )",
         "resolved": "8.9.1",
         "contentHash": "L0vfggkkI2nDAW9lCFYSqX9g/+3TkVXhAq+sh6owBq656X9XW0kE2NG+dPYGNQGeK66HS1rKHRPWMm1bMv91kw=="
+      },
+      "SkiaSharp": {
+        "type": "CentralTransitive",
+        "requested": "[4.158.0, )",
+        "resolved": "4.158.0",
+        "contentHash": "EcQW2hYO9N23HaU3JbuqLJOsowxt9uJBBTUvQK9hNvs+sJOz17IBE6gpd5L8R6RcbvalbuRtI4WslZSfS/edVQ==",
+        "dependencies": {
+          "SkiaSharp.NativeAssets.Android": "4.158.0"
+        }
       }
     },
     "net11.0-android37.0/android-arm64": {
@@ -2071,14 +2079,6 @@
         "resolved": "7.1.0",
         "contentHash": "OVU7T9QyugyvY2yhI/Ark8qhRBlVhVrk9trh2o02cr5O+BUHI05zT3FG2hM4kdeogy6CYpSHgThxcBYUr+KbVg=="
       },
-      "SkiaSharp": {
-        "type": "Transitive",
-        "resolved": "4.158.0",
-        "contentHash": "EcQW2hYO9N23HaU3JbuqLJOsowxt9uJBBTUvQK9hNvs+sJOz17IBE6gpd5L8R6RcbvalbuRtI4WslZSfS/edVQ==",
-        "dependencies": {
-          "SkiaSharp.NativeAssets.iOS": "4.158.0"
-        }
-      },
       "SkiaSharp.NativeAssets.iOS": {
         "type": "Transitive",
         "resolved": "4.158.0",
@@ -2153,6 +2153,13 @@
           "Polly.Core": "[8.9.1, )"
         }
       },
+      "f1app.visuals": {
+        "type": "Project",
+        "dependencies": {
+          "F1App.Domain": "[1.0.0, )",
+          "SkiaSharp": "[4.158.0, )"
+        }
+      },
       "Microsoft.Data.Sqlite": {
         "type": "CentralTransitive",
         "requested": "[11.0.0, )",
@@ -2169,6 +2176,15 @@
         "requested": "[8.9.1, )",
         "resolved": "8.9.1",
         "contentHash": "L0vfggkkI2nDAW9lCFYSqX9g/+3TkVXhAq+sh6owBq656X9XW0kE2NG+dPYGNQGeK66HS1rKHRPWMm1bMv91kw=="
+      },
+      "SkiaSharp": {
+        "type": "CentralTransitive",
+        "requested": "[4.158.0, )",
+        "resolved": "4.158.0",
+        "contentHash": "EcQW2hYO9N23HaU3JbuqLJOsowxt9uJBBTUvQK9hNvs+sJOz17IBE6gpd5L8R6RcbvalbuRtI4WslZSfS/edVQ==",
+        "dependencies": {
+          "SkiaSharp.NativeAssets.iOS": "4.158.0"
+        }
       }
     },
     "net11.0-ios27.2/android-arm64": {
@@ -2730,14 +2746,6 @@
           "System.Threading.RateLimiting": "8.0.0"
         }
       },
-      "SkiaSharp": {
-        "type": "Transitive",
-        "resolved": "4.158.0",
-        "contentHash": "EcQW2hYO9N23HaU3JbuqLJOsowxt9uJBBTUvQK9hNvs+sJOz17IBE6gpd5L8R6RcbvalbuRtI4WslZSfS/edVQ==",
-        "dependencies": {
-          "SkiaSharp.NativeAssets.Win32": "4.158.0"
-        }
-      },
       "SkiaSharp.NativeAssets.Win32": {
         "type": "Transitive",
         "resolved": "4.158.0",
@@ -2833,6 +2841,13 @@
           "Polly.Core": "[8.9.1, )"
         }
       },
+      "f1app.visuals": {
+        "type": "Project",
+        "dependencies": {
+          "F1App.Domain": "[1.0.0, )",
+          "SkiaSharp": "[4.158.0, )"
+        }
+      },
       "Microsoft.Data.Sqlite": {
         "type": "CentralTransitive",
         "requested": "[11.0.0, )",
@@ -2849,6 +2864,15 @@
         "requested": "[8.9.1, )",
         "resolved": "8.9.1",
         "contentHash": "L0vfggkkI2nDAW9lCFYSqX9g/+3TkVXhAq+sh6owBq656X9XW0kE2NG+dPYGNQGeK66HS1rKHRPWMm1bMv91kw=="
+      },
+      "SkiaSharp": {
+        "type": "CentralTransitive",
+        "requested": "[4.158.0, )",
+        "resolved": "4.158.0",
+        "contentHash": "EcQW2hYO9N23HaU3JbuqLJOsowxt9uJBBTUvQK9hNvs+sJOz17IBE6gpd5L8R6RcbvalbuRtI4WslZSfS/edVQ==",
+        "dependencies": {
+          "SkiaSharp.NativeAssets.Win32": "4.158.0"
+        }
       }
     },
     "net11.0-windows10.0.19041/android-arm64": {

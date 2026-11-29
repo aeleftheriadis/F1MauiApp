@@ -51,6 +51,7 @@
   <ItemGroup>
     <ProjectReference Include="..\F1App.Domain\F1App.Domain.csproj" />
     <ProjectReference Include="..\F1App.Telemetry\F1App.Telemetry.csproj" />
+    <ProjectReference Include="..\F1App.Visuals\F1App.Visuals.csproj" />
   </ItemGroup>
 
 </Project>
