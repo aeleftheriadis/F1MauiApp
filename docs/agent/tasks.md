@@ -29,7 +29,7 @@ Open items from docs/plan.md (source of truth for detail and status):
       starting_grid, overtakes, championship_drivers/teams (beta), team_radio (licensing). Measured available
       keylessly except team_radio's licensing question and starting_grid's qualifying-session key.
 - [x] Desktop visual pass via `F1APP_SHOTS=1` screenshots — 8 defects found and fixed 2026-11-22
-- [ ] Phone visual pass (screenshots forced with F1APP_PHONE=1 still need a device for gestures/status bar)
+- [ ] Phone visual pass — planned in `docs/plan.md` §S.1: the forced arrangement is a layout claim, not a device claim; needs insets, thumb targets, system light theme, a 1 158-row flick and tab-bar legibility, at 1080×2400 on the AVD that already exists. An hour, no code, ends in a verdict table in `docs/deploy/ui-tests.md`.
 - [x] Crash clicking the pit-wall NEWS tab — fixed 2026-11-22 (hidden Media CollectionView was being repopulated)
 - [x] F1.com look and feel, phase 1 — palette, Barlow Semi Condensed (OFL), media catalogue, image resolver,
       credited cutouts/cars on Paddock, circuit card on the Season hero (2026-11-22)
@@ -175,7 +175,7 @@ Open items from docs/plan.md (source of truth for detail and status):
 - [x] Android build verified locally 2026-11-28: `dotnet build -f net11.0-android -c Debug` succeeds with 0 errors and
       produces `com.companyname.f1mauiapp.apk` + `-Signed.apk`, with `Sentry.dll` and the Android bindings packed in.
 - [ ] iOS build cannot be verified on Windows (needs a Mac); it is only exercised by the optional `build_ios` path.
-- [ ] Native Android crash frames have never been checked for path scrubbing — only managed exceptions have.
+- [ ] Native Android crash frames — planned in `docs/plan.md` §S.2. `ScrubPaths` walks only `SentryExceptions[].Stacktrace.Frames[].FileName`; an NDK crash arrives via `debug_meta.images[].code_file` and `contexts.android`, neither of which it looks at. Induce one with `kill -11`, decide per field, pin with a native-shaped fixture.
 - [x] Secrets doc widened, 2026-11-28: three stores documented separately — GitHub Actions (`SENTRY_DSN`, optional),
       Cloudflare Worker (`BLACKTOP_KEY`, `PROXY_TOKEN`, `BLACKTOP_CACHE` id), and API keys (none). Counts verified against
       the register rows rather than asserted.

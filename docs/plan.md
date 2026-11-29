@@ -878,3 +878,63 @@ Two bugs fell out of the first run, both Android-only and invisible to every oth
 2. `INTERNET` was declared twice in the manifest.
 
 Verified after the fix: 269 telemetry, 13 visual, 3 Windows, 3 Android — all green; app builds both TFMs; format clean.
+
+## S. The two things no Windows build can answer — PLANNED 2026-11-29
+
+Both are open in `docs/agent/tasks.md` and neither is a feature: they are claims the repo currently makes without
+evidence. Each ends with something written down, which is the point.
+
+### S.1 Phone visual pass
+
+**What is already proven.** Every page renders in the phone *arrangement*: `F1APP_PHONE=1` forces it inside a desktop
+build, so 5 tabs and 23 navigations walk clean (ADR-017), and the Android lane opens three of those screens on an
+emulator.
+
+**What is not.** The forced arrangement is a layout claim, not a device claim. A real phone still has three things a
+desktop window cannot show:
+
+| Unverified | Why the desktop cannot answer it |
+| --- | --- |
+| Status-bar and gesture-bar insets | MAUI 11's `SafeAreaEdges` is per-edge and per-platform; overlapping the status bar or the navigation pill is invisible in a window |
+| Touch targets at 5-6" | a 44 px row is comfortable at 24" and marginal at 6" |
+| System light theme | the palette was chosen against a window's title bar, and the phone's is not the same surface |
+| Scroll feel with 1 158 rows (Archive) | a mouse wheel hides a virtualisation problem that a thumb discovers in one flick |
+| Bottom tab bar legibility | the labels sit over the content they belong to |
+
+**How.** Screenshots at 1080×2400 on the AVD already booted for the Android lane (`adb exec-out screencap -p`), per
+destination, in both themes — plus one flick on Archive with `adb shell input swipe` to see whether the list keeps up.
+The emulator is x86_64 at `dpi 420`, which is a real density, so insets and target sizes are honest there; only
+device-specific haptics and OEM chrome are not.
+
+**Cost.** An hour, no code. **Done means** a table of the ten destinations × (phone screenshot, verdict, what changed) in
+`docs/deploy/ui-tests.md`, and every "changed" item either fixed or recorded as accepted.
+
+### S.2 Native Android crash frames
+
+**What is already proven.** Managed exceptions are scrubbed before they leave: `Diagnostics.ScrubPaths` walks
+`SentryExceptions[].Stacktrace.Frames[].FileName` and `CrashDigest.Scrub` removes the account segment of Windows, macOS
+and Linux home paths (unit-tested, pure text in/out).
+
+**What is not, and it is a code question rather than a test question.** An Android *native* crash is a different payload
+shape. The NDK integration reports it through `debug_meta.images[]` (each with its own `code_file`), plus a
+`contexts.android` block carrying the **app install path** and the activity name — none of which `ScrubPaths` looks at,
+because it only knows the managed exception list. So "paths are scrubbed" is currently true of one payload shape out of
+two.
+
+The paths in question are `/data/user/0/<package>/…` and `/data/app/~~<random>/…`. They identify the **app**, not the
+person — unlike a home directory, `/data/user/0/` is the same string on every device. That is why this is a *check*, not
+an alarm: the likely outcome is "nothing identifying is in there, the scrubber should say so in a comment and a test".
+
+**How.**
+
+1. Produce one real native crash: `adb shell kill -11 $(adb shell pidof com.companyname.f1mauiapp)` → tombstone.
+2. Read what the client would have sent (`SENTRY_DSN` unset, so read the payload from the log/Sentry test hook rather than
+   the wire).
+3. Decide per field — `debug_meta.images[].code_file`, `contexts.android`, `tags`, `extra` — whether it identifies the
+   person; scrub or document.
+4. Pin the decision with a fixture in `CrashDigest`'s tests, native-shaped rather than managed-shaped.
+
+**Cost.** Half a day, most of it waiting on the tombstone. **Done means** either `ScrubPaths` also walks the native
+fields, or a test and a comment state why they need no scrubbing — plus the emulator's tombstone path recorded in
+`findings.md` so the next session does not have to re-induce a crash to find it.
+
