@@ -629,8 +629,11 @@ if the domain records move again.
    fastest-laps table under the chart. Because the read is twelve paged requests, it is a button with page progress,
    not something the screen does on appear. Verified against 2024 Bahrain through the shipped code: 12 pages,
    1 129 rows, 57 laps, 20 lines, fastest lap VER 1:32.608, and 11 missing positions — the retirements, not a hole in
-   the parse. **Follow-up:** the chart lives in a transient view model, so leaving and reopening the race re-reads all
-   twelve pages; it belongs in the SQLite facts cache.
+   the parse. **Follow-up, closed 2026-11-29:** this note claimed the chart lived in a transient view model and belonged
+   in the SQLite facts cache. That was already untrue when it was written — `LapChartService` reads and writes
+   `SqliteFactsCache` with a 24 h TTL, `MauiProgram` hands it the cache, and `CachedReadsTests` asserts the second read
+   makes **zero** requests and reports `fromCache: true` (4/4 in that fixture, re-run to confirm). The note described the
+   client underneath the service: read the consumer before trusting a cost claim.
 3. **Standings and status facts — DONE 2026-11-28.** A pushed Standings screen behind a tap from Facts (that page
    keeps its 76-row champions list virtualised, so it is not folded into it): a season picker, the drivers' and
    constructors' tables as Jolpica published them, and retirements by cause from `/status.json`. Verified: 2024 reads
