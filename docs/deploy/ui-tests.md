@@ -321,3 +321,17 @@ tests. The page-side wiring that remains is a checklist in `docs/research/2026-1
 sites, the replay-disabled line, rendering the 502 reason, token storage, and the same `endTime ?? startTime` habit in
 `tools/blacktop-proxy/src/index.js:248`.
 
+## Closing §S.1 — the last two items an image cannot answer, 2026-11-29
+
+**Keyboard insets** (`93-keyboard-open.jpg`): the Archive search focused with "silverstone" typed. The field and its
+query stay visible, the list filters live above the keyboard, no row is pushed under it, and the tab bar gives way
+entirely rather than being half-covered. Nothing to fix.
+
+**A real fling on the long list** (`94-fling.jpg`, `95-after-fling.jpg`): a fast 80 ms swipe through 61 filtered races
+landed on the last row ("61 of 1159 races") with every row rendered — no blank placeholders, no half-drawn cells. The
+earlier passes only ever used `input swipe`, which is not a finger; this is the nearest an emulator gets, and it holds.
+
+**What is still not answered, and needs a person:** TalkBack order and announcements — including whether the Settings
+switch is reachable at all (see `docs/agent/findings.md`: it exposes no `checkable` node), and whether the Strategy
+strip's per-block descriptions double-announce against its row description.
+
