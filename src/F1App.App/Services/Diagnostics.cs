@@ -97,6 +97,15 @@ public static class Diagnostics
     /// machine name. Sentry's own "before send" hook is the only client-side place a frame can still be edited; after
     /// this the event is already queued for the wire.
     /// </summary>
+    /// <remarks>
+    /// A native Android crash is a second payload shape, and it carries no home directory: its frames name the file as
+    /// <c>debug_meta.images[].code_file</c>, either <c>/data/app/~~…/&lt;package&gt;-…/lib/arm64/libmonosgen-2.0.so</c>
+    /// or <c>/data/user/0/&lt;package&gt;/…</c>, where the random segments are per install and the rest is the package.
+    /// That names the app, never an account. Two consequences: <see cref="CrashDigest.Scrub"/>'s three home-path rules
+    /// match none of it, so nothing is removed; and an event from the embedded Android SDK only reaches this hook at
+    /// all when <c>Native.EnableBeforeSend</c> is turned on, which it is not (off by default).
+    /// docs/research/2026-11-29-native-frames.md holds the per-field decision, CrashDigestTests the fixture.
+    /// </remarks>
     private static SentryEvent ScrubPaths(SentryEvent sentryEvent)
     {
         sentryEvent.ServerName = null;

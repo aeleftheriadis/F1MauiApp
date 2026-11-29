@@ -76,6 +76,26 @@ public sealed class CrashDigestTests
     }
 
     [Fact]
+    public void Scrub_KeepsAndroidInstallPathsAndStillTakesOutAHomeDirectory()
+    {
+        // A native crash's path field is debug_meta.images[].code_file, filled from /proc/self/maps. The ~~… segment is
+        // regenerated per install and the rest is the package name, so the path names the app, not the reader
+        // (docs/research/2026-11-29-native-frames.md). Rewriting it would lose the frame's symbol source and gain nothing.
+        const string Images = """
+            "debug_meta":{"images":[
+              {"type":"elf","code_file":"/data/app/~~8Qm3x7g2rN5c=/org.f1telemetry.companion-9Jd2kQ==/base.apk"},
+              {"type":"elf","code_file":"/data/app/~~8Qm3x7g2rN5c=/org.f1telemetry.companion-9Jd2kQ==/lib/arm64/libmonosgen-2.0.so"},
+              {"type":"elf","code_file":"/system/lib64/libc.so"}]}
+            """;
+        Assert.Equal(Images, CrashDigest.Scrub(Images));
+
+        // Same field, a path that does carry an account name: the rule is the path shape, not the payload key.
+        Assert.Equal(
+            @"""debug_file"":""%USERPROFILE%\src\F1App.App.pdb""",
+            CrashDigest.Scrub(@"""debug_file"":""C:\Users\eleft\src\F1App.App.pdb"""));
+    }
+
+    [Fact]
     public void FromLog_CapsAPathologicalTraceAndSaysItDid()
     {
         var log = $"{Entry} CRASH big\n" + string.Join('\n', Enumerable.Repeat("   at F1App.Frame()", 500));
