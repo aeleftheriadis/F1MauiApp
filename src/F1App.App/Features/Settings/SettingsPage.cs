@@ -1,5 +1,5 @@
-using F1App.Theme;
 using F1App.Telemetry.News;
+using F1App.Theme;
 
 namespace F1App.Features.Settings;
 
@@ -62,6 +62,7 @@ public sealed class SettingsPage : ContentPage
         };
         liveToggle.SetBinding(Switch.IsToggledProperty, nameof(SettingsViewModel.LiveFeedEnabled), BindingMode.TwoWay);
         SemanticProperties.SetDescription(liveToggle, "Enable the unofficial Formula 1 live timing feed");
+        var liveToggleRow = SwitchRow("Live feed", liveToggle);
 
         var testButton = new Button
         {
@@ -102,7 +103,7 @@ public sealed class SettingsPage : ContentPage
                         FontSize = Tokens.FontCaption,
                         TextColor = Themes.Current.TextSecondary,
                     },
-                    liveToggle,
+                    liveToggleRow,
                     testButton,
                     observation,
                     CrashSection(),
@@ -155,6 +156,29 @@ public sealed class SettingsPage : ContentPage
                         + "Nothing else is sent, and never while this switch is off.",
                     FontSize = Tokens.FontCaption,
                     TextColor = Themes.Current.TextSecondary,
+                },
+                SwitchRow("Send crash reports", toggle),
+            },
+        };
+    }
+
+    /// <summary>A switch with a visible label beside it: a bare switch states nothing, and a reader cannot name it.</summary>
+    private static View SwitchRow(string label, Switch toggle)
+    {
+        Grid.SetColumn(toggle, 1);
+
+        return new Grid
+        {
+            ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)],
+            HeightRequest = Tokens.MinTouchTarget,
+            Children =
+            {
+                new Label
+                {
+                    Text = label,
+                    FontSize = Tokens.FontBody,
+                    TextColor = Themes.Current.TextPrimary,
+                    VerticalTextAlignment = TextAlignment.Center,
                 },
                 toggle,
             },

@@ -43,7 +43,6 @@ public sealed partial class TimingTowerViewModel : ObservableObject
         StatusLine = "contacting OpenF1";
         Conditions = string.Empty;
         RaceControl = string.Empty;
-        Diagnostics = string.Empty;
     }
 
     /// <summary>Rows in the order they are displayed.</summary>
@@ -55,9 +54,6 @@ public sealed partial class TimingTowerViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string StatusLine { get; set; }
-
-    [ObservableProperty]
-    public partial string Diagnostics { get; set; }
 
     /// <summary>Air and track conditions for this session, empty when the provider published none.</summary>
     [ObservableProperty]
@@ -94,7 +90,10 @@ public sealed partial class TimingTowerViewModel : ObservableObject
 
         try
         {
-            var context = await _context.GetAsync(key, maxMessages: 2, CancellationToken.None).ConfigureAwait(true);
+            // One message, not two: the service ranks flags first and then newest, so a single line is the latest
+            // flag. Two of them read as if both were current ("CHEQUERED · CHEQUERED FLAG" beside "GREEN · GREEN
+            // LIGHT"), and nothing in the strip carries a timestamp to tell a reader which one still applies.
+            var context = await _context.GetAsync(key, maxMessages: 1, CancellationToken.None).ConfigureAwait(true);
 
             if (key != _contextSessionKey)
             {
@@ -153,8 +152,5 @@ public sealed partial class TimingTowerViewModel : ObservableObject
             ?? (count == 0
                 ? "loading recorded session"
                 : $"{count} cars · replay {_clock.UtcNow.ToLocalTime():HH:mm:ss}");
-
-        // Measured counters, not estimates: these are the numbers the perf claims rest on.
-        Diagnostics = $"applied {_store.AppliedCount} · rejected {_store.RejectedCount}";
     }
 }

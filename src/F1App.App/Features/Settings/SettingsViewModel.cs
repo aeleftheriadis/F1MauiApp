@@ -20,7 +20,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _settings = settings;
         _timeProvider = timeProvider;
 
-        Observation = "not tested";
+        Observation = string.Empty;
     }
 
     /// <summary>
@@ -118,9 +118,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
             Themes.Apply((ThemeMode)value);
             OnPropertyChanged();
-            Observation = Themes.Mode == ThemeMode.System
-                ? "theme follows the system"
-                : $"theme fixed to {Themes.Mode}";
         }
     }
 
