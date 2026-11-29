@@ -185,6 +185,12 @@ jobs:
           dotnet workload restore src/F1App.App/F1App.App.csproj
           dotnet workload list
 
+      - name: What Xcode is on this image
+        run: |
+          ls -d /Applications/Xcode* 2>/dev/null || true
+          xcode-select -p
+          xcodebuild -version || true
+
       # The simulator identifier, not a device one: no provisioning profile exists for an alpha, and the point here is
       # whether the code compiles, not whether it can be installed.
       - name: Build the app
