@@ -833,3 +833,18 @@ change did not move a pixel.
 Corrected my own framing: the ADR called 2.37 ms "15% of a 60 fps budget", but the lap chart is static — it redraws on
 selection. Only the map (408 µs) and the pit-wall chart animate. `TrackMapPage` was also allocating a marker array per
 timer tick; it now fills a reused buffer. That one is unmeasured by nature (app-side), and is recorded that way.
+
+### R4. The Appium lane runs, on WinCore — and found a bug, 2026-11-29
+
+The owner pointed at Appium's **WinCore** driver. Its docs are decisive: WinCore spawns a built-in .NET UI Automation
+server per session and needs **no WinAppDriver** — the archived dependency I had recorded as unavoidable belongs to the
+deprecated `appium-windows-driver`. Only `AutomationName` changes, from `Windows` to `Wincore`; Appium 4 pairs with
+WinCore 4.x.
+
+Installed here and exercised end to end: Appium 4.0.2, WinCore 4.1.5, app published unpackaged, **3/3 flows green in
+592 ms**. What the tree actually looks like had to be measured, because no document says it: the pane toggle is named
+`Open Navigation`, flyout items are found by `Name` (an `AutomationId` on a `ShellContent` does not reach them), and a
+group exposes only its first item until expanded — clicking the group's name navigates instead of expanding.
+
+That last measurement exposed a **product bug**: `Report a problem` existed only in the phone's `More` list and was
+missing from the hand-built desktop flyout, so a desktop user had no way to open it. Fixed in `AddDesktopFlyout`.

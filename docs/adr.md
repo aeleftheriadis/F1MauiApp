@@ -742,5 +742,7 @@ benchmark can reach it, and it is recorded as such.
 `compare-two-traces`), all geometry-only and all regenerated deliberately with `F1APP_APPROVE_GOLDENS=1` — a legitimately
 changed drawing is a red test until someone inspects and approves the new image, which is the intended friction. The app
 keeps only view wiring: the four pages lost their paints, fonts and path caches. What this still does not cover is
-*interaction* — a golden proves the chart draws its data, not that a tap selects the right driver; that is the Appium lane,
-which has never run.
+*interaction* — a golden proves the chart draws its data, not that a tap selects the right driver. That is the Appium lane,
+which now runs on Appium's WinCore driver (no WinAppDriver, `AutomationName = "Wincore"`) and passes three flows; and it
+found a real bug the day it first ran: `Report a problem` was reachable from the phone's More list but absent from the
+hand-built desktop flyout, so on a desktop the page could not be opened at all.

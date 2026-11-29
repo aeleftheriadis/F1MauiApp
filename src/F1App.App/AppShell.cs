@@ -149,7 +149,10 @@ public sealed partial class AppShell : Shell
 
         Items.Add(Group("Media", "ic_news.png",
             Content<NewsPage>("News", "news", "ic_news.png"),
-            Content<SettingsPage>("Settings", "settings", "ic_settings.png")));
+            Content<SettingsPage>("Settings", "settings", "ic_settings.png"),
+            // Reachable on a phone through More; without this line the desktop flyout had no way in at all, which a
+            // UI test found before a person did.
+            Content<ReportIssuePage>("Report a problem", "report", "ic_settings.png")));
     }
 
     /// <summary>Keeps the navigation bar, flyout and tab bar on the current palette.</summary>

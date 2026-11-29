@@ -9,19 +9,20 @@ namespace F1App.UITests.Windows;
 /// </summary>
 /// <remarks>
 /// <para>
-/// This is the platform half of Microsoft's documented shape
-/// (<c>learn.microsoft.com/dotnet/maui/deployment/ui-testing</c>): one process-wide session configured before the first
-/// test, located by <c>AutomationId</c> — which on Windows is reached through <c>MobileBy.AccessibilityId</c>, not
-/// <c>MobileBy.Id</c>.
+/// Uses Appium's **WinCore** driver (<c>appium-wincore-driver</c>), which automates Windows desktop apps through UI
+/// Automation from a server it spawns per session. WinCore needs no WinAppDriver: there is no separate binary, no
+/// Developer Mode, no <c>install-wad</c>, and no <c>APPIUM_WAD_PATH</c> — the dependencies the deprecated
+/// <c>appium-windows-driver</c> (a proxy to Microsoft's archived WinAppDriver) required. The one capability that changed
+/// is <c>AutomationName</c>, which is <c>Wincore</c> rather than <c>Windows</c>; every locator used here is unchanged.
 /// </para>
 /// <para>
-/// It needs three things that this repository does not provision: the app published unpackaged, Appium running
-/// (<c>npx appium</c>) with the windows driver installed, and <b>WinAppDriver 1.2.1</b> — which Microsoft has frozen
-/// ("no longer under active development"). That single archived dependency is why this lane is opt-in and not part of
-/// CI; see <c>docs/research/2026-11-28-testing.md</c> and <c>docs/deploy/ui-tests.md</c>.
-/// </para>
-/// <para>
-/// Nothing here has ever run. The project compiles; no session has been established against a real build.
+/// Setup, once:
+/// <code>
+/// npm install -g appium@4          # WinCore 4.x needs Appium 4
+/// appium driver install wincore
+/// </code>
+/// The drive under test must be published unpackaged (no MSIX, no certificate) and the session needs a live, unlocked
+/// desktop — UI Automation cannot drive a locked or headless session. See <c>docs/deploy/ui-tests.md</c>.
 /// </para>
 /// </remarks>
 [SetUpFixture]
@@ -29,7 +30,7 @@ public sealed class AppiumSession
 {
     internal static WindowsDriver? Driver { get; private set; }
 
-    /// <summary>Set this to the published executable, or leave it to the default below.</summary>
+    /// <summary>The published executable, or <c>F1APP_EXE</c> when set.</summary>
     private static string AppPath =>
         Environment.GetEnvironmentVariable("F1APP_EXE")
         ?? Path.Combine(
@@ -42,12 +43,13 @@ public sealed class AppiumSession
     {
         var options = new AppiumOptions
         {
-            AutomationName = "Windows",
             PlatformName = "Windows",
+            AutomationName = "Wincore",
             App = Path.GetFullPath(AppPath),
         };
 
-        Driver = new WindowsDriver(new Uri("http://127.0.0.1:4723"), options, TimeSpan.FromSeconds(90));
+        Driver = new WindowsDriver(new Uri("http://127.0.0.1:4723/"), options, TimeSpan.FromSeconds(120));
+        Driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(5);
     }
 
     [OneTimeTearDown]
