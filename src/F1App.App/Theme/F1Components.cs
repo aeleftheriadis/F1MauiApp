@@ -26,9 +26,9 @@ public static class F1Components
             Padding = new Thickness(Tokens.Space3, Tokens.Space2),
             Children =
             {
-                Surfaces.Mono(round.ToUpperInvariant(), 10, Themes.Current.LiveText, bold: true),
+                Surfaces.Mono(round.ToUpperInvariant(), Tokens.FontCaption, Themes.Current.LiveText, bold: true),
                 Surfaces.Text(title, Tokens.FontTitle, Themes.Current.TextPrimary, bold: true),
-                Surfaces.Mono(subtitle, 10, Themes.Current.TextSecondary),
+                Surfaces.Mono(subtitle, Tokens.FontCaption, Themes.Current.TextSecondary),
             },
         };
 
@@ -81,7 +81,7 @@ public static class F1Components
             ? InitialsTile(code, height: 44)
             : Image(cutout, $"{name} portrait", Aspect.AspectFit, height: 44), 0);
 
-        grid.Add(Surfaces.Mono(code, 11, Themes.Current.LiveText, bold: true), 1);
+        grid.Add(Surfaces.Mono(code, Tokens.FontCaption, Themes.Current.LiveText, bold: true), 1);
 
         grid.Add(
             new VerticalStackLayout
@@ -91,7 +91,7 @@ public static class F1Components
                 Children =
                 {
                     Surfaces.Text(name, Tokens.FontBody, Themes.Current.TextPrimary, bold: true),
-                    Surfaces.Mono(team, 10, Themes.Current.TextSecondary),
+                    Surfaces.Mono(team, Tokens.FontCaption, Themes.Current.TextSecondary),
                 },
             },
             2);
@@ -101,7 +101,7 @@ public static class F1Components
             grid.Add(Image(logo, $"{team} logo", Aspect.AspectFit, height: 14), 3);
         }
 
-        grid.Add(Surfaces.Mono(value, 11, Themes.Current.TextPrimary), 4);
+        grid.Add(Surfaces.Mono(value, Tokens.FontCaption, Themes.Current.TextPrimary), 4);
 
         return new Border
         {
@@ -153,7 +153,7 @@ public static class F1Components
                     header,
                     Image(car, $"{team} car", Aspect.AspectFit, height: 96),
                     showCredit
-                        ? Surfaces.Mono(F1MediaCredit, 9, Themes.Current.TextSecondary)
+                        ? Surfaces.Mono(F1MediaCredit, Tokens.FontCaption, Themes.Current.TextSecondary)
                         : new BoxView { HeightRequest = 0 },
                 },
             },
@@ -182,7 +182,7 @@ public static class F1Components
                 Children =
                 {
                     InitialsTile(fallbackCode, height),
-                    Surfaces.Mono(F1MediaCredit, 9, Themes.Current.TextSecondary),
+                    Surfaces.Mono(F1MediaCredit, Tokens.FontCaption, Themes.Current.TextSecondary),
                 },
             };
         }
@@ -196,7 +196,7 @@ public static class F1Components
             Children =
             {
                 picture,
-                Surfaces.Mono(F1MediaCredit, 9, Themes.Current.TextSecondary),
+                Surfaces.Mono(F1MediaCredit, Tokens.FontCaption, Themes.Current.TextSecondary),
             },
         };
     }

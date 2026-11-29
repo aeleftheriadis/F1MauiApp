@@ -308,9 +308,9 @@ public sealed class PitWallPage : ContentPage, IDisposable
                 eyebrow,
                 Bind(Surfaces.Text("session", Tokens.FontBody, Themes.Current.TextPrimary, bold: true),
                     Label.TextProperty, nameof(PitWallViewModel.Headline)),
-                Bind(Surfaces.Mono(string.Empty, 10, Themes.Current.TextSecondary),
+                Bind(Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
                     Label.TextProperty, nameof(PitWallViewModel.Conditions)),
-                Bind(Surfaces.Mono(string.Empty, 9, Themes.Current.TeleYellow),
+                Bind(Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TeleYellow),
                     Label.TextProperty, nameof(PitWallViewModel.RaceControl)),
             },
         };
@@ -361,7 +361,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
             Spacing = 0,
             Padding = new Thickness(Tokens.Space2, Tokens.Space1),
             BackgroundColor = Themes.Current.Background,
-            Children = { Surfaces.Mono(label, 10, Themes.Current.TextSecondary), value },
+            Children = { Surfaces.Mono(label, Tokens.FontCaption, Themes.Current.TextSecondary), value },
         };
     }
 
@@ -380,7 +380,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
                     Color = Themes.Current.TeleLime,
                     VerticalOptions = LayoutOptions.Center,
                 },
-                Surfaces.Mono("LIVE", 9, Themes.Current.TeleLime, bold: true),
+                Surfaces.Mono("LIVE", Tokens.FontCaption, Themes.Current.TeleLime, bold: true),
             },
         };
 
@@ -406,11 +406,11 @@ public sealed class PitWallPage : ContentPage, IDisposable
             Spacing = Tokens.Space2,
             Children =
             {
-                Surfaces.Mono("FOCUS", 10, Themes.Current.TextSecondary),
+                Surfaces.Mono("FOCUS", Tokens.FontCaption, Themes.Current.TextSecondary),
                 teamBar,
                 Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextPrimary, bold: true),
                     Label.TextProperty, nameof(PitWallViewModel.FocusDriver)),
-                Bind(Surfaces.Mono("—", 10, Themes.Current.TextSecondary),
+                Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary),
                     Label.TextProperty, nameof(PitWallViewModel.FocusDetail)),
             },
         };
@@ -452,7 +452,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
         return new HorizontalStackLayout
         {
             Spacing = 3,
-            Children = { Surfaces.Mono(label, 9, Themes.Current.TextSecondary), value },
+            Children = { Surfaces.Mono(label, Tokens.FontCaption, Themes.Current.TextSecondary), value },
         };
     }
 
@@ -484,7 +484,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
 
         for (var i = 0; i < captions.Length; i++)
         {
-            grid.Add(Surfaces.Mono(captions[i], 9, Themes.Current.TextSecondary), i + 1);
+            grid.Add(Surfaces.Mono(captions[i], Tokens.FontCaption, Themes.Current.TextSecondary), i + 1);
         }
 
         return grid;
@@ -532,19 +532,19 @@ public sealed class PitWallPage : ContentPage, IDisposable
             },
             2);
 
-        grid.Add(Bind(Surfaces.Mono("—", 11, Themes.Current.TextPrimary), Label.TextProperty, nameof(PitWallRow.Gap)), 3);
-        grid.Add(Bind(Surfaces.Mono("—", 11, Themes.Current.TextSecondary), Label.TextProperty, nameof(PitWallRow.Interval)), 4);
+        grid.Add(Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextPrimary), Label.TextProperty, nameof(PitWallRow.Gap)), 3);
+        grid.Add(Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary), Label.TextProperty, nameof(PitWallRow.Interval)), 4);
         grid.Add(BuildTyre(), 5);
         grid.Add(BuildSectors(), 6);
-        grid.Add(Bind(Surfaces.Mono("—", 11, Themes.Current.TeleCyan, bold: true), Label.TextProperty, nameof(PitWallRow.Speed)), 7);
-        grid.Add(Bind(Surfaces.Mono("—", 11, Themes.Current.TextSecondary), Label.TextProperty, nameof(PitWallRow.Gear)), 8);
+        grid.Add(Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TeleCyan, bold: true), Label.TextProperty, nameof(PitWallRow.Speed)), 7);
+        grid.Add(Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary), Label.TextProperty, nameof(PitWallRow.Gear)), 8);
 
         return grid;
     }
 
     private static View BuildTyre()
     {
-        var glyph = Surfaces.Mono("?", 9, Themes.Current.TextPrimary, bold: true);
+        var glyph = Surfaces.Mono("?", Tokens.FontCaption, Themes.Current.TextPrimary, bold: true);
         glyph.HorizontalTextAlignment = TextAlignment.Center;
         glyph.SetBinding(Label.TextProperty, nameof(PitWallRow.Tyre));
 
@@ -566,7 +566,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
             Children =
             {
                 badge,
-                Bind(Surfaces.Mono("—", 9, Themes.Current.TextSecondary), Label.TextProperty, nameof(PitWallRow.TyreAge)),
+                Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary), Label.TextProperty, nameof(PitWallRow.TyreAge)),
             },
         };
     }
@@ -758,7 +758,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
                         Color = Themes.Current.TeleCyan,
                         VerticalOptions = LayoutOptions.Center,
                     },
-                    Surfaces.Mono("OPEN RSS AGGREGATOR", 10, Themes.Current.TextSecondary),
+                    Surfaces.Mono("OPEN RSS AGGREGATOR", Tokens.FontCaption, Themes.Current.TextSecondary),
                 },
             },
             0);
@@ -766,7 +766,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
         var sync = new Button
         {
             Text = "SYNC",
-            FontSize = 10,
+            FontSize = Tokens.FontCaption,
             FontAttributes = FontAttributes.Bold,
             HeightRequest = Tokens.MinTouchTarget,
             BackgroundColor = Themes.Current.Background,
@@ -816,7 +816,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
         var pill = new Button
         {
             Text = label,
-            FontSize = 10,
+            FontSize = Tokens.FontCaption,
             FontAttributes = FontAttributes.Bold,
             HeightRequest = 40,
             Padding = new Thickness(Tokens.Space2, 0),
@@ -851,9 +851,9 @@ public sealed class PitWallPage : ContentPage, IDisposable
             },
         };
 
-        meta.Add(Bind(Surfaces.Mono("—", 10, Themes.Current.TeleCyan), Label.TextProperty, nameof(NewsRow.Source)), 0);
+        meta.Add(Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TeleCyan), Label.TextProperty, nameof(NewsRow.Source)), 0);
 
-        var age = Bind(Surfaces.Mono("—", 10, Themes.Current.TextSecondary), Label.TextProperty, nameof(NewsRow.Age));
+        var age = Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary), Label.TextProperty, nameof(NewsRow.Age));
         age.HorizontalTextAlignment = TextAlignment.End;
         meta.Add(age, 1);
 
@@ -880,7 +880,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
             ItemTemplate = new DataTemplate(BuildMediaCard),
             SelectionMode = SelectionMode.Single,
             BackgroundColor = Themes.Current.Background,
-            Header = Surfaces.Mono("WATCH & LISTEN · OPEN FEEDS", 10, Themes.Current.TextSecondary),
+            Header = Surfaces.Mono("WATCH & LISTEN · OPEN FEEDS", Tokens.FontCaption, Themes.Current.TextSecondary),
         };
 
         watch.SelectionChanged += async (_, args) =>
@@ -898,7 +898,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
                 Spacing = Tokens.Space1,
                 Children =
                 {
-                    Surfaces.Mono("TEAM RADIO · NOT AVAILABLE", 10, Themes.Current.LiveText, bold: true),
+                    Surfaces.Mono("TEAM RADIO · NOT AVAILABLE", Tokens.FontCaption, Themes.Current.LiveText, bold: true),
                     Surfaces.Text(
                         "No free, keyless source publishes team radio or onboard video. This screen indexes the open " +
                         "audio and video feeds that exist instead of showing a player over silence.",
@@ -931,10 +931,10 @@ public sealed class PitWallPage : ContentPage, IDisposable
         title.MaxLines = 2;
         title.LineBreakMode = LineBreakMode.TailTruncation;
 
-        var kind = Bind(Surfaces.Mono("—", 10, Themes.Current.TeleLime, bold: true),
+        var kind = Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TeleLime, bold: true),
             Label.TextProperty, nameof(NewsRow.Kind));
 
-        var source = Bind(Surfaces.Mono("—", 10, Themes.Current.TextSecondary),
+        var source = Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary),
             Label.TextProperty, nameof(NewsRow.Source));
 
         var body = new VerticalStackLayout
@@ -974,7 +974,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
                 Text = labels[i],
                 // Stable handle for the Ailoha CLI and for any UI test: text is localisable, an id is not.
                 AutomationId = $"PitWallSection{i}",
-                FontSize = 10,
+                FontSize = Tokens.FontCaption,
                 FontAttributes = FontAttributes.Bold,
                 HeightRequest = Tokens.MinTouchTarget,
                 CornerRadius = 12,

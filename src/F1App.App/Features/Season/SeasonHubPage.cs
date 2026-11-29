@@ -132,7 +132,7 @@ public sealed class SeasonHubPage : ContentPage
                             Label.TextProperty, nameof(SeasonHubViewModel.Headline)),
                     },
                 },
-                Bind(Surfaces.Mono("—", 10, Themes.Current.TextSecondary),
+                Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary),
                     Label.TextProperty, nameof(SeasonHubViewModel.Subhead)),
                 _year,
             },
@@ -157,10 +157,10 @@ public sealed class SeasonHubPage : ContentPage
                 Children =
                 {
                     heroArtFrame,
-                    Surfaces.Mono("NEXT RACE", 10, Themes.Current.LiveText, bold: true),
+                    Surfaces.Mono("NEXT RACE", Tokens.FontCaption, Themes.Current.LiveText, bold: true),
                     Bind(Surfaces.Text("—", Tokens.FontSubtitle, Themes.Current.TextPrimary, bold: true),
                         Label.TextProperty, nameof(SeasonHubViewModel.HeroTitle)),
-                    Bind(Surfaces.Mono("—", 10, Themes.Current.TextSecondary),
+                    Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary),
                         Label.TextProperty, nameof(SeasonHubViewModel.HeroDetail)),
                     Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TeleCyan, bold: true),
                         Label.TextProperty, nameof(SeasonHubViewModel.HeroCountdown)),
@@ -228,19 +228,19 @@ public sealed class SeasonHubPage : ContentPage
 
     private View BuildRow()
     {
-        var round = Bind(Surfaces.Mono("—", 11, Themes.Current.TextSecondary, bold: true),
+        var round = Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary, bold: true),
             Label.TextProperty, nameof(SeasonRound.Round));
 
         var name = Bind(Surfaces.Text("—", Tokens.FontBody, Themes.Current.TextPrimary, bold: true),
             Label.TextProperty, nameof(SeasonRound.Name));
 
-        var circuit = Bind(Surfaces.Mono("—", 10, Themes.Current.TextSecondary),
+        var circuit = Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary),
             Label.TextProperty, nameof(SeasonRound.Circuit));
 
-        var when = Bind(Surfaces.Mono("—", 10, Themes.Current.TeleCyan),
+        var when = Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TeleCyan),
             Label.TextProperty, nameof(SeasonRound.When));
 
-        var state = Bind(Surfaces.Mono("—", 10, Themes.Current.TeleYellow, bold: true),
+        var state = Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TeleYellow, bold: true),
             Label.TextProperty, nameof(SeasonRound.State));
 
         var meta = new Grid
