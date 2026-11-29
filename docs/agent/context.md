@@ -45,3 +45,16 @@ items are marked done as they land).
   PATH, and Windows composes Machine before User, so a User-scope entry can never win. Changing that needs an
   admin edit of the machine PATH and could affect software that expects `java` to be 8 — not done.
 - The empty `%LOCALAPPDATA%\Android\Sdk` was deleted on request 2026-11-28; nothing pointed at it any more.
+
+## Where the work stands, 2026-11-29 (evening)
+
+* **Data coverage** — every usable endpoint of the three providers is either used or closed with a reason
+  (`docs/research/2026-11-29-endpoint-closure.md`). `championship_teams` earns no screen; `team_radio` stays blocked.
+* **Record book** — podiums and fastest laps ship, computed from classifications; coverage is now stated and fillable
+  (§J).
+* **Phone pass** — six screens reviewed in `docs/deploy/ui-tests.md` with fixes; eight more captured and awaiting review.
+* **Android lane** — `tests/F1App.UITests.Android` passes; the Fast Deployment traps it exposed are in
+  `docs/deploy/ui-tests.md`.
+* **Open, in order of value**: the eight unreviewed screens; §G's gateway wiring (built, never deployed, never wired);
+  a first real `release-alpha` run; `SENTRY_DSN` never provisioned, so no crash has ever reached Sentry.
+

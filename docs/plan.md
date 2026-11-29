@@ -532,8 +532,24 @@ Verified on 2024 through the shipped client: 479 rows, **462 carrying the fastes
 the non-classified entries — giving Verstappen 14 podiums (Leclerc 13, Norris 13, Sainz 9, Piastri 8) and Norris 6 fastest
 laps. Those match the published season.
 
-**Still open, and priced:** a full 1950→ backfill is ~77 seasons × 5 pages ≈ 385 requests ≈ 48 minutes, once, if the
-record book should cover the whole sport rather than the seasons someone has opened.
+**Measured again 2026-11-29, and priced exactly:** `/2024/results.json` is 479 rows over **5 pages** at 0.8–1.8 s a page;
+1950→2026 is **77 seasons, 26 335 rows, 303 pages** ≈ **38 minutes** at the app's 8/min gate (0.6 h at Jolpica's published
+500/hour). 462 of 479 rows carry the `FastestLap` block; the 17 that do not are the non-classified entries.
+
+**Coverage — the actual gap, and what closed it (2026-11-29).** Nothing was missing from the implementation: my own note
+above said so, and a later plan entry wrongly claimed the two tables were unbuilt because I had read the *vault* client
+(`/{season}/results/1.json`, winners only) instead of `JolpicaSeasonResultsClient` (the full payload). What was missing is
+**coverage**: a season's classifications are cached only once something opens that season, so a reader who has looked at
+one race saw a "MOST PODIUMS" table computed from one season, labelled as if it were the sport. Now:
+
+* `SeasonRecordsBackfill` fills the missing seasons through the **existing** client and the **existing** `season_results`
+  table — no second client, no second table, no second source of truth — newest first, one season per transaction, so a
+  stopped run resumes at the next missing one.
+* It is an **explicit** action on the records view, never part of the archive sync: 38 minutes is not a wait a screen may
+  impose on its own.
+* The records view states its coverage — "classifications cover 1 of 77 seasons" — beside a **Fill in the rest** button,
+  because a ranked table over part of the sport must never read as the record book of all of it. The section headers say
+  the count of seasons rather than a start year, since the synced seasons are whichever were opened, not a run.
 
 ## K. Full coverage: every endpoint of all three providers, each with the screen it earns — PLANNED 2026-11-28
 
