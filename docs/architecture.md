@@ -4,13 +4,107 @@ A cross-platform Formula 1 companion: historical timing, real circuit geometry, 
 news, built from keyless public APIs. This document describes what the code is, not what it should become —
 the backlog lives in `plan.md`, the reasoning in `adr.md`.
 
+## Diagram
+
+The whole data path, end to end. Dependencies point inward: the app knows telemetry, telemetry knows the domain,
+the domain knows nothing.
+
+```mermaid
+flowchart TB
+    subgraph providers["Providers — public, keyless, anonymous"]
+        OF1["OpenF1<br/>sessions, location, car_data, laps,<br/>intervals, position, stints, pit,<br/>weather, race_control · 2023+ · 30/min"]
+        JOL["Jolpica (Ergast)<br/>calendar, results, qualifying, pitstops,<br/>laps, standings, status · 1950+ · 500/hour"]
+        F1M["media.formula1.com<br/>portraits, cars, logos, circuit cards,<br/>country flags — hotlinked, credited"]
+        WCM["Wikimedia Commons<br/>CC-licensed photos, attributed on screen"]
+        RSS["9 news feeds<br/>headlines and links only"]
+        F1L["livetiming.formula1.com<br/>observe-only, off by default (ADR-009)"]
+    end
+
+    subgraph gates["Rate limiting"]
+        G1["RequestGate per provider<br/>burst then sustained rate"]
+        G2["RequestGate per provider"]
+        POL["OpenF1Resilience<br/>transient retry policy"]
+    end
+
+    subgraph clients["Provider clients — F1App.Telemetry/Providers + Facts"]
+        C1["OpenF1Client<br/>LocationClient · TimingClient<br/>SessionTimingLoader"]
+        C2["JolpicaClient · JolpicaFactsClient<br/>SeasonResults · SeasonPoles<br/>RaceDetail · LapTimes · Standings<br/>DriverCareer · TeamCareer · CircuitRecord"]
+        C3["F1ImageResolver · F1MediaCatalog<br/>WikimediaImageClient · NewsFeedReader"]
+        RES["FetchResult&lt;T&gt; = T | HttpFailure | RateLimited"]
+    end
+
+    subgraph state["State (F1App.Telemetry)"]
+        SNAP["TelemetrySnapshotStore<br/>latest-value per driver, stale rejected"]
+        CACHE1["SqlitePayloadCache<br/>responses by key + TTL"]
+        CACHE2["SqliteFactsCache (schema 7)<br/>champions · poles · winners · vault ·<br/>season_results · lap_charts · driver_results"]
+        CACHE3["SqliteMediaCache + ImageMemoryCache<br/>bounded, session-scoped for F1 art"]
+        REPLAY["ReplayTelemetrySource<br/>ILiveTelemetrySource — the only ingest seam"]
+    end
+
+    subgraph domain["F1App.Domain — pure, no IO"]
+        REC["Records &amp; closed hierarchies<br/>Circuit · WeekendSchedule · RaceResultRow<br/>LapChartData · TeamLineage · VaultRecords<br/>StandingRow · DriverCareer · CircuitRecord"]
+        RULES["Rules: TimingText · StatusClassifier<br/>PitStopBoard · LapChartBuilder<br/>StatusSummary · TeamLineages"]
+    end
+
+    subgraph app["F1App.App — MAUI, all UI in C# (ADR-004)"]
+        VM["View models<br/>Weekend · TimingTower · CircuitMap · PitWall<br/>Results · Strategy · Compare · Facts<br/>Archive · Standings · Driver/Team/Circuit · News · Settings"]
+        PAGES["Pages: Surfaces · F1Components · Tokens/Palette<br/>Two arrangements, never two builds (ADR-017)"]
+        SKIA["SkiaSharp SKCanvasView<br/>track outline · speed trace · lap chart"]
+        THEME["Themes.RebuildOnChange<br/>palette swap, not AppThemeBinding (ADR-008)"]
+    end
+
+    OF1 --> G1 --> C1
+    JOL --> G2 --> C2
+    F1M --> C3
+    WCM --> C3
+    RSS --> C3
+    F1L -.->|observe only| SNAP
+    OF1 -.-> POL
+    C1 --> RES
+    C2 --> RES
+    C3 --> RES
+    RES --> SNAP
+    RES --> CACHE1
+    RES --> CACHE2
+    RES --> CACHE3
+    SNAP --> REPLAY
+    REPLAY --> VM
+    CACHE1 --> VM
+    CACHE2 --> VM
+    CACHE3 --> VM
+    CACHE2 --> RULES
+    RULES --> REC
+    VM --> PAGES
+    VM --> SKIA
+    PAGES --> THEME
+
+    subgraph delivery["Delivery (ADR-025)"]
+        CI["ci.yml<br/>build · 249 tests · format · live checks compile"]
+        REL["release-alpha.yml<br/>0.1.0-alpha.N → prerelease<br/>APK · Windows zip · iOS simulator"]
+    end
+
+    CI -.->|on push| domain
+    REL -.->|on tag or manual| app
+```
+
+Three rules the diagram is there to make obvious:
+
+* **no arrow crosses into `F1App.Domain` from a provider** — the domain never learns a URL, a payload or a status code;
+* **every provider has exactly one gate**, because free-tier budgets are per credential;
+* **the only ingest seam is `ILiveTelemetrySource`**, so a recorded session and a live one reach the screens through
+  the same interface (ADR-007).
+
 ## Layers
 
 ```
 src/F1App.Domain/        net11.0   pure records + closed hierarchies, no IO, no framework
 src/F1App.Telemetry/     net11.0   providers (OpenF1, Jolpica, Wikimedia, RSS), state, caches
-src/F1App.App/           MAUI      pages, view models, SkiaSharp surfaces, DI, theming
+src/F1App.Visuals/       net11.0   SkiaSharp drawing, no MAUI: testable and benchmarkable offscreen (ADR-029)
+src/F1App.App/           MAUI      pages, view models, SKCanvasView wiring, DI, theming
 tests/F1App.Telemetry.Tests        xUnit over Domain + Telemetry
+tests/F1App.Visuals.Tests          xUnit over the drawings: offscreen golden images, no device
+tests/F1App.UITests.Windows        Appium smoke flows, opt-in, not in CI
+benchmarks/F1App.Benchmarks        BenchmarkDotNet over Telemetry + Visuals
 ```
 
 Dependencies point inward: `App → Telemetry → Domain`, and Domain references nothing. Every network call,
@@ -53,6 +147,7 @@ Jolpica ┘   (per provider)                   └─> SQLite caches ─> pages
 | Facts | Jolpica champions, persisted |
 | News | nine public RSS/Atom feeds (r/formula1 removed 2026-11-22: Reddit now requires a login) |
 | Settings | theme, live-feed opt-in, diagnostics |
+| Report a problem | `logs/app.log` on the device, excerpted by `CrashDigest`; the issue is opened in the user's own browser. No telemetry endpoint exists (ADR-027) |
 
 ## Navigation
 

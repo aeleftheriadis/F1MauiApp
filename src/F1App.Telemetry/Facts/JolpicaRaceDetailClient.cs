@@ -81,7 +81,8 @@ public sealed class JolpicaRaceDetailClient
             Date: DateOnly.TryParse(race.Date, CultureInfo.InvariantCulture, out var date) ? date : default,
             Classification: (race.Results ?? []).Select(ToClassification).ToImmutableArray(),
             Qualifying: await GetQualifyingAsync(season, round, cancellationToken).ConfigureAwait(false),
-            PitStops: await GetPitStopsAsync(season, round, cancellationToken).ConfigureAwait(false));
+            PitStops: await GetPitStopsAsync(season, round, Names(race.Results), cancellationToken)
+                .ConfigureAwait(false));
     }
 
     private async Task<ImmutableArray<RaceQualifyingRow>> GetQualifyingAsync(
@@ -113,9 +114,33 @@ public sealed class JolpicaRaceDetailClient
             .ToImmutableArray();
     }
 
+    /// <summary>Driver id to the name the same race's classification publishes.</summary>
+    private static Dictionary<string, string> Names(List<JolpicaSeasonResult>? results)
+    {
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var result in results ?? [])
+        {
+            if (result.Driver?.DriverId is not { Length: > 0 } id)
+            {
+                continue;
+            }
+
+            var name = string.Join(
+                ' ',
+                new[] { result.Driver.GivenName, result.Driver.FamilyName }
+                    .Where(static part => !string.IsNullOrWhiteSpace(part)));
+
+            names[id] = name.Length == 0 ? id : name;
+        }
+
+        return names;
+    }
+
     private async Task<ImmutableArray<RacePitStopRow>> GetPitStopsAsync(
         int season,
         int round,
+        Dictionary<string, string> names,
         CancellationToken cancellationToken)
     {
         var payload = await FetchAsync(
@@ -134,16 +159,12 @@ public sealed class JolpicaRaceDetailClient
 
         return rows
             .Select(row => new RacePitStopRow(
-                DriverName: row.DriverId ?? "unknown",
+                DriverName: row.DriverId is { Length: > 0 } id && names.TryGetValue(id, out var name)
+                    ? name
+                    : row.DriverId ?? "unknown",
                 Lap: ReadInt(row.Lap),
                 StopNumber: ReadInt(row.Stop),
-                DurationSeconds: double.TryParse(
-                    row.Duration,
-                    NumberStyles.Float,
-                    CultureInfo.InvariantCulture,
-                    out var seconds)
-                    ? seconds
-                    : null))
+                DurationSeconds: TimingText.ParseSeconds(row.Duration)))
             .ToImmutableArray();
     }
 

@@ -24,7 +24,7 @@ public sealed class StrategyPage : ContentPage
             Title = "Session",
             TextColor = Themes.Current.TextPrimary,
             TitleColor = Themes.Current.TextSecondary,
-            BackgroundColor = Themes.Current.SurfaceMuted,
+            BackgroundColor = Colors.Transparent,
             MinimumHeightRequest = Tokens.MinPickerHeight,
         };
         _picker.SetBinding(Picker.ItemsSourceProperty, nameof(StrategyViewModel.SessionNames));
@@ -58,7 +58,7 @@ public sealed class StrategyPage : ContentPage
                     FontAttributes = FontAttributes.Bold,
                     TextColor = Themes.Current.TextPrimary,
                 }, Label.TextProperty, nameof(StrategyViewModel.Headline)),
-                _picker,
+                Surfaces.Field(_picker, Tokens.MinTouchTarget),
                 Surfaces.StatusBar(_viewModel, nameof(StrategyViewModel.Status), nameof(StrategyViewModel.IsBusy)),
             },
         };
@@ -99,6 +99,24 @@ public sealed class StrategyPage : ContentPage
         _loaded = true;
         _ = LoadAsync();
     }
+    /// <summary>
+    /// Tells the board how wide its strip column is, so one lap is sized to the screen rather than to a constant.
+    /// </summary>
+    /// <remarks>
+    /// A resize that happens after the rows are built keeps the previous scale until the next load: the widths are
+    /// baked into the blocks when they are made. That is deliberate — rebuilding a board of strips on every resize
+    /// event would be far heavier than the few dp it corrects.
+    /// </remarks>
+    protected override void OnSizeAllocated(double width, double height)
+    {
+        base.OnSizeAllocated(width, height);
+
+        if (width > 0)
+        {
+            _viewModel.SetStripWidth(width - (Tokens.Space3 * 2) - 44 - Tokens.Space2);
+        }
+    }
+
 
     private async Task LoadAsync()
     {
@@ -151,7 +169,11 @@ public sealed class StrategyPage : ContentPage
             FontSize = Tokens.FontCaption,
             FontFamily = Tokens.MonoFont,
             TextColor = Themes.Current.TextSecondary,
-            LineBreakMode = LineBreakMode.TailTruncation,
+
+            // Two lines rather than an ellipsis: on a four-stint row the truncated tail was the last stint's lap range, so
+            // the sighted reader lost a fact the screen reader still got in full. A board may be tall; it may not lie.
+            LineBreakMode = LineBreakMode.WordWrap,
+            MaxLines = 2,
         };
         summary.SetBinding(Label.TextProperty, nameof(StrategyRow.Summary));
 

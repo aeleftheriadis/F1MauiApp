@@ -291,3 +291,411 @@ Evidence, measurements and dead ends. Newest last.
   records pass (poles, podiums, fastest laps) could not be verified and was not written; Plan E's per-field verdicts
   therefore rest on the app's existing verified usage plus Ergast's documented shape, and are marked unverified
   where they do. Re-probe before starting either.
+
+- 2026-11-28 **OpenF1 has started charging for anonymous access *while a session is live* — measured, and it breaks
+  this app's premise.** At ~15:50 UTC, during the Qatar weekend, every `/v1` request answered **401** with:
+
+  > "Live F1 session in progress. Global API access (including past sessions) is restricted to authenticated users
+  > until the session ends. Get an API key here: https://buy.stripe.com/…"
+
+  The same endpoints answered 200 anonymously at 12:20 and 13:27 UTC the same day, so this is a policy that engages
+  for the duration of a session, not an outage. Consequences, in order of severity:
+  - `API key`, `account` and `credit card` are now on the provider's own path for the most interesting hours of a
+    race weekend, which contradicts `AGENTS.md`'s "Auth: none" row for OpenF1. The row is corrected there, dated.
+  - The app degrades to "season unavailable: OpenF1 returned 401" on Track, Timing and Pit wall during exactly the
+    hours it exists for. That is a product decision to make, not a bug to fix: either say so in the UI, or accept
+    that a paid credential is now mandatory for live sessions — which the project's first rule forbids in the client.
+  - The SQLite payload cache did not serve the earlier response, so the archive was empty rather than stale; worth
+    checking whether a 2026 meetings payload was ever cached and under which key.
+  - Unrelated to the NuGet upgrade in progress: the same 401 comes back from a bare `urllib` request with no app code
+    involved.
+
+- 2026-11-28 **SkiaSharp 4 obsoletes `SKPath.MoveTo/LineTo/Close` (`CS0618`, an error in this repo), and the
+  replacement is geometrically identical.** `SKPathBuilder` + `Detach()` (owned path) or `Snapshot()` (drawn at
+  once) replaced the three call sites in TrackMapPage, ComparePage and PitWallPage. Verified by a standalone
+  `dotnet run` script rather than by eye: legacy `SKPath` and builder produce the same bounds (`0,0,160,120`), the
+  same point count (4), and the built path rasterises (1 288 painted pixels, 1 080-byte PNG).
+  Note for later: the 4.158.0 package ships **net9.0/net10.0 assets only** and depends on `Microsoft.Maui.Controls
+  >= 10.0.110`, so it is consumed from net11 by asset compatibility, not by a net11 build.
+
+- 2026-11-28 **Blacktop (`api.ocblacktop.com/v1`) measured with a real free-plan key: it replaces a timetable and
+  a classification, not a live tower.** Auth is the header `x-api-key`, base `https://api.ocblacktop.com/v1`.
+  Budget is in the response headers on every call: `x-ratelimit-limit: 60` per minute, `x-ratelimit-remaining`,
+  `x-ratelimit-limit-month: 7500`, `x-ratelimit-reset-month` — the monthly figure is the one a background sync
+  must respect, and no gate can enforce it.
+  - **200 on the free plan:** `/formula1/events` (1 210 rounds in total, each *with a full session schedule*:
+    session id, name, type, start and end, status), `/formula1/drivers`, `/formula1/teams`, `/formula1/seasons`,
+    `/standings/drivers`, `/standings/teams`, and `/events/{eventId}/sessions/{sessionId}/results` (22 rows for a
+    completed race, with position, lapTime, laps, status, driver and team objects).
+  - **402 "This endpoint requires a paid plan", `requiredTier: hobby`:** `lap-times`, `lap-chart`,
+    `telemetry/drivers/{code}`, and `live/sessions/{sessionId}/timing`. So the free plan cannot fill the Timing
+    tower, the Track map or the Pit wall telemetry — the same gap OpenF1's 401 leaves, minus the timetable.
+  - **Two shape traps, both measured:** `?year=2026` filters (27 rounds) while `?season=2026` is silently ignored
+    (still 1 210 rows) — a caller that trusts the wrong parameter pages the entire history; and
+    `/standings/drivers` returns a **bare array** where every other endpoint returns `{data, meta}`.
+  - **Their website answers 429 to anything less than a browser User-Agent** (an Astro page, not an API error), so
+    a documentation probe with a minimal agent looks like an outage.
+  - **Licensing and the project's first rule:** this source needs a key, account and a Stripe-linked plan beyond the
+    free tier, which `AGENTS.md` excludes as a candidate and forbids embedding in the client. `BlacktopClient` is
+    therefore keyed at construction, refuses to call without one (`403`, no request), and is wired to nothing in the
+    app yet.
+
+- 2026-11-28 **MAUI Controls was ten servicing releases behind, because the version was inherited from the workload.**
+  `Directory.Packages.props` used `$(MauiVersion)`, which the installed workload set answers with **11.0.0**; NuGet
+  had **11.0.10** (measured). MAUI ships servicing fixes as NuGet independently of the workload, so the workload is
+  unchanged at `maui-windows 11.0.0/11.0.100` and only the libraries move. Pinned to `11.0.10` in the props file, so
+  the version is reviewable in a diff instead of following whatever SDK happens to be installed.
+  Release notes checked (11.0.10, 370 commits): the items that touch this app are CollectionView fixes - including
+  `[NET 11][Windows] CollectionView crashes when multiple CollectionViews share the same ObservableCollection`, which
+  is the shape of the NEWS-tab crash fixed here on 2026-11-22 - plus `MauiWinUIApplication` properties marked
+  obsolete and `Microsoft.Maui.Graphics` obsolete projects removed. **Nothing we use is among the obsoletions**: the
+  build reports 0 warnings, and this repo treats obsolete API as an error.
+  Verified after the bump: 189/189 tests, Windows app build 0 errors 0 warnings, smoke walk 0 PAGE/CRASH, and the
+  Archive screenshot draws its 1 100-row CollectionView plus the all-time wins table.
+
+## 2026-11-28 — endpoint audit: two corrections, one defect
+
+**Correction 1 (mine).** I wrote in the first draft of plan §K that `championship_teams`, `team_radio` and
+`meetings?year=2026` answer 404. They answer 404 **only with `&limit=` appended** — OpenF1 does not document a `limit`
+parameter and rejects it with `{"detail":"No results found."}`. All three answer 200 without it. Lesson that generalises:
+a 404 from OpenF1 means a bad query or a session with no data, so it must be re-probed without invented parameters
+before it is recorded as an endpoint being unavailable. Also: `curl` on this box fails every call with error 43
+(`CURLE_BAD_FUNCTION_ARGUMENT`) — use Python for probes, not curl.
+
+**Correction 2 (the plan's, now fixed in `AGENTS.md` and `plan.md` §K/§K.6).** The 2026 calendar disagreement was
+attributed to Jolpica being incomplete. It is not: the two rounds it lacks are **cancelled** (Bahrain, race day
+2026-04-12; Saudi Arabia, 2026-04-19), which OpenF1 keeps with `is_cancelled: true` and all five sessions published —
+hence 25 race sessions for 23 races. OpenF1 owning the circuit list still holds; the reason does not.
+
+**Defect found and fixed.** `is_cancelled` existed in the payload and nowhere in `src`, so `OpenF1WeekendLoader` picked
+the current-or-next round from sessions alone. A clock inside 10–12 April 2026 selected a cancelled Bahrain Grand Prix
+as "this weekend". Fixed: `OpenF1Meeting.IsCancelled`, filter before selection, fail open when the meetings request
+fails, `OpenF1WeekendLoaderTests` covers both paths. 195 tests green, Windows build 0 errors / 0 warnings.
+
+**Measured facts worth keeping** (full table in `docs/research/2026-11-28-endpoints.md`): Jolpica `laps` is 1 129 rows
+per race and honours `limit`, so a full race is 12 paged reads — cache the assembled result for 24 h; `status` holds
+136 distinct codes; `sprint` answers 200 with `total=0` on a weekend without one, so "no sprint" is a state, not an
+error; `team_radio` rows are free but every URL is on `livetiming.formula1.com`, so it stays closed.
+
+## 2026-11-28 — lap chart built, and what the real payload proved
+
+`laps` pages by **timing row, not by lap**: `limit=1000` still returns 100 rows, which is five laps of a twenty-car
+race, so a 57-lap race is 12 requests and about 95 s at the 8/min gate. That cost is why the chart is a button with
+"page n of 12" progress instead of an on-appear load.
+
+Run through the shipped client and builder (`tools/lapchart-check.cs`, 2024 round 1): 12 pages, **1 129 rows**,
+57 laps, 20 series, 20 fastest laps, session best **VER 1:32.608** — which is Verstappen's real fastest lap that
+evening, so the parse and the paging agree with a fact outside the code. **11 missing positions** across all series:
+the arithmetic (57 × 20 = 1 140 − 1 129) says those are the retirements, so the gaps in the lines are the race, not a
+parsing hole.
+
+Known gap, deliberately left: the chart is held in a transient view model, so revisiting a race re-reads all twelve
+pages. It belongs in `SqliteFactsCache` next.
+
+## 2026-11-28 — standings and status history, measured
+
+`/{season}/driverStandings.json` and `/{season}/constructorStandings.json` answer the **same payload shape as the
+champions endpoint**, so `JolpicaChampionPayload` serves both reads: `/driverStandings/1.json` is just that read with a
+filter. No second DTO was needed once the existing one gained `round`, `ConstructorStandings` and `nationality`.
+
+`/status.json` is the **whole archive**, not a season: 136 statuses, 26 335 results, 15 524 classified finishes and
+10 811 retirements, "Engine" the single biggest cause at 2 011. Two pages at the hundred-row cap. A per-season split
+therefore needs that season's results — which `JolpicaSeasonResultsClient` already carries per row.
+
+Real-data run (`tools/standings-check.cs`): 2024 → Verstappen 437 pts / 9 wins, Norris 374, Leclerc 356; McLaren 666,
+Ferrari 652 — every one of them matches the published championship, so the parsers read the right fields.
+
+`dotnet format` reports 1 592 findings in the App project, none of them in the files touched here: that project has
+never been format-verified (its notes say it cannot be on a machine without the Android SDK). Files written by the
+`write` tool land as CRLF and are normalised to LF by hand; `.gitattributes` says `eol=lf`, so git sees only the real
+change.
+
+## 2026-11-28 — the follow-ups, and a status vocabulary trap
+
+Both follow-ups are closed and measured end to end:
+
+* **Lap chart cache** — `lap_charts` table (schema v5) via `LapChartService`, 24 h TTL, caching the *read* (rows and
+  codes) so a builder change still reaches cached races. 2024 Bahrain: cold **67.7 s / 12 pages**, warm **0.01 s**,
+  chart identical. The comparison needed element-wise checks: `LapSeries` holds an `ImmutableArray`, whose `Equals`
+  compares array identity, so record equality can never match across reads.
+* **Per-season non-finishes** — `StatusSummary` over the season results the teammate-duel screen already caches, so no
+  new endpoint and no new table: 2024 cold **22.3 s (5 pages)**, warm **0.02 s**. 2024 reads 479 results, 425
+  classified, 54 not (49 Retired, 3 Did not start, 2 Disqualified).
+
+**The trap, caught by real data and not by the tests:** the two Jolpica endpoints spell a lapped finisher differently.
+`/status.json` says `+1 Lap`; result rows say **`Lapped`**. The first classifier only understood the former, so 138
+lapped cars in 2024 were counted as retirements — a wrong fact on screen with green tests. `StatusClassifier` now
+accepts `Finished`, `Lapped` and `+N Lap(s)`, and the test pins all three.
+
+**Also corrected:** the earlier note in this file describing `/status.json` as the source for "retirements by cause"
+is superseded — that read was removed from the app, because a season picker showing all-time totals is a false
+statement about the chosen season.
+
+## 2026-11-28 — pit stops: two payload facts that change what the screen may say
+
+Measured on `/{season}/{round}/pitstops.json`, the endpoint the race-detail screen already consumed:
+
+* **`duration` is the whole pit-lane stop, not the stationary time.** 2024 Bahrain's quickest is **24.069 s**; F1's own
+  graphics show ~2.4 s of stationary time and that number is not in this payload. The screen now says "quickest
+  pit-lane stop" and the domain doc says the same.
+* **A long stop is written `m:ss.mmm`.** One 2024 stop is `1:14.773` (74.773 s), and `double.TryParse` returns false on
+  it, so that stop was being shown as "not published". `TimingText.ParseSeconds` now accepts plain seconds *and*
+  `m:ss.mmm`, and the lap-time path uses the same parser instead of keeping a copy.
+* **Coverage starts in 2011, and before that there are no stops at all**: 1998, 2009 and 2010 answer with zero rows;
+  2011 answers 45 rows, every one with a duration. So an old race's note says "no pit stops published", not "no times".
+* **Pit-stop rows name drivers by id** (`max_verstappen`), because that is all the pitstops payload carries. The client
+  now maps the id through the same race's classification, which it fetches anyway, so the board reads "Max Verstappen".
+
+A board of 30 stops with 30 measured values and no ids was confirmed for 2024 Bahrain through `tools/pitboard-check.cs`.
+
+## 2026-11-28 — identity pages: the API's two refusals, and what they cost
+
+`/drivers/{id}/driverStandings/1.json` and `/drivers/{id}/driverStandings.json` both answer **400** (the second says
+`Missing one of the required parameters ['season_year']`). So a driver's title count is one request per season if asked
+of the API. The career sheet therefore reads titles from the **cached champions** the Facts screen writes, and prints
+"not read" when that cache is cold instead of "none" — a distinction the tests keep.
+
+Cheap facts confirmed: career wins are `MRData.total` of `results/1.json`, **one row, no paging** (Verstappen 75, McLaren
+202 from a single call). Identity endpoints return name, code, number, birth date, nationality and a Wikipedia URL —
+and for circuits, coordinates but **no geometry** (that stays OpenF1, 2023+).
+
+Absent everywhere: chassis, engine, gearbox, weight, logos, mid-season upgrades, and any FIA rule text beyond titles and
+links. The research file records each with the reason, so no car screen gets built on hope.
+
+## 2026-11-28 — the lineage table: three provider quirks, each caught by a check
+
+Building the team page meant building the join Jolpica lacks, and verifying it against the API rather than trusting the
+history I know:
+
+1. **The 2006 team is listed twice** — `mf1` and `spyker_mf1` both hold season 2006. Including both would count that
+   season twice in any sum. Only `mf1` is in the chain, and a test pins it.
+2. **An id can span unrelated eras of one marque** — `honda` 1964–68 *and* 2006–08, `mercedes` 1954–55 and 2010–,
+   `alfa` 1950–51 and 2019–23, `aston_martin` 1959–60 and 2021–, `renault` 1977–85 and 2002–20. So a lineage total
+   follows the **marque**, and `Established` is the start of the *unbroken* chain, not the earliest id season.
+3. **Ids overlap in time** — `renault` reaches 2020 while `lotus_f1` covers 2012–15 — so a naive ordered comparison
+   reports gaps of ten seasons that do not exist. The check merges spans first, then tests that the union is continuous
+   from the declared start.
+
+Result: Aston Martin's chain reads Jordan → MF1 → Spyker → Force India → Racing Point → Aston Martin and sums to **5
+wins**, Jordan's 4 plus Racing Point's 1. That is the published record, which is the only reason to trust the table.
+
+## 2026-11-28 — the circuit page, and why it resolves by date
+
+The app never holds a Jolpica circuit id: OpenF1 names circuits after the town ("Sakhir", "Yas Marina") and Jolpica
+after the venue ("bahrain", "yas_marina_circuit"). `JolpicaCircuitWinners` had already solved that by looking the race
+up in the season calendar and matching the **race date**, so the circuit page reuses the same seam instead of inventing
+an alias table — one calendar read, one identity read, and the winners come from a cache the Track screen already fills.
+
+Verified through the shipped client on the 2024 British Grand Prix: `Silverstone Circuit (silverstone)`,
+`Silverstone, UK 52.0786,-1.0169`, **61 races · 34 winning drivers**, Hamilton 9 (last 2024), Prost 5, Schumacher 3 —
+all published figures.
+
+Jolpica still publishes no geometry for a circuit, so the page states the venue and does not draw a shape; the outline
+on the Track screen is a car's GPS loop and stays there.
+
+## 2026-11-28 — the career table: 254 rows, and the season that is not in the season payload
+
+`/drivers/{id}/results.json` returns races that each carry `season` and `round`, unlike the season-wide
+`/{season}/results.json` whose race rows do not (the season is the request). Sharing one DTO for both meant adding
+`season` to the race row, which is harmless for the season reader and necessary for the career one.
+
+Cost measured: a modern career is **254 rows / 3 pages**, cold **2.3 s** — the burst allowance covers three requests, so
+this read is much cheaper than the lap chart's twelve — and warm **0.01 s** from a `driver_results` cache (schema 6).
+Rows come newest-first on screen; the debut row reads `2015 R1 Australian Grand Prix R Toro Rosso`, which is right.
+
+## 2026-11-28 — virtualization, and the pit-stop era
+
+The driver sheet listed a career in a `VerticalStackLayout`, which materialises every row: 254 rows for Verstappen, ~500
+for a long career. It is now a `CollectionView` with the facts card as its **header** — the pattern the archive uses —
+because a virtualised list nested inside a `ScrollView` scrolls inside a scroller. `MeasureFirstItem` is set so uniform
+rows are measured once.
+
+Pit-stop coverage, sampled one round per era: **no stops at all before 2011**, 45 in 2011 and 41 in 2012, every stop
+with a duration, and `m:ss.mmm` durations only in later seasons. So the empty case is a property of the era, and the
+screen says so; the "stops but no times" branch has never been observed and is kept only as a guard.
+
+## 2026-11-28 — reviewer pass over the day's 13 commits
+
+Run inline (the subagent tool is still absent from this session), in the shape lane H describes: read the diff, rank
+findings, fix nothing that is only taste.
+
+**Fixed, real:**
+
+* `DriverCareerPage` rebuilt its content without detaching the views it reuses — and after virtualisation it reuses the
+  `CollectionView` itself, so every rebuild re-parented a list the old tree still held. `Surfaces.Detach` now covers both
+  the list and the button.
+* `SqliteFactsCache.MigrateAsync` replayed its v3 purge on any version bump, because steps were guarded by "out of
+  date" rather than by the version they belong to. An additive bump (v5 → v6, the `driver_results` table) would have
+  deleted rows again — harmless because that delete is idempotent, but the next destructive step would not be.
+
+**Fixed, test quality:** an assertion in `CachedReadsTests` that could never fail (`Assert.Null(x.IsDefault ? ... : null)`)
+now asserts the array is empty and the totals are zero; a test named for two quirks asserted one, so it is renamed for
+the one it checks.
+
+**Checked and clean:** no `async void`, no `.Result`/`.Wait()`/`Thread.Sleep` in the added lines; no page nests a
+`CollectionView` inside a `ScrollView`; every UI event handler awaits inside try/catch and logs through `Diagnostics`.
+
+## 2026-11-28 — podiums and fastest laps: free, but bounded by the rows that carry the block
+
+No new endpoint was needed. The `FastestLap` block already rides the classification rows the archive syncs, so:
+`RaceResultRow` gained `FastestLapRank`/`FastestLapSeconds`, `season_results` gained two columns (schema 7), and one
+`ComputeRecords` call counts podiums and fastest laps alongside wins and poles.
+
+Two measured details matter:
+
+* **17 of 479 rows in 2024 carry no `FastestLap` block** — the non-classified entries — so a fastest-lap total is
+  bounded by the rows that publish it, not by the race count. Counting `rank == 1` is right; assuming one fastest lap
+  per race would not be.
+* **Coverage follows synced seasons, not the calendar.** The tables say "since {first synced season}" and grow as seasons
+  are opened; a full 1950→ pass is priced at ~385 requests (~48 min) and remains a decision, not an assumption.
+
+Verified on 2024: Verstappen 14 podiums (Leclerc 13, Norris 13, Sainz 9, Piastri 8), Norris 6 fastest laps — published
+figures. `tools/records-check.cs` re-runs it.
+
+Also fixed while doing this: the v7 migration first failed on every **new** database with *"duplicate column
+fastest_lap_rank"*, because `CREATE TABLE` already had the columns and the `ALTER` ran anyway. The column add now reads
+`PRAGMA table_info` first.
+
+## 2026-11-28 — flags: deterministic paths, three real holes; weather: an era, not a gap
+
+Flag URLs on F1's media host are `Flags 16x9/{slug}-flag.png`, so a slug table beats 1 100 requests. Probed every one of
+the archive's 34 countries: **31 resolve**, and the three that do not — **Korea, Argentina, Morocco** — get no flag
+rather than a placeholder. Three slugs differ from the country text because Jolpica abbreviates (UK → `great-britain`,
+USA → `united-states`, UAE → `united-arab-emirates`); OpenF1's long forms map to the same images.
+
+Weather comes from OpenF1's per-session samples, resolved by race date. Coverage begins in **2023**, so an older race
+states the era. The trap: `OpenF1Client.GetSeasonSessionsAsync` **throws** `ArgumentOutOfRangeException` for a year before
+2023 — it does not return an empty answer — so asking it for a 1974 race would have failed the entire race page. The
+client now returns a 204 for that era without making a request, and a test asserts the handler saw none.
+
+## `USE_BIOMETRIC` in the APK comes from MAUI, and is left alone, 2026-11-29 #android
+
+Measured on the shipped APK (`aapt2 dump permissions`): besides our own `android.permission.INTERNET` the manifest carries
+`android.permission.USE_BIOMETRIC`, which **nothing in this app calls**. Traced with `dotnet list package
+--include-transitive -f net11.0-android` → `Xamarin.AndroidX.Biometric` **1.1.0.33**, a transitive MAUI dependency, and its
+own merged manifest (`obj/Debug/net11.0-android/lp/182/jl/AndroidManifest.xml`) declares the permission for us.
+
+**Dead end: removing it with `<uses-permission … tools:node="remove" />`.** It works — the permission disappears from the
+APK — but it is a manifest-merger override aimed at a library's manifest. It depends on the library keeping the same
+declaration shape, it produces no error when it stops matching, and it sits in our manifest looking like a decision about
+biometrics. Declined (user, 2026-11-29) and reverted.
+
+**Consequence:** the store listing shows a biometrics permission this app cannot use. The real fix is MAUI dropping the
+dependency; `androidx.biometric` also brings `USE_FINGERPRINT` through `androidx.core`. Re-check after any MAUI bump.
+
+## Fast Deployment's second failure mode: `/data/local/tmp` is not executable, 2026-11-29 #android #emulator
+
+After a normal `-t:Install`, the app started and drew **nothing** — an empty `action_bar_root`, no text in the
+accessibility tree — then died with `ANR in com.companyname.f1mauiapp … Reason: ProcessRecord{…} failed to complete
+startup`. No managed exception, no tombstone, `logcat -b crash` empty.
+
+The cause, from an SELinux audit line in the app's own log stream:
+
+```
+avc: denied { execute } for path="/data/local/tmp/fastdeploy2/com.companyname.f1mauiapp/0/x86_64/System.Net.Requests.dll"
+scontext=u:r:untrusted_app:s0 tcontext=u:object_r:shell_data_file:s0
+```
+
+Fast Deployment had put the assemblies under `/data/local/tmp/fastdeploy2/...`, which is `shell_data_file` — an app may
+not execute from there. Every assembly load failed, the UI thread never completed its first layout, and the watchdog
+killed it.
+
+`-p:EmbedAssembliesIntoApk=true` **did not work on an incremental build**: the resulting 153 MB APK contained no
+`libassembly-store.so` at all (checked with a zip listing, not with optimism). A Release build produced a 45 MB APK with
+`lib/x86_64/libassembly-store.so`, installed and ran. **When an Android build here misbehaves, list the APK's
+`lib/*/libassembly-store.so` before investigating the app.**
+
+This also re-frames the earlier `shellitem_coordinator not found` exception: it was a half-loaded assembly graph, not a
+.NET 11 Shell defect. Nothing in this app needed fixing for it.
+
+## A Release Android build rewrites `packages.lock.json`, 2026-11-29 #nuget #build
+
+`src/F1App.App/F1App.App.csproj` references `Ailoha.Agent.Maui` with `Condition="'$(Configuration)' == 'Debug'"`, and
+central package management keeps **one** lock file per project. So a `-c Release` restore records the Release graph and
+silently deletes ~110 lines (the Android-targeted Debug-only package and its transitive closure) from the locked graph;
+the next Debug restore puts them back.
+
+Observed exactly that: a Release build to get an installable APK dropped them, and the change was briefly committed
+before being reverted. **A lock-file diff that only removes `Ailoha.*` lines is this trap, not a real dependency change.**
+
+Consequence to check before trusting CI: if `release-alpha.yml` builds `-c Release` and the workflow runs with
+`Reinstate`/`LockedMode`, the mismatch surfaces as NU1004 rather than as churn. Either way, this is worth a look the first
+time the release workflow actually runs — which it still has not.
+
+## Two claims I got wrong by reading the layer below the one that mattered, 2026-11-29 #lesson #plan
+
+Both were written into the plan as facts and both cost a lane of work to disprove. Recorded because the pattern is
+mine, not the plan's:
+
+1. **"The lap chart is uncached and re-reads twelve pages."** False. I read `JolpicaLapTimesClient`'s constructor — no
+   cache — and never looked at `LapChartService`, which reads and writes `SqliteFactsCache` with a 24 h TTL and was
+   already asserted by `CachedReadsTests`. *Read the consumer, not the collaborator.*
+2. **"Podiums and fastest laps are not in what the app downloads."** False twice over: the vault does use
+   `/{season}/results/1.json`, but `JolpicaSeasonResultsClient` separately reads the full `/{season}/results.json`,
+   `RaceResultRow` already carries `FastestLapRank`/`FastestLapSeconds`, schema 7 already has the columns,
+   `RaceVaultService.ComputeRecords` already counts podiums and fastest laps, the Archive already renders "MOST PODIUMS"
+   and "MOST FASTEST LAPS", and `PodiumRecordsTests` covers it. The real gap is **coverage** — those rows exist only for
+   seasons someone opened.
+3. And a third, about a payload shape rather than code: §S.2 said native crashes carry a `contexts.android` block. No
+   shipped Sentry SDK writes one; the install path lives only in `debug_meta.images[].code_file`, and the before-send
+   hook never sees native events at all.
+
+The rule that would have caught all three: **a claim about cost or payload shape is a claim about the code path that
+executes, so trace it from the entry point** — the screen, the sync, the event that fires — instead of from the class
+that looks like it should be involved.
+
+## `release-alpha.yml` would have failed its first run in two jobs, 2026-11-29 #ci #measured
+
+Never executed, so nobody found it. `-p:PublishDir=out/android/` is **project-relative**; measured here by publishing to
+`out/probe/` on the windows target, which wrote to `src/F1App.App/out/probe/`. Every upload step in the workflow read
+`out/...` from the workspace root, with `if-no-files-found: error` set — so the android job would have failed, and the
+windows job would have failed in `Compress-Archive` before it got that far. The ios job had the same shape.
+
+Fixed by publishing to `${github.workspace}/out/...`. Publish output also got a `.gitignore` entry, which it lacked.
+
+**Second trap in the same file, not yet fixed:** `packages.lock.json` for the app project is **RID-sensitive** — a
+restore with a different RuntimeIdentifier rewrites the file's per-RID sections (`iossimulator-x64` ↔ `ios-arm64`), just as
+the Debug-only package did for configurations. Any publish therefore leaves a lock diff that looks like a dependency
+change and is not one.
+
+## Flattening a field also removed its fill, 2026-11-29 #android #ui #regression
+
+`FlatFields.Install()` sets `handler.PlatformView.Background = null` for every Entry, Editor and **Picker** on Android.
+That removes the Material underline — and it removes the fill with it, because `BackgroundColor` is painted by the same
+drawable. Five pickers (Results, Strategy, Compare ×2, Settings) became invisible as controls: no edge, no chevron,
+just body text where a control should be. The archive and the report form were fine only because they had already been
+wrapped in `Surfaces.Field`.
+
+Rule: **on Android, a flattened input must be given a surface.** `Surfaces.Field` is that surface, and it is now used by
+every picker as well. A future `Entry` or `Picker` without it will look like a sentence.
+
+## Compare was flat because its defaults were parked cars, 2026-11-29 #data #ui
+
+The chart drew a grid and no traces. Three candidates were plausible — provider has no speeds, the loader pairs positions
+with speedless rows, the renderer mis-maps — and the measurement killed all three for the general case:
+
+* `/v1/car_data?session_key=11424` → **360 206 rows, 22 drivers × 16 373, 0 null speeds**;
+* inside the replay's 30 s window: **2 288 car rows, 2 420 location rows, 0–312 kph**, and replaying the pairing rule
+  exactly, **2 420 of 2 420** location rows pair within tolerance, none falling back to `?? 0`;
+* cars **1 (NOR)** and **3 (VER)**: `speed 0 / gear 0 / rpm 0` for all 104 samples of that window.
+
+The Compare pickers defaulted to the first two entries of a list sorted by car number. Those two cars. So the screen drew
+two flat lines along the floor and said "this replay window carries no speed samples", which was false for 19 of 22 cars.
+
+**Lesson:** a default chosen by ordering is an assumption about the data. When a screen's first view is empty, check what it
+selected before checking what it drew.
+
+## The Settings switch is not exposed as a checkable control, 2026-11-29 #android #accessibility #unverified
+
+Looking for the switch's real tap area on the Settings screen (`uiautomator dump`, Android 16, 420 dpi):
+`class="android.widget.Switch"` nodes → **0**; nodes with `checkable="true"` → **0**. The screen itself is up
+(`APPEARANCE` and `LIVE FEED` are in the tree).
+
+Two readings, and this dump does not distinguish them: MAUI's `Switch` on Android may map to a view that carries its state
+in a drawable rather than in the accessibility node, or my filter missed it because attribute order in the XML differs.
+**Not decided.** What would decide it: a TalkBack pass (does the switch announce its state and respond to a swipe), or a
+`uiautomator dump` printed in full and read by eye.
+
+Why it matters beyond cosmetics: the review's finding was that the switch is drawn ~29×14 dp against a 48 dp request. If it
+is also unexposed to accessibility services, the defect is not "too small" but "unreachable without sight".
+

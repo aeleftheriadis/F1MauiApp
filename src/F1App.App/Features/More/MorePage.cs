@@ -49,6 +49,8 @@ public sealed class MorePage : ContentPage
 
         var row = new Grid
         {
+            // AutomationId, not just a semantic description: Appium locates by it (docs/research/2026-11-28-testing.md).
+            AutomationId = $"more.{route}",
             Padding = new Thickness(Tokens.Space4, 0),
             HeightRequest = 48,
             ColumnDefinitions =
@@ -69,7 +71,7 @@ public sealed class MorePage : ContentPage
             try
             {
                 // Selection feedback where the platform has it; a desktop or an emulator simply ignores it.
-                HapticFeedback.Default.Perform(HapticFeedbackType.Click);
+                Services.Feedback.Click();
                 await Shell.Current.GoToAsync(route);
             }
             catch (Exception exception)

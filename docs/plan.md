@@ -284,8 +284,9 @@ standings the app already shows, and the delta between the two fields is the in-
    than a replacement; fully replacing the derived table is still open and would lose sectors/tyres/pits.
 2. ~~`race_control` on Pit wall and Timing~~ - **done on the Pit wall** 2026-11-22; the Timing tower does not show
    it yet, and the strip does not yet prioritise flags over car events.
-3. ~~`weather` on Timing~~ - **done on the Pit wall** 2026-11-22; extending the same line to the Timing tower is
-   the remaining half.
+3. ~~`weather` on Timing~~ - **done 2026-11-28.** The Pit wall line and the Timing tower's now come from one
+   `SessionContextService`, so a yellow flag reads the same on both; two requests per session, refreshed only when
+   the replay is switched.
 4. ~~`starting_grid` (+ `session_result`) for gained/lost places~~ - **done 2026-11-22**, keyed off the sibling
    qualifying session as measured.
 5. ~~`overtakes` for a Facts record~~ - **done 2026-11-22** on Results; then `championship_*`, which **is** usable: the start snapshot matches Jolpica
@@ -364,3 +365,636 @@ queries), and `dotnet-breaking-changes` if the domain records for drivers and te
 No curated-from-memory facts, no scraped infoboxes, no regulation text, and no placeholder screens for data that
 does not exist. The research document is what records the drop, so the decision is visible later rather than
 looking like something nobody got round to.
+
+## F. When OpenF1 is unavailable: what Jolpica can and cannot replace — MEASURED 2026-11-28
+
+The two providers do not overlap by accident: Jolpica is a *results* archive, OpenF1 is a *telemetry and session*
+feed. Measured during the Qatar weekend, when OpenF1 answered `401` to every call ("Live F1 session in progress …
+restricted to authenticated users until the session ends … buy.stripe.com") and Jolpica answered `200` for the same
+race in the same minute.
+
+| What a screen needs | OpenF1 | Jolpica | Verdict |
+| --- | --- | --- | --- |
+| Season calendar, rounds, circuit names, race dates | `sessions`, `meetings` | `/{season}.json` | **Already Jolpica.** Verified by screenshot during the outage: Season rendered 23 rounds and the next-race card. |
+| Race classification (positions, points, status, fastest lap) | `session_result` | `/{season}/{round}/results.json` | **Jolpica**, and the screen for it already exists: Archive → race → CLASSIFICATION. |
+| Qualifying | — | `/{season}/{round}/qualifying.json` | **Jolpica** (Archive → race → QUALIFYING). |
+| Grid, pit stops | `starting_grid`, `pit` | `results.grid`, `/{season}/{round}/pitstops.json` | **Jolpica**, already shown on the same screen. |
+| Lap-by-lap times, fastest lap | `laps` | `/{season}/{round}/laps.json`, `results.FastestLap` | **Jolpica**, heavier payloads. |
+| Standings, champions, records | `championship_drivers` | `/driverStandings`, `/constructorStandings` | **Jolpica.** |
+| GPS track geometry (the Track map) | `location`, `car_data` | — | **OpenF1 only.** Without it there is no circuit drawn, and nothing to substitute: an outline is not a classification. |
+| Car telemetry: speed, rpm, gear, DRS, throttle, brake | `car_data` | — | **OpenF1 only.** |
+| Live positions and intervals (the Timing tower) | `position`, `intervals` | — | **OpenF1 only.** |
+| Tyre stints and compounds | `stints` | — | **OpenF1 only** (pit stops give stop counts, not compounds). |
+| Weather, race-control messages, overtake counts | `weather`, `race_control`, `overtakes` | — | **OpenF1 only.** |
+| Driver portraits, circuit artwork | `drivers`, `meetings` payload URLs | names only, no images | **Partial:** Jolpica gives the names, Commons gives the portrait, F1's artwork does not exist there. |
+
+**So "the other API has the same info" is true for the results half of the app and false for the telemetry half.**
+What was missing was not a data source but a signpost: the screens that only OpenF1 can fill said "unavailable",
+with no hint that the same race's classification, qualifying and pit stops were one tap away on Archive. They now
+say so (`OpenF1Access`, pinned by `OpenF1AccessTests`), and only the `401` case claims it — a `503` is still an
+outage and reads as one.
+
+**Open, deliberately not built:** making Results itself fall back to a Jolpica classification. It would duplicate
+Archive → race detail with fewer columns (no sectors, no tyre age, no intervals) and needs the weekend's OpenF1
+session key mapped back to a `(season, round)` pair. Worth doing only if the signpost proves people miss it.
+
+## G. A backend in front of a keyed source? — DECIDED 2026-11-28, HEADING CORRECTED 2026-11-29
+
+**Wired 2026-11-29:** the four screens now read `TimetableComposer` instead of `OpenF1WeekendLoader` — Results, Strategy,
+the Weekend hub and `DefaultSessionResolver` — and a timetable that came from Blacktop says so: the replay button is
+**absent** rather than disabled (an explicitly-coloured MAUI button keeps its colours when disabled, so absence is the
+unambiguous "nothing to replay"), and one shared sentence — "this timetable is timings only" — appears in all three
+screens' status lines. A refused round keeps the composer's reason instead of collapsing into "no timetable"; Results had
+been dropping `HttpFailure.Reason` entirely, so a `502` would have read as a bare code. The token moved from
+`Preferences` to `SecureStorage`, with a one-time migration of anything an older build left behind, a cached read (the
+API has no synchronous form and the client factory is synchronous), and a failure that reads as "no gateway" rather than
+crashing or dropping the address. The restart is stated on the screen rather than engineered away. The Worker's own
+`endTime ?? startTime` is fixed for parity. Untestable here: the whole path against a deployed Worker — while the default,
+no-gateway behaviour is pinned by a test comparing the composer's output with the old loader's.
+
+**Closed 2026-11-29:** the "DECISION PENDING" heading was stale. The decision was taken the same day the options were
+measured — a *personal* Cloudflare Worker holding the key — and it survives; what is missing is not the decision but
+the **deployment** and the **wiring**. `tools/blacktop-proxy/wrangler.toml` still carries
+`REPLACE_WITH_YOUR_KV_NAMESPACE_ID`, `docs/deploy/blacktop-proxy.md` says "Status: not deployed", and `MauiProgram`
+registers neither `BlacktopClient` nor `TimetableComposer`, so no build of this app talks to any gateway today. The
+licensing limit is the durable one: pointing a *distributed* build at the owner's Worker would redistribute Blacktop's
+data, so a shipped build may point only at a Worker the reader runs, or at nothing. Full argument and file evidence in
+`docs/research/2026-11-29-endpoint-closure.md`.
+
+The question: Blacktop needs a key, a sideloaded app cannot keep one, so does the data have to be served from a
+server? Three shapes, and only one of them needs hosting at all.
+
+**The budget decides it.** Blacktop's free plan is 7 500 requests a month = **250 a day** for everything, measured
+from `x-ratelimit-limit-month`. A cached proxy with sensible TTLs (calendar every 6 h, standings hourly, results on
+demand) spends **36 a day**, 14 % of the budget. A naive proxy with a ten-minute cache on three endpoints spends
+**432 a day**, 1.7× over. So a proxy is viable only if it caches, and the cache TTLs are part of the design, not a
+tuning detail.
+
+**Free hosting, checked against each vendor's own limits on 2026-11-28:**
+
+| Option | Free allowance | Card | Cold start | Fits? |
+| --- | --- | --- | --- | --- |
+| **Cloudflare Workers + KV** | 100 000 requests/day, 128 MB, 10 ms CPU; KV 100 000 reads/day but only **1 000 writes/day** | no | none (isolates) | **Yes** — 36 cache fills/day is well inside 1 000 writes, and requests are three orders of magnitude above need |
+| Deno Deploy | 1 M requests, 20 GiB egress, 10 CPU-hours/month | no | none | Yes, TS/JS only |
+| Render free | 512 MB, sleeps after 15 min idle | no | **~50 s** | No: a live-timing app cannot wake for 50 s |
+| Vercel Hobby | generous, but Terms §4: personal/non-commercial only, and §11 forbids making the service available to a third party | no | none | No for a shared proxy |
+| Azure Functions (C#) | 1 M executions/month — **but the grants apply to paid pay-as-you-go subscriptions only**, and each app bills a storage account | **yes** | none | No, on the card requirement |
+
+**Two things a proxy does not fix.** It does not lift OpenF1's live-session paywall (401 during sessions) nor
+grant Blacktop's `hobby`-tier endpoints (lap times, telemetry, live timing are 402 on the free plan): it hides a key
+and aggregates the budget, nothing else.
+
+**The licensing question outranks the hosting question.** Serving Blacktop's data to other people is
+redistribution; their pricing sells commercial use separately. A Worker that only serves *your own* devices is a
+personal proxy; a Worker behind a public app is a re-publication, and a free host's terms (above) may object before
+Blacktop does.
+
+**The option that needs no server:** each user enters their own key into `SecureStorage`. Nothing is shipped, nothing
+is redistributed, every user's own 250/day applies, and no host's terms are involved. It does make "no account, no
+key" untrue for the app — which is a promise in `AGENTS.md` that the owner of this repository would have to change,
+not something to work around quietly.
+
+## H. Combining the three providers — SEAM BUILT 2026-11-28, SCREENS NOT YET WIRED
+
+Three sources, three different jobs. They are not interchangeable, so "combining" means a precedence per *kind* of
+data, with every value carrying the provider that produced it.
+
+| Data | Authority | Why |
+| --- | --- | --- |
+| Session timetable with replayable keys | **OpenF1** | the only source whose session id unlocks telemetry, positions and intervals (and it refuses anonymous callers for the whole of a live session — 401 measured 2026-11-28) |
+| Session timetable without telemetry | **Blacktop** `formula1/events` | published names, types, start and end for every session; free plan; no ids the telemetry screens can use |
+| Race dates | **Jolpica** | open and anonymous; no sessions, so it cannot be a timetable and is never tried as one |
+| Classification, qualifying, pit stops, standings, records | **Jolpica** | open, complete to 1950, already the source of Archive and race detail |
+| GPS geometry, car telemetry, live timing, weather, race control | **OpenF1 only** | nothing else publishes them; Blacktop sells live timing separately (`402`, `requiredTier: hobby`) |
+
+**Built (this branch):**
+
+* `SessionSlot` carries `int? SessionKey` and a `Source`. A null key means *no telemetry exists for this session*, and
+  `SessionSlot.HasTelemetry()` makes the screens say so instead of asking for a key that cannot exist. Seven call
+  sites were changed to guard it: Results, Strategy, the replay resolver, the race-detail grid.
+* `TimetableComposer`: OpenF1 first, Blacktop second, and it reports `TelemetryAvailable: false` when it falls back.
+  Jolpica is deliberately not a fallback for the timetable.
+* `BlacktopClient` can address either the provider directly (dev, with a key) or a personal proxy (the Worker in
+  `tools/blacktop-proxy`), sending `x-proxy-token` instead of `x-api-key` so the provider key never reaches a device.
+* **Verified live, not reasoned about:** with OpenF1 answering `401`, the composer returned `source: Blacktop`,
+  `telemetry: False`, and the Qatar weekend's five sessions through the local Worker — FP3 at 14:30Z, the session
+  actually running at the time.
+
+**Not done, and it is the remaining work:** the screens still call `OpenF1WeekendLoader` directly. Wiring them to
+`TimetableComposer` needs the app to know a proxy base address and token — `SecureStorage` plus a Settings field —
+and then Results / Pit wall / Strategy must render a `Blacktop` timetable as timings only, with replay disabled and a
+line saying why. That is the next branch (`feature/three-sources`), not this one.
+
+## I. One API in front of three providers, with a shared cache — BUILT 2026-11-28
+
+`tools/blacktop-proxy` is no longer only a key-hider: it is the single API the app can talk to, and it is where the
+precedence rules from §H now live server-side.
+
+| Aggregate | Composed from | Lifetime | Why that lifetime |
+| --- | --- | --- | --- |
+| `/v1/weekend?year=` | OpenF1 sessions, else Blacktop events (`telemetry: false`) | 5 min / 30 min | session state changes during a weekend; published *times* do not |
+| `/v1/calendar?year=` | Jolpica | 6 h | a calendar moves once a season |
+| `/v1/race?year=&round=` | Jolpica | 30 min | classifications are final once published |
+| `/v1/standings?year=&kind=` | Jolpica | 1 h | standings move only on race weekends |
+
+**The cache is what makes "always free" true for more than one user.** Cost is decided by the lifetime, not by the
+number of clients: the weekend aggregate is at most 288 fetches a day at five minutes, the Blacktop fallback at most
+48 at thirty. A hundred devices in the same half hour cost one fetch. Without the cache the same three endpoints at a
+ten-minute TTL would be 432 a day against a 250/day budget — over before a second user appears.
+
+**A refusal is not an error page.** When every provider refuses, the last good answer is served with
+`x-cache: STALE` and a `warning` header. That is the case that matters: OpenF1 answers 401 for the whole of a live
+session, and a stale timetable is worth more than an apology during a race.
+
+**Verified locally** (`wrangler dev --local`, real providers, 2026-11-28):
+`/v1/weekend?year=2026` → `source: Blacktop`, `telemetry: false`, Qatar's five sessions (OpenF1 was 401);
+second call `x-cache: HIT`; `/v1/calendar?year=2026` → Jolpica, 23 rounds; `/v1/race?year=2026&round=21` → Las Vegas,
+22 rows, while round 22 (Qatar, running at the time) correctly answered with no classification yet.
+
+**Deployment is deliberately not done**: the exact commands, the KV namespace step, the two secrets, rollback and
+delete are in `docs/deploy/blacktop-proxy.md`, waiting for the point where the app is ready to point at it.
+
+**Duplication to watch:** the meeting-selection rule now exists twice — `TimetableComposer.PickMeeting` in C# (used
+when the app has no gateway) and `pickMeeting` in the Worker (used when it has one). Both are tested; if one changes,
+the other must.
+
+## J. Record book, part two: poles — DONE 2026-11-28; podiums and fastest laps still open
+
+**Measured before writing code** (2026-11-28): Jolpica publishes qualifying from **1994** onwards and nothing before
+(1991, 1992 and 1993 all answered with zero rows), the endpoint paginates at 100 rows and ignores a larger `limit`
+(2024: 479 rows over five pages). A 2024 season is 24 poles, so the pass is 33 seasons × ~5 pages ≈ 165 requests,
+paced at 8 a minute — under 20 minutes once, then cached forever.
+
+**Built:** `JolpicaSeasonPolesClient` walks the pages, keeps only `position == 1` (never `grid == 1`, which in older
+eras was set by ballot rather than by qualifying), stores per season in `season_poles` with a `season_poles_sync`
+stamp so an interrupted sync resumes, and `RaceVaultService.ComputeRecords` turns them into a ranked table the
+Archive shows as **"MOST POLES · DRIVERS · SINCE 1994"** — the era, not "all time", because the data says otherwise.
+
+**Verified against the live provider**, not a fixture: 2024 returns 24 poles across rounds 1–24 (Verstappen 10,
+Norris 8, Russell 3, Leclerc 2), and 1992 correctly returns none rather than an error.
+
+**Podiums and fastest laps — BUILT 2026-11-28.** They need no new endpoint: the payload's `FastestLap` block rides the
+same result rows the archive already syncs, so `RaceResultRow` gained `FastestLapRank`/`FastestLapSeconds`, the
+`season_results` table gained two columns (schema 7, an `ALTER` guarded by the table's own description), and
+`RaceVaultService.ComputeRecords` counts podiums (`position` 1–3) and fastest laps (`rank` 1). The Archive shows
+**"MOST PODIUMS · SINCE {year}"** and **"MOST FASTEST LAPS · SINCE {year}"**, where the year is the first *synced*
+season — the table grows as seasons are opened, and never claims to be all-time.
+
+Verified on 2024 through the shipped client: 479 rows, **462 carrying the fastest-lap block** — the 17 that do not are
+the non-classified entries — giving Verstappen 14 podiums (Leclerc 13, Norris 13, Sainz 9, Piastri 8) and Norris 6 fastest
+laps. Those match the published season.
+
+**Measured again 2026-11-29, and priced exactly:** `/2024/results.json` is 479 rows over **5 pages** at 0.8–1.8 s a page;
+1950→2026 is **77 seasons, 26 335 rows, 303 pages** ≈ **38 minutes** at the app's 8/min gate (0.6 h at Jolpica's published
+500/hour). 462 of 479 rows carry the `FastestLap` block; the 17 that do not are the non-classified entries.
+
+**Coverage — the actual gap, and what closed it (2026-11-29).** Nothing was missing from the implementation: my own note
+above said so, and a later plan entry wrongly claimed the two tables were unbuilt because I had read the *vault* client
+(`/{season}/results/1.json`, winners only) instead of `JolpicaSeasonResultsClient` (the full payload). What was missing is
+**coverage**: a season's classifications are cached only once something opens that season, so a reader who has looked at
+one race saw a "MOST PODIUMS" table computed from one season, labelled as if it were the sport. Now:
+
+* `SeasonRecordsBackfill` fills the missing seasons through the **existing** client and the **existing** `season_results`
+  table — no second client, no second table, no second source of truth — newest first, one season per transaction, so a
+  stopped run resumes at the next missing one.
+* It is an **explicit** action on the records view, never part of the archive sync: 38 minutes is not a wait a screen may
+  impose on its own.
+* The records view states its coverage — "classifications cover 1 of 77 seasons" — beside a **Fill in the rest** button,
+  because a ranked table over part of the sport must never read as the record book of all of it. The section headers say
+  the count of seasons rather than a start year, since the synced seasons are whichever were opened, not a run.
+
+## K. Full coverage: every endpoint of all three providers, each with the screen it earns — PLANNED 2026-11-28
+
+**Request.** Research and use every endpoint of OpenF1, Jolpica and Blacktop; add the screens the data needs; match
+F1.com's UI/UX; do it with this harness's skills.
+
+**Three rules outrank the request**, all decided earlier in this document:
+
+1. **No data, no screen** (§E, 2026-11-28). A field with no citable source loses its screen; it does not become a
+   placeholder.
+2. **No completeness claim the data cannot support.** An era label is mandatory wherever coverage starts late
+   (poles: "since 1994", §J).
+3. **A keyed or paid endpoint is not a candidate** unless the owner changes that rule. Blacktop stays behind the
+   personal gateway (§I), and everything it sells as `hobby` is out.
+
+### K.1 OpenF1 — 18 documented endpoints
+
+| Endpoint | State | Feeds |
+| --- | --- | --- |
+| `meetings` | used | circuit icons, flags, circuit type, and (since 2026-11-28) `is_cancelled`: a cancelled round used to read as "upcoming", see K.6. `gmt_offset` still unused |
+| `sessions`, `drivers` | used | timetable, session picker, Paddock list |
+| `location`, `car_data` | used | Track map geometry, Pit wall speed trace, Compare |
+| `laps`, `intervals`, `position` | used | Timing tower, Results sectors |
+| `stints`, `pit` | used | Strategy strips, Results pit counts |
+| `race_control`, `weather` | used | Pit wall **and Timing** (2026-11-28, one shared reader), flags ranked ahead of car events |
+| `session_result`, `starting_grid`, `overtakes` | used | Results OFFICIAL column, places ±N, overtake counts |
+| `championship_drivers` | used | Paddock dossier title/points/swing |
+| `championship_teams` | **no screen, closed 2026-11-29**: re-measured, 11 rows for Hungary 2026 | **Redundant with Standings.** Its only increment is a constructors' in-race swing, and that swing equals the sum of the team's two drivers' `session_result` points — checked for 11 of 11 teams, and the eleven deltas sum to the race's whole 101-point pot. The line it was meant to feed ("title seasons" on the team card) is already drawn from the cached champions. Evidence: `docs/research/2026-11-29-endpoint-closure.md` |
+| `team_radio` | **verified 2026-11-28 and blocked**: 36 rows for Budapest 2026, and every `recording_url` points at `livetiming.formula1.com/static/…` — the host ADR-009 keeps off | no screen: the rows are free, the audio is not an open asset |
+
+Cost: OpenF1 is anonymous **except during a live session**, when every call answers 401 (§F). Anything built on it
+must degrade to the Blacktop timetable with `telemetry: false`, which the seam already supports (§H).
+
+### K.2 Jolpica — the results archive, about a dozen endpoint families
+
+| Endpoint family | State | Feeds |
+| --- | --- | --- |
+| `/{season}.json`, `/{season}/{round}.json` | used | calendar, Season hub, race detail header |
+| `/{season}/{round}/results.json` | used | classification, race detail, 2026 season rows |
+| `/{season}/{round}/qualifying.json` | used | race-detail qualifying, poles pass (§J) |
+| `/{season}/{round}/pitstops.json` | used | race detail pit stops |
+| `driverStandings`, `constructorStandings` | used | champions wall, Paddock dossier |
+| `circuits/{id}/results/1` | used | winners-per-circuit on the Track screen |
+| **`/{season}/{round}/laps.json`** | **verified 2026-11-28**: 1 129 rows for 2024 R1, `limit` honoured | per-lap times and a **lap chart** — the one big Jolpica feature with no screen yet. Cost: **12 paged reads per race** at 100 rows |
+| **`/status.json`** | **verified**: 136 distinct statuses | retirements and finishes by status: a real fact table from one cheap endpoint |
+| **`/drivers/{id}`, `/constructors/{id}`, `/circuits/{id}`** | **verified**: 200 with `DriverTable` / `ConstructorTable` / `CircuitTable` | identity pages: names, nationality, dates. No images, no specifications |
+| **`/seasons.json`** | **verified**: `SeasonTable` | a seasons index; the Archive already implies one and may not need a screen |
+| `sprint` results | **verified 2026-11-28**: 20 rows for 2024 R5, and `total=0` with HTTP 200 for a weekend without one | sprint classification, with a stated "no sprint this weekend" state rather than an error |
+| Paging | measured | results and qualifying cap at 100 rows and `?limit=1000` is ignored; every season-wide read must page |
+
+### K.3 Blacktop — 43 documented paths, of which the free plan answers twelve
+
+| Group | Free? | Screen it would earn |
+| --- | --- | --- |
+| `/formula1/events`, `/drivers`, `/teams`, `/seasons`, `/standings/*`, `/events/{id}/sessions/{id}/results` | **yes**, measured | the timetable fallback, identity lists, standings — all behind the gateway |
+| `lap-times`, `lap-chart`, `telemetry/drivers/{code}`, `live/sessions/{id}/timing` | **no** — 402, `requiredTier: hobby` | Timing tower, lap chart and sub-lap telemetry **if** the owner buys a tier; not a plan item until then |
+| `formula2`, `formula3`, `nascar*`, `indycar`, `moto-gp`, `moto2`, `moto3`, `formula-e`, `wrc`, `erc`, `wec` | free, same shape | a series selector — see K.5, out of scope for now |
+| `odds/*`, webhooks, WebSocket | paid tiers | no screen: betting data is not this app's subject |
+
+### K.4 The screens that follow, and their UI/UX
+
+Every new screen reuses the existing vocabulary: `Surfaces.Row` for factual lines, `HeroCard` for the subject, the
+credited-image block for artwork, ADR-017's two arrangements, and the tokens in `Palette.cs` (F1 red `#E10600`,
+canvas `#15151E`, Barlow Semi Condensed). Matching F1.com means **its density and hierarchy**, not its layout copied
+literally: dark canvas, one red accent, condensed numerals for anything timed, everything else quiet.
+
+| Screen | Data | Why it exists |
+| --- | --- | --- |
+| **Lap chart** (new) | Jolpica `laps` | the running order by lap is the most obvious F1 visual the app lacks |
+| **Lap times** (new, or a tab of the above) | Jolpica `laps` | per-driver lap list with the session best marked |
+| **Standings** (extend Facts) | Jolpica standings | drivers *and* constructors for any season, not only the champion |
+| **Status facts** (extend Facts) | Jolpica `status` | retirements by cause and finishes by status, from one cheap endpoint |
+| **Circuit page** (Plan 4/E) | Jolpica `circuits/{id}`, OpenF1 geometry, Commons aerial | the venue's identity, its winners and its measured lap |
+| **Driver and Team pages** (Plan E) | Jolpica identity and stats, OpenF1 portrait | only fields a citable source backs |
+| **Sprint classification** | Jolpica sprint, unverified | only if measured to exist |
+
+**Design guidance used, and its limits, verified rather than assumed.** This harness's `ui-ux-pro-max` dataset has no
+MAUI stack (nearest is `winui`) and its UX rows are web-flavoured, so it informs *principles*, not markup. What the
+dataset actually returned for these problems, and what this plan adopts:
+
+* for the lap chart, a **line chart with distinct line styles plus direct series labels, never hue alone**, fewer
+  than six series before it becomes noise, and a visible data-table fallback with keyboard-reachable values;
+* for density, the palette and hierarchy stay ours — the dataset's "Enterprise Gateway" pattern and its slate/green
+  palette describe a marketing page and would fight the F1 red canvas;
+* its accessibility expectations (4.5:1 text, visible focus, reduced motion) are already this app's own bar
+  (`A11y.cs`, the 3:1 icon rule from the icon fix).
+
+Skills to use, per job: `research` for every endpoint verdict; `writing-plans` before code; `plan-ui-change` to
+decompose a screen; `ui-ux-pro-max` for chart and interaction guidance; `maui-collectionview`, `maui-data-binding`,
+`maui-theming`, `maui-shell-navigation`, `maui-safe-area`, `maui-dependency-injection` for implementation;
+`code-testing` for parsers and paging; `microbenchmarking` before any performance claim; `dotnet-breaking-changes`
+if the domain records move again.
+
+### K.5 Order, with the cost of each step
+
+1. **Endpoint audit — DONE 2026-11-28.** `docs/research/2026-11-28-endpoints.md` holds one real request per row: every
+   Jolpica gap answers 200, sprint is buildable, `laps` costs 12 paged reads per race, `championship_teams` is usable,
+   `team_radio` is blocked by its host, and `is_cancelled` turned out to be the cause of the calendar disagreement —
+   fixed in `OpenF1WeekendLoader` with two tests.
+2. **Lap chart and lap times — DONE 2026-11-28.** `JolpicaLapTimesClient` pages the race, `LapChartBuilder` turns the
+   timings into the published running order and each driver's fastest lap, and the Race detail screen plots it with a
+   fastest-laps table under the chart. Because the read is twelve paged requests, it is a button with page progress,
+   not something the screen does on appear. Verified against 2024 Bahrain through the shipped code: 12 pages,
+   1 129 rows, 57 laps, 20 lines, fastest lap VER 1:32.608, and 11 missing positions — the retirements, not a hole in
+   the parse. **Follow-up, closed 2026-11-29:** this note claimed the chart lived in a transient view model and belonged
+   in the SQLite facts cache. That was already untrue when it was written — `LapChartService` reads and writes
+   `SqliteFactsCache` with a 24 h TTL, `MauiProgram` hands it the cache, and `CachedReadsTests` asserts the second read
+   makes **zero** requests and reports `fromCache: true` (4/4 in that fixture, re-run to confirm). The note described the
+   client underneath the service: read the consumer before trusting a cost claim.
+3. **Standings and status facts — DONE 2026-11-28.** A pushed Standings screen behind a tap from Facts (that page
+   keeps its 76-row champions list virtualised, so it is not folded into it): a season picker, the drivers' and
+   constructors' tables as Jolpica published them, and retirements by cause from `/status.json`. Verified: 2024 reads
+   Verstappen 437 pts / 9 wins and McLaren 666 pts, both correct, and the archive splits 15 524 finishes from 10 811
+   retirements across 136 statuses. **Revised the same day**: the all-time `/status.json` read was dropped for a
+   per-season split derived from the season results the app already caches, because a picker that says "2024" must not
+   show all-time numbers. 2024 measures 479 results: 425 classified, 54 not (49 retired, 3 did not start, 2 disqualified).
+4. **Pit-stop boards, and weather/race control on Timing — DONE 2026-11-28.** The Timing tower shows the conditions
+   line and two ranked race-control messages, refreshed when the replay changes rather than per tick, and the race
+   detail's pit stops became a board: quickest first, the fastest marked, unmeasured stops last, with a note when the
+   race predates the data. Two payload facts came out of doing it: Jolpica's `duration` is the **whole pit-lane stop**
+   (about 24 s, `1:14.773` for a long one) — not the ~2.4 s stationary time F1's graphics show — and a stop over a
+   minute is written `m:ss.mmm`, which a plain `double.TryParse` silently loses. Both fixed and pinned; pit-stop
+   names now come from the same race's classification instead of showing `max_verstappen`.
+5. **Identity pages — research DONE, driver page DONE 2026-11-28.** `docs/research/2026-11-28-identity-sources.md` is
+   one real request per field. The driver sheet is built (`JolpicaDriverCareerClient` + a page reached from a standings
+   row): identity, career wins and seasons from **three unpaged requests**, titles from the cached champions because
+   Jolpica refuses a cross-season standings read (`season_year` required, 400 twice). The team page waits on a curated
+   name-lineage table — **DONE 2026-11-28**: `TeamLineages` holds eight chains and `tools/lineage-check.cs` validates
+   every id and every era against the provider, which caught three quirks (Jolpica lists 2006 twice; ids span unrelated
+   eras of one marque; ids overlap in time). The team page sums wins over the chain — Aston Martin reads 5, Jordan's 4
+   plus Racing Point's 1 — and titles from the cached champions. **The circuit page is done too (5c, 2026-11-28):** one
+   calendar read resolves the venue from the race date (the app holds no Jolpica circuit id), one identity read brings
+   locality, country and coordinates, and the winners come from the circuit history the Track screen already caches.
+   Verified on the 2024 British Grand Prix: Silverstone, 52.0786/-1.0169, 61 races, 34 winning drivers, Hamilton 9.
+   No car screen: no source carries chassis, engine or weight.
+6. **Identity pages — all three done 2026-11-28** (driver, team, circuit), each from two or three unpaged reads plus
+   something the app already cached. The **career-results table** landed the same day: three paged reads behind a
+   button, cached for a day (Verstappen: 254 races, cold 2.3 s, warm 0.01 s, every row carrying its season and race).
+   The **pit-stop coverage audit** closed the same day: stops exist only from 2011 and every stop since carries a
+   duration, measured one round per era, so the race screen now says which era rather than a bare "not published".
+7. **Explicitly out of scope**: other racing series (Blacktop's free endpoints would allow it, but this app is F1 and
+   a series selector is a product decision, not an endpoint), `team_radio` (licensing), every `hobby`-tier endpoint,
+   and odds.
+
+### K.6 What the audit changed, and the one defect it found
+
+Measured 2026-11-28, full table in `docs/research/2026-11-28-endpoints.md`:
+
+* **OpenF1 has no `limit` parameter.** Appending one returns 404 `{"detail":"No results found."}`. Three rows in the
+  first draft of §K were therefore wrong, and by this project's own rule a 404 from OpenF1 means "bad query or empty
+  session", never "endpoint gone".
+* **The calendar disagreement was misattributed.** The two 2026 rounds Jolpica lacks are **cancelled** (Bahrain and
+  Saudi Arabia, race days 2026-04-12 and 2026-04-19), which OpenF1 keeps in the list with `is_cancelled: true` and all
+  five sessions still published — hence its 25 race sessions against 23 real races. Jolpica is not incomplete here; it
+  is right to omit races that will not run.
+* **Defect fixed:** `OpenF1Meeting` gained `IsCancelled` and `OpenF1WeekendLoader` drops cancelled meetings before
+  choosing the current-or-next round. Until 2026-11-28, a clock inside 10–12 April 2026 chose a cancelled Bahrain
+  Grand Prix. Fails open: if the meetings request itself fails, selection behaves as before. `OpenF1WeekendLoaderTests`
+  covers both paths; the suite is 195 tests, the Windows build 0 errors and 0 warnings.
+* **`team_radio` closed for good:** 36 free rows, every audio URL on `livetiming.formula1.com` — the host ADR-009 keeps
+  off. Not a licensing question left open; the answer is no.
+
+## L. Flags and race weather — DONE 2026-11-28
+
+**Flag on every race.** Formula 1's media host serves country flags at a deterministic path
+(`Flags 16x9/{slug}-flag.png`), so this is a table of **probed** slugs rather than a request per race: all 34 countries
+the archive can show were checked, **31 answer 200**. Three of those needed a different slug from their text because
+Jolpica abbreviates — `UK` is `great-britain`, `USA` is `united-states`, `UAE` is `united-arab-emirates` — and OpenF1's
+long spellings are accepted too. **Korea, Argentina and Morocco have no asset**, so those races draw no flag: nothing is
+invented to fill the gap. Shown on the Archive row, 22x15 like the Track screen, credited as Formula 1 media.
+
+**Weather per race.** `RaceConditionsClient` finds the race session by its date (two requests: the season's sessions,
+then that session's weather) and summarises the latest sample — air, track, humidity, wind and whether it was wet, plus
+how many samples the session published. It is on the Race detail screen under the pit-stop board.
+
+**Coverage is the era, and the screen says it:** OpenF1 publishes weather from **2023**, so a 1974 race reads
+"no weather published — the provider's weather begins in 2023". A measured defect shaped this: `OpenF1Client` *throws*
+for a year before 2023 rather than returning an empty answer, which would have failed the whole race page; the client
+now answers the era before asking anything.
+
+Verified live: 2024 British Grand Prix → `air 16.0 °C · track 26.2 °C · 68% humidity · wind 1.6 m/s · dry · 147 samples`;
+1974 Argentine Grand Prix → the era message.
+
+## M. CI and alpha releases — DONE 2026-11-28
+
+Two workflows. `ci.yml` runs on every push and pull request: the domain and telemetry projects restore, build in
+Release, the 249-test suite runs, and `dotnet format --verify-no-changes` holds; a second job compiles every
+`tools/*.cs` live check so the audit tools cannot rot. The MAUI app is deliberately excluded — it needs the Android
+workload, which is what the release workflow pays for.
+
+`release-alpha.yml` publishes the app and creates a **prerelease** (never stable), on a `v*` tag or by hand:
+an Android APK (debug-signed on purpose, and named as such), a Windows folder zip (`WindowsPackageType=None`, no MSIX,
+no certificate), and an optional iOS simulator build behind a manual input because macOS minutes cost ten times Linux.
+The version is derived — `0.1.0-alpha.<run number>`, or the tag's own name — so two runs cannot claim one version.
+
+Details and the honest gaps: `docs/deploy/ci.md`.
+
+## N. README, ADRs and the architecture diagram — DONE 2026-11-28
+
+`README.md` at the root exists for the first time. It is in two parts on purpose: a plain-English part (what the app
+is, what each screen gives you, what it deliberately does not do and why), then a developer part (stack, layout, quick
+start, live checks, CI and releases) with a small Mermaid flow and a link to the full diagram.
+
+`docs/adr.md` grew from 19 to **25** entries, in the file's existing shape — context, decision, evidence, consequences:
+020 long reads are deliberate and cached · 021 identity reads are unpaged and an unreadable fact is absent, not zero ·
+022 name lineage is a maintained table · 023 flags are a probed slug table · 024 weather states its era before asking ·
+025 alpha delivery with derived versions and a debug-signed APK.
+
+`docs/architecture.md` gained a **detailed Mermaid diagram**: every provider, its gate, the clients, `FetchResult<T>`,
+the three caches, the snapshot store, the replay seam, the domain, view models, Skia surfaces and the two workflows —
+drawn so that three invariants are visible: no provider arrow reaches the domain, one gate per provider, and
+`ILiveTelemetrySource` as the single ingest seam.
+
+## O. Triggers: a pull-request gate and a `master` release — DONE 2026-11-28
+
+`ci.yml` filtered on `main`/`develop`, neither of which exists here (default branch is `master`), so no pull request was
+ever gated; and `release-alpha.yml` never ran the tests, so a `master` push could have published a broken alpha. Now:
+pull requests into `master` run build · test · format · live-check compilation, and a push to `master` runs the same
+tests, then publishes an alpha prerelease **only if they pass** (`android`/`windows`/`ios` all need `[version, test]`).
+Neither file has executed yet.
+
+## P. Crash traces and issue reporting — DONE 2026-11-28
+
+The request was a free service that captures stack traces. Every candidate fails `ADR-001` on the same clause — an
+account and a project credential inside the app: App Center is **retired** (2025-03-31, Diagnostics support ended
+2026-06-30), Sentry needs a project and a **DSN** embedded in the client, Crashlytics needs a Google Cloud project and
+`google-services.json`. So there is no endpoint. The trace stays on the device (it already did, `logs/app.log` via
+`Diagnostics`) and the user files the report themselves.
+
+* `CrashDigest` (Telemetry): last `CRASH`/`UNOBSERVED` block, stops at the next entry, home directory → `%USERPROFILE%`,
+  1 800-character cap that keeps the message.
+* `IssueReport` (Telemetry): prefilled `issues/new` URL with title, body, and the existing `bug`/`enhancement` label;
+  whole URL under 7 000 characters. `AbsoluteUri`, not `ToString()` — the latter unescapes and breaks the query.
+* `ReportIssuePage`: kind chips, title, details, "attach the last crash" switch that shows the **exact** excerpt before
+  sending, and "Open on GitHub" with a clipboard fallback when no browser exists.
+
+265 tests (16 new), MAUI Windows build succeeds, `dotnet format --verify-no-changes` clean on both verifiable projects.
+GitHub answers the generated URL with 302 → `/login?return_to=…`, query intact. Recorded as ADR-027.
+
+## Q. Sentry as the crash sink, and the services doc — DONE 2026-11-28
+
+ADR-027 refused every crash SaaS on ADR-001 grounds; the owner objected that Sentry's free tier is usable, and that was
+right — a DSN is a **public write key**, not a readable credential, which is a different risk class from an API key. So
+ADR-028 supersedes that part of ADR-027 and keeps everything else.
+
+* `Sentry` 7.1.0 (core, not `Sentry.Maui`: the app already owns its unhandled-exception hooks).
+* DSN arrives as `-p:SentryDsn=` from the `SENTRY_DSN` secret → `AssemblyMetadata` **only when non-empty**, so a local
+  build reports nothing. `BuildMetadata` reads it; four tests pin the absent case.
+* `Diagnostics` forwards `CRASH`/`UNOBSERVED` to `SentrySdk` after the file write, flushes 2 s, scrubs every frame's
+  `FileName`, clears `ServerName`, `SendDefaultPii = false`.
+* Settings shows a **CRASH REPORTS** toggle only when the build can report.
+* `docs/deploy/services.md`: the provision register — five of seven services need no account at all, Sentry and GitHub are
+  the two that do, with exact steps, verification commands, quota behaviour and rotation.
+
+The v7 API was read off the assembly, not remembered: `BeforeSend` → `SetBeforeSend`, `SentryExceptionValues` →
+`SentryExceptions`. 269 tests, app builds with 0 warnings. **No event has reached a Sentry project yet** — no DSN is
+provisioned.
+
+### Q1. Android build verified, 2026-11-28
+
+`dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Debug` → **0 errors**, producing both APKs. So the
+report page, the Sentry reference and the whole app compile on the platform that actually ships. Two facts recorded:
+the core `Sentry` package brings native Android bindings and `res/drawable/sentry_*` assets on that TFM (a user-feedback
+button the app never shows), and iOS still cannot be built here — it needs a Mac, so it stays behind the optional
+`build_ios` input.
+
+### Q2. Secrets across all three stores, 2026-11-28
+
+`docs/deploy/secrets.md` now separates the three places a credential can live, because conflating them is the usual
+mistake: **GitHub Actions** (one, optional — `SENTRY_DSN`), **Cloudflare Worker** (`BLACKTOP_KEY`, `PROXY_TOKEN`, plus the
+`BLACKTOP_CACHE` KV id which is config not a secret), and **API keys** (none). The Worker section is real, not
+speculative: `tools/blacktop-proxy` is written and verified locally, `BlacktopClient` already sends `x-proxy-token`, and
+the doc records that the token must never be baked into a released build if the app is ever wired to it.
+
+## R. UI tests and performance tests — DONE 2026-11-28
+
+Researched first (`docs/research/2026-11-28-testing.md`), then built all three phases.
+
+* **Benchmarks** (`benchmarks/F1App.Benchmarks`, 6 classes): timing-frame parse, snapshot store, ring buffer,
+  `CrashDigest`/`IssueReport`, payload cache, lap-chart render. CI job uploads artifacts and never gates on timing. First
+  real numbers: lap chart redraw **2.36 ms / 9 KB** for 20 cars × 60 laps; parse of a 20-car frame 8.1 ms single-shot;
+  cache miss 174 µs vs write+read 4.5 ms.
+* **Visual tests** (`src/F1App.Visuals` + 5 xUnit tests): the drawing moved out of the MAUI exe (ADR-029), rendered
+  offscreen, compared to a committed geometry-only golden. ~90 ms, no device.
+* **Appium** (`tests/F1App.UITests.Windows`, 3 flows + `AutomationId`s + `docs/deploy/ui-tests.md`): compiles, has never
+  run, needs WinAppDriver 1.2.1 — an archived component, which is why it stays out of CI.
+
+Two of my own research claims were wrong and are corrected in the research file: BDN 0.15.8 cannot run net11 (preview
+needed), and `Task`-returning benchmarks report `NA` (blocked instead; plus a SQLite pooling bug that discarded whole runs).
+
+### R2. All four surfaces converted, 2026-11-28
+
+`TrackRenderer` (centreline cached against its outline, markers as ring + background dot + code), `CompareRenderer` (shared
+with the Pit-wall focus chart: its empty message and footer became parameters rather than a second near-identical plot),
+and `SpeedTrace` moved into `F1App.Domain` because `F1App.Visuals` cannot reference the app. The four pages lost their
+paints, fonts and path caches.
+
+Measurements on a 320×200 raster surface: lap chart **2.37 ms / 9 KB** (20 cars × 60 laps), track map **408 µs / 3 KB**
+(400-point centreline, 20 cars), compare **1.85 ms / 1 KB** (two 400-sample traces). 13 visual tests, three goldens.
+282 tests in total; app builds for windows and android; format clean on five projects.
+
+### R3. Measured optimisation, and a framing correction, 2026-11-28
+
+The lap chart's per-draw colour array, dash effect and path are the allocation story: caching the dash effects and moving
+the colours to a stack span took it from **9.05 KB to 7.19 KB with no change in time** (2.38 ms, inside the error bar) —
+so the remaining cost is rasterisation, not allocation. The goldens stayed **byte-identical**, which is the proof that the
+change did not move a pixel.
+
+Corrected my own framing: the ADR called 2.37 ms "15% of a 60 fps budget", but the lap chart is static — it redraws on
+selection. Only the map (408 µs) and the pit-wall chart animate. `TrackMapPage` was also allocating a marker array per
+timer tick; it now fills a reused buffer. That one is unmeasured by nature (app-side), and is recorded that way.
+
+### R4. The Appium lane runs, on WinCore — and found a bug, 2026-11-29
+
+The owner pointed at Appium's **WinCore** driver. Its docs are decisive: WinCore spawns a built-in .NET UI Automation
+server per session and needs **no WinAppDriver** — the archived dependency I had recorded as unavoidable belongs to the
+deprecated `appium-windows-driver`. Only `AutomationName` changes, from `Windows` to `Wincore`; Appium 4 pairs with
+WinCore 4.x.
+
+Installed here and exercised end to end: Appium 4.0.2, WinCore 4.1.5, app published unpackaged, **3/3 flows green in
+592 ms**. What the tree actually looks like had to be measured, because no document says it: the pane toggle is named
+`Open Navigation`, flyout items are found by `Name` (an `AutomationId` on a `ShellContent` does not reach them), and a
+group exposes only its first item until expanded — clicking the group's name navigates instead of expanding.
+
+That last measurement exposed a **product bug**: `Report a problem` existed only in the phone's `More` list and was
+missing from the hand-built desktop flyout, so a desktop user had no way to open it. Fixed in `AddDesktopFlyout`.
+
+### R5. Android lane attempted, blocked by the environment, 2026-11-29
+
+Set up: SDK at `C:\Program Files (x86)\Androidndroid-sdk` (the `ANDROID_HOME` env var points at a nonexistent path),
+AVD `pixel_7_-_api_36_0` headless, `uiautomator2` 10.4.1, session created, APK installed and launched.
+
+`F1App` crashes at startup: `System.InvalidOperationException: shellitem_coordinator not found`, from MAUI's
+`ShellItemWrapperFragment.OnCreateView` — the .NET 11 handler-based Android Shell. Eliminated one variable per build: one
+tab instead of five, flyout instead of TabBar, and `Microsoft.Maui.Controls` 11.0.0 instead of 11.0.10. All crash.
+
+Decisive: a stock `dotnet new maui` app cannot start on this emulator either — `Failed to initialize CoreCLR. Error code:
+80070002`. With the runtime failing under a template, the Shell exception is not evidence about this app. Recorded in
+`docs/deploy/ui-tests.md` with the next steps (physical device, arm64 image, or API 35) — and with the honest consequence
+that the published Android APK is unverified on a device.
+
+### R6. Android UI lane runs, and pays for itself immediately, 2026-11-29
+
+`tests/F1App.UITests.Android` passes 3/3 (~9 s) on AVD `pixel_7_-_api_36_0`. The earlier "startup crash" was **Fast
+Deployment**: a Debug APK installed with bare `adb install` has no managed assemblies inside it and aborts with
+`Failed to initialize CoreCLR 80070002`. `-t:Install` fixes it, and the session uses `noReset` so the deployment survives.
+
+Two bugs fell out of the first run, both Android-only and invisible to every other test:
+
+1. `HapticFeedback.Perform` threw `PermissionException` (no `VIBRATE` permission) **before** the work it acknowledged: every
+   row in `More` was dead on Android, and the season hub reported a weekend tap as "replay unavailable: PermissionException".
+   Fixed with `Services.Feedback.Click()` swallowing `PermissionException`/`FeatureNotSupportedException`. `VIBRATE` is
+   deliberately **not** requested: the app gives up the buzz rather than the permission.
+2. `INTERNET` was declared twice in the manifest.
+
+Verified after the fix: 269 telemetry, 13 visual, 3 Windows, 3 Android — all green; app builds both TFMs; format clean.
+
+## S. The two things no Windows build can answer — PLANNED 2026-11-29
+
+Both are open in `docs/agent/tasks.md` and neither is a feature: they are claims the repo currently makes without
+evidence. Each ends with something written down, which is the point.
+
+### S.1 Phone visual pass
+
+**What is already proven.** Every page renders in the phone *arrangement*: `F1APP_PHONE=1` forces it inside a desktop
+build, so 5 tabs and 23 navigations walk clean (ADR-017), and the Android lane opens three of those screens on an
+emulator.
+
+**What is not.** The forced arrangement is a layout claim, not a device claim. A real phone still has three things a
+desktop window cannot show:
+
+| Unverified | Why the desktop cannot answer it |
+| --- | --- |
+| Status-bar and gesture-bar insets | MAUI 11's `SafeAreaEdges` is per-edge and per-platform; overlapping the status bar or the navigation pill is invisible in a window |
+| Touch targets at 5-6" | a 44 px row is comfortable at 24" and marginal at 6" |
+| System light theme | the palette was chosen against a window's title bar, and the phone's is not the same surface |
+| Scroll feel with 1 158 rows (Archive) | a mouse wheel hides a virtualisation problem that a thumb discovers in one flick |
+| Bottom tab bar legibility | the labels sit over the content they belong to |
+
+**How.** Screenshots at 1080×2400 on the AVD already booted for the Android lane (`adb exec-out screencap -p`), per
+destination, in both themes — plus one flick on Archive with `adb shell input swipe` to see whether the list keeps up.
+The emulator is x86_64 at `dpi 420`, which is a real density, so insets and target sizes are honest there; only
+device-specific haptics and OEM chrome are not.
+
+**Cost.** An hour, no code. **Done means** a table of the ten destinations × (phone screenshot, verdict, what changed) in
+`docs/deploy/ui-tests.md`, and every "changed" item either fixed or recorded as accepted.
+
+**Status 2026-11-29: DONE, over two rounds.** Every destination captured in both themes; eight screens reviewed read-only by
+a separate pass, which produced 17 findings with file and line — six P1, all fixed and re-captured. The pass also proved
+its own worth the hard way: one of the P1s was **mine**, a flattening helper that removed five pickers' fills. Keyboard
+insets and a real 80 ms fling were checked on the device. §S.1's "done means" table is in `docs/deploy/ui-tests.md`; what
+remains is TalkBack, which no screenshot can answer.
+
+### S.2 Native Android crash frames
+
+**What is already proven.** Managed exceptions are scrubbed before they leave: `Diagnostics.ScrubPaths` walks
+`SentryExceptions[].Stacktrace.Frames[].FileName` and `CrashDigest.Scrub` removes the account segment of Windows, macOS
+and Linux home paths (unit-tested, pure text in/out).
+
+**What is not — MEASURED 2026-11-29, and my first description of it was wrong.** An Android *native* crash is a different
+payload shape: it arrives through `debug_meta.images[]`, each with its own `code_file`. **There is no
+`contexts.android` block** — no class in `sentry-android-core` 8.65.1 writes that context key, sentry-native 0.17.6
+contains no such key, and the payload docs have no Android context — so the install path exists in one place only. And
+`ScrubPaths` does not see native events at all, because they never reach that hook: `Native.EnableBeforeSend` is false
+by default while NDK handling is on. Per-field decision, with package evidence, in
+`docs/research/2026-11-29-native-frames.md`.
+
+**The decision: nothing to scrub, and the reason pinned by a test.** `/data/user/0/` is the same string on every device
+(the `0` is Android's primary profile) and `/data/app/~~<x>/<pkg>-<y>/` is regenerated per install, so those paths name
+the app plus one installation, never the reader — unlike `/home/<account>`, which the existing rule already replaces.
+`CrashDigestTests` now carries an NDK-shaped payload asserting they pass through unchanged, with a control proving the
+rule is the path *shape* and not the payload key. Flipping `EnableBeforeSend` was considered and rejected: it is
+experimental, would remove nothing, and would not affect Android-SDK-originated events anyway.
+
+The paths in question are `/data/user/0/<package>/…` and `/data/app/~~<random>/…`. They identify the **app**, not the
+person — unlike a home directory, `/data/user/0/` is the same string on every device. That is why this is a *check*, not
+an alarm: the likely outcome is "nothing identifying is in there, the scrubber should say so in a comment and a test".
+
+**How.**
+
+1. Produce one real native crash: `adb shell kill -11 $(adb shell pidof com.companyname.f1mauiapp)` → tombstone.
+2. Read what the client would have sent (`SENTRY_DSN` unset, so read the payload from the log/Sentry test hook rather than
+   the wire).
+3. Decide per field — `debug_meta.images[].code_file`, `contexts.android`, `tags`, `extra` — whether it identifies the
+   person; scrub or document.
+4. Pin the decision with a fixture in `CrashDigest`'s tests, native-shaped rather than managed-shaped.
+
+**Cost.** Half a day, most of it waiting on the tombstone. **Done means** either `ScrubPaths` also walks the native
+fields, or a test and a comment state why they need no scrubbing — plus the emulator's tombstone path recorded in
+`findings.md` so the next session does not have to re-induce a crash to find it.
+
+**Status 2026-11-29:** the second branch is done — a comment on `ScrubPaths`, an NDK-shaped fixture, and the research
+doc. Still open, and honestly the smaller half: no native event has ever been observed on a device, so the field
+inventory is read from the SDK packages rather than from a payload this project produced. §5 of the research doc holds
+the exact commands (`pidof`, `kill -11`, `run-as cat cache/sentry/outbox`, `logcat -s Sentry:*`).
+

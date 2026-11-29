@@ -27,6 +27,21 @@ public static class ProviderLimits
     /// </remarks>
     public const int JolpicaPerHour = 500;
 
+    /// <summary>Blacktop (ocblacktop.com): 60 requests per minute and 7 500 per month on the free plan.</summary>
+    /// <remarks>
+    /// Read from the response headers, not from marketing: every answer carries <c>x-ratelimit-limit: 60</c>,
+    /// <c>x-ratelimit-remaining</c>, <c>x-ratelimit-limit-month: 7500</c> and <c>x-ratelimit-reset-month</c>
+    /// (measured 2026-11-28). The monthly figure is the binding one for a background sync, so it is named here
+    /// rather than left in a comment.
+    /// </remarks>
+    public const int BlacktopPerMinute = 60;
+
+    /// <summary>Requests allowed back to back before the gate spaces them: a tenth of the minute budget.</summary>
+    public const int BlacktopBurst = 6;
+
+    /// <summary>Requests per calendar month on the free plan; the gate cannot enforce this, the caller must.</summary>
+    public const int BlacktopPerMonth = 7500;
+
     /// <summary>Wikimedia Commons asks clients to be conservative; this is deliberately low.</summary>
     public const int CommonsPerMinute = 30;
 

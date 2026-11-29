@@ -76,23 +76,30 @@ public sealed class ArchivePage : ContentPage
             Placeholder = "Search GP, circuit, country, winner…",
             PlaceholderColor = Themes.Current.TextSecondary,
             TextColor = Themes.Current.TextPrimary,
-            BackgroundColor = Themes.Current.SurfaceMuted,
+            BackgroundColor = Colors.Transparent,
             FontFamily = Tokens.MonoFont,
             FontSize = Tokens.FontCaption,
-            HeightRequest = Tokens.MinTouchTarget,
+            VerticalOptions = LayoutOptions.Center,
         };
         search.SetBinding(Entry.TextProperty, nameof(ArchiveViewModel.SearchText));
+        search.Margin = new Thickness(Tokens.Space3, 0);
 
         var decade = new Picker
         {
             TextColor = Themes.Current.TextPrimary,
             TitleColor = Themes.Current.TextSecondary,
-            BackgroundColor = Themes.Current.SurfaceMuted,
-            MinimumHeightRequest = Tokens.MinPickerHeight,
-            MinimumWidthRequest = 96,
+            BackgroundColor = Colors.Transparent,
+            MinimumWidthRequest = 88,
+            VerticalOptions = LayoutOptions.Center,
             ItemsSource = (System.Collections.IList)_viewModel.Decades,
         };
         decade.SetBinding(Picker.SelectedIndexProperty, nameof(ArchiveViewModel.DecadeIndex));
+        decade.Margin = new Thickness(Tokens.Space3, 0);
+
+        // The fields sit in the app's own surface rather than the platform's underlined box: a search input and a
+        // filter beside a rounded panel should look like the same screen.
+        var searchField = Surfaces.Field(search, Tokens.MinTouchTarget);
+        var decadeField = Surfaces.Field(decade, Tokens.MinTouchTarget);
 
         var onThisDay = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.LiveText, bold: true);
         onThisDay.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.OnThisDay));
@@ -105,7 +112,7 @@ public sealed class ArchivePage : ContentPage
             ItemTemplate = new DataTemplate(BuildRaceRow),
             SelectionMode = SelectionMode.None,
             BackgroundColor = Themes.Current.Background,
-            EmptyView = Surfaces.Mono("no races match", Tokens.FontCaption, Themes.Current.TextSecondary),
+            EmptyView = EmptyState(),
         };
         races.SetBinding(IsVisibleProperty, nameof(ArchiveViewModel.ShowRaces));
 
@@ -120,12 +127,20 @@ public sealed class ArchivePage : ContentPage
             IsVisibleProperty,
             new Binding(nameof(ArchiveViewModel.ShowRaces), converter: new InverseBoolConverter()));
 
+        var syncPanel = SyncPanel();
+        var coveragePanel = CoveragePanel();
+
         // Both lists live in the same cell; the segmented header decides which is on screen.
         var lists = new Grid { BackgroundColor = Themes.Current.Background, Children = { races, records } };
 
         var refresh = new RefreshView { Content = lists };
-        refresh.SetBinding(RefreshView.IsRefreshingProperty, nameof(ArchiveViewModel.IsBusy), mode: BindingMode.OneWay);
-        refresh.Command = new Command(async () => await LoadAsync());
+        refresh.Command = new Command(async () =>
+        {
+            await LoadAsync();
+
+            // The pull spinner is the reader's; the vault download has its own progress above the list.
+            refresh.IsRefreshing = false;
+        });
 
         // Wide: races and the record book are both visible, so the segment is not needed. Phone: one at a time.
         if (_width.IsWide)
@@ -153,15 +168,18 @@ public sealed class ArchivePage : ContentPage
                 RowDefinitions =
                 {
                     new RowDefinition(GridLength.Auto),
+                    new RowDefinition(GridLength.Auto),
+                    new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Star),
                     new RowDefinition(GridLength.Auto),
                 },
                 ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
+                ColumnSpacing = Tokens.Space2,
                 BackgroundColor = Themes.Current.Background,
             };
 
-            wideLayout.Add(search, 0, 0);
-            wideLayout.Add(decade, 1, 0);
+            wideLayout.Add(searchField, 0, 0);
+            wideLayout.Add(decadeField, 1, 0);
 
             // The races pane goes in with its RefreshView, not around it: the list is the refresh wrapper's
             // content, and adding it elsewhere would re-parent it out from under its own pull-to-refresh.
@@ -170,14 +188,15 @@ public sealed class ArchivePage : ContentPage
             split.Add(refresh, 0);
             split.Add(records, 1);
 
-            wideLayout.Add(split, 0, 1);
+            wideLayout.Add(syncPanel, 0, 1);
+            Grid.SetColumnSpan(syncPanel, 2);
+            wideLayout.Add(coveragePanel, 0, 2);
+            Grid.SetColumnSpan(coveragePanel, 2);
+            wideLayout.Add(split, 0, 3);
             Grid.SetColumnSpan(split, 2);
 
-            var wideStatus = Surfaces.StatusBar(
-                _viewModel,
-                nameof(ArchiveViewModel.Status),
-                nameof(ArchiveViewModel.IsBusy));
-            wideLayout.Add(wideStatus, 0, 2);
+            var wideStatus = RestingStatus();
+            wideLayout.Add(wideStatus, 0, 4);
             Grid.SetColumnSpan(wideStatus, 2);
             return wideLayout;
         }
@@ -186,6 +205,8 @@ public sealed class ArchivePage : ContentPage
         {
             RowDefinitions =
             {
+                new RowDefinition(GridLength.Auto),
+                new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Star),
@@ -199,16 +220,161 @@ public sealed class ArchivePage : ContentPage
         layout.Add(segment, 0, 0);
         Grid.SetColumnSpan(segment, 2);
 
-        layout.Add(search, 0, 1);
-        layout.Add(decade, 1, 1);
-        layout.Add(refresh, 0, 2);
+        layout.Add(searchField, 0, 1);
+        layout.Add(decadeField, 1, 1);
+        layout.Add(syncPanel, 0, 2);
+        Grid.SetColumnSpan(syncPanel, 2);
+        layout.Add(coveragePanel, 0, 3);
+        Grid.SetColumnSpan(coveragePanel, 2);
+        layout.Add(refresh, 0, 4);
         Grid.SetColumnSpan(refresh, 2);
 
-        var status = Surfaces.StatusBar(_viewModel, nameof(ArchiveViewModel.Status), nameof(ArchiveViewModel.IsBusy));
-        layout.Add(status, 0, 3);
+        var status = RestingStatus();
+        layout.Add(status, 0, 5);
         Grid.SetColumnSpan(status, 2);
 
         return layout;
+    }
+
+    /// <summary>
+    /// What an empty list says, and — when there is nothing to show because nothing was ever downloaded — the
+    /// button that starts the download.
+    /// </summary>
+    /// <remarks>
+    /// A bare monospace "no races match" was the first thing a new reader saw. The empty state is the only screen
+    /// that can explain where the data comes from, so it explains, and it offers the action instead of telling the
+    /// reader to find one.
+    /// </remarks>
+    private View EmptyState()
+    {
+        var title = Surfaces.Text(string.Empty, Tokens.FontSubtitle, Themes.Current.TextPrimary, bold: true);
+        title.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.EmptyTitle));
+        title.HorizontalTextAlignment = TextAlignment.Center;
+
+        var body = Surfaces.Text(string.Empty, Tokens.FontBody, Themes.Current.TextSecondary);
+        body.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.EmptyMessage));
+        body.HorizontalTextAlignment = TextAlignment.Center;
+
+        var download = new Button
+        {
+            AutomationId = "archive.download",
+            Text = "Download the archive",
+            BackgroundColor = Themes.Current.Live,
+            TextColor = Colors.White,
+            FontSize = Tokens.FontBody,
+            FontAttributes = FontAttributes.Bold,
+            HeightRequest = Tokens.MinTouchTarget,
+        };
+        download.SetBinding(VisualElement.IsVisibleProperty, nameof(ArchiveViewModel.CanDownload));
+        download.SetBinding(Button.CommandProperty, nameof(ArchiveViewModel.DownloadCommand));
+
+        var stack = new VerticalStackLayout
+        {
+            Spacing = Tokens.Space3,
+            Padding = new Thickness(Tokens.Space6, Tokens.Space6),
+            VerticalOptions = LayoutOptions.Center,
+            Children = { title, body, download },
+        };
+
+        return new Grid { Children = { stack } };
+    }
+
+    /// <summary>
+    /// How much of the sport the podium and fastest-lap tables cover, with the action that fills in the rest.
+    /// </summary>
+    /// <remarks>
+    /// Those tables are computed from season classifications, which are cached per season only once something opens
+    /// that season. Without this strip a reader who has looked at one race sees a "MOST PODIUMS" table that looks like
+    /// the record book of the whole sport. It states the coverage and offers the 38-minute pass as a choice.
+    /// </remarks>
+    private View CoveragePanel()
+    {
+        var caption = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
+        caption.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.CoverageCaption));
+
+        var running = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
+        running.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.BackfillCaption));
+        running.SetBinding(
+            VisualElement.IsVisibleProperty,
+            nameof(ArchiveViewModel.IsBackfilling));
+
+        var fill = new Button
+        {
+            AutomationId = "archive.fill-records",
+            Text = "Fill in the rest",
+            BackgroundColor = Themes.Current.SurfaceMuted,
+            TextColor = Themes.Current.TextPrimary,
+            FontSize = Tokens.FontCaption,
+            HeightRequest = Tokens.MinTouchTarget,
+        };
+        fill.SetBinding(Button.CommandProperty, nameof(ArchiveViewModel.BackfillCommand));
+        fill.SetBinding(
+            VisualElement.IsVisibleProperty,
+            new Binding(nameof(ArchiveViewModel.HasMissingClassifications)));
+
+        var card = Surfaces.Card(
+            new VerticalStackLayout
+            {
+                Spacing = Tokens.Space2,
+                Children = { caption, running, fill },
+            },
+            new Thickness(Tokens.Space3));
+
+        // Only meaningful on the records view: the races list does not depend on classifications.
+        card.SetBinding(
+            VisualElement.IsVisibleProperty,
+            new Binding(
+                nameof(ArchiveViewModel.ShowRaces),
+                converter: new InverseBoolConverter()));
+
+        return card;
+    }
+
+    /// <summary>The archive download's own progress, shown while it runs and gone afterwards.</summary>
+    private View SyncPanel()
+    {
+        var title = Surfaces.Text("Downloading the archive", Tokens.FontBody, Themes.Current.TextPrimary, bold: true);
+
+        var bar = new ProgressBar
+        {
+            ProgressColor = Themes.Current.Live,
+            HeightRequest = 4,
+            VerticalOptions = LayoutOptions.Center,
+            BindingContext = _viewModel,
+        };
+        bar.SetBinding(ProgressBar.ProgressProperty, nameof(ArchiveViewModel.SyncFraction));
+        SemanticProperties.SetDescription(bar, "Seasons downloaded");
+
+        var caption = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
+        caption.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.SyncCaption));
+
+        var card = Surfaces.Card(
+            new VerticalStackLayout { Spacing = Tokens.Space2, Children = { title, bar, caption } },
+            new Thickness(Tokens.Space3));
+
+        card.SetBinding(VisualElement.IsVisibleProperty, nameof(ArchiveViewModel.IsSyncing));
+        return card;
+    }
+
+    /// <summary>
+    /// The strip along the bottom: how many races are stored, or why the archive could not be read.
+    /// </summary>
+    /// <remarks>
+    /// Hidden while the download runs — the panel above the list owns that sentence, and a strip repeating
+    /// "archive not synced yet" under a progress bar reads like a second, contradictory message.
+    /// </remarks>
+    private View RestingStatus()
+    {
+        var status = Surfaces.StatusBar(
+            _viewModel,
+            nameof(ArchiveViewModel.Status),
+            nameof(ArchiveViewModel.IsBusy));
+
+        status.SetBinding(
+            VisualElement.IsVisibleProperty,
+            new Binding(nameof(ArchiveViewModel.IsSyncing), converter: new InverseBoolConverter()));
+
+        return status;
     }
 
     /// <summary>The two views: the races vault and the record book.</summary>
@@ -262,6 +428,20 @@ public sealed class ArchivePage : ContentPage
         var name = Surfaces.Text("—", Tokens.FontBody, Themes.Current.TextPrimary, bold: true);
         name.SetBinding(Label.TextProperty, nameof(ArchiveRaceRow.RaceName));
 
+        // 22x15 is the size the Track screen already uses for this artwork: the countries with no published flag
+        // (Korea, Argentina, Morocco - measured) simply hide the image rather than show a placeholder.
+        var flag = new Image
+        {
+            Aspect = Aspect.AspectFit,
+            WidthRequest = 22,
+            HeightRequest = 15,
+            VerticalOptions = LayoutOptions.Center,
+        };
+        flag.SetBinding(Image.SourceProperty, nameof(ArchiveRaceRow.FlagUrl));
+        flag.SetBinding(
+            IsVisibleProperty,
+            new Binding(nameof(ArchiveRaceRow.FlagUrl), converter: new NotNullOrEmptyConverter()));
+
         var circuit = Surfaces.Mono("—", 10, Themes.Current.TextSecondary);
         circuit.SetBinding(Label.TextProperty, nameof(ArchiveRaceRow.Circuit));
 
@@ -279,7 +459,7 @@ public sealed class ArchivePage : ContentPage
             Spacing = 1,
             Children =
             {
-                new HorizontalStackLayout { Spacing = Tokens.Space2, Children = { season, round, name } },
+                new HorizontalStackLayout { Spacing = Tokens.Space2, Children = { season, round, flag, name } },
                 circuit,
                 new HorizontalStackLayout { Spacing = Tokens.Space2, Children = { date, winner, detail } },
             },

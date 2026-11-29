@@ -31,7 +31,7 @@ public sealed class SeasonHubPage : ContentPage
             AutomationId = "SeasonYearPicker",
             TextColor = Themes.Current.TextPrimary,
             TitleColor = Themes.Current.TextSecondary,
-            BackgroundColor = Themes.Current.SurfaceMuted,
+            BackgroundColor = Colors.Transparent,
             MinimumHeightRequest = Tokens.MinPickerHeight,
             ItemsSource = (System.Collections.IList)_viewModel.Years,
             SelectedIndex = _viewModel.YearIndex,
@@ -132,9 +132,11 @@ public sealed class SeasonHubPage : ContentPage
                             Label.TextProperty, nameof(SeasonHubViewModel.Headline)),
                     },
                 },
-                Bind(Surfaces.Mono("—", 10, Themes.Current.TextSecondary),
+                Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary),
                     Label.TextProperty, nameof(SeasonHubViewModel.Subhead)),
-                _year,
+                // The last picker outside a surface: FlatFields removes the platform's underline and the fill with it,
+                // so a bare picker reads as loose text. This one is the app's home screen.
+                Surfaces.Field(_year, Tokens.MinTouchTarget),
             },
         };
 
@@ -157,10 +159,10 @@ public sealed class SeasonHubPage : ContentPage
                 Children =
                 {
                     heroArtFrame,
-                    Surfaces.Mono("NEXT RACE", 10, Themes.Current.LiveText, bold: true),
+                    Surfaces.Mono("NEXT RACE", Tokens.FontCaption, Themes.Current.LiveText, bold: true),
                     Bind(Surfaces.Text("—", Tokens.FontSubtitle, Themes.Current.TextPrimary, bold: true),
                         Label.TextProperty, nameof(SeasonHubViewModel.HeroTitle)),
-                    Bind(Surfaces.Mono("—", 10, Themes.Current.TextSecondary),
+                    Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary),
                         Label.TextProperty, nameof(SeasonHubViewModel.HeroDetail)),
                     Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TeleCyan, bold: true),
                         Label.TextProperty, nameof(SeasonHubViewModel.HeroCountdown)),
@@ -228,19 +230,19 @@ public sealed class SeasonHubPage : ContentPage
 
     private View BuildRow()
     {
-        var round = Bind(Surfaces.Mono("—", 11, Themes.Current.TextSecondary, bold: true),
+        var round = Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary, bold: true),
             Label.TextProperty, nameof(SeasonRound.Round));
 
         var name = Bind(Surfaces.Text("—", Tokens.FontBody, Themes.Current.TextPrimary, bold: true),
             Label.TextProperty, nameof(SeasonRound.Name));
 
-        var circuit = Bind(Surfaces.Mono("—", 10, Themes.Current.TextSecondary),
+        var circuit = Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary),
             Label.TextProperty, nameof(SeasonRound.Circuit));
 
-        var when = Bind(Surfaces.Mono("—", 10, Themes.Current.TeleCyan),
+        var when = Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TeleCyan),
             Label.TextProperty, nameof(SeasonRound.When));
 
-        var state = Bind(Surfaces.Mono("—", 10, Themes.Current.TeleYellow, bold: true),
+        var state = Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TeleYellow, bold: true),
             Label.TextProperty, nameof(SeasonRound.State));
 
         var meta = new Grid
@@ -270,7 +272,7 @@ public sealed class SeasonHubPage : ContentPage
                 try
                 {
                     // Switching what every other screen follows is a real action: it gets feedback.
-                    HapticFeedback.Default.Perform(HapticFeedbackType.Click);
+                    Feedback.Click();
                     await _viewModel.ReplayAsync(round, CancellationToken.None);
                 }
                 catch (Exception exception)

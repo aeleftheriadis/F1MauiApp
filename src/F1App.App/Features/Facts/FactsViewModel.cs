@@ -19,7 +19,7 @@ public sealed partial class FactsViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(service);
 
         _service = service;
-        Status = "not loaded";
+        Status = string.Empty;
     }
 
     /// <summary>Champions, newest season first.</summary>

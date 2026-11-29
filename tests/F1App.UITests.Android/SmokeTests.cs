@@ -1,0 +1,81 @@
+using NUnit.Framework;
+using OpenQA.Selenium.Appium;
+using OpenQA.Selenium.Appium.Android;
+
+namespace F1App.UITests.Android;
+
+/// <summary>
+/// Three smoke flows on the phone idiom: the app starts on the season hub, the More list lists every destination, and the
+/// report form is reachable, focusable and offers both actions.
+/// </summary>
+/// <remarks>
+/// <para>
+/// **This lane reaches what the Windows lane could not.** On a phone the destinations live in the `More` list, whose rows
+/// carry `AutomationId`s, so the report form — behind an unexpandable flyout group on desktop — is scriptable here.
+/// </para>
+/// <para>
+/// **Android locator facts, all measured:** a bottom tab is found by its accessible name
+/// (<c>MobileBy.AccessibilityId("More")</c>); a MAUI <c>AutomationId</c> surfaces as the **resource-id**, fully qualified
+/// (<c>com.companyname.f1mauiapp:id/report.title</c>), *not* as an accessibility id; and a `Grid` carrying a
+/// `TapGestureRecognizer` reports `clickable="false"` yet still responds to `Click()` once the tap handler is not throwing
+/// (it was: see `Feedback`).
+/// </para>
+/// </remarks>
+[TestFixture]
+public sealed class SmokeTests
+{
+    private const string Id = AppiumSession.AppPackage + ":id/";
+
+    [Test]
+    public void TheAppStartsOnTheSeasonHub()
+    {
+        // "2026 season" is the hub's own subtitle: page content, not shell chrome.
+        Assert.That(Require().FindElement(MobileBy.XPath("//*[@text='2026 season']")).Displayed, Is.True);
+    }
+
+    [Test]
+    public void TheMoreListExposesEveryDestination()
+    {
+        OpenMore();
+
+        foreach (var route in new[] { "weekend", "results", "strategy", "track", "compare", "timing", "facts", "news", "settings", "report" })
+        {
+            Assert.That(Find(Id + "more." + route).Displayed, Is.True, $"missing row for '{route}'");
+        }
+    }
+
+    [Test]
+    public void TheReportFormTakesATitleAndOffersTheTwoActions()
+    {
+        OpenMore();
+        Find(Id + "more.report").Click();
+
+        var title = Find(Id + "report.title");
+        title.SendKeys("smoke test title");
+
+        Assert.That(title.Text, Does.Contain("smoke test"));
+        Assert.That(Find(Id + "report.open").Displayed, Is.True);
+        Assert.That(Find(Id + "report.copy").Displayed, Is.True);
+        Assert.That(Find(Id + "report.kind.Enhancement").Displayed, Is.True);
+    }
+
+    /// <summary>Taps the More bottom tab and waits for its list to be on screen.</summary>
+    private static void OpenMore()
+    {
+        Require().FindElement(MobileBy.AccessibilityId("More")).Click();
+        Assert.That(Find(Id + "more.report").Displayed, Is.True, "the More list did not open");
+    }
+
+    private static AppiumElement Find(string id) => Require().FindElement(MobileBy.Id(id));
+
+    private static AndroidDriver Require()
+    {
+        if (AppiumSession.Driver is { } driver)
+        {
+            return driver;
+        }
+
+        Assert.Fail("no Appium session — see docs/deploy/ui-tests.md for the setup");
+        throw new InvalidOperationException("Assert.Fail always throws");
+    }
+}

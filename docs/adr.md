@@ -400,3 +400,356 @@ position ADR-016 already took for provider-supplied portraits, extended to cars,
 change or withdraw these paths at any time; the fallback chain means a withdrawal degrades the screens rather
 than breaking them, and a new season needs the tables extended and re-verified. The catalogue is the cost of
 honesty here: an id we have not verified is an id we do not request.
+
+---
+
+## ADR-020 — A read that costs many requests is a deliberate action, cached afterwards
+
+**Status:** accepted
+
+**Context.** Three datasets are worth showing but are not free to fetch. Jolpica pages a race's lap timings by
+*row*, not by lap — `limit=1000` still returns 100 rows, measured, so a 57-lap race is twelve requests and about
+ninety seconds at the 8-a-minute gate. A driver's career is ~254 rows, three pages. A season's classifications
+are five. Doing any of these when a screen appears makes the archive feel broken, and a user cannot tell "slow"
+from "failed".
+
+**Decision.** Long reads follow one shape: a **button** that names what it will fetch, **page progress** while it
+runs (`lap chart: page 3 of 12`), a **cancel** by leaving the page, and a **cache** so the second visit is local.
+The cache stores the *rows*, never the rendered view, so a change to formatting or computation still reaches
+cached data. A failed page aborts the whole read: half a career presented as a career is a wrong fact, not a
+smaller one.
+
+**Evidence.** Lap chart: 2024 Bahrain cold 67.7 s / 12 pages, warm 0.01 s. Career table: cold 2.3 s / 3 pages,
+warm 0.01 s. Both measured through the shipped client, both identical after the cache round trip. The cache lives
+in `SqliteFactsCache` (`lap_charts`, `driver_results`, `season_results`) with a 24-hour TTL.
+
+**Consequences.** Three screens carry a button where they could have carried a spinner for ninety seconds. The
+cache is one more schema to migrate — v5 → v6 → v7 so far — and every migration is guarded by the version the step
+belongs to, not by "this database is old", because an additive bump must never replay a destructive step.
+
+---
+
+## ADR-021 — Identity pages read unpaged, and a fact we cannot read is absent rather than zero
+
+**Status:** accepted
+
+**Context.** Driver, team and circuit pages need to be cheap on open, and the provider refuses several obvious
+reads. Measured 2026-11-28: `/drivers/{id}/driverStandings/1.json` answers **400**, and a cross-season
+`/drivers/{id}/driverStandings.json` answers **400** too (`Missing one of the required parameters
+['season_year']`). A title count from the API would therefore be one request per season.
+
+**Decision.** Each identity page is two or three **unpaged** reads: the driver/constructor/circuit, its seasons,
+and — for wins — a one-row `results/1.json` whose `MRData.total` is the count (Verstappen 75, McLaren 202, one
+request each). **Titles come from the champions list the Facts screen already caches**, matched on the published
+name; an empty cache yields an empty array, which the sheet renders as *"not read (open Facts once to cache the
+champions)"* — never as "0 titles". Circuits are resolved by **race date** against the season calendar, because the
+app holds no Jolpica circuit id and inventing an alias table for one would be a second source of truth.
+
+**Evidence.** Research file `docs/research/2026-11-28-identity-sources.md`: one real request per field, with the two
+400s recorded. Verified through the shipped client: `Max Verstappen (VER) #3 Dutch born 1997-09-30`, 75 wins,
+seasons 2015–2026; Silverstone by date, 61 races, 34 winning drivers.
+
+**Consequences.** A driver's titles appear only after the champions cache exists, which is a visible dependency
+between two screens; the alternative was 12 requests per page open. Every count carries an era where coverage is
+partial, and "absent" and "zero" are different states throughout the domain records.
+
+---
+
+## ADR-022 — Name lineage is a maintained table, because the provider keeps one id per name
+
+**Status:** accepted
+
+**Context.** Jolpica stores a constructor per name, so one team becomes several ids: Tyrrell, BAR, Honda, Brawn and
+Mercedes; Jordan through Aston Martin; Minardi through RB. Summing titles or wins by name silently splits a team's
+record across its own names — a wrong number that looks plausible.
+
+**Decision.** `TeamLineages` (`src/F1App.Domain/TeamLineage.cs`) holds eight chains, each listing ids **and** the
+names the champions cache can be matched against. It is **data to maintain**, not code: a rename needs a row. A team
+page opens from any name in a chain, sums wins across the chain, and lists the names beside the total so the figure
+can be checked. `tools/lineage-check.cs` validates the table against the provider on every run.
+
+**Evidence.** The check earned its keep three times: Jolpica lists the 2006 team **twice** (`mf1` and `spyker_mf1`,
+both season 2006 — including both would double-count it); ids span unrelated eras of one marque (`honda` 1964–68
+*and* 2006–08, `alfa` 1950–51 and 2019–23, `aston_martin` 1959–60 and 2021–), so `Established` is the start of the
+*unbroken* chain; and ids overlap in time (`renault` reaches 2020 while `lotus_f1` covers 2012–15), so a naive ordered
+comparison reports phantom gaps. Verified: Aston Martin reads **5 wins** — Jordan's 4 plus Racing Point's 1.
+
+**Consequences.** A future rebrand needs a table row, and nothing detects that automatically except running the
+check. In exchange the team record is right, and the number on screen is accompanied by the names it was summed over.
+
+---
+
+## ADR-023 — Country flags are a probed slug table, and a country with no asset gets no flag
+
+**Status:** accepted
+
+**Context.** The archive lists every race ever run; a flag on each row is a small thing that makes the list readable.
+OpenF1 ships a `country_flag` URL per meeting, but only for meetings it covers — 21 countries, from 2023.
+
+**Decision.** F1's media host serves flags at a deterministic path (`Flags 16x9/{slug}-flag.png`), so `CountryFlags`
+is a table of **verified** slugs rather than a request per race. The table is generated from probe results, not typed
+by hand: every one of the archive's 34 countries was requested, 31 answer 200, and the three that do not — Korea,
+Argentina, Morocco — resolve to `null`, which the row hides. Three slugs differ from the country text because Jolpica
+abbreviates (`UK` → `great-britain`, `USA` → `united-states`, `UAE` → `united-arab-emirates`), and OpenF1's long
+spellings map to the same images.
+
+**Evidence.** Probe results recorded in `docs/research/2026-11-28-endpoints.md` and `docs/agent/findings.md`; the
+table was regenerated from those results after a hand-written version contained an entry nobody had probed.
+
+**Consequences.** Flags are F1 artwork, hotlinked and credited like the rest (ADR-019). A new country on the calendar
+shows no flag until someone probes its slug and adds a row — which is the intended behaviour: an unverified id is an
+id we do not request.
+
+---
+
+## ADR-024 — Weather is era-bounded, and the era is answered before the provider is asked
+
+**Status:** accepted
+
+**Context.** OpenF1 publishes per-session weather from 2023, and the archive can show races back to 1950. Worse,
+`OpenF1Client.GetSeasonSessionsAsync` **throws** `ArgumentOutOfRangeException` for a year before 2023 rather than
+returning an empty answer, so asking it for a 1974 race fails the whole read, not just the weather line.
+
+**Decision.** `RaceConditionsClient` answers the era itself for any season before 2023 — a 204 carrying
+"weather begins in 2023" — **without making a request**, and the race page renders that as a sentence. From 2023 it
+resolves the session by the race's own date and summarises the latest sample, stating how many samples the session
+published. A 401 is reported as a paywall, not as missing data.
+
+**Evidence.** 2024 British Grand Prix, through the shipped client:
+`air 16.0 °C · track 26.2 °C · 68% humidity · wind 1.6 m/s · dry · 147 samples`. A test asserts the HTTP handler sees
+**zero** requests for 1974.
+
+**Consequences.** One more client that knows a provider's coverage window, and one more era label. The alternative —
+a blank panel — reads as a failure, and a request that throws takes the page with it.
+
+---
+
+## ADR-025 — Alpha delivery: derived versions, prereleases, and a debug-signed APK
+
+**Status:** accepted
+
+**Context.** The app is not 1.0 and should not look like it. Hand-edited version numbers drift, two runs can claim
+one version and overwrite a release, and an Android artifact needs a signature that an alpha does not have.
+
+**Decision.** Two workflows (`.github/workflows/`). `ci.yml` builds, tests and format-checks on every push and
+compiles every `tools/*.cs` live check. `release-alpha.yml` publishes the app on a `v*` tag or manually and always
+creates a GitHub **prerelease**: an Android APK (debug-signed, and named so), a Windows folder zip
+(`WindowsPackageType=None`, no MSIX, no certificate), and an iOS simulator build behind a manual input because macOS
+minutes cost ten times Linux on a private repo. The version is **derived**: `0.1.0-alpha.<run number>`, or the tag's
+own name on a tag push.
+
+**Evidence.** The version logic was exercised for both cases (`v0.1.0-alpha.7` → `0.1.0-alpha.7`; branch run 42 →
+`0.1.0-alpha.42`). The workflows themselves have **not run yet** — no runner has executed them — and
+`dotnet workload install maui-android` on a preview .NET 11 SDK is the step most likely to need adjusting, recorded
+in `docs/deploy/ci.md` and in `docs/agent/tasks.md`.
+
+**Consequences.** Nobody can mistake an alpha for a stable build, and a repeat run cannot overwrite an earlier
+release. The cost is that the App is not covered by CI at all: its build is only proven by the release workflow, so a
+compile break in `src/F1App.App` is found at release time rather than at push time.
+---
+
+## ADR-026 — One gate per commit: pull requests gate, `master` releases
+
+**Status:** accepted
+
+**Context.** The first version of the workflows filtered on `main`, `develop`, `feature/**` and `hotfix/**`. None of
+`main` or `develop` exists in this repository — the default branch is `master` — so no pull request was ever gated and no
+push to `master` ever ran CI. That went unnoticed because nothing had run yet (ADR-025). `release-alpha.yml` also never
+ran the tests, so a push to `master` would have published an alpha from a commit that does not compile.
+
+**Decision.** Two triggers, allocated so that **no commit is gated twice**:
+
+* `ci.yml` → `pull_request: [master]`: build, tests, format, live checks compile. It publishes nothing, and it no longer
+  runs on pushes, because there is nobody to block.
+* `release-alpha.yml` → `push: [master]` (plus a `v*` tag and manual dispatch): a `test` job first, and `android`,
+  `windows` and `ios` all `needs: [version, test]`. A red test on `master` therefore publishes nothing.
+
+`concurrency` cancels a superseded pull-request run, so a PR's checks track its newest commit rather than queueing behind
+old ones.
+
+**Evidence.** `master` is `refs/remotes/origin/HEAD` (checked). Both files parse as YAML and the job graph was read back
+from the parsed structure: `android`, `windows`, `ios` → `[version, test]`; `release` → `[version, android, windows]`,
+which is transitively gated.
+
+**Consequences.** Every merge to `master` produces an alpha prerelease and pays for two MAUI builds. That is the price of
+"the newest APK is the tip of `master`"; the alternative — releasing from tags only — was the earlier design and is still
+reachable by pushing a `v*` tag. Still unproven: no runner has executed either file, and the first `master` push is the
+real test of `dotnet workload install maui-android` against a preview SDK.
+
+---
+
+## ADR-027 — No crash-reporting service: the trace stays on the device, the user files the report
+
+**Status:** accepted, **partially superseded by ADR-028** — crash reporting now goes to Sentry when a build carries a
+DSN. The local log, the scrubbed digest and the prefilled-issue path are unchanged and remain the only path when it does
+not.
+
+**Context.** The obvious way to capture stack traces from a phone is a crash-reporting SaaS. Each candidate was checked
+against ADR-001 (public, keyless, anonymous) and each fails on the same clause — it needs an **account** and a project
+credential shipped inside the app:
+
+| Candidate | Why it is not a candidate |
+| --- | --- |
+| Visual Studio App Center | **Retired 2025-03-31**; Analytics/Diagnostics support ended 2026-06-30, so there is nothing left to point at |
+| Sentry | Free tier needs a project and a **DSN** embedded in the client. A DSN is not an account takeover — Sentry says so itself — but it *is* a write credential that cannot be rotated without shipping a new build, and an open-source sideloaded app cannot keep even a write-only secret |
+| Firebase Crashlytics | Needs a Google Cloud project, hence an account, plus `google-services.json` in the build |
+| Bugsnag, Rollbar, Datadog RUM | Same shape: account, key, per-project ingestion endpoint |
+
+Beyond the credential, every one of them means the app sends a user's machine paths, file names and session detail to a
+third party by default. This is a personal build with no data-processing agreement, no retention policy and no way to
+honour a deletion request.
+
+**Decision.** The app has **no error-telemetry endpoint**. It keeps its own trace:
+
+* `Diagnostics` already captured `AppDomain.UnhandledException` and `TaskScheduler.UnobservedTaskException` into
+  `logs/app.log` (ADR-012). What was missing was not capture but **extraction**, so `CrashDigest` (Telemetry) pulls the
+  last `CRASH`/`UNOBSERVED` block out of the log, stops at the next entry, and **replaces the user's home directory with
+  `%USERPROFILE%`** — the account name is the only part of a trace that identifies the person rather than the bug.
+* `IssueReport` (Telemetry) builds a prefilled `github.com/aeleftheriadis/F1MauiApp/issues/new` URL with a title, a
+  body, and the `bug` or `enhancement` label — labels that already exist in the tracker.
+* `ReportIssuePage` shows the user the **exact** excerpt that would be attached, lets them turn it off, and opens that
+  URL through `Launcher` — their browser, their GitHub account, no token in the app. If no browser can be opened, the
+  body goes to the clipboard instead of being lost.
+
+Both core types live in `F1App.Telemetry` rather than the app, so the extraction rule, the path scrubbing and the URL cap
+are unit-testable without a device (16 tests).
+
+**Evidence.** 265 tests pass, including: the digest is `null` for a log with no crash, so the screen says "no crash
+recorded" instead of offering an empty box; `/Users/ada`, `/home/ada` and a Windows `D:\Users\ada` path all scrub; a
+500-frame trace is capped with a visible marker and keeps its message; a 20 000-character body still produces a URL of
+7 000 characters or fewer. `Uri.ToString()` returns the *unescaped* display form and breaks the query at the first `&`,
+so `IssueReport` documents `AbsoluteUri` — that distinction is silent when wrong. The generated URL shape was checked
+against GitHub itself: a request for the new-issue URL answers **302 to `/login?return_to=…`** with the whole query
+(`title`, `body`, `labels`) preserved verbatim, so the route and the label parameter are right and only the account is
+missing, which is the user's. The page builds for Windows in this repo; Android and iOS are only proven by
+`release-alpha.yml`.
+
+**Consequences.** No crash arrives unless a user decides to send it, so a bug nobody reports stays invisible and there
+are **no aggregate crash statistics at all** — no crash-free rate, no "top exceptions", no breadcrumbs from sessions
+that ended badly. That is the accepted cost of ADR-001, and it is why the app writes the log in the first place: a user
+who *is* willing to report gets a complete trace in two taps. A crash that kills the process before the logger flushes is
+still lost, because nothing buffers per frame.
+
+---
+
+## ADR-028 — Sentry is accepted as the crash reporter, opt-in per build by DSN
+
+**Status:** accepted. **Supersedes the "no service" part of ADR-027**; the local log, the scrubbed digest and the
+prefilled-issue path all remain and stay the default in any build without a DSN.
+
+**Context.** ADR-027 refused every crash-reporting SaaS on the grounds that each needs an account and a credential in
+the client. The owner pushed back with the fact that Sentry's free tier exists and has been used before — and on
+re-reading, ADR-027 over-applied ADR-001. A Sentry **DSN** is not a secret: it is a public write key, Sentry documents a
+visible DSN as not being a vulnerability, and it grants no read access. The genuine risk is quota abuse by whoever
+extracts it, which inbound filters and a client-key rate limit address. That is a different risk class from "an API key
+that reads data", which is what ADR-001 was written about.
+
+**Decision.** Sentry is the error sink, with four constraints:
+
+1. **Opt-in per build, not per repo.** `F1App.App.csproj` emits an `AssemblyMetadata` attribute only when `$(SentryDsn)`
+   is non-empty. CI supplies it from the `SENTRY_DSN` secret; a local build has none and sends nothing. The DSN is never
+   a constant in source, so it can be rotated without a code change.
+2. **One place decides what a crash is.** `Diagnostics` already hooks `AppDomain.UnhandledException` and
+   `TaskScheduler.UnobservedTaskException`; it now forwards those to `SentrySdk` *after* writing the file, then flushes
+   for two seconds because an unhandled exception is usually the process's last act. The `Sentry` core package is used,
+   not `Sentry.Maui`: a second set of platform hooks would make two definitions of "crash".
+3. **Nothing identifying leaves.** `SendDefaultPii = false`, `ServerName` cleared, and every stack frame's `FileName`
+   scrubbed through `CrashDigest.Scrub` in `SetBeforeSend` — the one client-side point where a frame can still be edited.
+   No sessions (`AutoSessionTracking = false`), no transactions.
+4. **A visible switch.** Settings shows a CRASH REPORTS toggle — only when the build can report at all — read at crash
+   time, so turning it off takes effect without a restart.
+
+**Evidence.** `Sentry` 7.1.0 restores and compiles for `net11.0-windows10.0.19041.0`; the app builds with 0 warnings.
+The v7 API was read off the assembly rather than assumed: `SentryOptions.BeforeSend` **does not exist** (it is
+`SetBeforeSend`) and `SentryEvent.SentryExceptionValues` **does not exist** (it is `SentryExceptions`) — both changed
+from v5-era code that appears in most search results. The package's `Sentry.targets` injects `<Using Include="Sentry" />`,
+which makes an explicit `using` an IDE0005 error, so its absence is deliberate. 269 tests pass, four of them pinning
+`BuildMetadata`: a build with no property returns `null`, which is the mechanism that makes "sends nothing" true rather
+than promised. Sentry's free Developer plan is one user and 5 000 errors/month with 30-day retention (checked at
+sentry.io/pricing, 2026-11-28). The app also **builds for `net11.0-android`** with 0 errors, producing a debug-signed
+APK, and that build reveals something worth knowing: on Android the core `Sentry` package pulls
+`Sentry.Android.AssemblyReader`, `Sentry.Bindings.Android` and its own `res/drawable/sentry_*` UI assets — including a
+user-feedback button we never show. Harmless, but it is weight in the APK and a native SDK initialising beside the
+managed one.
+
+**Not verified: no event has ever reached a Sentry project from this app** — no DSN has been provisioned yet, so the
+forward path is covered by code review and by the `sentry on` line in the log, not by a received event. Nor has it been
+shown that the `SetBeforeSend` scrub reaches **native** Android frames; scrubbing is proven for managed exceptions, which
+is all that has ever been run.
+
+**Consequences.** Crash data now exists where a bug report is not volunteered, which is the thing ADR-027 could not
+offer — at the cost of a third-party processor receiving stack traces from a personal build, with the mitigations above
+and no data-processing agreement. Reporting depends on the network, the quota and the project still existing; when any of
+those fails the user experience is unchanged, because the file log and the GitHub-issue path do not go through Sentry. The
+app also now carries a dependency whose SDK is initialised before anything else — a broken DSN is caught and degrades to
+file logging, and `Diagnostics` never throws.
+
+---
+
+## ADR-029 — Drawing moves to `F1App.Visuals` so the surfaces can be tested and measured offscreen
+
+**Status:** accepted — **and complete: all four surfaces are converted.** The lap chart came first; `TrackRenderer` (the
+map, with a centreline cached against its outline instance) and `CompareRenderer` (which the Pit-wall focus chart now uses
+too, with its empty message and footer as parameters) followed the same day. `SpeedTrace` moved from the Compare view model
+into `F1App.Domain` for the same reason: `F1App.Visuals` cannot reference the app.
+
+**Context.** Every SkiaSharp call site lived inside `src/F1App.App`, which is `OutputType=Exe` with only platform TFMs
+(`net11.0-android;net11.0-ios;net11.0-windows…`). A `net11.0` test project cannot reference it, so no drawing could be
+asserted and none could be benchmarked. The only alternative was Appium on a device for every visual change — expensive,
+flaky, and blind to the thing that actually breaks (geometry, not window chrome).
+
+**Decision.** A new `src/F1App.Visuals` (`net11.0`, `SkiaSharp` only, no MAUI) holds the drawing:
+
+* `LapChartRenderer.Draw(SKCanvas, width, height, LapChartData, ChartPalette, bool drawText = true)` — the moved body,
+  unchanged;
+* `ChartPalette` — a plain `SKColor` record, because the app's palette is a MAUI `Color` record. The app maps theme →
+  palette in `Theme/ChartPalettes.cs`, so a renderer never reads a theme;
+* `LapChartCanvas` (app) keeps the `SKCanvasView`, feeds the renderer and maps the palette. It is now ~40 lines of wiring.
+
+`drawText` exists for one reason: glyph rasterisation is the least portable part of Skia, so goldens are rendered with
+text off and the text path is asserted separately (`LabelsChangeTheImageOnlyWhenTextIsDrawn`). A golden containing text
+would pass on the machine that made it and fail on the Ubuntu runner for a reason that is not a regression.
+
+**Evidence.** `tests/F1App.Visuals.Tests` (5 tests, ~90 ms, no device): an empty chart is exactly the background colour; a
+chart with no laps is treated as empty; two drivers produce their two distinct palette colours; a chart matching its
+committed golden is byte-identical (`goldens/lapchart-two-drivers.png`, 5.7 KB, geometry only); and a label change moves no
+pixel with text off while it does with text on. The app builds for `net11.0-windows10.0.19041.0` **and** `net11.0-android`
+with 0 warnings, and `dotnet format --verify-no-changes` is clean on the new library and its tests.
+
+The render benchmarks produced the first numbers this project has ever had for a draw call, all on a 320×200 raster
+surface: the **lap chart 2.37 ms and 9 KB** for 20 cars over 60 laps; **track map 408 µs and 3 KB** for a 400-point
+centreline and twenty cars; **compare 1.85 ms and 1 KB** for two 400-sample traces. Measured, not guessed.
+
+**Correction, same day:** these were first written as "about 15% of a 60 fps budget", which was wrong about the shape of
+the problem. The lap chart and the compare plot are **static** surfaces — they redraw when a selection changes, so 2.37 ms
+is paid once and never noticed. Only the track map and the pit-wall focus chart are invalidated from a timer, and the map
+is the one that matters: **408 µs per frame**. Budgets are only a budget for the surfaces that animate.
+
+`tests/F1App.Visuals.Tests` grew to 13 tests covering all three renders. Two fixtures had to be corrected against the real
+pipeline rather than a plausible one: track points are stored in **unit space** (the loader maps raw GPS through
+`TrackBounds.ToUnitSpace`), so a fixture in metres drew off-canvas.
+
+**An optimisation, and what it was worth.** The lap chart allocated the series colours as an array, a dash effect and a
+path per series on every draw. Caching the dash effects per series and moving the colours to a stack span took the
+allocation from **9.05 KB to 7.19 KB and left the time unchanged** (2.38 ms, inside the error bar) — the remaining cost is
+rasterisation, not allocation, so the change is worth taking and not worth celebrating. The goldens were **byte-identical
+after it**, which is the useful part: a behaviour-preserving optimisation proved by an image comparison rather than by
+reading the diff. Separately, `TrackMapPage` was allocating a twenty-entry marker array on every timer tick; the renderer
+already took a span, so it now fills a reused buffer — that one is *not* measured, because it lives in the app where no
+benchmark can reach it, and it is recorded as such.
+
+**Consequences.** Three goldens now guard the drawn UI (`lapchart-two-drivers`, `track-two-markers`,
+`compare-two-traces`), all geometry-only and all regenerated deliberately with `F1APP_APPROVE_GOLDENS=1` — a legitimately
+changed drawing is a red test until someone inspects and approves the new image, which is the intended friction. The app
+keeps only view wiring: the four pages lost their paints, fonts and path caches. What this still does not cover is
+*interaction* — a golden proves the chart draws its data, not that a tap selects the right driver. That is the Appium lane,
+which now runs on Appium's WinCore driver (no WinAppDriver, `AutomationName = "Wincore"`) and passes three flows; and it
+found a real bug the day it first ran: `Report a problem` was reachable from the phone's More list but absent from the
+hand-built desktop flyout, so on a desktop the page could not be opened at all.
+
+The Android lane then did the same thing, twice, on the platform that actually ships: `HapticFeedback.Perform` threw a
+`PermissionException` (`VIBRATE` undeclared) *before* the navigation and replay it was acknowledging, so the entire `More`
+list was dead and a weekend tap answered "replay unavailable"; and the manifest declared `INTERNET` twice. Both are now
+fixed, and `tests/F1App.UITests.Android` passes three flows in about nine seconds. **`VIBRATE` is not requested**: a
+vibration is not worth a permission, so Android simply has none — the fix was to stop treating feedback as a precondition,
+not to ask for the permission.

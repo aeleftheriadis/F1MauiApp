@@ -15,21 +15,21 @@ namespace F1App.Services;
 /// </remarks>
 public sealed class DefaultSessionResolver
 {
-    private readonly OpenF1WeekendLoader _weekendLoader;
+    private readonly TimetableComposer _composer;
     private readonly OpenF1CircuitCatalogue _catalogue;
     private readonly TimeProvider _timeProvider;
 
     /// <summary>Creates the resolver.</summary>
     public DefaultSessionResolver(
-        OpenF1WeekendLoader weekendLoader,
+        TimetableComposer composer,
         OpenF1CircuitCatalogue catalogue,
         TimeProvider timeProvider)
     {
-        ArgumentNullException.ThrowIfNull(weekendLoader);
+        ArgumentNullException.ThrowIfNull(composer);
         ArgumentNullException.ThrowIfNull(catalogue);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
-        _weekendLoader = weekendLoader;
+        _composer = composer;
         _catalogue = catalogue;
         _timeProvider = timeProvider;
     }
@@ -38,22 +38,22 @@ public sealed class DefaultSessionResolver
     public async Task<SessionRequest?> ResolveAsync(CancellationToken cancellationToken)
     {
         var year = _timeProvider.GetUtcNow().Year;
-        var loaded = await _weekendLoader.LoadAsync(year, cancellationToken).ConfigureAwait(false);
+        var loaded = await _composer.LoadAsync(year, cancellationToken).ConfigureAwait(false);
 
-        if (loaded is not WeekendSchedule schedule || schedule.Sessions.IsEmpty)
+        if (loaded is not WeekendTimetable timetable || timetable.Schedule.Sessions.IsEmpty)
         {
             return null;
         }
 
+        var schedule = timetable.Schedule;
+
         var now = _timeProvider.GetUtcNow();
         var finished = schedule.Sessions.Where(session => session.End < now).ToArray();
 
-        if (finished.Length > 0)
+        if (finished.LastOrDefault(static slot => slot.HasTelemetry()) is { } latest)
         {
-            var latest = finished[^1];
-
             return new SessionRequest(
-                latest.SessionKey,
+                latest.SessionKey!.Value,
                 $"{schedule.Circuit.ShortName} {latest.Name}",
                 latest.Start.AddMinutes(10),
                 schedule.Circuit.Id,

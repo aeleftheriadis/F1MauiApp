@@ -9,6 +9,7 @@ using F1App.Features.News;
 using F1App.Features.Paddock;
 using F1App.Features.PitWall;
 using F1App.Features.Races;
+using F1App.Features.Report;
 using F1App.Features.Results;
 using F1App.Features.Season;
 using F1App.Features.Settings;
@@ -54,6 +55,7 @@ public sealed partial class AppShell : Shell
         ("facts", "Facts", typeof(FactsPage)),
         ("news", "News", typeof(NewsPage)),
         ("settings", "Settings", typeof(SettingsPage)),
+        ("report", "Report a problem", typeof(ReportIssuePage)),
     ];
 
     private readonly IServiceProvider _services;
@@ -77,6 +79,14 @@ public sealed partial class AppShell : Shell
 
         // Pushed from an archive row with the race already chosen, so it takes no route parameters.
         Routing.RegisterRoute("racedetail", new ServicesRouteFactory(_services, typeof(RaceDetailPage)));
+
+        // Pushed from the Facts screen, which keeps its own list virtualised.
+        Routing.RegisterRoute("standings", new ServicesRouteFactory(_services, typeof(StandingsPage)));
+
+        // Pushed from a standings row, with the driver already chosen.
+        Routing.RegisterRoute("driver", new ServicesRouteFactory(_services, typeof(DriverCareerPage)));
+        Routing.RegisterRoute("team", new ServicesRouteFactory(_services, typeof(TeamCareerPage)));
+        Routing.RegisterRoute("circuit", new ServicesRouteFactory(_services, typeof(CircuitRecordPage)));
 
         if (IsPhone)
         {
@@ -139,7 +149,10 @@ public sealed partial class AppShell : Shell
 
         Items.Add(Group("Media", "ic_news.png",
             Content<NewsPage>("News", "news", "ic_news.png"),
-            Content<SettingsPage>("Settings", "settings", "ic_settings.png")));
+            Content<SettingsPage>("Settings", "settings", "ic_settings.png"),
+            // Reachable on a phone through More; without this line the desktop flyout had no way in at all, which a
+            // UI test found before a person did.
+            Content<ReportIssuePage>("Report a problem", "report", "ic_settings.png")));
     }
 
     /// <summary>Keeps the navigation bar, flyout and tab bar on the current palette.</summary>

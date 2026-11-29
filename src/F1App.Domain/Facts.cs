@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 
 namespace F1App.Domain;
 
@@ -33,12 +34,45 @@ public sealed record ArchivedRace(
 /// <summary>All-time wins for one driver or constructor, and when they happened.</summary>
 public sealed record WinRecord(string Name, int Wins, int FirstSeason, int LastSeason);
 
+/// <summary>Pole positions for one driver, and the seasons they span.</summary>
+public sealed record PoleRecord(string Driver, int Poles, int FirstSeason, int LastSeason);
+
 /// <summary>Record book computed from the archived races.</summary>
+/// <param name="Races">Races the vault holds.</param>
+/// <param name="Seasons">Distinct seasons those races span.</param>
+/// <param name="DriverWins">Wins per driver, most first.</param>
+/// <param name="ConstructorWins">Wins per constructor, most first.</param>
+/// <param name="PoleRecords">Poles per driver, from the first season the provider publishes qualifying for.</param>
+/// <param name="PolesSince">
+/// The season the pole table starts at. Jolpica has no qualifying data before 1994 (measured 2026-11-28: 1991-1993
+/// answer with zero rows), so an "all-time poles" claim would be false and the screen says "since 1994" instead.
+/// </param>
+/// <param name="PodiumRecords">Podium finishes per driver, over the seasons whose classifications were synced.</param>
+/// <param name="FastestLapRecords">Fastest laps per driver, over the same seasons.</param>
+/// <param name="ClassifiedSince">First season with a synced classification; 0 when none is synced yet.</param>
+/// <param name="ClassifiedSeasons">How many of <paramref name="Seasons"/> have a synced classification.</param>
 public sealed record VaultRecords(
     int Races,
     int Seasons,
     ImmutableArray<WinRecord> DriverWins,
-    ImmutableArray<WinRecord> ConstructorWins);
+    ImmutableArray<WinRecord> ConstructorWins,
+    ImmutableArray<PoleRecord> PoleRecords,
+    int PolesSince,
+    ImmutableArray<PoleRecord> PodiumRecords,
+    ImmutableArray<PoleRecord> FastestLapRecords,
+    int ClassifiedSince,
+    int ClassifiedSeasons)
+{
+    /// <summary>Record book before any pole or classification data has been synced.</summary>
+    public static VaultRecords Empty { get; } = new(0, 0, [], [], [], 0, [], [], 0, 0);
+
+    /// <summary>
+    /// "24 of 77 seasons" - podiums and fastest laps count only the seasons whose classifications are stored, and a
+    /// reader must be able to see that share rather than read a partial table as the whole sport.
+    /// </summary>
+    public string ClassificationCoverage =>
+        string.Create(CultureInfo.InvariantCulture, $"{ClassifiedSeasons} of {Seasons} seasons");
+}
 
 /// <summary>One driver's classification in one race, as Jolpica publishes it.</summary>
 public sealed record RaceResultRow(
@@ -51,7 +85,9 @@ public sealed record RaceResultRow(
     int? Position,
     string PositionText,
     int? Grid,
-    string Status);
+    string Status,
+    int? FastestLapRank = null,
+    double? FastestLapSeconds = null);
 
 /// <summary>How two teammates compared over one season, race by race.</summary>
 /// <param name="DriverId">The driver the duel is told from.</param>
@@ -285,7 +321,8 @@ public sealed record RaceQualifyingRow(
 /// <param name="DriverName">Driver, as published.</param>
 /// <param name="Lap">Lap the stop happened on.</param>
 /// <param name="StopNumber">Which stop of that driver's race.</param>
-/// <param name="DurationSeconds">Stationary time, when published.</param>
+/// <param name="DurationSeconds">Time in the pit lane for that stop, when published: Jolpica's <c>duration</c>,
+/// which is the whole stop (about 24 s), not the stationary time F1's own graphics show (about 2.4 s).</param>
 public sealed record RacePitStopRow(string DriverName, int? Lap, int? StopNumber, double? DurationSeconds);
 
 /// <summary>Everything the archive can show about one race: classification, qualifying and pit stops.</summary>

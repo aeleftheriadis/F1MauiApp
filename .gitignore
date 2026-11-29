@@ -17,3 +17,23 @@ obj/
 
 # Build/IDE state
 *.csproj.user
+
+# Secrets never belong in a repo. Local dev keys live in .NET user secrets
+# (%APPDATA%\Microsoft\UserSecrets) or the environment, never in a tracked file.
+.env
+.env.*
+!.env.example
+*.secrets.json
+appsettings.*.local.json
+secrets.json
+*.dev.vars
+.localtoken
+
+# Implicit project that dotnet run creates beside a file-based C# check script.
+tools/packages.lock.json
+
+# BenchmarkDotNet output is generated per run; the CI job uploads it as an artifact instead.
+BenchmarkDotNet.Artifacts/
+
+# Publish output: dotnet publish writes PublishDir here (project-relative), never to be committed.
+out/

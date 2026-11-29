@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -19,18 +20,31 @@ public sealed record RaceDetailRow(string Lead, string Name, string Detail, stri
 public sealed partial class RaceDetailViewModel : ObservableObject
 {
     private readonly JolpicaRaceDetailClient _client;
+    private readonly LapChartService _chartService;
+    private readonly RaceConditionsClient _conditions;
     private readonly TimeProvider _timeProvider;
 
-    public RaceDetailViewModel(JolpicaRaceDetailClient client, TimeProvider timeProvider)
+    public RaceDetailViewModel(
+        JolpicaRaceDetailClient client,
+        LapChartService chartService,
+        RaceConditionsClient conditions,
+        TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(chartService);
+        ArgumentNullException.ThrowIfNull(conditions);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _client = client;
+        _chartService = chartService;
+        _conditions = conditions;
         _timeProvider = timeProvider;
         Headline = "race";
         Subhead = string.Empty;
         Status = "loading";
+        ChartStatus = "lap chart not built";
+        PitStopNote = string.Empty;
+        Weather = string.Empty;
     }
 
     /// <summary>Selection, set by whoever navigates here: season and round.</summary>
@@ -45,6 +59,21 @@ public sealed partial class RaceDetailViewModel : ObservableObject
 
     public ObservableCollection<RaceDetailRow> PitStops { get; } = [];
 
+    /// <summary>Conditions the race was run in, or the reason there are none.</summary>
+    [ObservableProperty]
+    public partial string Weather { get; set; }
+
+    /// <summary>The date the race was held, which is how a venue is resolved: no Jolpica circuit id is kept.</summary>
+    [ObservableProperty]
+    public partial DateOnly RaceDate { get; set; }
+
+    /// <summary>The pit-stop board: quickest stop first, unmeasured stops last.</summary>
+    [ObservableProperty]
+    public partial string PitStopNote { get; set; }
+
+    /// <summary>Each driver's fastest lap, fastest first, once the chart has been built.</summary>
+    public ObservableCollection<RaceDetailRow> BestLaps { get; } = [];
+
     [ObservableProperty]
     public partial string Headline { get; set; }
 
@@ -56,6 +85,19 @@ public sealed partial class RaceDetailViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
+
+    /// <summary>The plotted running order, null until someone asks for it.</summary>
+    [ObservableProperty]
+    public partial LapChartData? Chart { get; set; }
+
+    /// <summary>Progress of the lap read: twelve paged requests is a wait worth reporting.</summary>
+    [ObservableProperty]
+    public partial string ChartStatus { get; set; }
+
+    /// <summary>True when there is a chart to draw.</summary>
+    public bool HasChart => Chart is { IsEmpty: false };
+
+    partial void OnChartChanged(LapChartData? value) => OnPropertyChanged(nameof(HasChart));
 
     /// <summary>Sets which race to show; the page calls this before loading.</summary>
     public void Select(int season, int round)
@@ -82,13 +124,32 @@ public sealed partial class RaceDetailViewModel : ObservableObject
         {
             case RaceDetail detail:
                 Headline = detail.RaceName;
+                RaceDate = detail.Date;
                 Subhead = string.Create(
                     CultureInfo.InvariantCulture,
                     $"{detail.Season} · round {detail.Round} · {detail.CircuitName} · {detail.Date:dd MMM yyyy}");
 
                 Fill(Classification, detail.Classification.Select(ToRow));
                 Fill(Qualifying, detail.Qualifying.Select(ToQualifyingRow));
-                Fill(PitStops, detail.PitStops.Select(ToPitStopRow));
+                var board = PitStopBoard.Order(detail.PitStops, out var fastest);
+                Fill(PitStops, board.Select(row => ToPitStopRow(row, fastest)));
+                PitStopNote = DescribePitStops(board, fastest);
+                Weather = "reading conditions";
+                var conditions = await _conditions
+                    .GetAsync(Season, detail.Date, cancellationToken)
+                    .ConfigureAwait(true);
+
+                Weather = conditions switch
+                {
+                    RaceConditions read => read.Summary,
+                    // OpenF1 starts in 2023, so an older race has no conditions to show - and says that, rather than
+                    // leaving a blank row that reads like a failure.
+                    HttpFailure { StatusCode: 204 } => "no weather published - the provider's weather begins in 2023",
+                    HttpFailure { StatusCode: 401 } => "weather unavailable: the provider is behind a paywall right now",
+                    HttpFailure failure => $"weather unavailable ({failure.StatusCode}): {failure.Reason}",
+                    RateLimited limited => $"rate limited, retry in {limited.RetryAfterSeconds}s",
+                    _ => "weather not published",
+                };
 
                 Status = string.Create(
                     CultureInfo.InvariantCulture,
@@ -105,6 +166,84 @@ public sealed partial class RaceDetailViewModel : ObservableObject
         }
 
         IsBusy = false;
+    }
+
+    /// <summary>
+    /// Reads the race's lap timings and builds the running order. Twelve paged requests, so this is a deliberate
+    /// action rather than something the screen does on appear; a second call after success does nothing.
+    /// </summary>
+    public async Task BuildLapChartAsync(CancellationToken cancellationToken)
+    {
+        if (Season == 0 || Round == 0)
+        {
+            ChartStatus = "no race selected";
+            return;
+        }
+
+        if (Chart is { IsEmpty: false })
+        {
+            ChartStatus = DescribeChart(Chart);
+            return;
+        }
+
+        IsBusy = true;
+        ChartStatus = "lap chart: starting";
+
+        var fromCache = false;
+        var chart = await _chartService
+            .GetAsync(Season, Round, ReportProgress, cached => fromCache = cached, cancellationToken)
+            .ConfigureAwait(true);
+
+        if (chart is not LapChartData data)
+        {
+            ChartStatus = chart switch
+            {
+                HttpFailure failure => $"lap chart unavailable ({failure.StatusCode}): {failure.Reason}",
+                RateLimited limited => $"rate limited, retry in {limited.RetryAfterSeconds}s",
+                _ => "lap chart not published",
+            };
+            IsBusy = false;
+            return;
+        }
+
+        Chart = data;
+        Fill(BestLaps, data.BestLaps.Select(ToBestLapRow));
+        ChartStatus = fromCache ? $"{DescribeChart(data)} · cached" : DescribeChart(data);
+        IsBusy = false;
+    }
+
+    private void ReportProgress(int done, int expected) =>
+        ChartStatus = string.Create(CultureInfo.InvariantCulture, $"lap chart: page {done} of {expected}");
+
+    private string DescribeChart(LapChartData chart)
+    {
+        var laps = string.Create(CultureInfo.InvariantCulture, $"{chart.LapCount} laps");
+
+        return chart.SessionBestSeconds is { } best
+            ? string.Create(CultureInfo.InvariantCulture, $"{laps} · fastest {FormatLap(best)}")
+            : $"{laps} · no fastest lap published";
+    }
+
+    private RaceDetailRow ToBestLapRow(BestLap lap)
+    {
+        var name = lap.Name;
+        var gap = lap.GapToBest <= 0 ? "—" : string.Create(CultureInfo.InvariantCulture, $"+{lap.GapToBest:F3}");
+
+        return new RaceDetailRow(
+            gap,
+            name,
+            string.Create(CultureInfo.InvariantCulture, $"lap {lap.Lap} · {FormatLap(lap.Seconds)}"),
+            string.Create(CultureInfo.InvariantCulture,
+                $"{name}, lap {lap.Lap}, {FormatLap(lap.Seconds)}, {gap} behind the fastest"));
+    }
+
+    /// <summary>Formats seconds the way a timing screen does: m:ss.mmm.</summary>
+    private static string FormatLap(double seconds)
+    {
+        var minutes = (int)(seconds / 60);
+        var rest = seconds - (minutes * 60);
+
+        return string.Create(CultureInfo.InvariantCulture, $"{minutes}:{rest:00.000}");
     }
 
     /// <summary>"12 rows" or "not published" - an empty section is a gap in the source, not an empty race.</summary>
@@ -156,21 +295,53 @@ public sealed partial class RaceDetailViewModel : ObservableObject
             $"{row.Position}. {row.DriverName}, {times}");
     }
 
-    private static RaceDetailRow ToPitStopRow(RacePitStopRow row)
+    private static RaceDetailRow ToPitStopRow(RacePitStopRow row, double? fastest)
     {
         var detail = string.Create(
             CultureInfo.InvariantCulture,
             $"lap {row.Lap} · stop {row.StopNumber}");
 
-        if (row.DurationSeconds is { } seconds)
+        var lead = row.DurationSeconds is { } seconds
+            ? string.Create(CultureInfo.InvariantCulture, $"{seconds:F1}s")
+            : "—";
+
+        // A tie is not "the" fastest stop, so the label is only given to the single quickest when it is unique.
+        var isFastest = fastest is { } best
+                        && row.DurationSeconds is { } own
+                        && own == best;
+
+        if (isFastest)
         {
-            detail = string.Create(CultureInfo.InvariantCulture, $"{detail} · {seconds:F1}s");
+            detail = $"fastest · {detail}";
         }
 
         return new RaceDetailRow(
-            "PIT",
+            lead,
             row.DriverName,
             detail,
-            $"{row.DriverName}, {detail}");
+            $"{row.DriverName}, {detail}, {lead}");
+    }
+
+    /// <summary>One line above the board: the quickest stop, or why there are no times.</summary>
+    private static string DescribePitStops(ImmutableArray<RacePitStopRow> rows, double? fastest)
+    {
+        if (rows.IsDefaultOrEmpty)
+        {
+            // Measured 2026-11-28: the archive holds no pit stops at all before 2011 (sampled 1950-2010, every decade),
+            // and every stop from 2011 onwards carries a duration. An empty list is an era statement, not a gap in one
+            // race, so it says which era.
+            return "no pit stops published - the archive's pit-stop data begins in 2011";
+        }
+
+        if (fastest is { } best)
+        {
+            return string.Create(
+                CultureInfo.InvariantCulture,
+                $"quickest pit-lane stop {best:F1}s · {rows.Length} stops");
+        }
+
+        // Kept as a guard even though the audit found no season shaped like this: if the provider ever publishes stops
+        // without times, a column of dashes needs a sentence beside it.
+        return string.Create(CultureInfo.InvariantCulture, $"{rows.Length} stops · durations not published");
     }
 }

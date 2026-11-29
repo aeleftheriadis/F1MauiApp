@@ -1,7 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net11.0-android;net11.0-ios;net11.0-windows10.0.19041.0</TargetFrameworks>
+    <!-- Each target framework is listed only on a host that can build it. Apple targets need Xcode and a macOS
+         workload, and the Windows head needs the Windows workload; a framework listed on a host without its workload
+         makes *restore* fail for that framework before `-f` can exclude anything, which is how three CI jobs came to
+         report a workload nobody could install. Android builds everywhere. -->
+    <TargetFrameworks>net11.0-android</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))">$(TargetFrameworks);net11.0-ios</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net11.0-windows10.0.19041.0</TargetFrameworks>
+
+    <!-- One lock file per host, because the framework list above is per host and a NuGet lock file records the graph of
+         exactly the frameworks that were restored. Sharing one name would make each host rewrite the others' file on
+         every restore - the churn this project already paid for once with a conditional reference. Named per host, each
+         file stays a reviewable diff of the graph its own host actually uses. -->
+    <NuGetLockFilePath Condition="$([MSBuild]::IsOSPlatform('windows'))">packages.windows.lock.json</NuGetLockFilePath>
+    <NuGetLockFilePath Condition="$([MSBuild]::IsOSPlatform('osx'))">packages.macos.lock.json</NuGetLockFilePath>
+    <NuGetLockFilePath Condition="$([MSBuild]::IsOSPlatform('linux'))">packages.linux.lock.json</NuGetLockFilePath>
     <OutputType>Exe</OutputType>
     <RootNamespace>F1App</RootNamespace>
     <UseMaui>true</UseMaui>
@@ -31,19 +45,35 @@
     <MauiFont Include="Resources\Fonts\*" />
   </ItemGroup>
 
+  <PropertyGroup Condition="'$(Configuration)' != 'Debug'">
+    <AilohaAssets>all</AilohaAssets>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <!-- Sentry core, not Sentry.Maui: the app already owns its unhandled-exception hooks, and forwarding from there
+         keeps one place that knows what a crash is. -->
+    <PackageReference Include="Sentry" />
+
+    <!-- Crash reporting is off in every build that does not set $(SentryDsn). CI injects it from the SENTRY_DSN
+         secret; a local build has no DSN and therefore sends nothing, which is the default the project wants. -->
+    <AssemblyMetadata Include="SentryDsn" Value="$(SentryDsn)" Condition="'$(SentryDsn)' != ''" />
     <PackageReference Include="SkiaSharp.Views.Maui.Controls" />
-    <!-- Debug builds only: not merely unregistered in release, but not shipped at all. -->
-    <PackageReference Include="Ailoha.Agent.Maui" Condition="'$(Configuration)' == 'Debug'" />
+    <!-- Debug builds only: not merely unregistered in release, but not shipped at all.
+         Excluded rather than conditioned out of the graph: a NuGet lock file is per project, not per configuration, so a
+         conditional reference made every Release restore record a different graph and rewrite packages.lock.json — it
+         churned three times in one session. Excluding the assets keeps one graph for both configurations and still keeps
+         the package out of a release build. -->
+    <PackageReference Include="Ailoha.Agent.Maui" ExcludeAssets="$(AilohaAssets)" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\F1App.Domain\F1App.Domain.csproj" />
     <ProjectReference Include="..\F1App.Telemetry\F1App.Telemetry.csproj" />
+    <ProjectReference Include="..\F1App.Visuals\F1App.Visuals.csproj" />
   </ItemGroup>
 
 </Project>

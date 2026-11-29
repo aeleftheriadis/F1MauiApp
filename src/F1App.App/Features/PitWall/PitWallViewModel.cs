@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -101,27 +100,25 @@ public sealed partial class PitWallViewModel : ObservableObject
     private readonly OpenF1SessionTimingLoader _timing;
     private readonly OpenF1Client _client;
     private readonly TelemetrySnapshotStore _store;
+    private readonly SessionContextService _context;
     private readonly IClock _clock;
     private readonly TelemetryFrame[] _frames = new TelemetryFrame[TelemetrySnapshotStore.MaxDriverNumber];
     private SessionTiming? _timingData;
 
-    public PitWallViewModel(
-        SessionRunner runner,
-        OpenF1SessionTimingLoader timing,
-        OpenF1Client client,
-        TelemetrySnapshotStore store,
-        IClock clock)
+    public PitWallViewModel(SessionRunner runner, OpenF1SessionTimingLoader timing, OpenF1Client client, TelemetrySnapshotStore store, SessionContextService context, IClock clock)
     {
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(timing);
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(clock);
 
         _runner = runner;
         _timing = timing;
         _client = client;
         _store = store;
+        _context = context;
         _clock = clock;
 
         Headline = "pit wall";
@@ -244,94 +241,25 @@ public sealed partial class PitWallViewModel : ObservableObject
         IsBusy = false;
         Subhead = _runner.SessionLabel;
 
-        await LoadConditionsAsync(cancellationToken).ConfigureAwait(true);
-        await LoadRaceControlAsync(cancellationToken).ConfigureAwait(true);
+        await LoadContextAsync(cancellationToken).ConfigureAwait(true);
     }
 
     /// <summary>
-    /// The session's most recent race-control messages.
+    /// Reads the session's conditions and race-control messages.
     /// </summary>
     /// <remarks>
-    /// Newest first and capped at four: this is context for the numbers beside it - a yellow flag explains a
-    /// slow sector, a safety car explains a compressed gap - not a transcript. Messages are the provider's own
-    /// words, trimmed but never reworded.
+    /// Four messages here: this screen has the room, and the strip is context for the numbers beside it - a yellow
+    /// explains a slow sector, a safety car explains a compressed gap - not a transcript. The ordering and the
+    /// formatting live in <see cref="SessionContextService"/>, which the Timing tower uses too.
     /// </remarks>
-    /// <summary>
-    /// Lower sorts first: a yellow or a safety car outranks routine traffic.
-    /// </summary>
-    /// <remarks>
-    /// "CLEAR" is itself a flag value, so ranking anything with a flag at the top filled the strip with
-    /// "CLEAR IN TRACK SECTOR" - the same four lines the screenshot showed before this ordering existed.
-    /// Clearing a sector is housekeeping, not news; a yellow is.
-    /// </remarks>
-    private static int Priority(OpenF1RaceControl item)
+    private async Task LoadContextAsync(CancellationToken cancellationToken)
     {
-        var flag = item.Flag?.Trim().ToUpperInvariant();
+        var context = await _context
+            .GetAsync(_runner.SessionKey, maxMessages: 4, cancellationToken)
+            .ConfigureAwait(true);
 
-        if (flag is "CLEAR" or null or "")
-        {
-            return item.Category switch
-            {
-                "SafetyCar" => 0,
-                "SessionStatus" => 1,
-                "Flag" => 3,
-                _ => 2,
-            };
-        }
-
-        // Any other flag: yellow, double yellow, red, chequered, black and white - all worth showing first.
-        return 0;
-    }
-
-    private async Task LoadRaceControlAsync(CancellationToken cancellationToken)
-    {
-        var loaded = await _client.GetRaceControlAsync(_runner.SessionKey, cancellationToken).ConfigureAwait(true);
-
-        if (loaded is not ImmutableArray<OpenF1RaceControl> events || events.IsEmpty)
-        {
-            RaceControl = string.Empty;
-            return;
-        }
-
-        var lines = events
-            .Where(static item => !string.IsNullOrWhiteSpace(item.Message))
-            // A screenshot showed four identical "CLEAR IN TRACK SECTOR" lines pushing every flag out of the
-            // strip: what matters is ordered first, and only then by recency.
-            .OrderBy(static item => Priority(item))
-            .ThenByDescending(static item => item.Date)
-            .Take(4)
-            .Select(item => new RaceControlEvent(
-                item.Category ?? string.Empty,
-                item.Flag ?? string.Empty,
-                item.Message!,
-                item.LapNumber).Describe())
-            .ToArray();
-
-        RaceControl = string.Join(Environment.NewLine, lines);
-    }
-
-    /// <summary>
-    /// Reads the session's conditions. One request, and the latest sample is what a screen wants - the
-    /// history is not plotted, so it is not kept.
-    /// </summary>
-    private async Task LoadConditionsAsync(CancellationToken cancellationToken)
-    {
-        var loaded = await _client.GetWeatherAsync(_runner.SessionKey, cancellationToken).ConfigureAwait(true);
-
-        if (loaded is not ImmutableArray<OpenF1Weather> samples || samples.IsEmpty)
-        {
-            // No weather published for this session: say nothing rather than show a blank line.
-            Conditions = string.Empty;
-            return;
-        }
-
-        var latest = samples.MaxBy(static sample => sample.Date)!;
-        Conditions = new TrackConditions(
-            latest.AirTemperature,
-            latest.TrackTemperature,
-            latest.Humidity,
-            latest.Rainfall is not null and not 0,
-            latest.WindSpeed).Describe();
+        Conditions = context.Conditions;
+        RaceControl = context.RaceControl;
     }
 
     /// <summary>Refreshes the live columns. Called from the page tick.</summary>

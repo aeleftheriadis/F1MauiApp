@@ -5,6 +5,13 @@ namespace F1App.Features.TimingTower;
 /// <summary>The live timing tower: 20 virtualized rows, updated in place.</summary>
 public sealed class TimingTowerPage : ContentPage
 {
+    // Header and rows build from these, so a caption cannot drift from the column it labels. The widths still sum to
+    // the 280 dp they did before BRK existed - DRIVER, SPEED and GEAR give up the 28 - so the brake column costs the
+    // narrowest phone nothing.
+    private static readonly double[] ColumnWidths = [30d, 54d, 54d, 46d, 28d, 40d, 28d];
+
+    private static readonly string[] ColumnCaptions = ["#", "DRIVER", "SPEED", "GEAR", "DRS", "THR", "BRK"];
+
     private readonly TimingTowerViewModel _viewModel;
     private readonly IDispatcherTimer _renderTimer;
 
@@ -24,7 +31,11 @@ public sealed class TimingTowerPage : ContentPage
 
         _renderTimer = Dispatcher.CreateTimer();
         _renderTimer.Interval = TimeSpan.FromMilliseconds(33);
-        _renderTimer.Tick += (_, _) => _viewModel.Render();
+        _renderTimer.Tick += (_, _) =>
+        {
+            _viewModel.Render();
+            _viewModel.EnsureContext();
+        };
 
         // The status line ticks 30 times a second, so it is not announced. The failure flag flips once.
         _viewModel.PropertyChanged += (_, args) =>
@@ -73,6 +84,22 @@ public sealed class TimingTowerPage : ContentPage
             FontFamily = Tokens.MonoFont,
         }, Label.TextProperty, nameof(TimingTowerViewModel.StatusLine)));
 
+        // Conditions and flags sit above the tower: they explain the numbers underneath rather than replacing them.
+        header.Children.Add(Bind(new Label
+        {
+            FontSize = Tokens.FontCaption,
+            TextColor = Themes.Current.TextSecondary,
+            FontFamily = Tokens.MonoFont,
+        }, Label.TextProperty, nameof(TimingTowerViewModel.Conditions)));
+
+        header.Children.Add(Bind(new Label
+        {
+            FontSize = Tokens.FontCaption,
+            TextColor = Themes.Current.TextSecondary,
+            FontFamily = Tokens.MonoFont,
+            LineBreakMode = LineBreakMode.WordWrap,
+        }, Label.TextProperty, nameof(TimingTowerViewModel.RaceControl)));
+
         var columnHeader = BuildColumnHeader();
 
         var list = new CollectionView
@@ -84,14 +111,6 @@ public sealed class TimingTowerPage : ContentPage
             Margin = new Thickness(Tokens.Space2, 0),
         };
 
-        var footer = Bind(new Label
-        {
-            FontSize = Tokens.FontCaption,
-            TextColor = Themes.Current.TextSecondary,
-            FontFamily = Tokens.MonoFont,
-            Padding = new Thickness(Tokens.Space4, Tokens.Space2),
-        }, Label.TextProperty, nameof(TimingTowerViewModel.Diagnostics));
-
         var layout = new Grid
         {
             RowDefinitions =
@@ -99,7 +118,6 @@ public sealed class TimingTowerPage : ContentPage
                 new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Star),
-                new RowDefinition(GridLength.Auto),
             },
             BackgroundColor = Themes.Current.Background,
         };
@@ -107,7 +125,6 @@ public sealed class TimingTowerPage : ContentPage
         layout.Add(header, 0, 0);
         layout.Add(columnHeader, 0, 1);
         layout.Add(list, 0, 2);
-        layout.Add(footer, 0, 3);
 
         return layout;
     }
@@ -133,26 +150,13 @@ public sealed class TimingTowerPage : ContentPage
 
     private static View BuildColumnHeader()
     {
-        var grid = new Grid
-        {
-            ColumnSpacing = Tokens.Space2,
-            Padding = new Thickness(Tokens.Space3, 0, Tokens.Space3, Tokens.Space1),
-            BackgroundColor = Themes.Current.Background,
-        };
+        var grid = ColumnGrid(new Thickness(Tokens.Space3, 0, Tokens.Space3, Tokens.Space1));
 
-        foreach (var width in new[] { 30d, 62d, 62d, 58d, 28d, 40d })
-        {
-            grid.ColumnDefinitions.Add(new ColumnDefinition(width));
-        }
-
-        grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-
-        var captions = new[] { "#", "DRIVER", "SPEED", "GEAR", "DRS", "THR" };
-        for (var i = 0; i < captions.Length; i++)
+        for (var i = 0; i < ColumnCaptions.Length; i++)
         {
             grid.Add(new Label
             {
-                Text = captions[i],
+                Text = ColumnCaptions[i],
                 FontSize = Tokens.FontCaption,
                 TextColor = Themes.Current.TextSecondary,
                 FontFamily = Tokens.MonoFont,
@@ -163,21 +167,29 @@ public sealed class TimingTowerPage : ContentPage
         return grid;
     }
 
-    private static View BuildRow()
+    /// <summary>A grid whose columns match the header's, plus a trailing star so the row rule reaches the edge.</summary>
+    private static Grid ColumnGrid(Thickness padding)
     {
         var grid = new Grid
         {
             ColumnSpacing = Tokens.Space2,
-            Padding = new Thickness(Tokens.Space3, 0),
-            HeightRequest = 40,
+            Padding = padding,
+            BackgroundColor = Themes.Current.Background,
         };
 
-        foreach (var width in new[] { 30d, 62d, 62d, 58d, 28d, 40d })
+        foreach (var width in ColumnWidths)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition(width));
         }
 
         grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        return grid;
+    }
+
+    private static View BuildRow()
+    {
+        var grid = ColumnGrid(new Thickness(Tokens.Space3, 0));
+        grid.HeightRequest = 40;
 
         grid.SetBinding(SemanticProperties.DescriptionProperty, nameof(TimingRow.AccessibleText));
 
@@ -194,6 +206,15 @@ public sealed class TimingTowerPage : ContentPage
         var position = Cell(Themes.Current.TextSecondary, TextAlignment.End);
         position.SetBinding(Label.TextProperty, nameof(TimingRow.Position));
 
+        // The rule and the number shared one 30 dp cell, so a two-digit position started on the rule.
+        var positionCell = new Grid
+        {
+            ColumnDefinitions = [new ColumnDefinition(3d), new ColumnDefinition(GridLength.Star)],
+            ColumnSpacing = Tokens.Space1,
+        };
+        positionCell.Add(teamRule, 0);
+        positionCell.Add(position, 1);
+
         var code = Cell(Themes.Current.TextPrimary, TextAlignment.Start, bold: true);
         code.SetBinding(Label.TextProperty, nameof(TimingRow.Code));
 
@@ -206,27 +227,15 @@ public sealed class TimingTowerPage : ContentPage
         var drs = Cell(Themes.Current.SectorPersonal, TextAlignment.Start, size: Tokens.FontCaption);
         drs.SetBinding(Label.TextProperty, nameof(TimingRow.Drs));
 
-        var throttle = new ProgressBar
-        {
-            ProgressColor = Themes.Current.SectorPersonal,
-            BackgroundColor = Themes.Current.SurfaceMuted,
-            HeightRequest = 4,
-            VerticalOptions = LayoutOptions.Center,
-        };
-        throttle.SetBinding(ProgressBar.ProgressProperty, nameof(TimingRow.Throttle));
+        // Text, like DRS and BRK, so throttle is never carried by a bar's fill alone.
+        var throttle = Cell(Themes.Current.SectorPersonal, TextAlignment.End, size: Tokens.FontCaption);
+        throttle.SetBinding(Label.TextProperty, nameof(TimingRow.Throttle));
 
-        var brake = new BoxView
-        {
-            WidthRequest = 4,
-            HeightRequest = 20,
-            CornerRadius = 2,
-            VerticalOptions = LayoutOptions.Center,
-        };
-        brake.SetBinding(BoxView.ColorProperty, nameof(TimingRow.BrakeColor));
-        SemanticProperties.SetDescription(brake, "Brake indicator");
+        // Text, like DRS, so braking is never carried by the red bar alone.
+        var brake = Cell(Themes.Current.LiveText, TextAlignment.Start, size: Tokens.FontCaption);
+        brake.SetBinding(Label.TextProperty, nameof(TimingRow.Brake));
 
-        grid.Add(teamRule, 0);
-        grid.Add(position, 0);
+        grid.Add(positionCell, 0);
         grid.Add(code, 1);
         grid.Add(speed, 2);
         grid.Add(gear, 3);
@@ -240,7 +249,7 @@ public sealed class TimingTowerPage : ContentPage
             Color = Themes.Current.Border,
             VerticalOptions = LayoutOptions.End,
         };
-        Grid.SetColumnSpan(rule, 7);
+        Grid.SetColumnSpan(rule, ColumnWidths.Length + 1);
         grid.Add(rule, 0);
 
         return grid;

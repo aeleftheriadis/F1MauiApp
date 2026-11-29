@@ -6,16 +6,28 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
 
-  <!-- MAUI package versions track the workload; MauiVersion is supplied by the .NET SDK. -->
+  <!-- MAUI Controls is pinned, not inherited from the workload: the workload set installed here is 11.0.0 while
+       servicing releases ship as NuGet, so $(MauiVersion) would freeze the app ten patch releases behind. The
+       workload's MSBuild targets stay at their own version; only the libraries move. -->
+  <ItemGroup Label="Rendering">
+    <!-- Same version as the views package: the renderer draws into a canvas that MAUI's SKCanvasView supplies. -->
+    <PackageVersion Include="SkiaSharp" Version="4.158.0" />
+  </ItemGroup>
+
   <ItemGroup Label="MAUI">
-    <PackageVersion Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageVersion Include="Microsoft.Maui.Controls" Version="11.0.10" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageVersion Include="SkiaSharp.Views.Maui.Controls" Version="3.119.0" />
+    <PackageVersion Include="SkiaSharp.Views.Maui.Controls" Version="4.158.0" />
   </ItemGroup>
 
   <!-- Dev-only agent for UI inspection from the Ailoha CLI; registered inside #if DEBUG only. -->
   <ItemGroup Label="Developer tooling">
     <PackageVersion Include="Ailoha.Agent.Maui" Version="0.2.4" />
+  </ItemGroup>
+
+  <ItemGroup Label="Diagnostics">
+    <!-- Crash and error reporting, opt-in per build: with no DSN injected the app sends nothing anywhere. -->
+    <PackageVersion Include="Sentry" Version="7.1.0" />
   </ItemGroup>
 
   <ItemGroup Label="Runtime">
@@ -25,11 +37,26 @@
     <PackageVersion Include="Polly.Core" Version="8.9.1" />
   </ItemGroup>
 
+  <ItemGroup Label="Benchmarks">
+    <!-- Preview on purpose: 0.15.8, the current stable, throws NotImplementedException validating a net11.0 benchmark
+         (its RuntimeMoniker enum predates .NET 11). 0.16.0-preview.1 runs the project unchanged. See
+         docs/research/2026-11-28-testing.md. -->
+    <PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.1" />
+  </ItemGroup>
+
+  <ItemGroup Label="UI tests">
+    <!-- Appium is Microsoft's documented route for .NET MAUI UI testing. NUnit, not xUnit: the official sample and the
+         community templates are NUnit, and a second runner is the price of the documented shape. -->
+    <PackageVersion Include="Appium.WebDriver" Version="9.0.0" />
+    <PackageVersion Include="NUnit" Version="4.3.2" />
+    <PackageVersion Include="NUnit3TestAdapter" Version="5.0.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Test">
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
-    <PackageVersion Include="coverlet.collector" Version="6.0.4" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="coverlet.collector" Version="10.1.1" />
   </ItemGroup>
 
 </Project>

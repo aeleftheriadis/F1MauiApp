@@ -2,8 +2,31 @@ using System.Collections.Immutable;
 
 namespace F1App.Domain;
 
-/// <summary>One session on a weekend timetable.</summary>
-public sealed record SessionSlot(int SessionKey, string Name, string Type, DateTimeOffset Start, DateTimeOffset End);
+/// <summary>One session on a weekend timetable, with the provider it came from.</summary>
+/// <param name="Name">Session name as the provider publishes it, e.g. <c>FP3</c>.</param>
+/// <param name="Type">Practice, qualifying, sprint or race.</param>
+/// <param name="Start">Scheduled start, UTC.</param>
+/// <param name="End">Scheduled end, UTC.</param>
+/// <param name="SessionKey">
+/// OpenF1's key for the session, or <see langword="null"/> when the timetable came from a source that publishes
+/// times but no telemetry - a Blacktop session is a uuid, not an OpenF1 key. Null means "no telemetry for this
+/// session", and every consumer has to say so rather than ask for a key that does not exist.
+/// </param>
+/// <param name="Source">Who published this row: <c>OpenF1</c>, <c>Blacktop</c>, or <c>cached</c>.</param>
+public sealed record SessionSlot(
+    int? SessionKey,
+    string Name,
+    string Type,
+    DateTimeOffset Start,
+    DateTimeOffset End,
+    string Source);
+
+/// <summary>True when a session can be replayed or streamed, which needs an OpenF1 key.</summary>
+public static class SessionSlotExtensions
+{
+    /// <summary>Whether telemetry exists for this session at all.</summary>
+    public static bool HasTelemetry(this SessionSlot slot) => slot.SessionKey is not null;
+}
 
 /// <summary>A meeting and every session it contains, in running order.</summary>
 public sealed record WeekendSchedule(

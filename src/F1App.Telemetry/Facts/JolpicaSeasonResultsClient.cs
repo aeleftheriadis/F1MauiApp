@@ -140,6 +140,9 @@ public sealed class JolpicaSeasonResultsClient
                             .Where(static part => !string.IsNullOrWhiteSpace(part))),
                     ConstructorId: result.Constructor?.ConstructorId ?? "unknown",
                     Position: ReadInt(result.Position),
+                    // The fastest-lap block is what makes podiums and fastest laps countable from this same pass.
+                    FastestLapRank: ReadInt(result.FastestLap?.Rank),
+                    FastestLapSeconds: F1App.Domain.TimingText.ParseSeconds(result.FastestLap?.Time?.Time),
                     PositionText: result.PositionText ?? string.Empty,
                     Grid: ReadInt(result.Grid),
                     Status: result.Status ?? string.Empty));

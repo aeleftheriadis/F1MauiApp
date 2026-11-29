@@ -51,8 +51,12 @@ public sealed class NewsPage : ContentPage
 
         // Pull-to-refresh is the gesture every platform's list has; the toolbar item stays for keyboard users.
         var refresh = new RefreshView { Content = _list! };
-        refresh.SetBinding(RefreshView.IsRefreshingProperty, nameof(NewsViewModel.IsBusy), mode: BindingMode.OneWay);
-        refresh.Command = new Command(async () => await RefreshAsync(force: false));
+
+        refresh.Command = new Command(async () =>
+        {
+            await RefreshAsync(force: false);
+            refresh.IsRefreshing = false;
+        });
 
         var layout = new Grid
         {
@@ -141,9 +145,9 @@ public sealed class NewsPage : ContentPage
             Children = { title, meta },
         };
 
-        var card = Surfaces.Card(body, new Thickness(Tokens.Space3, Tokens.Space1));
-        card.SetBinding(SemanticProperties.DescriptionProperty, nameof(NewsRow.AccessibleText));
-        SemanticProperties.SetHint(card, "Opens the article in your browser");
-        return card;
+        var row = Surfaces.Row(body, Thickness.Zero);
+        row.SetBinding(SemanticProperties.DescriptionProperty, nameof(NewsRow.AccessibleText));
+        SemanticProperties.SetHint(row, "Opens the article in your browser");
+        return row;
     }
 }

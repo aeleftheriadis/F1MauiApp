@@ -18,7 +18,8 @@ public sealed record ArchiveRaceRow(
     string Date,
     string Winner,
     string Detail,
-    string AccessibleText);
+    string AccessibleText,
+    string? FlagUrl = null);
 
 /// <summary>One line of the record book. Section titles carry <see cref="IsSection"/>.</summary>
 public sealed record RecordRow(string Rank, string Name, string Numbers, string AccessibleText, bool IsSection);
@@ -35,18 +36,22 @@ public sealed record RecordRow(string Rank, string Name, string Numbers, string 
 public sealed partial class ArchiveViewModel : ObservableObject
 {
     private readonly RaceVaultService _service;
+    private readonly SeasonRecordsBackfill? _backfill;
     private readonly TimeProvider _timeProvider;
     private IReadOnlyList<ArchivedRace> _all = [];
     private Progress<VaultSyncProgress>? _progress;
 
-    public ArchiveViewModel(RaceVaultService service, TimeProvider timeProvider)
+    public ArchiveViewModel(RaceVaultService service, SeasonRecordsBackfill? backfill, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _service = service;
+        _backfill = backfill;
         _timeProvider = timeProvider;
-        Status = "not loaded";
+        Status = string.Empty;
+        DownloadCommand = new Command(async () => await LoadAsync(CancellationToken.None));
+        BackfillCommand = new Command(async () => await BackfillAsync());
         ShowRaces = true;
         Decades.Add("ALL");
         DecadeIndex = 0;
@@ -57,6 +62,35 @@ public sealed partial class ArchiveViewModel : ObservableObject
 
     /// <summary>The record book: section titles and win tables, one scroll.</summary>
     public ObservableCollection<RecordRow> Records { get; } = [];
+
+    /// <summary>Starts the archive download, for the empty state's button.</summary>
+    public Command DownloadCommand { get; }
+
+    /// <summary>Fills in the classifications behind the podium and fastest-lap tables.</summary>
+    public Command BackfillCommand { get; }
+
+    /// <summary>
+    /// How much of the sport the classification-based records cover, e.g. "24 of 77 seasons".
+    /// </summary>
+    /// <remarks>
+    /// Those two tables are computed from season results, which are cached per season only once something opens it.
+    /// A reader who has looked at two races has records over two seasons, and a ranked table that does not say so
+    /// reads as if it covered the whole sport.
+    /// </remarks>
+    [ObservableProperty]
+    public partial string CoverageCaption { get; set; } = string.Empty;
+
+    /// <summary>True when there are vault seasons whose classifications are not stored.</summary>
+    [ObservableProperty]
+    public partial bool HasMissingClassifications { get; set; }
+
+    /// <summary>True while the classification backfill runs.</summary>
+    [ObservableProperty]
+    public partial bool IsBackfilling { get; set; }
+
+    /// <summary>"season 2019 of 53 · 12 400 rows so far", while the backfill runs.</summary>
+    [ObservableProperty]
+    public partial string BackfillCaption { get; set; } = string.Empty;
 
     /// <summary>Decade filter: "ALL" plus one entry per decade the vault holds.</summary>
     public ObservableCollection<string> Decades { get; } = [];
@@ -76,6 +110,37 @@ public sealed partial class ArchiveViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ShowRaces { get; set; }
 
+    /// <summary>Heading over the empty list.</summary>
+    [ObservableProperty]
+    public partial string EmptyTitle { get; set; } = "No races match";
+
+    /// <summary>
+    /// What the empty list means: nothing has been downloaded, a download is running, or the filters excluded
+    /// everything.
+    /// </summary>
+    /// <remarks>
+    /// A fresh install showed "no races match" over an empty archive, which describes a filter result that never
+    /// happened — the first thing a new reader sees, and the wrong thing to tell them.
+    /// </remarks>
+    [ObservableProperty]
+    public partial string EmptyMessage { get; set; } = string.Empty;
+
+    /// <summary>True while the archive itself is downloading, as distinct from a search or a pull-to-refresh.</summary>
+    [ObservableProperty]
+    public partial bool IsSyncing { get; set; }
+
+    /// <summary>Seasons downloaded so far as a 0..1 fraction, for the progress bar.</summary>
+    [ObservableProperty]
+    public partial double SyncFraction { get; set; }
+
+    /// <summary>"4 of 77 seasons · 28 races so far".</summary>
+    [ObservableProperty]
+    public partial string SyncCaption { get; set; } = string.Empty;
+
+    /// <summary>True when the empty list can offer the download: nothing is stored and nothing is running.</summary>
+    [ObservableProperty]
+    public partial bool CanDownload { get; set; }
+
     /// <summary>"On this day" line, empty when no race in the vault shares today's date.</summary>
     [ObservableProperty]
     public partial string OnThisDay { get; set; } = string.Empty;
@@ -83,19 +148,34 @@ public sealed partial class ArchiveViewModel : ObservableObject
     /// <summary>Loads the vault from the cache, then syncs in the background when seasons are missing.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
+        // The page, the empty state's button and pull-to-refresh all land here; one download at a time.
+        if (IsSyncing)
+        {
+            return;
+        }
+
         IsBusy = true;
 
         try
         {
             _progress = new Progress<VaultSyncProgress>(p =>
-                Status = $"syncing archive: {p.SeasonsDone}/{p.SeasonsTotal} seasons, {p.Races} races");
+            {
+                SyncFraction = p.SeasonsTotal > 0 ? (double)p.SeasonsDone / p.SeasonsTotal : 0;
+                SyncCaption = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{p.SeasonsDone} of {p.SeasonsTotal} seasons · {p.Races} races so far");
+                RefreshEmptyState();
+            });
 
             var snapshot = await _service.LoadAsync(cancellationToken).ConfigureAwait(true);
             Render(snapshot);
 
             if (await _service.NeedsSyncAsync(cancellationToken).ConfigureAwait(true))
             {
+                IsSyncing = true;
                 IsBusy = true;
+                RefreshEmptyState();
+
                 var problem = await _service.SyncAsync(_progress, cancellationToken).ConfigureAwait(true);
 
                 var refreshed = await _service.LoadAsync(cancellationToken).ConfigureAwait(true);
@@ -109,7 +189,81 @@ public sealed partial class ArchiveViewModel : ObservableObject
         }
         finally
         {
+            IsSyncing = false;
             IsBusy = false;
+            RefreshEmptyState();
+        }
+    }
+
+    /// <summary>Chooses what the empty list says: downloading, never downloaded, or nothing matches.</summary>
+    private void RefreshEmptyState()
+    {
+        CanDownload = _all.Count == 0 && !IsSyncing;
+
+        if (_all.Count == 0 && IsSyncing)
+        {
+            // The panel above the list says exactly this; repeating it in the empty state read as two messages.
+            // Only the download's own emptiness stands down — a search that matches nothing still says so.
+            EmptyTitle = string.Empty;
+            EmptyMessage = string.Empty;
+        }
+        else if (_all.Count == 0)
+        {
+            EmptyTitle = "The archive is empty";
+            EmptyMessage = "Every championship race since 1950 is downloaded once, then kept on this device. "
+                + "It takes about ten minutes the first time.";
+        }
+        else
+        {
+            EmptyTitle = "No races match";
+            EmptyMessage = "Try another search, or a different decade.";
+        }
+    }
+
+    /// <summary>States how much of the sport the two classification-based tables cover, and whether more is reachable.</summary>
+    private void UpdateCoverage(VaultRecords records)
+    {
+        var total = records.Seasons;
+        var covered = records.ClassifiedSeasons;
+
+        CoverageCaption = total == 0
+            ? string.Empty
+            : string.Create(CultureInfo.InvariantCulture, $"classifications cover {covered} of {total} seasons");
+        HasMissingClassifications = _backfill is not null && covered < total;
+    }
+
+    /// <summary>
+    /// Fetches the missing classifications, one season at a time, saying what it is doing.
+    /// </summary>
+    /// <remarks>
+    /// Explicit rather than automatic: the full pass is 303 pages, about 38 minutes at the shared gate, and that is not
+    /// a wait a screen may impose on its own. Resumable, so stopping halfway keeps every season that landed.
+    /// </remarks>
+    private async Task BackfillAsync()
+    {
+        if (_backfill is null || IsBackfilling)
+        {
+            return;
+        }
+
+        IsBackfilling = true;
+        BackfillCaption = "finding the missing seasons";
+
+        try
+        {
+            var progress = new Progress<VaultSyncProgress>(p => BackfillCaption = string.Create(
+                CultureInfo.InvariantCulture,
+                $"season {p.SeasonsDone} of {p.SeasonsTotal} · {p.Races} rows so far"));
+
+            var problem = await _backfill.BackfillAsync(progress, CancellationToken.None).ConfigureAwait(true);
+            var refreshed = await _service.LoadAsync(CancellationToken.None).ConfigureAwait(true);
+            Render(refreshed);
+            BackfillCaption = problem ?? CoverageCaption;
+            Status = problem ?? CoverageCaption;
+        }
+        finally
+        {
+            IsBackfilling = false;
         }
     }
 
@@ -128,6 +282,45 @@ public sealed partial class ArchiveViewModel : ObservableObject
         AddRecords(Records, snapshot.Records.DriverWins);
         Records.Add(new RecordRow(string.Empty, "ALL-TIME WINS · CONSTRUCTORS", string.Empty, "constructor wins", IsSection: true));
         AddRecords(Records, snapshot.Records.ConstructorWins);
+
+        // Not "all time": Jolpica publishes no qualifying before 1994, so the section says where its data starts
+        // rather than letting a reader assume the table covers the whole sport.
+        if (!snapshot.Records.PoleRecords.IsEmpty)
+        {
+            Records.Add(new RecordRow(
+                string.Empty,
+                string.Create(CultureInfo.InvariantCulture, $"MOST POLES · DRIVERS · SINCE {snapshot.Records.PolesSince}"),
+                string.Empty,
+                "pole positions",
+                IsSection: true));
+            AddPoles(Records, snapshot.Records.PoleRecords);
+        }
+
+        // Podiums and fastest laps cover only the seasons whose classifications are synced — and those are whichever
+        // seasons someone opened, not a contiguous run — so each section states the count, not a start year.
+        if (!snapshot.Records.PodiumRecords.IsEmpty)
+        {
+            Records.Add(new RecordRow(
+                string.Empty,
+                string.Create(CultureInfo.InvariantCulture, $"MOST PODIUMS · DRIVERS · SINCE {snapshot.Records.ClassifiedSince}"),
+                string.Empty,
+                "podium finishes",
+                IsSection: true));
+            AddPoles(Records, snapshot.Records.PodiumRecords);
+        }
+
+        UpdateCoverage(snapshot.Records);
+
+        if (!snapshot.Records.FastestLapRecords.IsEmpty)
+        {
+            Records.Add(new RecordRow(
+                string.Empty,
+                string.Create(CultureInfo.InvariantCulture, $"MOST FASTEST LAPS · DRIVERS · SINCE {snapshot.Records.ClassifiedSince}"),
+                string.Empty,
+                "fastest laps",
+                IsSection: true));
+            AddPoles(Records, snapshot.Records.FastestLapRecords);
+        }
 
         Status = snapshot.Problem
             ?? string.Create(
@@ -203,12 +396,37 @@ public sealed partial class ArchiveViewModel : ObservableObject
                 date,
                 race.Winner,
                 detail,
-                $"{race.Season} {race.RaceName} at {race.CircuitName}: won by {race.Winner} for {race.Constructor}"));
+                $"{race.Season} {race.RaceName} at {race.CircuitName}: won by {race.Winner} for {race.Constructor}",
+                // Null when the media host serves no flag for that country: nothing is drawn rather than a placeholder.
+                F1App.Telemetry.Media.CountryFlags.For(race.Country)?.ToString()));
         }
+
+        RefreshEmptyState();
 
         Status = Races.Count == _all.Count
             ? string.Create(CultureInfo.InvariantCulture, $"{Races.Count} races")
             : $"{Races.Count} of {_all.Count} races";
+    }
+
+    private static void AddPoles(
+        ObservableCollection<RecordRow> rows,
+        System.Collections.Immutable.ImmutableArray<PoleRecord> records)
+    {
+        var rank = 1;
+
+        foreach (var record in records.Take(20))
+        {
+            var numbers = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{record.Poles} poles · {record.FirstSeason}-{record.LastSeason}");
+
+            rows.Add(new RecordRow(
+                string.Create(CultureInfo.InvariantCulture, $"{rank++}"),
+                record.Driver,
+                numbers,
+                $"{record.Driver}: {numbers}",
+                IsSection: false));
+        }
     }
 
     private static void AddRecords(ObservableCollection<RecordRow> rows, System.Collections.Immutable.ImmutableArray<WinRecord> records)

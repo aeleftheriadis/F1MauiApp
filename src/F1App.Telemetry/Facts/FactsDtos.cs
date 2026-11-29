@@ -16,7 +16,15 @@ internal sealed record JolpicaStandingsTable(
 
 internal sealed record JolpicaStandingsList(
     [property: JsonPropertyName("season")] string? Season,
-    [property: JsonPropertyName("DriverStandings")] List<JolpicaDriverStanding>? DriverStandings);
+    [property: JsonPropertyName("round")] string? Round,
+    [property: JsonPropertyName("DriverStandings")] List<JolpicaDriverStanding>? DriverStandings,
+    [property: JsonPropertyName("ConstructorStandings")] List<JolpicaConstructorStanding>? ConstructorStandings);
+
+internal sealed record JolpicaConstructorStanding(
+    [property: JsonPropertyName("position")] string? Position,
+    [property: JsonPropertyName("points")] string? Points,
+    [property: JsonPropertyName("wins")] string? Wins,
+    [property: JsonPropertyName("Constructor")] JolpicaConstructorRef? Constructor);
 
 internal sealed record JolpicaDriverStanding(
     [property: JsonPropertyName("position")] string? Position,
@@ -33,7 +41,8 @@ internal sealed record JolpicaDriverRef(
 
 internal sealed record JolpicaConstructorRef(
     [property: JsonPropertyName("constructorId")] string? ConstructorId,
-    [property: JsonPropertyName("name")] string? Name);
+    [property: JsonPropertyName("name")] string? Name,
+    [property: JsonPropertyName("nationality")] string? Nationality);
 
 /// <summary>
 /// Jolpica's payload for a page of <c>/{season}/results.json</c>, the season's full classifications.
@@ -51,6 +60,7 @@ internal sealed record JolpicaSeasonResultsTable(
     [property: JsonPropertyName("Races")] List<JolpicaSeasonRace>? Races);
 
 internal sealed record JolpicaSeasonRace(
+    [property: JsonPropertyName("season")] string? Season,
     [property: JsonPropertyName("round")] string? Round,
     [property: JsonPropertyName("raceName")] string? RaceName,
     [property: JsonPropertyName("Results")] List<JolpicaSeasonResult>? Results);
@@ -76,12 +86,17 @@ internal sealed record JolpicaRaceDetailQualifyingPayload(
     [property: JsonPropertyName("MRData")] JolpicaRaceDetailQualifyingData? MrData);
 
 internal sealed record JolpicaRaceDetailQualifyingData(
-    [property: JsonPropertyName("RaceTable")] JolpicaQualifyingTable? RaceTable);
+    [property: JsonPropertyName("RaceTable")] JolpicaQualifyingTable? RaceTable,
+    [property: JsonPropertyName("limit")] string? Limit,
+    [property: JsonPropertyName("offset")] string? Offset,
+    [property: JsonPropertyName("total")] string? Total);
 
 internal sealed record JolpicaQualifyingTable(
     [property: JsonPropertyName("Races")] List<JolpicaQualifyingRace>? Races);
 
 internal sealed record JolpicaQualifyingRace(
+    [property: JsonPropertyName("round")] string? Round,
+    [property: JsonPropertyName("raceName")] string? RaceName,
     [property: JsonPropertyName("QualifyingResults")] List<JolpicaQualifyingResult>? QualifyingResults);
 
 internal sealed record JolpicaQualifyingResult(
@@ -118,7 +133,16 @@ internal sealed record JolpicaSeasonResult(
     [property: JsonPropertyName("grid")] string? Grid,
     [property: JsonPropertyName("status")] string? Status,
     [property: JsonPropertyName("Driver")] JolpicaDriverRef? Driver,
-    [property: JsonPropertyName("Constructor")] JolpicaConstructorRef? Constructor);
+    [property: JsonPropertyName("Constructor")] JolpicaConstructorRef? Constructor,
+    [property: JsonPropertyName("FastestLap")] JolpicaFastestLap? FastestLap);
+
+/// <summary>The <c>FastestLap</c> block of a result row: its rank and its time.</summary>
+internal sealed record JolpicaFastestLap(
+    [property: JsonPropertyName("rank")] string? Rank,
+    [property: JsonPropertyName("Time")] JolpicaLapTime? Time);
+
+internal sealed record JolpicaLapTime(
+    [property: JsonPropertyName("time")] string? Time);
 
 /// <summary>
 /// Jolpica's payload for <c>/{season}/results/1.json</c>: every race of a season with its winner.
@@ -163,7 +187,83 @@ internal sealed record JolpicaVaultTime(
 [JsonSerializable(typeof(JolpicaChampionPayload))]
 [JsonSerializable(typeof(JolpicaRaceVaultPayload))]
 [JsonSerializable(typeof(JolpicaSeasonResultsPayload))]
+[JsonSerializable(typeof(JolpicaLapsPayload))]
 [JsonSerializable(typeof(JolpicaRaceDetailResultsPayload))]
 [JsonSerializable(typeof(JolpicaRaceDetailQualifyingPayload))]
 [JsonSerializable(typeof(JolpicaRaceDetailPitStopsPayload))]
+[JsonSerializable(typeof(JolpicaSeasonDriversPayload))]
+[JsonSerializable(typeof(JolpicaDriverSeasonsPayload))]
+[JsonSerializable(typeof(JolpicaConstructorIdentityPayload))]
+[JsonSerializable(typeof(JolpicaCircuitPayload))]
 internal sealed partial class FactsJsonContext : JsonSerializerContext;
+
+/// <summary>Jolpica's payload for a page of <c>/{season}/{round}/laps.json</c>, paged by timing row.</summary>
+internal sealed record JolpicaLapsPayload(
+    [property: JsonPropertyName("MRData")] JolpicaLapsData? MrData);
+
+internal sealed record JolpicaLapsData(
+    [property: JsonPropertyName("total")] string? Total,
+    [property: JsonPropertyName("limit")] string? Limit,
+    [property: JsonPropertyName("offset")] string? Offset,
+    [property: JsonPropertyName("RaceTable")] JolpicaLapsTable? RaceTable);
+
+internal sealed record JolpicaLapsTable(
+    [property: JsonPropertyName("Races")] List<JolpicaLapsRace>? Races);
+
+internal sealed record JolpicaLapsRace(
+    [property: JsonPropertyName("round")] string? Round,
+    [property: JsonPropertyName("Laps")] List<JolpicaLap>? Laps);
+
+internal sealed record JolpicaLap(
+    [property: JsonPropertyName("number")] string? Number,
+    [property: JsonPropertyName("Timings")] List<JolpicaLapTiming>? Timings);
+
+internal sealed record JolpicaLapTiming(
+    [property: JsonPropertyName("driverId")] string? DriverId,
+    [property: JsonPropertyName("position")] string? Position,
+    [property: JsonPropertyName("time")] string? Time);
+
+/// <summary>Jolpica's payload for <c>/{season}/drivers.json</c>, the code and surname behind each driver id.</summary>
+internal sealed record JolpicaSeasonDriversPayload(
+    [property: JsonPropertyName("MRData")] JolpicaSeasonDriversData? MrData);
+
+internal sealed record JolpicaSeasonDriversData(
+    [property: JsonPropertyName("total")] string? Total,
+    [property: JsonPropertyName("DriverTable")] JolpicaSeasonDriversTable? DriverTable);
+
+internal sealed record JolpicaSeasonDriversTable(
+    [property: JsonPropertyName("Drivers")] List<JolpicaSeasonDriver>? Drivers);
+
+internal sealed record JolpicaSeasonDriver(
+    [property: JsonPropertyName("driverId")] string? DriverId,
+    [property: JsonPropertyName("code")] string? Code,
+    [property: JsonPropertyName("familyName")] string? FamilyName,
+    [property: JsonPropertyName("givenName")] string? GivenName,
+    [property: JsonPropertyName("permanentNumber")] string? PermanentNumber,
+    [property: JsonPropertyName("dateOfBirth")] string? DateOfBirth,
+    [property: JsonPropertyName("nationality")] string? Nationality);
+
+/// <summary>Jolpica's payload for <c>/drivers/{id}/seasons.json</c>: the seasons a driver entered.</summary>
+internal sealed record JolpicaDriverSeasonsPayload(
+    [property: JsonPropertyName("MRData")] JolpicaDriverSeasonsData? MrData);
+
+internal sealed record JolpicaDriverSeasonsData(
+    [property: JsonPropertyName("total")] string? Total,
+    [property: JsonPropertyName("SeasonTable")] JolpicaDriverSeasonsTable? SeasonTable);
+
+internal sealed record JolpicaDriverSeasonsTable(
+    [property: JsonPropertyName("Seasons")] List<JolpicaSeasonRef>? Seasons);
+
+internal sealed record JolpicaSeasonRef(
+    [property: JsonPropertyName("season")] string? Season);
+
+/// <summary>Jolpica's payload for <c>/constructors/{id}.json</c>.</summary>
+internal sealed record JolpicaConstructorIdentityPayload(
+    [property: JsonPropertyName("MRData")] JolpicaConstructorIdentityData? MrData);
+
+internal sealed record JolpicaConstructorIdentityData(
+    [property: JsonPropertyName("total")] string? Total,
+    [property: JsonPropertyName("ConstructorTable")] JolpicaConstructorIdentityTable? ConstructorTable);
+
+internal sealed record JolpicaConstructorIdentityTable(
+    [property: JsonPropertyName("Constructors")] List<JolpicaConstructorRef>? Constructors);

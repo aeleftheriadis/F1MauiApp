@@ -20,7 +20,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _settings = settings;
         _timeProvider = timeProvider;
 
-        Observation = "not tested";
+        Observation = string.Empty;
     }
 
     /// <summary>
@@ -38,6 +38,60 @@ public sealed partial class SettingsViewModel : ObservableObject
             }
 
             _settings.LiveFeedEnabled = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// Whether an unhandled exception may be reported to the build's crash project. Only shown when the build carries a
+    /// DSN, so a local build never offers a switch that changes nothing.
+    /// </summary>
+    public bool SendCrashReports
+    {
+        get => _settings.SendCrashReports;
+        set
+        {
+            if (_settings.SendCrashReports == value)
+            {
+                return;
+            }
+
+            _settings.SendCrashReports = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Whether this build can report at all: the DSN was injected at build time.</summary>
+    public bool CanReportCrashes => Diagnostics.SentryConfigured;
+
+    /// <summary>Base address of the reader's own Blacktop gateway; empty means off.</summary>
+    public string GatewayAddress
+    {
+        get => _settings.GatewayAddress;
+        set
+        {
+            if (_settings.GatewayAddress == value)
+            {
+                return;
+            }
+
+            _settings.GatewayAddress = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>The <c>x-proxy-token</c> that gateway expects; empty means off.</summary>
+    public string GatewayToken
+    {
+        get => _settings.GatewayToken;
+        set
+        {
+            if (_settings.GatewayToken == value)
+            {
+                return;
+            }
+
+            _settings.GatewayToken = value;
             OnPropertyChanged();
         }
     }
@@ -64,9 +118,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
             Themes.Apply((ThemeMode)value);
             OnPropertyChanged();
-            Observation = Themes.Mode == ThemeMode.System
-                ? "theme follows the system"
-                : $"theme fixed to {Themes.Mode}";
         }
     }
 

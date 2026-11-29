@@ -1,0 +1,214 @@
+name: ci
+
+# The pull-request gate: build, the full test suite, the formatting of the projects that can be format-verified, every
+# live check still compiling, and — since 2026-11-29 — the MAUI app head compiled for Android and Windows. Until that
+# date the app project was not in CI at all, so 79 of one branch's 222 changed files could have merged without
+# compiling; `release-alpha.yml` only finds that out after the merge. Compiling is cheaper than packaging: no signing,
+# no keystore, no artifact, and a broken `#if WINDOWS` or an Android-only API misuse still fails here.
+#
+# Pushes to `master` are deliberately not gated here — release-alpha.yml runs these same tests before it publishes, and
+# gating the same commit twice buys nothing. `master` is this repository's default branch; the filters used to name
+# `main` and `develop`, which do not exist here, so no pull request was ever gated.
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+# A newer push to the same pull request cancels the older run: its verdict is already stale.
+concurrency:
+  group: pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  core:
+    name: build · test · format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # global.json pins 11.0.100 with rollForward latestFeature; 11 is a preview line, so the quality flag is required
+      # for setup-dotnet to consider it.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - name: Restore
+        run: |
+          dotnet restore src/F1App.Domain/F1App.Domain.csproj
+          dotnet restore src/F1App.Telemetry/F1App.Telemetry.csproj
+          dotnet restore src/F1App.Visuals/F1App.Visuals.csproj
+          dotnet restore tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj
+          dotnet restore tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj
+
+      - name: Build
+        run: |
+          dotnet build src/F1App.Domain/F1App.Domain.csproj -c Release --no-restore
+          dotnet build src/F1App.Telemetry/F1App.Telemetry.csproj -c Release --no-restore
+          dotnet build src/F1App.Visuals/F1App.Visuals.csproj -c Release --no-restore
+          dotnet build tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj -c Release --no-restore
+          dotnet build tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj -c Release --no-restore
+
+      # Domain, Telemetry and the renderer's *source* build and test on Linux, which is the useful proof: nothing in
+      # them is Windows-specific. The renderer's own tests run in the winui job, for the two reasons it gives.
+      - name: Test
+        run: dotnet test tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj -c Release --no-build --logger "console;verbosity=normal"
+
+      - name: Format check
+        run: |
+          dotnet format src/F1App.Telemetry/F1App.Telemetry.csproj --verify-no-changes
+          dotnet format src/F1App.Visuals/F1App.Visuals.csproj --verify-no-changes
+          dotnet format tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj --verify-no-changes
+          dotnet format tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj --verify-no-changes
+
+  # Why these two tests are not on the Linux runner, measured on the branch's first pull request:
+  #   1. `libSkiaSharp` is not on the image. Every one of the 13 tests failed with DllNotFoundException before any
+  #      drawing happened - the SkiaSharp package carries native assets per runtime identifier and this project
+  #      references none for Linux.
+  #   2. Even with the native library, the goldens are compared as pixels and were rendered on Windows. Skia rasterises
+  #      text through the platform's font stack, and the Linux image has almost no fonts installed, so the two tests that
+  #      draw labels would compare a drawn string against a different drawn string. That is a test that cannot pass
+  #      honestly, not a test with a missing dependency.
+  # The app ships Windows and Android only, so Windows is the host these tests have to agree with.
+  winui:
+    name: visuals · goldens
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - name: Restore
+        run: |
+          dotnet restore src/F1App.Visuals/F1App.Visuals.csproj
+          dotnet restore tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj
+
+      - name: Test
+        run: dotnet test tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj -c Release --logger "console;verbosity=normal"
+
+  app-android:
+    name: android app compiles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # No cache, deliberately: a stale workload cache that satisfies the install step but not the build produces a
+      # failure nobody can reproduce. Two minutes per run buys a result that means what it says.
+      - name: Install the workloads this project needs
+        # `workload restore` reads the project instead of a name written here: the csproj lists only the frameworks the
+        # host can build, so this installs exactly those and keeps installing them if the list changes.
+        run: |
+          dotnet workload restore src/F1App.App/F1App.App.csproj
+          dotnet workload list
+
+      - name: Build the app
+        run: dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Release
+
+  app-windows:
+    name: windows app compiles
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - name: Install the workloads this project needs
+        run: |
+          dotnet workload restore src/F1App.App/F1App.App.csproj
+          dotnet workload list
+
+      # WindowsPackageType=None is how release-alpha publishes it; compiling the same shape is the only way a
+      # packaged-only API misuse shows up here rather than after the merge.
+      - name: Build the app
+        shell: pwsh
+        run: dotnet build src/F1App.App/F1App.App.csproj -f net11.0-windows10.0.19041.0 -c Release -p:WindowsPackageType=None
+
+  # No iOS job, and this is measured rather than assumed. The first version of this workflow compiled the app for
+  # `net11.0-ios` on macos-latest and failed inside the SDK:
+  #
+  #   This version of .NET for iOS (27.2.11039) requires Xcode 27.2. The current version of Xcode is 26.6.
+  #
+  # The image ships Xcode 26.0 through 26.6 and nothing newer, so the workload band is ahead of every Xcode available
+  # there and no `xcode-select` can close it. A job that cannot pass is worse than no job: it trains people to ignore a
+  # red check. iOS keeps its compile in `release-alpha.yml`, opt-in and on the same image - so it fails there for this
+  # same reason, loudly, the first time somebody ticks the box.
+  #
+  # What would bring it into this gate: pin the iOS workload band to one whose Xcode requirement the image satisfies
+  # (`dotnet workload install maui-ios --version <set>`), accepting that the app then compiles against an older iOS SDK
+  # than it ships with - or a runner image that ships Xcode 27.2.
+
+  benchmarks:
+    name: benchmarks run (not a gate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - name: Restore
+        run: dotnet restore benchmarks/F1App.Benchmarks/F1App.Benchmarks.csproj
+
+      # Timing is uploaded, never asserted: runner neighbours move a mean by more than any regression this would catch.
+      # What must hold is that every benchmark still compiles and completes - a throwing benchmark exits non-zero and
+      # fails this job, which is the signal worth having at push time.
+      - name: Run the benchmarks
+        run: |
+          cd benchmarks/F1App.Benchmarks
+          dotnet run -c Release --no-restore --filter '*' --job short --exporters markdown json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-results
+          path: benchmarks/F1App.Benchmarks/BenchmarkDotNet.Artifacts/results/
+          if-no-files-found: warn
+
+  live-checks:
+    name: live checks still compile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      # tools/*.cs are file-based C# apps used as checks against the real providers. They need the network, so they are
+      # not run here — but they must keep compiling, or the next audit begins by fixing the audit itself. The list is a
+      # glob so a new check cannot be forgotten.
+      - name: Compile every live check
+        run: |
+          set -e
+          for script in tools/*.cs; do
+            echo "::group::$script"
+            dotnet build "$script" -v quiet
+            echo "::endgroup::"
+          done

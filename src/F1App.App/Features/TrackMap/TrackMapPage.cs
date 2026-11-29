@@ -1,6 +1,8 @@
+using System.Globalization;
 using F1App.Domain;
 using F1App.Telemetry;
 using F1App.Theme;
+using F1App.Visuals;
 using SkiaSharp;
 using SkiaSharp.Views.Maui;
 using SkiaSharp.Views.Maui.Controls;
@@ -25,14 +27,10 @@ public sealed class TrackMapPage : ContentPage, IDisposable
     private readonly TelemetrySnapshotStore _store;
     private readonly IDispatcherTimer _markerTimer;
     private readonly TelemetryFrame[] _frameBuffer = new TelemetryFrame[TelemetrySnapshotStore.MaxDriverNumber];
-    private readonly SKFont _markerFont = new(SKTypeface.Default, 9);
+    private readonly TrackRenderer _renderer = new();
+    private readonly TrackMarker[] _markers = new TrackMarker[TelemetrySnapshotStore.MaxDriverNumber + 1];
     private readonly SKCanvasView _canvas;
     private readonly Picker _picker;
-    private readonly SKFont _captionFont = new(SKTypeface.Default, 12);
-    private readonly SKPaint _strokePaint = new() { IsAntialias = true, Style = SKPaintStyle.Stroke };
-    private readonly SKPaint _textPaint = new() { IsAntialias = true };
-    private SKPath? _centreline;
-    private TrackOutline? _outlineSource;
     private bool _loaded;
     private readonly WidthSwitch _width;
     private bool _disposed;
@@ -120,11 +118,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _canvas.PaintSurface -= OnPaintSurface;
         _markerTimer.Stop();
-        _markerFont.Dispose();
-        _centreline?.Dispose();
-        _captionFont.Dispose();
-        _strokePaint.Dispose();
-        _textPaint.Dispose();
+        _renderer.Dispose();
         _disposed = true;
     }
 
@@ -160,28 +154,44 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         // Controls created once in the constructor must leave the old tree before the rebuild.
         Surfaces.Detach(_picker, _canvas);
 
+        var flag = ProviderImage(nameof(CircuitMapViewModel.CountryFlagUrl), 22, 15);
+        Grid.SetColumn(flag, 1);
+        var trackIcon = ProviderImage(nameof(CircuitMapViewModel.TrackIconUrl), 44, 33);
+        Grid.SetColumn(trackIcon, 2);
+
+        var titleRow = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Auto),
+            },
+            ColumnSpacing = Tokens.Space2,
+            Children =
+            {
+                // A Grid, not a stack: the headline is a sentence ("… 2 not in the Jolpica calendar") and a horizontal
+                // stack gives a label its full desired width, so on a phone it was cut off at the screen edge mid-word
+                // rather than wrapping. The star column lets it wrap; the flag and the track icon keep their size.
+                Bind(new Label
+                {
+                    FontSize = Tokens.FontTitle,
+                    FontAttributes = FontAttributes.Bold,
+                    TextColor = Themes.Current.TextPrimary,
+                    VerticalTextAlignment = TextAlignment.Center,
+                }, Label.TextProperty, nameof(CircuitMapViewModel.Headline)),
+                flag,
+                trackIcon,
+            },
+        };
+
         var header = new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3),
             Spacing = Tokens.Space2,
             Children =
             {
-                new HorizontalStackLayout
-                {
-                    Spacing = Tokens.Space2,
-                    Children =
-                    {
-                        Bind(new Label
-                        {
-                            FontSize = Tokens.FontTitle,
-                            FontAttributes = FontAttributes.Bold,
-                            TextColor = Themes.Current.TextPrimary,
-                            VerticalTextAlignment = TextAlignment.Center,
-                        }, Label.TextProperty, nameof(CircuitMapViewModel.Headline)),
-                        ProviderImage(nameof(CircuitMapViewModel.CountryFlagUrl), 22, 15),
-                        ProviderImage(nameof(CircuitMapViewModel.TrackIconUrl), 44, 33),
-                    },
-                },
+                titleRow,
                 _picker,
                 Bind(new Label
                 {
@@ -274,86 +284,46 @@ public sealed class TrackMapPage : ContentPage, IDisposable
 
     private void OnPaintSurface(object? sender, SKPaintSurfaceEventArgs e)
     {
-        var canvas = e.Surface.Canvas;
-        canvas.Clear(Themes.Current.Background.ToSKColor());
+        var markers = _viewModel.IsReplayCircuit ? CollectMarkers() : ReadOnlySpan<TrackMarker>.Empty;
 
-        var outline = _viewModel.Outline;
-        if (outline is null)
-        {
-            _textPaint.Color = Themes.Current.TextSecondary.ToSKColor();
-            canvas.DrawText(
-                _viewModel.IsBusy ? "loading circuit…" : "no circuit selected",
-                e.Info.Width / 2f,
-                e.Info.Height / 2f,
-                SKTextAlign.Center,
-                _captionFont,
-                _textPaint);
-            return;
-        }
-
-        EnsureCentreline(outline);
-
-        var scale = Math.Min(e.Info.Width, e.Info.Height) * 0.86f;
-        var offsetX = (e.Info.Width - scale) / 2f;
-        var offsetY = (e.Info.Height - scale) / 2f;
-
-        canvas.Save();
-        canvas.Translate(offsetX, offsetY);
-        canvas.Scale(scale);
-
-        _strokePaint.Color = Themes.Current.TextSecondary.ToSKColor();
-        _strokePaint.StrokeWidth = 4f / scale;
-
-        if (_centreline is not null)
-        {
-            canvas.DrawPath(_centreline, _strokePaint);
-        }
-
-        // Start/finish marker, taken from the first recorded sample rather than from a guess.
-        canvas.Restore();
-
-        var start = outline.Points[0];
-        _textPaint.Color = Themes.Current.Live.ToSKColor();
-        canvas.DrawCircle(offsetX + (start.X * scale), offsetY + (start.Y * scale), 5f, _textPaint);
-
-        if (_viewModel.IsReplayCircuit)
-        {
-            DrawMarkers(canvas, offsetX, offsetY, scale);
-        }
+        _renderer.Draw(
+            e.Surface.Canvas,
+            e.Info.Width,
+            e.Info.Height,
+            _viewModel.Outline,
+            markers,
+            _viewModel.IsReplayCircuit,
+            ChartPalettes.From(Themes.Current),
+            _viewModel.IsBusy ? "loading circuit…" : "no circuit selected");
     }
 
-    private void DrawMarkers(SKCanvas canvas, float offsetX, float offsetY, float scale)
+    /// <summary>
+    /// The cars on the map, resolved here because this is where a driver number becomes a code and a team colour.
+    /// </summary>
+    /// <remarks>
+    /// Writes into a reused buffer and hands back a span: the map is invalidated from a timer, so allocating a
+    /// twenty-entry array here was one allocation per frame for the life of the session. The renderer takes a span
+    /// precisely so this need not be an array at all.
+    /// </remarks>
+    private ReadOnlySpan<TrackMarker> CollectMarkers()
     {
         var count = _store.ReadInto(_frameBuffer);
 
-        for (var i = 0; i < count; i++)
+        for (var index = 0; index < count; index++)
         {
-            ref readonly var frame = ref _frameBuffer[i];
-            var x = offsetX + (frame.X * scale);
-            var y = offsetY + (frame.Y * scale);
-
+            ref readonly var frame = ref _frameBuffer[index];
             var identity = _viewModel.LoadedDriver(frame.DriverNumber);
 
-            _textPaint.Color = frame.Braking
-                ? Themes.Current.Live.ToSKColor()
-                : identity is null ? Themes.Current.TextPrimary.ToSKColor() : ParseColour(identity.TeamColorHex);
-            canvas.DrawCircle(x, y, 9f, _textPaint);
-
-            _textPaint.Color = Themes.Current.Background.ToSKColor();
-            canvas.DrawCircle(x, y, 7f, _textPaint);
-
-            _textPaint.Color = frame.Drs == DrsState.Active
-                ? Themes.Current.SectorPersonal.ToSKColor()
-                : Themes.Current.TextPrimary.ToSKColor();
-
-            canvas.DrawText(
-                identity?.Code ?? frame.DriverNumber.ToString("00", System.Globalization.CultureInfo.InvariantCulture),
-                x,
-                y + 3f,
-                SKTextAlign.Center,
-                _markerFont,
-                _textPaint);
+            _markers[index] = new TrackMarker(
+                X: frame.X,
+                Y: frame.Y,
+                Code: identity?.Code ?? frame.DriverNumber.ToString("00", CultureInfo.InvariantCulture),
+                Colour: identity is null ? Themes.Current.TextPrimary.ToSKColor() : ParseColour(identity.TeamColorHex),
+                Braking: frame.Braking,
+                DrsActive: frame.Drs == DrsState.Active);
         }
+
+        return _markers.AsSpan(0, count);
     }
 
     private static SKColor ParseColour(string hex)
@@ -366,35 +336,6 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         {
             return Themes.Current.TextPrimary.ToSKColor();
         }
-    }
-
-    private void EnsureCentreline(TrackOutline outline)
-    {
-        if (ReferenceEquals(outline, _outlineSource) || outline.Points.IsEmpty)
-        {
-            return;
-        }
-
-        _centreline?.Dispose();
-        var path = new SKPath();
-
-        for (var i = 0; i < outline.Points.Length; i++)
-        {
-            var point = outline.Points[i];
-
-            if (i == 0)
-            {
-                path.MoveTo(point.X, point.Y);
-            }
-            else
-            {
-                path.LineTo(point.X, point.Y);
-            }
-        }
-
-        path.Close();
-        _centreline = path;
-        _outlineSource = outline;
     }
 
     private static T Bind<T>(T target, BindableProperty property, string path)

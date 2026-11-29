@@ -18,22 +18,31 @@ public sealed partial class TimingTowerViewModel : ObservableObject
 {
     private readonly TelemetrySnapshotStore _store;
     private readonly SessionRunner _runner;
+    private readonly SessionContextService _context;
     private readonly IClock _clock;
     private readonly Dictionary<int, TimingRow> _rowsByDriver = [];
+    private int _contextSessionKey = -1;
 
-    public TimingTowerViewModel(TelemetrySnapshotStore store, SessionRunner runner, IClock clock)
+    public TimingTowerViewModel(
+        TelemetrySnapshotStore store,
+        SessionRunner runner,
+        SessionContextService context,
+        IClock clock)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(runner);
+        ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(clock);
 
         _store = store;
         _runner = runner;
+        _context = context;
         _clock = clock;
 
         SessionLabel = "loading session";
         StatusLine = "contacting OpenF1";
-        Diagnostics = string.Empty;
+        Conditions = string.Empty;
+        RaceControl = string.Empty;
     }
 
     /// <summary>Rows in the order they are displayed.</summary>
@@ -46,12 +55,61 @@ public sealed partial class TimingTowerViewModel : ObservableObject
     [ObservableProperty]
     public partial string StatusLine { get; set; }
 
+    /// <summary>Air and track conditions for this session, empty when the provider published none.</summary>
     [ObservableProperty]
-    public partial string Diagnostics { get; set; }
+    public partial string Conditions { get; set; }
+
+    /// <summary>The session's most telling race-control messages: a yellow explains a slow sector.</summary>
+    [ObservableProperty]
+    public partial string RaceControl { get; set; }
 
     /// <summary>True when the load failed, so the page can style the banner as a problem.</summary>
     [ObservableProperty]
     public partial bool HasFailed { get; set; }
+
+    /// <summary>
+    /// Reads the session context once per session, and again when the replay is switched from another screen.
+    /// </summary>
+    /// <remarks>
+    /// Two requests per session, not per tick: conditions and flags are context for the tower, not telemetry.
+    /// </remarks>
+    public void EnsureContext()
+    {
+        if (_runner.SessionKey == _contextSessionKey)
+        {
+            return;
+        }
+
+        _contextSessionKey = _runner.SessionKey;
+        _ = RefreshContextAsync();
+    }
+
+    private async Task RefreshContextAsync()
+    {
+        var key = _contextSessionKey;
+
+        try
+        {
+            // One message, not two: the service ranks flags first and then newest, so a single line is the latest
+            // flag. Two of them read as if both were current ("CHEQUERED · CHEQUERED FLAG" beside "GREEN · GREEN
+            // LIGHT"), and nothing in the strip carries a timestamp to tell a reader which one still applies.
+            var context = await _context.GetAsync(key, maxMessages: 1, CancellationToken.None).ConfigureAwait(true);
+
+            if (key != _contextSessionKey)
+            {
+                // The replay moved on while this read was in flight; the newer one wins.
+                return;
+            }
+
+            Conditions = context.Conditions;
+            RaceControl = context.RaceControl;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            Conditions = string.Empty;
+            RaceControl = string.Empty;
+        }
+    }
 
     /// <summary>Pulls one snapshot and pushes it into the rows. Must be called on the UI thread.</summary>
     public void Render()
@@ -94,8 +152,5 @@ public sealed partial class TimingTowerViewModel : ObservableObject
             ?? (count == 0
                 ? "loading recorded session"
                 : $"{count} cars · replay {_clock.UtcNow.ToLocalTime():HH:mm:ss}");
-
-        // Measured counters, not estimates: these are the numbers the perf claims rest on.
-        Diagnostics = $"applied {_store.AppliedCount} · rejected {_store.RejectedCount}";
     }
 }

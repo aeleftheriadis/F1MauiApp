@@ -13,12 +13,15 @@ Every data source must be public, free and anonymous: **no API key, no OAuth, no
 
 | Source | Used for | Auth | Free-tier limit |
 | --- | --- | --- | --- |
-| OpenF1 (`api.openf1.org/v1`) — full endpoint inventory and the measured state of every unused endpoint are in `docs/plan.md` | meetings, sessions, `location`, `car_data`, `laps`, `intervals`, `stints`, `pit`, `position` — 2023 onwards, including the next season's calendar (verified: 2027 lists 24 circuits, Mar–Dec) | none | 3 req/s, 30 req/min (enforced: a burst of 5 returns 429) |
+| OpenF1 (`api.openf1.org/v1`) — full endpoint inventory and the measured state of every unused endpoint are in `docs/plan.md` | meetings, sessions, `location`, `car_data`, `laps`, `intervals`, `stints`, `pit`, `position` — 2023 onwards, including the next season's calendar (verified: 2027 lists 24 circuits, Mar–Dec) | **none while no session is live; an API key while one is** (corrected 2026-11-28, measured: every `/v1` call answered 401 during the Qatar weekend — "restricted to authenticated users until the session ends", with a Stripe link; the same calls answered 200 anonymously hours earlier) | 3 req/s, 30 req/min (enforced: a burst of 5 returns 429) |
+| Blacktop (`api.ocblacktop.com/v1`) — measured 2026-11-28, **not used by the app** | calendar with full session schedules, drivers, teams, seasons, standings, session results on the free plan; lap-times, lap-chart, F1 sub-lap telemetry and live timing are `402` (`requiredTier: hobby`) | **`x-api-key` header** — an account and, above the free plan, a paid tier. Present in `AGENTS.md` terms that is *not* a candidate, and a sideloaded app cannot keep the key; `BlacktopClient` takes it at construction and refuses to call without one | 60/min and 7 500/month, advertised in `x-ratelimit-*` headers (measured) |
 | Jolpica-F1 (`api.jolpi.ca/ergast/f1`) | calendar, results, standings, champions, race vault, race detail | none | **published**: burst 4/s, sustained **500/hour** (`jolpica/jolpica-f1/docs/rate_limits.md`, checked 2026-11-22). One shared gate paced at 8/min (480/hour) with burst 4, because the cap is per IP; plus the 24 h cache |
 
-**Measured disagreement:** for 2026 OpenF1 lists 25 race sessions and Jolpica 23; the two Jolpica lacks
-are 2026-04-12 and 2026-04-19. Jolpica is the incomplete source here, so **OpenF1 owns the circuit list**
-and Jolpica supplies the round number where it agrees. `CalendarReconciler` joins on race date, never on
+**Measured disagreement, corrected 2026-11-28:** for 2026 OpenF1 lists 25 race sessions and Jolpica 23; the two
+Jolpica lacks are 2026-04-12 and 2026-04-19 — **Bahrain and Saudi Arabia, both cancelled**, which OpenF1 keeps with
+`is_cancelled: true` and their sessions still published. Jolpica is not incomplete here; OpenF1's 25 is inflated by
+two races that will not run. **OpenF1 still owns the circuit list**, and `is_cancelled` is the flag to key on
+(evidence: `docs/research/2026-11-28-endpoints.md`). `CalendarReconciler` joins on race date, never on
 name ("Sakhir" vs "bahrain"), and the Track screen shows how many meetings the other calendar does not have.
 
 Two Jolpica quirks, both measured: the cross-season filter `driverStandings/1.json` answers **400** — only
@@ -84,3 +87,21 @@ a 30 s window, ~3.7 s cold).
 
 Nothing on screen is generated. If a coordinate or a speed is not in the payload, it is not drawn, and
 a failed load reports the reason instead of falling back to invented data.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues on `aeleftheriadis/F1MauiApp`, driven by the `gh` CLI (installed and authenticated; the
+five labels exist).
+See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five canonical roles, with the default strings kept as-is: `needs-triage`, `needs-info`, `ready-for-agent`,
+`ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one vocabulary for the repo, ADRs in the single `docs/adr.md` file, and `docs/plan.md` as the measured
+record of what exists and why. See `docs/agents/domain.md`.

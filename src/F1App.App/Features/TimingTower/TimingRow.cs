@@ -1,7 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
-using F1App.Theme;
 
 namespace F1App.Features.TimingTower;
 
@@ -30,7 +29,8 @@ public sealed partial class TimingRow : ObservableObject
 
         Speed = "—";
         Gear = "—";
-        BrakeColor = Colors.Transparent;
+        Throttle = "—";
+        Brake = string.Empty;
         Drs = string.Empty;
         AccessibleText = string.Empty;
     }
@@ -52,11 +52,13 @@ public sealed partial class TimingRow : ObservableObject
     [ObservableProperty]
     public partial string Gear { get; set; }
 
+    /// <summary>The throttle percentage as text: a bar's fill is unreadable at zero and invisible to a screen reader.</summary>
     [ObservableProperty]
-    public partial double Throttle { get; set; }
+    public partial string Throttle { get; set; }
 
+    /// <summary>"BRK" while the brake is down, empty otherwise: a marker, so braking is never colour alone.</summary>
     [ObservableProperty]
-    public partial Color BrakeColor { get; set; }
+    public partial string Brake { get; set; }
 
     [ObservableProperty]
     public partial string Drs { get; set; }
@@ -69,8 +71,8 @@ public sealed partial class TimingRow : ObservableObject
     {
         Speed = frame.SpeedKph.ToString(CultureInfo.InvariantCulture);
         Gear = frame.Gear.ToString(CultureInfo.InvariantCulture);
-        Throttle = frame.ThrottlePercent / 100d;
-        BrakeColor = frame.Braking ? Themes.Current.Live : Colors.Transparent;
+        Throttle = frame.ThrottlePercent.ToString(CultureInfo.InvariantCulture) + "%";
+        Brake = frame.Braking ? "BRK" : string.Empty;
         Drs = frame.Drs == DrsState.Active ? "DRS" : string.Empty;
 
         // The screen reader gets a sentence, not a colour. Sector/Drs state is never colour-only.

@@ -1,5 +1,5 @@
-using F1App.Theme;
 using F1App.Telemetry.News;
+using F1App.Theme;
 
 namespace F1App.Features.Settings;
 
@@ -44,7 +44,7 @@ public sealed class SettingsPage : ContentPage
             Title = "Theme",
             TextColor = Themes.Current.TextPrimary,
             TitleColor = Themes.Current.TextSecondary,
-            BackgroundColor = Themes.Current.SurfaceMuted,
+            BackgroundColor = Colors.Transparent,
             MinimumHeightRequest = Tokens.MinPickerHeight,
             ItemsSource = _viewModel.ThemeModes,
         };
@@ -62,6 +62,7 @@ public sealed class SettingsPage : ContentPage
         };
         liveToggle.SetBinding(Switch.IsToggledProperty, nameof(SettingsViewModel.LiveFeedEnabled), BindingMode.TwoWay);
         SemanticProperties.SetDescription(liveToggle, "Enable the unofficial Formula 1 live timing feed");
+        var liveToggleRow = SwitchRow("Live feed", liveToggle);
 
         var testButton = new Button
         {
@@ -93,7 +94,7 @@ public sealed class SettingsPage : ContentPage
                 Children =
                 {
                     Section("APPEARANCE"),
-                    themePicker,
+                    Surfaces.Field(themePicker, Tokens.MinTouchTarget),
                     Section("LIVE FEED (EXPERIMENTAL)"),
                     new Label
                     {
@@ -102,9 +103,11 @@ public sealed class SettingsPage : ContentPage
                         FontSize = Tokens.FontCaption,
                         TextColor = Themes.Current.TextSecondary,
                     },
-                    liveToggle,
+                    liveToggleRow,
                     testButton,
                     observation,
+                    CrashSection(),
+                    GatewaySection(_viewModel),
                     Section("NEWS SOURCES"),
                     sources,
                     Section("NOT INCLUDED"),
@@ -115,6 +118,125 @@ public sealed class SettingsPage : ContentPage
                         TextColor = Themes.Current.TextSecondary,
                     },
                 },
+            },
+        };
+    }
+
+    /// <summary>
+    /// The crash-reporting toggle, or nothing at all in a build without a DSN. One switch, defaulting on, with what it
+    /// sends stated in plain words - a preference the user cannot see is not consent.
+    /// </summary>
+    private static View CrashSection()
+    {
+        if (!Services.Diagnostics.SentryConfigured)
+        {
+            return new VerticalStackLayout();
+        }
+
+        var toggle = new Switch
+        {
+            OnColor = Themes.Current.Live,
+            ThumbColor = Themes.Current.TextPrimary,
+            HorizontalOptions = LayoutOptions.End,
+            HeightRequest = Tokens.MinTouchTarget,
+            WidthRequest = Tokens.MinTouchTarget + 8,
+        };
+        toggle.SetBinding(Switch.IsToggledProperty, nameof(SettingsViewModel.SendCrashReports), BindingMode.TwoWay);
+        SemanticProperties.SetDescription(toggle, "Send crash reports");
+
+        return new VerticalStackLayout
+        {
+            Spacing = Tokens.Space2,
+            Children =
+            {
+                Section("CRASH REPORTS"),
+                new Label
+                {
+                    Text = "Sends the exception and its stack trace when the app crashes, with your account name removed. "
+                        + "Nothing else is sent, and never while this switch is off.",
+                    FontSize = Tokens.FontCaption,
+                    TextColor = Themes.Current.TextSecondary,
+                },
+                SwitchRow("Send crash reports", toggle),
+            },
+        };
+    }
+
+    /// <summary>A switch with a visible label beside it: a bare switch states nothing, and a reader cannot name it.</summary>
+    private static View SwitchRow(string label, Switch toggle)
+    {
+        Grid.SetColumn(toggle, 1);
+
+        return new Grid
+        {
+            ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)],
+            HeightRequest = Tokens.MinTouchTarget,
+            Children =
+            {
+                new Label
+                {
+                    Text = label,
+                    FontSize = Tokens.FontBody,
+                    TextColor = Themes.Current.TextPrimary,
+                    VerticalTextAlignment = TextAlignment.Center,
+                },
+                toggle,
+            },
+        };
+    }
+
+    /// <summary>
+    /// The reader's own Blacktop gateway: address and token, both optional. The app ships no provider key, so a Worker
+    /// the reader deploys is the only door to that source - and empty means the app uses the open sources alone.
+    /// </summary>
+    private static View GatewaySection(SettingsViewModel viewModel)
+    {
+        var address = new Entry
+        {
+            Placeholder = "https://your-worker.workers.dev",
+            PlaceholderColor = Themes.Current.TextSecondary,
+            TextColor = Themes.Current.TextPrimary,
+            BackgroundColor = Colors.Transparent,
+            Keyboard = Keyboard.Url,
+            FontFamily = Tokens.MonoFont,
+            FontSize = Tokens.FontCaption,
+            VerticalOptions = LayoutOptions.Center,
+            Margin = new Thickness(Tokens.Space3, 0),
+        };
+        address.SetBinding(Entry.TextProperty, nameof(SettingsViewModel.GatewayAddress), BindingMode.TwoWay);
+        SemanticProperties.SetDescription(address, "Your gateway's base address, for example its workers.dev address");
+
+        var token = new Entry
+        {
+            Placeholder = "gateway token",
+            IsPassword = true,
+            PlaceholderColor = Themes.Current.TextSecondary,
+            TextColor = Themes.Current.TextPrimary,
+            BackgroundColor = Colors.Transparent,
+            FontFamily = Tokens.MonoFont,
+            FontSize = Tokens.FontCaption,
+            VerticalOptions = LayoutOptions.Center,
+            Margin = new Thickness(Tokens.Space3, 0),
+        };
+        token.SetBinding(Entry.TextProperty, nameof(SettingsViewModel.GatewayToken), BindingMode.TwoWay);
+        SemanticProperties.SetDescription(token, "Your gateway's token, kept in this device's secure storage; not a provider key");
+
+        return new VerticalStackLayout
+        {
+            Spacing = Tokens.Space2,
+            Children =
+            {
+                Section("GATEWAY (OPTIONAL)"),
+                new Label
+                {
+                    Text = "The app cannot keep a provider key, so this address is a Worker you run yourself " +
+                           "(tools/blacktop-proxy) and it carries your token instead. Leave both empty for none. " +
+                           "Both are read when the app starts, so a new address or token takes effect after a restart.",
+                    FontSize = Tokens.FontCaption,
+                    TextColor = Themes.Current.TextSecondary,
+                },
+                Surfaces.Field(address, Tokens.MinTouchTarget),
+                Surfaces.Field(token, Tokens.MinTouchTarget),
             },
         };
     }

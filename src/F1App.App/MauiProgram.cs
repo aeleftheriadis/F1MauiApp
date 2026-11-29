@@ -8,6 +8,7 @@ using F1App.Features.More;
 using F1App.Features.News;
 using F1App.Features.PitWall;
 using F1App.Features.Races;
+using F1App.Features.Report;
 using F1App.Features.Paddock;
 using F1App.Features.Season;
 using F1App.Features.Compare;
@@ -18,6 +19,7 @@ using F1App.Features.TimingTower;
 using F1App.Features.TrackMap;
 using F1App.Features.Weekend;
 using F1App.Services;
+using F1App.Telemetry.Diagnostics;
 using F1App.Telemetry;
 using F1App.Telemetry.Providers;
 using F1App.Telemetry.News;
@@ -38,6 +40,12 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
+
+#if ANDROID
+        // The underlined Material field is the platform's look, not this app's; see FlatFields.
+        Platforms.Android.FlatFields.Install();
+#endif
+
 
         builder
             .UseMauiApp<App>()
@@ -67,6 +75,11 @@ public static class MauiProgram
         // calendar, the champions and the vault would together send several times the published budget.
         var jolpicaGate = RequestGate.ForRequestsPerMinute(
             ProviderLimits.JolpicaPerMinute, TimeProvider.System, burst: ProviderLimits.JolpicaBurst);
+
+        // Blacktop needs a provider key and this app ships none: the only caller that may hold one is a Worker the
+        // reader runs themselves (tools/blacktop-proxy), and the client sends that Worker's token instead.
+        var blacktopGate = RequestGate.ForRequestsPerMinute(
+            ProviderLimits.BlacktopPerMinute, TimeProvider.System, burst: ProviderLimits.BlacktopBurst);
 
         // Pacing is the gate's job; this pipeline retries what pacing cannot fix (timeouts, 5xx) and stops
         // calling a provider that is failing outright. It never retries a 429 - that is a throttle, not a fault.
@@ -111,6 +124,32 @@ public static class MauiProgram
         // the published 500/hour it takes about ten minutes the first time, and is then cached for good.
         builder.Services.AddSingleton(sp => new JolpicaRaceVaultClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
         builder.Services.AddSingleton(sp => new JolpicaSeasonResultsClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
+        builder.Services.AddSingleton(sp => new JolpicaLapTimesClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
+        builder.Services.AddSingleton(sp => new JolpicaStandingsClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
+        builder.Services.AddSingleton(sp => new JolpicaDriverCareerClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
+        builder.Services.AddSingleton(sp => new JolpicaTeamCareerClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
+        builder.Services.AddSingleton(sp => new JolpicaCircuitRecordClient(
+            sp.GetRequiredService<JolpicaClient>(),
+            sp.GetRequiredService<HttpClient>(),
+            jolpicaGate));
+        builder.Services.AddSingleton(sp => new SessionContextService(sp.GetRequiredService<OpenF1Client>()));
+        builder.Services.AddSingleton(sp => new RaceConditionsClient(sp.GetRequiredService<OpenF1Client>()));
+        builder.Services.AddSingleton(sp => new SeasonRecordsBackfill(
+            sp.GetRequiredService<JolpicaSeasonResultsClient>(),
+            sp.GetService<SqliteFactsCache>(),
+            TimeProvider.System));
+        builder.Services.AddSingleton(sp => new LapChartService(
+            sp.GetRequiredService<JolpicaLapTimesClient>(),
+            sp.GetService<SqliteFactsCache>(),
+            TimeProvider.System));
+        builder.Services.AddSingleton(sp => new DriverResultsService(
+            sp.GetRequiredService<JolpicaDriverCareerClient>(),
+            sp.GetService<SqliteFactsCache>(),
+            TimeProvider.System));
+        builder.Services.AddSingleton(sp => new SeasonStatusService(
+            sp.GetRequiredService<JolpicaSeasonResultsClient>(),
+            sp.GetService<SqliteFactsCache>(),
+            TimeProvider.System));
         builder.Services.AddSingleton<ChampionsService>();
         builder.Services.AddSingleton<RaceVaultService>();
         builder.Services.AddSingleton<TeammateDuelService>();
@@ -140,6 +179,17 @@ public static class MauiProgram
             sp.GetRequiredService<OpenF1Client>(),
             sp.GetRequiredService<TimeProvider>()));
 
+        // An empty gateway address is the default and means off: the client then answers "no key" without a request
+        // and the composer returns OpenF1's own answer, which is exactly how the app behaved before a gateway existed.
+        // The address and token are read once, when the client is first resolved; editing them later needs a restart,
+        // which is why the gateway fields on the Settings screen say exactly that.
+        builder.Services.AddSingleton(sp => new BlacktopClient(
+            sp.GetRequiredService<HttpClient>(),
+            blacktopGate,
+            sp.GetRequiredService<AppSettings>().GatewayToken,
+            sp.GetRequiredService<AppSettings>().GatewayAddress));
+        builder.Services.AddSingleton<TimetableComposer>();
+
         builder.Services.AddSingleton(sp => new NewsService(
             sp.GetRequiredService<HttpClient>(),
             newsGate,
@@ -157,6 +207,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<NewsPage>();
         builder.Services.AddSingleton<SettingsViewModel>();
         builder.Services.AddSingleton<SettingsPage>();
+        builder.Services.AddSingleton<ReportIssuePage>();
         builder.Services.AddSingleton<ResultsViewModel>();
         builder.Services.AddSingleton<ResultsPage>();
         builder.Services.AddSingleton<FactsViewModel>();
@@ -178,6 +229,14 @@ public static class MauiProgram
             sp.GetRequiredService<TimeProvider>()));
         builder.Services.AddTransient<RaceDetailViewModel>();
         builder.Services.AddTransient<RaceDetailPage>();
+        builder.Services.AddTransient<StandingsViewModel>();
+        builder.Services.AddTransient<StandingsPage>();
+        builder.Services.AddTransient<DriverCareerViewModel>();
+        builder.Services.AddTransient<DriverCareerPage>();
+        builder.Services.AddTransient<TeamCareerViewModel>();
+        builder.Services.AddTransient<TeamCareerPage>();
+        builder.Services.AddTransient<CircuitRecordViewModel>();
+        builder.Services.AddTransient<CircuitRecordPage>();
         builder.Services.AddSingleton<MorePage>();
         // Commons asks clients to be conservative: its own bucket, two at a time, not the F1 providers' gates.
         var commonsGate = RequestGate.ForRequestsPerMinute(30, TimeProvider.System, burst: 2);
@@ -191,8 +250,13 @@ public static class MauiProgram
 
 
 
-        // File logging first: an exception the user sees on screen must leave a trace behind.
-        builder.Logging.AddProvider(Diagnostics.Initialize(FileSystem.AppDataDirectory));
+        // File logging first: an exception the user sees on screen must leave a trace behind. The DSN comes from the
+        // build (a secret in CI), so a build without one reports nothing at all; the predicate reads the user's toggle
+        // at crash time rather than now.
+        var sentryDsn = BuildMetadata.Read("SentryDsn", typeof(MauiProgram).Assembly);
+        var preferences = new AppSettings();
+        builder.Logging.AddProvider(
+            Diagnostics.Initialize(FileSystem.AppDataDirectory, sentryDsn, () => preferences.SendCrashReports));
 
 #if DEBUG
         builder.Logging.AddDebug();

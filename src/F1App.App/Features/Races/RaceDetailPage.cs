@@ -11,17 +11,42 @@ namespace F1App.Features.Races;
 public sealed class RaceDetailPage : ContentPage
 {
     private readonly RaceDetailViewModel _viewModel;
+    private readonly IServiceProvider _services;
+    private readonly LapChartCanvas _lapCanvas;
+    private readonly Button _buildChart;
     private bool _loaded;
 
-    public RaceDetailPage(RaceDetailViewModel viewModel)
+    public RaceDetailPage(RaceDetailViewModel viewModel, IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
+        ArgumentNullException.ThrowIfNull(services);
 
         _viewModel = viewModel;
+        _services = services;
         BindingContext = viewModel;
         Title = "Race";
         BackgroundColor = Themes.Current.Background;
         SafeAreaEdges = SafeAreaEdges.Container;
+
+        _lapCanvas = new LapChartCanvas();
+        _buildChart = new Button
+        {
+            Text = "Build lap chart",
+            BackgroundColor = Themes.Current.SurfaceRaised,
+            TextColor = Themes.Current.TextPrimary,
+            CornerRadius = 6,
+            HeightRequest = 40,
+            FontSize = 13,
+        };
+
+        SemanticProperties.SetDescription(
+            _buildChart,
+            "Build the lap chart: reads the whole race, twelve requests to Jolpica");
+
+        _buildChart.Clicked += async (_, _) => await BuildChartAsync();
+
+        // The venue is one tap away: the race knows its date, and a date resolves the circuit.
+        ToolbarItems.Add(new ToolbarItem("Circuit", "Circuit", async () => await OpenCircuitAsync()));
 
         Content = BuildContent();
 
@@ -75,11 +100,13 @@ public sealed class RaceDetailPage : ContentPage
                     Label.TextProperty,
                     nameof(RaceDetailViewModel.Headline)),
                 Bind(
-                    Surfaces.Mono(string.Empty, 10, Themes.Current.TextSecondary),
+                    Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
                     Label.TextProperty,
                     nameof(RaceDetailViewModel.Subhead)),
             },
         };
+
+        Surfaces.Detach(_lapCanvas, _buildChart);
 
         var sections = new VerticalStackLayout
         {
@@ -89,7 +116,10 @@ public sealed class RaceDetailPage : ContentPage
             {
                 Section("CLASSIFICATION", _viewModel.Classification),
                 Section("QUALIFYING", _viewModel.Qualifying),
-                Section("PIT STOPS", _viewModel.PitStops),
+                Section("PIT STOPS", _viewModel.PitStops, _viewModel.PitStopNote),
+                WeatherSection(),
+                Section("FASTEST LAPS", _viewModel.BestLaps),
+                ChartSection(),
             },
         };
 
@@ -117,6 +147,88 @@ public sealed class RaceDetailPage : ContentPage
         return layout;
     }
 
+    /// <summary>The conditions line, with the credit its source requires.</summary>
+    private View WeatherSection() => Surfaces.Card(
+        new VerticalStackLayout
+        {
+            Spacing = Tokens.Space1,
+            Children =
+            {
+                Surfaces.Mono("WEATHER", Tokens.FontCaption, Themes.Current.TextSecondary),
+                Bind(
+                    Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextPrimary),
+                    Label.TextProperty,
+                    nameof(RaceDetailViewModel.Weather)),
+                Surfaces.Mono("conditions: OpenF1", Tokens.FontCaption, Themes.Current.TextSecondary),
+            },
+        },
+        new Thickness(0, 0, 0, Tokens.Space2));
+
+    /// <summary>
+    /// The lap chart: a button that starts the read, its progress, and the plot once it has data.
+    /// </summary>
+    /// <remarks>
+    /// The read is twelve paged requests at Jolpica's pace, so it is started by hand and reports each page. Once the
+    /// chart exists the button is gone and the plot plus the fastest-lap table are what the screen shows.
+    /// </remarks>
+    private View ChartSection()
+    {
+        var body = new VerticalStackLayout { Spacing = Tokens.Space1 };
+
+        body.Add(Surfaces.Text("LAP CHART", Tokens.FontCaption, Themes.Current.TextSecondary, bold: true));
+
+        if (_viewModel.HasChart)
+        {
+            body.Add(_lapCanvas);
+            _lapCanvas.Show(_viewModel.Chart);
+        }
+        else
+        {
+            body.Add(_buildChart);
+        }
+
+        body.Add(Surfaces.Mono(
+            _viewModel.ChartStatus,
+            10,
+            Themes.Current.TextSecondary));
+
+        return Surfaces.Card(body, new Thickness(0, 0, 0, Tokens.Space2));
+    }
+
+    private async Task OpenCircuitAsync()
+    {
+        try
+        {
+            if (_viewModel.RaceDate == default
+                || _services.GetService(typeof(Facts.CircuitRecordPage)) is not Facts.CircuitRecordPage page)
+            {
+                return;
+            }
+
+            page.Select(_viewModel.Season, _viewModel.RaceDate, _viewModel.Headline);
+            await Shell.Current.Navigation.PushAsync(page);
+        }
+        catch (Exception exception)
+        {
+            F1App.Services.Diagnostics.Write("PAGE", exception, "race detail -> circuit");
+        }
+    }
+
+    private async Task BuildChartAsync()
+    {
+        try
+        {
+            await _viewModel.BuildLapChartAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            _viewModel.ChartStatus = $"lap chart unavailable: {exception.GetType().Name}";
+            Diagnostics.Write("PAGE", exception, "lap chart");
+        }
+
+        Content = BuildContent();
+    }
+
     /// <summary>
     /// A titled section, laid out with a bound stack rather than a CollectionView.
     /// </summary>
@@ -125,7 +237,10 @@ public sealed class RaceDetailPage : ContentPage
     /// two scrollbars for one document. These sections hold a few dozen rows, so virtualisation buys nothing
     /// and the stack lets the page scroll as a whole.
     /// </remarks>
-    private static View Section(string title, System.Collections.ObjectModel.ObservableCollection<RaceDetailRow> rows)
+    private static View Section(
+        string title,
+        System.Collections.ObjectModel.ObservableCollection<RaceDetailRow> rows,
+        string? note = null)
     {
         var list = new VerticalStackLayout { Spacing = 0, BackgroundColor = Themes.Current.Background };
         BindableLayout.SetItemsSource(list, rows);
@@ -144,6 +259,15 @@ public sealed class RaceDetailPage : ContentPage
                     FontAttributes = FontAttributes.Bold,
                     TextColor = Themes.Current.TextSecondary,
                     Padding = new Thickness(0, Tokens.Space2, 0, Tokens.Space1),
+                },
+                new Label
+                {
+                    Text = note ?? string.Empty,
+                    IsVisible = !string.IsNullOrEmpty(note),
+                    FontSize = Tokens.FontCaption,
+                    FontFamily = Tokens.MonoFont,
+                    TextColor = Themes.Current.TextSecondary,
+                    Padding = new Thickness(0, 0, 0, Tokens.Space1),
                 },
                 list,
             },
@@ -164,7 +288,7 @@ public sealed class RaceDetailPage : ContentPage
             nameof(RaceDetailRow.Name));
 
         var detail = Bind(
-            Surfaces.Mono("—", 10, Themes.Current.TextSecondary),
+            Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary),
             Label.TextProperty,
             nameof(RaceDetailRow.Detail));
 

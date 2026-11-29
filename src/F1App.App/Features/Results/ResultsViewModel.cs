@@ -32,7 +32,7 @@ public sealed record TimingDisplayRow(
 /// <summary>Picks a session from the current weekend and shows its published timing table.</summary>
 public sealed partial class ResultsViewModel : ObservableObject
 {
-    private readonly OpenF1WeekendLoader _weekendLoader;
+    private readonly TimetableComposer _composer;
     private readonly OpenF1SessionTimingLoader _timingLoader;
     private readonly SessionRunner _runner;
     private readonly OpenF1Client _client;
@@ -41,19 +41,19 @@ public sealed partial class ResultsViewModel : ObservableObject
     private SessionSlot? _selected;
 
     public ResultsViewModel(
-        OpenF1WeekendLoader weekendLoader,
+        TimetableComposer composer,
         OpenF1SessionTimingLoader timingLoader,
         SessionRunner runner,
         OpenF1Client client,
         TimeProvider timeProvider)
     {
-        ArgumentNullException.ThrowIfNull(weekendLoader);
+        ArgumentNullException.ThrowIfNull(composer);
         ArgumentNullException.ThrowIfNull(timingLoader);
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
-        _weekendLoader = weekendLoader;
+        _composer = composer;
         _timingLoader = timingLoader;
         _runner = runner;
         _client = client;
@@ -62,6 +62,9 @@ public sealed partial class ResultsViewModel : ObservableObject
         Headline = "results";
         Status = "select a session";
         SelectedSession = -1;
+
+        // Shown until a timetable says otherwise, so the screen before the first load is what it always was.
+        CanReplay = true;
     }
 
     /// <summary>Session labels for the picker.</summary>
@@ -82,6 +85,10 @@ public sealed partial class ResultsViewModel : ObservableObject
     [ObservableProperty]
     public partial int SelectedSession { get; set; }
 
+    /// <summary>False when the timetable publishes times but no telemetry, so there is nothing to replay.</summary>
+    [ObservableProperty]
+    public partial bool CanReplay { get; set; }
+
     /// <summary>Loads the weekend once and fills the picker.</summary>
     /// <returns>The index that should be selected by default, or -1.</returns>
     public async Task<int> EnsureScheduleAsync(CancellationToken cancellationToken)
@@ -95,13 +102,15 @@ public sealed partial class ResultsViewModel : ObservableObject
         Status = "loading the weekend timetable";
 
         var year = _timeProvider.GetUtcNow().Year;
-        var loaded = await _weekendLoader.LoadAsync(year, cancellationToken).ConfigureAwait(true);
+        var loaded = await _composer.LoadAsync(year, cancellationToken).ConfigureAwait(true);
 
         switch (loaded)
         {
-            case WeekendSchedule schedule:
+            case WeekendTimetable timetable:
+                var schedule = timetable.Schedule;
                 _schedule = schedule;
                 Headline = schedule.MeetingName;
+                CanReplay = timetable.TelemetryAvailable;
 
                 SessionNames.Clear();
                 foreach (var slot in schedule.Sessions)
@@ -109,11 +118,17 @@ public sealed partial class ResultsViewModel : ObservableObject
                     SessionNames.Add($"{slot.Name} · {Dates.DayTime(slot.Start)}");
                 }
 
-                Status = $"{schedule.Circuit.Name}, {schedule.Circuit.Country}";
+                var where = $"{schedule.Circuit.Name}, {schedule.Circuit.Country}";
+                Status = timetable.TelemetryAvailable ? where : $"{where} · {TimetableNotice.TimingsOnly}";
                 IsBusy = false;
                 return DefaultIndex(schedule);
             case HttpFailure failure:
-                Status = $"timetable unavailable: OpenF1 returned {failure.StatusCode}";
+                // The composer refuses a round with a sentence of its own - "Blacktop published no session window for
+                // …" - and a named refusal must not reach the screen as a bare status code. The 401 paywall keeps
+                // the wording it always had.
+                Status = OpenF1Access.IsSessionRestriction(failure)
+                    ? OpenF1Access.RestrictedDuringSession
+                    : $"timetable unavailable: {failure.Reason}";
                 IsBusy = false;
                 return -1;
             case RateLimited limited:
@@ -137,10 +152,21 @@ public sealed partial class ResultsViewModel : ObservableObject
         var slot = _schedule.Sessions[index];
         _selected = slot;
         IsBusy = true;
+
+        if (slot.SessionKey is not { } sessionKey)
+        {
+            // A timetable from a source that publishes times but no telemetry: there is nothing to load, and asking
+            // with a made-up key would produce a wrong screen rather than an honest one.
+            Rows.Clear();
+            Status = $"no telemetry for {slot.Name} ({slot.Source}) · {TimetableNotice.TimingsOnly}";
+            IsBusy = false;
+            return;
+        }
+
         Status = $"loading {slot.Name}";
 
         var loaded = await _timingLoader
-            .LoadAsync(slot.SessionKey, slot.Name, slot.Start, cancellationToken)
+            .LoadAsync(sessionKey, slot.Name, slot.Start, cancellationToken)
             .ConfigureAwait(true);
 
         switch (loaded)
@@ -153,9 +179,9 @@ public sealed partial class ResultsViewModel : ObservableObject
                 var best2 = timing.Entries.Min(static entry => entry.BestSector2 ?? TimeSpan.MaxValue);
                 var best3 = timing.Entries.Min(static entry => entry.BestSector3 ?? TimeSpan.MaxValue);
 
-                var official = await LoadOfficialAsync(slot.SessionKey, cancellationToken).ConfigureAwait(true);
+                var official = await LoadOfficialAsync(sessionKey, cancellationToken).ConfigureAwait(true);
                 var grid = await LoadGridAsync(slot, cancellationToken).ConfigureAwait(true);
-                var passes = await LoadOvertakesAsync(slot.SessionKey, cancellationToken).ConfigureAwait(true);
+                var passes = await LoadOvertakesAsync(sessionKey, cancellationToken).ConfigureAwait(true);
 
                 foreach (var entry in timing.Entries)
                 {
@@ -171,7 +197,12 @@ public sealed partial class ResultsViewModel : ObservableObject
 
             case HttpFailure failure:
                 Rows.Clear();
-                Status = $"timing unavailable: {failure.StatusCode}: {failure.Reason}";
+
+                // The provider's status code is not an explanation a reader can act on. A 404 means this session has no
+                // classification published yet, which is a state worth naming; anything else is a failure with a name.
+                Status = failure.StatusCode == 404
+                    ? "no classification published for this session yet"
+                    : $"results unavailable right now: {failure.Reason}";
                 break;
 
             case RateLimited limited:
@@ -191,10 +222,16 @@ public sealed partial class ResultsViewModel : ObservableObject
             return;
         }
 
+        if (slot.SessionKey is not { } sessionKey)
+        {
+            Status = $"cannot replay {slot.Name}: {slot.Source} publishes the timetable, not telemetry";
+            return;
+        }
+
         Status = $"switching replay to {slot.Name}";
         await _runner
             .SwitchToAsync(
-                new SessionRequest(slot.SessionKey, slot.Name, slot.Start.AddMinutes(10), _schedule.Circuit.Id, _schedule.MeetingName),
+                new SessionRequest(sessionKey, slot.Name, slot.Start.AddMinutes(10), _schedule.Circuit.Id, _schedule.MeetingName),
                 cancellationToken)
             .ConfigureAwait(true);
 
@@ -259,7 +296,7 @@ public sealed partial class ResultsViewModel : ObservableObject
         }
 
         var loaded = await _client
-            .GetStartingGridAsync(qualifying.SessionKey, cancellationToken)
+            .GetStartingGridAsync(qualifying.SessionKey!.Value, cancellationToken)
             .ConfigureAwait(true);
 
         if (loaded is not System.Collections.Immutable.ImmutableArray<OpenF1StartingGrid> rows)
