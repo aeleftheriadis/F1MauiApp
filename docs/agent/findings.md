@@ -685,3 +685,17 @@ two flat lines along the floor and said "this replay window carries no speed sam
 **Lesson:** a default chosen by ordering is an assumption about the data. When a screen's first view is empty, check what it
 selected before checking what it drew.
 
+## The Settings switch is not exposed as a checkable control, 2026-11-29 #android #accessibility #unverified
+
+Looking for the switch's real tap area on the Settings screen (`uiautomator dump`, Android 16, 420 dpi):
+`class="android.widget.Switch"` nodes → **0**; nodes with `checkable="true"` → **0**. The screen itself is up
+(`APPEARANCE` and `LIVE FEED` are in the tree).
+
+Two readings, and this dump does not distinguish them: MAUI's `Switch` on Android may map to a view that carries its state
+in a drawable rather than in the accessibility node, or my filter missed it because attribute order in the XML differs.
+**Not decided.** What would decide it: a TalkBack pass (does the switch announce its state and respond to a swipe), or a
+`uiautomator dump` printed in full and read by eye.
+
+Why it matters beyond cosmetics: the review's finding was that the switch is drawn ~29×14 dp against a 48 dp request. If it
+is also unexposed to accessibility services, the defect is not "too small" but "unreachable without sight".
+
