@@ -927,11 +927,20 @@ device-specific haptics and OEM chrome are not.
 `SentryExceptions[].Stacktrace.Frames[].FileName` and `CrashDigest.Scrub` removes the account segment of Windows, macOS
 and Linux home paths (unit-tested, pure text in/out).
 
-**What is not, and it is a code question rather than a test question.** An Android *native* crash is a different payload
-shape. The NDK integration reports it through `debug_meta.images[]` (each with its own `code_file`), plus a
-`contexts.android` block carrying the **app install path** and the activity name — none of which `ScrubPaths` looks at,
-because it only knows the managed exception list. So "paths are scrubbed" is currently true of one payload shape out of
-two.
+**What is not — MEASURED 2026-11-29, and my first description of it was wrong.** An Android *native* crash is a different
+payload shape: it arrives through `debug_meta.images[]`, each with its own `code_file`. **There is no
+`contexts.android` block** — no class in `sentry-android-core` 8.65.1 writes that context key, sentry-native 0.17.6
+contains no such key, and the payload docs have no Android context — so the install path exists in one place only. And
+`ScrubPaths` does not see native events at all, because they never reach that hook: `Native.EnableBeforeSend` is false
+by default while NDK handling is on. Per-field decision, with package evidence, in
+`docs/research/2026-11-29-native-frames.md`.
+
+**The decision: nothing to scrub, and the reason pinned by a test.** `/data/user/0/` is the same string on every device
+(the `0` is Android's primary profile) and `/data/app/~~<x>/<pkg>-<y>/` is regenerated per install, so those paths name
+the app plus one installation, never the reader — unlike `/home/<account>`, which the existing rule already replaces.
+`CrashDigestTests` now carries an NDK-shaped payload asserting they pass through unchanged, with a control proving the
+rule is the path *shape* and not the payload key. Flipping `EnableBeforeSend` was considered and rejected: it is
+experimental, would remove nothing, and would not affect Android-SDK-originated events anyway.
 
 The paths in question are `/data/user/0/<package>/…` and `/data/app/~~<random>/…`. They identify the **app**, not the
 person — unlike a home directory, `/data/user/0/` is the same string on every device. That is why this is a *check*, not
@@ -949,4 +958,9 @@ an alarm: the likely outcome is "nothing identifying is in there, the scrubber s
 **Cost.** Half a day, most of it waiting on the tombstone. **Done means** either `ScrubPaths` also walks the native
 fields, or a test and a comment state why they need no scrubbing — plus the emulator's tombstone path recorded in
 `findings.md` so the next session does not have to re-induce a crash to find it.
+
+**Status 2026-11-29:** the second branch is done — a comment on `ScrubPaths`, an NDK-shaped fixture, and the research
+doc. Still open, and honestly the smaller half: no native event has ever been observed on a device, so the field
+inventory is read from the SDK packages rather than from a payload this project produced. §5 of the research doc holds
+the exact commands (`pidof`, `kill -11`, `run-as cat cache/sentry/outbox`, `logcat -s Sentry:*`).
 

@@ -154,28 +154,44 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         // Controls created once in the constructor must leave the old tree before the rebuild.
         Surfaces.Detach(_picker, _canvas);
 
+        var flag = ProviderImage(nameof(CircuitMapViewModel.CountryFlagUrl), 22, 15);
+        Grid.SetColumn(flag, 1);
+        var trackIcon = ProviderImage(nameof(CircuitMapViewModel.TrackIconUrl), 44, 33);
+        Grid.SetColumn(trackIcon, 2);
+
+        var titleRow = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Auto),
+            },
+            ColumnSpacing = Tokens.Space2,
+            Children =
+            {
+                // A Grid, not a stack: the headline is a sentence ("… 2 not in the Jolpica calendar") and a horizontal
+                // stack gives a label its full desired width, so on a phone it was cut off at the screen edge mid-word
+                // rather than wrapping. The star column lets it wrap; the flag and the track icon keep their size.
+                Bind(new Label
+                {
+                    FontSize = Tokens.FontTitle,
+                    FontAttributes = FontAttributes.Bold,
+                    TextColor = Themes.Current.TextPrimary,
+                    VerticalTextAlignment = TextAlignment.Center,
+                }, Label.TextProperty, nameof(CircuitMapViewModel.Headline)),
+                flag,
+                trackIcon,
+            },
+        };
+
         var header = new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3),
             Spacing = Tokens.Space2,
             Children =
             {
-                new HorizontalStackLayout
-                {
-                    Spacing = Tokens.Space2,
-                    Children =
-                    {
-                        Bind(new Label
-                        {
-                            FontSize = Tokens.FontTitle,
-                            FontAttributes = FontAttributes.Bold,
-                            TextColor = Themes.Current.TextPrimary,
-                            VerticalTextAlignment = TextAlignment.Center,
-                        }, Label.TextProperty, nameof(CircuitMapViewModel.Headline)),
-                        ProviderImage(nameof(CircuitMapViewModel.CountryFlagUrl), 22, 15),
-                        ProviderImage(nameof(CircuitMapViewModel.TrackIconUrl), 44, 33),
-                    },
-                },
+                titleRow,
                 _picker,
                 Bind(new Label
                 {

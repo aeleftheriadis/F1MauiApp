@@ -2,20 +2,6 @@
   "version": 2,
   "dependencies": {
     "net11.0-android37.0": {
-      "Ailoha.Agent.Maui": {
-        "type": "Direct",
-        "requested": "[0.2.4, )",
-        "resolved": "0.2.4",
-        "contentHash": "R0byO5kahZ5oBdFgag2V9/q/tIpze70fRNqzq9LsEstjZjyfiHnO/dwabhIKPiIC77fWZ44xk22sCKxbdf5GIw==",
-        "dependencies": {
-          "Ailoha.Agent.Core": "0.2.4",
-          "Fizzler": "1.3.1",
-          "Microsoft.Extensions.Http": "10.0.5",
-          "Microsoft.Maui.Controls": "10.0.20",
-          "Microsoft.Maui.Essentials": "10.0.41",
-          "SkiaSharp": "3.119.2"
-        }
-      },
       "CommunityToolkit.Mvvm": {
         "type": "Direct",
         "requested": "[8.4.2, )",
@@ -81,28 +67,6 @@
           "SkiaSharp": "4.158.0",
           "SkiaSharp.Views.Maui.Core": "4.158.0"
         }
-      },
-      "Ailoha.Agent.Core": {
-        "type": "Transitive",
-        "resolved": "0.2.4",
-        "contentHash": "FfkDbyp9ny9Riv8AuNKk1LSqaUHpFRVONe1pWYgKJhzapygYS9zCqJjau/6eCIK8jX1PlVc3Dru8jGYztWS5Wg==",
-        "dependencies": {
-          "Ailoha.Logging": "0.2.4",
-          "Fizzler": "1.3.1",
-          "Microsoft.Maui.Controls": "10.0.20",
-          "Microsoft.Maui.Essentials": "10.0.20",
-          "SkiaSharp": "3.119.2"
-        }
-      },
-      "Ailoha.Logging": {
-        "type": "Transitive",
-        "resolved": "0.2.4",
-        "contentHash": "5rab8+tsmvcjO9aoQ9wL/CBWs8YfdH3rUenDkSKcBmy3DRTNK/yf9JGtzbhmGDnJO4/FqAvlDaI1JhzOx59pIQ=="
-      },
-      "Fizzler": {
-        "type": "Transitive",
-        "resolved": "1.3.1",
-        "contentHash": "ujU39lID9SL1PjD2hyiaQJw8tObM2c+T/vlTNV0Xl9+rj/8a2rHr9G2j9e5dL8rhkekZ1Wx5AIEYoO/LW06dnA=="
       },
       "GoogleGson": {
         "type": "Transitive",
@@ -1740,20 +1704,6 @@
       }
     },
     "net11.0-ios27.2": {
-      "Ailoha.Agent.Maui": {
-        "type": "Direct",
-        "requested": "[0.2.4, )",
-        "resolved": "0.2.4",
-        "contentHash": "R0byO5kahZ5oBdFgag2V9/q/tIpze70fRNqzq9LsEstjZjyfiHnO/dwabhIKPiIC77fWZ44xk22sCKxbdf5GIw==",
-        "dependencies": {
-          "Ailoha.Agent.Core": "0.2.4",
-          "Fizzler": "1.3.1",
-          "Microsoft.Extensions.Http": "10.0.5",
-          "Microsoft.Maui.Controls": "10.0.20",
-          "Microsoft.Maui.Essentials": "10.0.41",
-          "SkiaSharp": "3.119.2"
-        }
-      },
       "CommunityToolkit.Mvvm": {
         "type": "Direct",
         "requested": "[8.4.2, )",
@@ -1818,28 +1768,6 @@
           "SkiaSharp": "4.158.0",
           "SkiaSharp.Views.Maui.Core": "4.158.0"
         }
-      },
-      "Ailoha.Agent.Core": {
-        "type": "Transitive",
-        "resolved": "0.2.4",
-        "contentHash": "FfkDbyp9ny9Riv8AuNKk1LSqaUHpFRVONe1pWYgKJhzapygYS9zCqJjau/6eCIK8jX1PlVc3Dru8jGYztWS5Wg==",
-        "dependencies": {
-          "Ailoha.Logging": "0.2.4",
-          "Fizzler": "1.3.1",
-          "Microsoft.Maui.Controls": "10.0.20",
-          "Microsoft.Maui.Essentials": "10.0.20",
-          "SkiaSharp": "3.119.2"
-        }
-      },
-      "Ailoha.Logging": {
-        "type": "Transitive",
-        "resolved": "0.2.4",
-        "contentHash": "5rab8+tsmvcjO9aoQ9wL/CBWs8YfdH3rUenDkSKcBmy3DRTNK/yf9JGtzbhmGDnJO4/FqAvlDaI1JhzOx59pIQ=="
-      },
-      "Fizzler": {
-        "type": "Transitive",
-        "resolved": "1.3.1",
-        "contentHash": "ujU39lID9SL1PjD2hyiaQJw8tObM2c+T/vlTNV0Xl9+rj/8a2rHr9G2j9e5dL8rhkekZ1Wx5AIEYoO/LW06dnA=="
       },
       "Microsoft.Data.Sqlite.Core": {
         "type": "Transitive",
@@ -2248,22 +2176,6 @@
       }
     },
     "net11.0-windows10.0.19041": {
-      "Ailoha.Agent.Maui": {
-        "type": "Direct",
-        "requested": "[0.2.4, )",
-        "resolved": "0.2.4",
-        "contentHash": "R0byO5kahZ5oBdFgag2V9/q/tIpze70fRNqzq9LsEstjZjyfiHnO/dwabhIKPiIC77fWZ44xk22sCKxbdf5GIw==",
-        "dependencies": {
-          "Ailoha.Agent.Core": "0.2.4",
-          "Fizzler": "1.3.1",
-          "Microsoft.Extensions.Http": "10.0.5",
-          "Microsoft.Maui.Controls": "10.0.20",
-          "Microsoft.Maui.Essentials": "10.0.41",
-          "Microsoft.Web.WebView2": "1.0.3856.49",
-          "Microsoft.WindowsAppSDK": "1.8.251106002",
-          "SkiaSharp": "3.119.2"
-        }
-      },
       "CommunityToolkit.Mvvm": {
         "type": "Direct",
         "requested": "[8.4.2, )",
@@ -2319,28 +2231,6 @@
           "SkiaSharp": "4.158.0",
           "SkiaSharp.Views.Maui.Core": "4.158.0"
         }
-      },
-      "Ailoha.Agent.Core": {
-        "type": "Transitive",
-        "resolved": "0.2.4",
-        "contentHash": "FfkDbyp9ny9Riv8AuNKk1LSqaUHpFRVONe1pWYgKJhzapygYS9zCqJjau/6eCIK8jX1PlVc3Dru8jGYztWS5Wg==",
-        "dependencies": {
-          "Ailoha.Logging": "0.2.4",
-          "Fizzler": "1.3.1",
-          "Microsoft.Maui.Controls": "10.0.20",
-          "Microsoft.Maui.Essentials": "10.0.20",
-          "SkiaSharp": "3.119.2"
-        }
-      },
-      "Ailoha.Logging": {
-        "type": "Transitive",
-        "resolved": "0.2.4",
-        "contentHash": "5rab8+tsmvcjO9aoQ9wL/CBWs8YfdH3rUenDkSKcBmy3DRTNK/yf9JGtzbhmGDnJO4/FqAvlDaI1JhzOx59pIQ=="
-      },
-      "Fizzler": {
-        "type": "Transitive",
-        "resolved": "1.3.1",
-        "contentHash": "ujU39lID9SL1PjD2hyiaQJw8tObM2c+T/vlTNV0Xl9+rj/8a2rHr9G2j9e5dL8rhkekZ1Wx5AIEYoO/LW06dnA=="
       },
       "Microsoft.Data.Sqlite.Core": {
         "type": "Transitive",

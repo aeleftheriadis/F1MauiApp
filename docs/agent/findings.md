@@ -622,3 +622,25 @@ Consequence to check before trusting CI: if `release-alpha.yml` builds `-c Relea
 `Reinstate`/`LockedMode`, the mismatch surfaces as NU1004 rather than as churn. Either way, this is worth a look the first
 time the release workflow actually runs — which it still has not.
 
+## Two claims I got wrong by reading the layer below the one that mattered, 2026-11-29 #lesson #plan
+
+Both were written into the plan as facts and both cost a lane of work to disprove. Recorded because the pattern is
+mine, not the plan's:
+
+1. **"The lap chart is uncached and re-reads twelve pages."** False. I read `JolpicaLapTimesClient`'s constructor — no
+   cache — and never looked at `LapChartService`, which reads and writes `SqliteFactsCache` with a 24 h TTL and was
+   already asserted by `CachedReadsTests`. *Read the consumer, not the collaborator.*
+2. **"Podiums and fastest laps are not in what the app downloads."** False twice over: the vault does use
+   `/{season}/results/1.json`, but `JolpicaSeasonResultsClient` separately reads the full `/{season}/results.json`,
+   `RaceResultRow` already carries `FastestLapRank`/`FastestLapSeconds`, schema 7 already has the columns,
+   `RaceVaultService.ComputeRecords` already counts podiums and fastest laps, the Archive already renders "MOST PODIUMS"
+   and "MOST FASTEST LAPS", and `PodiumRecordsTests` covers it. The real gap is **coverage** — those rows exist only for
+   seasons someone opened.
+3. And a third, about a payload shape rather than code: §S.2 said native crashes carry a `contexts.android` block. No
+   shipped Sentry SDK writes one; the install path lives only in `debug_meta.images[].code_file`, and the before-send
+   hook never sees native events at all.
+
+The rule that would have caught all three: **a claim about cost or payload shape is a claim about the code path that
+executes, so trace it from the entry point** — the screen, the sync, the event that fires — instead of from the class
+that looks like it should be involved.
+
