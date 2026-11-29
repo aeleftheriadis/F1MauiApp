@@ -187,12 +187,14 @@ Open items from docs/plan.md (source of truth for detail and status):
       shares the latter instead of duplicating it), `SpeedTrace` moved to Domain. 13 visual tests, three goldens.
       Measured: track 408 µs / 3 KB, compare 1.85 ms / 1 KB, lap chart 2.37 ms / 9 KB.
 - [ ] Untested by any golden: the *interaction* side (selecting a driver actually changing the trace, a tap opening the
-      right race). That is the Appium lane, still never run.
+      right race). Note the correction of 2026-11-29: the Appium lane **has** now run (Windows 3 flows, Android 3 flows),
+      but neither suite touches a renderer or a selection — so this line stays open for its original reason, not for a
+      missing lane.
 - [x] Appium lane executed 2026-11-29: Appium 4.0.2 + **WinCore 4.1.5** (no WinAppDriver — that requirement belonged to
       the deprecated windows driver). 3/3 flows pass, 592 ms total. Found and fixed a real bug: `Report a
       problem` was missing from the desktop flyout, so it was unreachable on desktop.
-- [ ] The report form is still not automated: its flyout entry sits behind a group whose chevron the driver does not
-      expose. Flatten the flyout, propagate per-item AutomationIds, or drive `windows: expand` if that changes.
+- [x] The report form is automated — on Android, 2026-11-29, where the phone's `More` list carries `AutomationId`s. Still
+      not automated on Windows: its flyout entry sits behind a group whose chevron the WinCore driver does not expose.
 - [x] Measured optimisation, 2026-11-28: dash effects cached per series and colours moved to a stack span → lap chart
       9.05 KB → 7.19 KB allocated, time unchanged; goldens byte-identical. Marker array on the animated track map replaced
       by a reused buffer (unmeasured by nature: app-side). ADR-029 corrected: only the map animates, so only its 408 µs is
