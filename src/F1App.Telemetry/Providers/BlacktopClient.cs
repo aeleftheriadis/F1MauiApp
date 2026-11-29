@@ -18,8 +18,19 @@ public sealed record BlacktopEvent(
     string Country,
     ImmutableArray<BlacktopSession> Sessions);
 
-/// <summary>One session of a round: what is needed to ask for its results.</summary>
-public sealed record BlacktopSession(string Id, string Name, string Type, DateTimeOffset StartsAt, string Status);
+/// <summary>
+/// One session of a round: what is needed to ask for its results. <c>StartsAt</c> and <c>EndsAt</c> are the
+/// published <c>startTime</c> and <c>endTime</c>, null when the field is absent or unreadable: a null end means the
+/// provider published no end, which is not the same as a session that ends the moment it starts. A consumer that
+/// needs a window has to refuse the slot rather than close it at <c>StartsAt</c>.
+/// </summary>
+public sealed record BlacktopSession(
+    string Id,
+    string Name,
+    string Type,
+    DateTimeOffset? StartsAt,
+    DateTimeOffset? EndsAt,
+    string Status);
 
 /// <summary>One row of a session classification.</summary>
 public sealed record BlacktopResultRow(
@@ -259,14 +270,16 @@ public sealed class BlacktopClient
                 row.Id,
                 row.Name,
                 row.Type ?? "unknown",
-                DateTimeOffset.TryParse(row.StartTime, CultureInfo.InvariantCulture, out var start)
-                    ? start
-                    : DateTimeOffset.MinValue,
+                ReadTime(row.StartTime),
+                ReadTime(row.EndTime),
                 row.Status ?? "unknown"));
         }
 
         return sessions.ToImmutable();
     }
+
+    private static DateTimeOffset? ReadTime(string? value) =>
+        DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, out var time) ? time : null;
 
     private static DateOnly ReadDate(string? value) =>
         DateOnly.TryParse(value, CultureInfo.InvariantCulture, out var date) ? date : default;
@@ -324,6 +337,7 @@ internal sealed record BlacktopSessionRow(
     [property: JsonPropertyName("name")] string? Name,
     [property: JsonPropertyName("type")] string? Type,
     [property: JsonPropertyName("startTime")] string? StartTime,
+    [property: JsonPropertyName("endTime")] string? EndTime,
     [property: JsonPropertyName("status")] string? Status);
 
 internal sealed record BlacktopResultRowPayload(

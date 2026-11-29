@@ -27,9 +27,22 @@ public sealed class TimetableComposerTests
            "status":"in-progress",
            "location":{"name":"Lusail International Circuit","city":"Lusail","country":{"name":"Qatar"}},
            "schedule":[
-             {"id":"s-fp3","name":"FP3","type":"practice","startTime":"2026-11-28T14:30:00.000Z","status":"live"},
+             {"id":"s-fp3","name":"FP3","type":"practice","startTime":"2026-11-28T14:30:00.000Z","endTime":"2026-11-28T15:30:00.000Z","status":"live"},
+             {"id":"s-quali","name":"Qualifying","type":"qualifying","startTime":"2026-11-28T18:00:00.000Z","endTime":"2026-11-28T19:00:00.000Z","status":"scheduled"},
+             {"id":"s-race","name":"Race","type":"race","startTime":"2026-11-29T16:00:00.000Z","endTime":"2026-11-29T18:00:00.000Z","status":"scheduled"}]}],
+         "meta":{"page":1,"limit":100,"total":1,"totalPages":1}}
+        """;
+
+    /// <summary>Qatar's weekend with two of the five session rows carrying no usable end.</summary>
+    private const string BlacktopEventsWithoutEnds = """
+        {"data":[
+          {"id":"e-qatar","name":"Qatar Grand Prix","dateStart":"2026-11-27","dateEnd":"2026-11-29",
+           "status":"in-progress",
+           "location":{"name":"Lusail International Circuit","city":"Lusail","country":{"name":"Qatar"}},
+           "schedule":[
+             {"id":"s-fp3","name":"FP3","type":"practice","startTime":"2026-11-28T14:30:00.000Z","endTime":"2026-11-28T15:30:00.000Z","status":"completed"},
              {"id":"s-quali","name":"Qualifying","type":"qualifying","startTime":"2026-11-28T18:00:00.000Z","status":"scheduled"},
-             {"id":"s-race","name":"Race","type":"race","startTime":"2026-11-29T16:00:00.000Z","status":"scheduled"}]}],
+             {"id":"s-race","name":"Race","type":"race","startTime":"2026-11-29T16:00:00.000Z","endTime":"2026-11-29T16:00:00.000Z","status":"scheduled"}]}],
          "meta":{"page":1,"limit":100,"total":1,"totalPages":1}}
         """;
 
@@ -62,6 +75,40 @@ public sealed class TimetableComposerTests
         Assert.All(timetable.Schedule.Sessions, static slot => Assert.Null(slot.SessionKey));
         Assert.All(timetable.Schedule.Sessions, static slot => Assert.False(slot.HasTelemetry()));
         Assert.All(timetable.Schedule.Sessions, static slot => Assert.Equal("Blacktop", slot.Source));
+    }
+
+    [Fact]
+    public async Task LoadAsync_BlacktopFallback_KeepsTheProvidersOwnWindowAndTheRunningSessionReadsAsRunning()
+    {
+        var composer = Composer(OpenF1Sessions, HttpStatusCode.Unauthorized, BlacktopEvents, hasKey: true);
+
+        var timetable = UnionAssert.Success(await composer.LoadAsync(2026, CancellationToken.None));
+        var fp3 = timetable.Schedule.Sessions[0];
+
+        // The provider published 14:30Z-15:30Z; a composer that closed the slot at its start would have lost it.
+        Assert.Equal(new DateTimeOffset(2026, 11, 28, 14, 30, 0, TimeSpan.Zero), fp3.Start);
+        Assert.Equal(new DateTimeOffset(2026, 11, 28, 15, 30, 0, TimeSpan.Zero), fp3.End);
+        Assert.All(timetable.Schedule.Sessions, static slot => Assert.True(slot.End > slot.Start));
+
+        var phase = WeekendPhaseCalculator.Evaluate(
+            timetable.Schedule,
+            new DateTimeOffset(2026, 11, 28, 14, 45, 0, TimeSpan.Zero));
+
+        Assert.Equal("FP3", Assert.IsType<InSession>(phase).Session.Name);
+    }
+
+    [Fact]
+    public async Task LoadAsync_BlacktopSessionsWithoutAWindow_ReportsThemInsteadOfClosingSlotsAtTheirStart()
+    {
+        var composer = Composer(OpenF1Sessions, HttpStatusCode.Unauthorized, BlacktopEventsWithoutEnds, hasKey: true);
+
+        var failure = UnionAssert.Failure(await composer.LoadAsync(2026, CancellationToken.None));
+
+        // Qualifying carries no endTime and the Race's end equals its start: neither is a window, so neither becomes
+        // a slot. Two names in the reason, because a zero-length row on screen is indistinguishable from a real one.
+        Assert.Equal(502, failure.StatusCode);
+        Assert.Contains("Qualifying", failure.Reason, StringComparison.Ordinal);
+        Assert.Contains("Race", failure.Reason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -98,7 +145,13 @@ public sealed class TimetableComposerTests
     private static BlacktopEvent Round(string name, DateOnly start, DateOnly end, int sessions) =>
         new(name, name, start, end, "scheduled", "Circuit", "City", "Country",
             Enumerable.Range(0, sessions)
-                .Select(i => new BlacktopSession($"s{i}", "FP1", "practice", DateTimeOffset.UnixEpoch, "scheduled"))
+                .Select(i => new BlacktopSession(
+                    $"s{i}",
+                    "FP1",
+                    "practice",
+                    DateTimeOffset.UnixEpoch,
+                    DateTimeOffset.UnixEpoch.AddHours(1),
+                    "scheduled"))
                 .ToImmutableArray());
 
     private static TimetableComposer Composer(

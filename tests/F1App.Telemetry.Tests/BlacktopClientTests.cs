@@ -58,6 +58,30 @@ public sealed class BlacktopClientTests
         Assert.Equal("Race", vegas.Sessions[0].Name);
         Assert.Equal("completed", vegas.Sessions[0].Status);
         Assert.Equal(new DateTimeOffset(2026, 11, 21, 6, 0, 0, TimeSpan.Zero), vegas.Sessions[0].StartsAt);
+        Assert.Equal(new DateTimeOffset(2026, 11, 21, 8, 0, 0, TimeSpan.Zero), vegas.Sessions[0].EndsAt);
+    }
+
+    [Fact]
+    public async Task GetFormulaOneEventsAsync_ASessionWithoutAnEndTime_ReadsAsNoEndNotAsNoDuration()
+    {
+        const string payload = """
+            {"data":[{"id":"e1","name":"Round","dateStart":"2027-03-05","dateEnd":"2027-03-07",
+              "status":"scheduled",
+              "location":{"name":"Circuit","city":"City","country":{"name":"Country"}},
+              "schedule":[
+                {"id":"s1","name":"FP1","type":"practice","startTime":"2027-03-05T10:00:00.000Z","status":"scheduled"},
+                {"id":"s2","name":"FP2","type":"practice","startTime":"2027-03-06T10:00:00.000Z","endTime":"","status":"scheduled"}]}]}
+            """;
+
+        var events = UnionAssert.Success(
+            await Client(payload, HttpStatusCode.OK).GetFormulaOneEventsAsync(2026, CancellationToken.None));
+        var sessions = events[0].Sessions;
+
+        // Both start times are real; neither end is, and absent has to stay absent rather than become the start.
+        Assert.Equal(new DateTimeOffset(2027, 3, 5, 10, 0, 0, TimeSpan.Zero), sessions[0].StartsAt);
+        Assert.Null(sessions[0].EndsAt);
+        Assert.Equal(new DateTimeOffset(2027, 3, 6, 10, 0, 0, TimeSpan.Zero), sessions[1].StartsAt);
+        Assert.Null(sessions[1].EndsAt);
     }
 
     [Fact]

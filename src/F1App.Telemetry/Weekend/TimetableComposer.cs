@@ -96,13 +96,30 @@ public sealed class TimetableComposer
         }
 
         var meeting = chosen;
+
+        // A slot needs the window the provider published, and SessionSlot.End is not nullable: a session Blacktop
+        // left without an endTime would otherwise be built as Start == End, and WeekendPhaseCalculator reads that as
+        // finished the moment it starts. So the rule is: no window, no timetable. The names go into the reason rather
+        // than into a zero-length row, because a screen that draws an invented window cannot tell it from a real one.
+        var untimed = meeting.Sessions
+            .Where(static session => !HasWindow(session))
+            .Select(static session => session.Name)
+            .ToArray();
+
+        if (untimed.Length > 0)
+        {
+            return new HttpFailure(
+                502,
+                $"Blacktop published no session window for {string.Join(", ", untimed)} of {meeting.Name}");
+        }
+
         var sessions = meeting.Sessions
             .Select(static session => new SessionSlot(
                 SessionKey: null,
                 session.Name,
                 session.Type,
-                session.StartsAt,
-                session.StartsAt,
+                session.StartsAt!.Value,
+                session.EndsAt!.Value,
                 Source: "Blacktop"))
             .ToImmutableArray();
 
@@ -153,6 +170,10 @@ public sealed class TimetableComposer
 
         return schedulable[^1];
     }
+
+    /// <summary>True when the session carries a start and an end that is after it, so a slot can be built from it.</summary>
+    private static bool HasWindow(Providers.BlacktopSession session) =>
+        session.StartsAt is { } start && session.EndsAt is { } end && end > start;
 
     /// <summary>Slug for a circuit name, in the same shape OpenF1's ids take.</summary>
     private static string Slug(string name)
