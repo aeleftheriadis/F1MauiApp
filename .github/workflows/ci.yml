@@ -135,9 +135,11 @@ jobs:
 
       # No cache, deliberately: a stale workload cache that satisfies the install step but not the build produces a
       # failure nobody can reproduce. Two minutes per run buys a result that means what it says.
-      - name: Install the Android workload
+      - name: Install the workloads this project needs
+        # `workload restore` reads the project instead of a name written here: the csproj lists only the frameworks the
+        # host can build, so this installs exactly those and keeps installing them if the list changes.
         run: |
-          dotnet workload install maui-android
+          dotnet workload restore src/F1App.App/F1App.App.csproj
           dotnet workload list
 
       - name: Build the app
@@ -154,9 +156,9 @@ jobs:
           dotnet-version: 11.0.x
           dotnet-quality: preview
 
-      - name: Install the Windows workload
+      - name: Install the workloads this project needs
         run: |
-          dotnet workload install maui-windows
+          dotnet workload restore src/F1App.App/F1App.App.csproj
           dotnet workload list
 
       # WindowsPackageType=None is how release-alpha publishes it; compiling the same shape is the only way a
@@ -178,9 +180,9 @@ jobs:
           dotnet-version: 11.0.x
           dotnet-quality: preview
 
-      - name: Install the iOS workload
+      - name: Install the workloads this project needs
         run: |
-          dotnet workload install maui-ios
+          dotnet workload restore src/F1App.App/F1App.App.csproj
           dotnet workload list
 
       # The simulator identifier, not a device one: no provisioning profile exists for an alpha, and the point here is

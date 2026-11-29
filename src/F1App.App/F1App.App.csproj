@@ -1,7 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net11.0-android;net11.0-ios;net11.0-windows10.0.19041.0</TargetFrameworks>
+    <!-- Each target framework is listed only on a host that can build it. Apple targets need Xcode and a macOS
+         workload, and the Windows head needs the Windows workload; a framework listed on a host without its workload
+         makes *restore* fail for that framework before `-f` can exclude anything, which is how three CI jobs came to
+         report a workload nobody could install. Android builds everywhere. -->
+    <TargetFrameworks>net11.0-android</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))">$(TargetFrameworks);net11.0-ios</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net11.0-windows10.0.19041.0</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <RootNamespace>F1App</RootNamespace>
     <UseMaui>true</UseMaui>
