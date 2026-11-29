@@ -54,11 +54,10 @@ jobs:
           dotnet build tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj -c Release --no-restore
           dotnet build tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj -c Release --no-restore
 
+      # Domain, Telemetry and the renderer's *source* build and test on Linux, which is the useful proof: nothing in
+      # them is Windows-specific. The renderer's own tests run in the winui job, for the two reasons it gives.
       - name: Test
-        # The visual tests draw onto an offscreen SKSurface and compare against committed PNGs - no device, no emulator.
-        run: |
-          dotnet test tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj -c Release --no-build --logger "console;verbosity=normal"
-          dotnet test tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj -c Release --no-build --logger "console;verbosity=normal"
+        run: dotnet test tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj -c Release --no-build --logger "console;verbosity=normal"
 
       - name: Format check
         run: |
@@ -66,6 +65,34 @@ jobs:
           dotnet format src/F1App.Visuals/F1App.Visuals.csproj --verify-no-changes
           dotnet format tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj --verify-no-changes
           dotnet format tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj --verify-no-changes
+
+  # Why these two tests are not on the Linux runner, measured on the branch's first pull request:
+  #   1. `libSkiaSharp` is not on the image. Every one of the 13 tests failed with DllNotFoundException before any
+  #      drawing happened - the SkiaSharp package carries native assets per runtime identifier and this project
+  #      references none for Linux.
+  #   2. Even with the native library, the goldens are compared as pixels and were rendered on Windows. Skia rasterises
+  #      text through the platform's font stack, and the Linux image has almost no fonts installed, so the two tests that
+  #      draw labels would compare a drawn string against a different drawn string. That is a test that cannot pass
+  #      honestly, not a test with a missing dependency.
+  # The app ships Windows and Android only, so Windows is the host these tests have to agree with.
+  winui:
+    name: visuals · goldens
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - name: Restore
+        run: |
+          dotnet restore src/F1App.Visuals/F1App.Visuals.csproj
+          dotnet restore tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj
+
+      - name: Test
+        run: dotnet test tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj -c Release --logger "console;verbosity=normal"
 
   benchmarks:
     name: benchmarks run (not a gate)
