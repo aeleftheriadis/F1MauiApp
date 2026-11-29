@@ -25,7 +25,35 @@ public static class Surfaces
     }
 
     /// <summary>
-    /// A list row as the platform draws one: full width, no corner radius, no shadow, a hairline
+    /// An input inside the app's own surface, instead of the platform's underlined box.
+    /// </summary>
+    /// <param name="input">The entry, editor or picker.</param>
+    /// <param name="height">Height of the surface; a multi-line editor needs more than a row.</param>
+    /// <remarks>
+    /// The underline is removed once, platform-side (see <c>Platforms/Android/FlatFields</c>). Without this wrapper a
+    /// flattened field has no edge at all and reads as loose text — which is exactly how the report form looked the
+    /// first time it was tried.
+    /// </remarks>
+    public static Border Field(View input, double height)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+
+        return new Border
+        {
+            Content = input,
+            HeightRequest = height,
+            BackgroundColor = Themes.Current.Surface,
+            Stroke = Themes.Current.Border,
+            StrokeThickness = 1,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle
+            {
+                CornerRadius = Tokens.RadiusCard,
+            },
+        };
+    }
+
+    /// <summary>
+    /// A list row as the platform draws it: full width, no corner radius, no shadow, a hairline
     /// separator underneath and a 44 pt minimum height.
     /// </summary>
     /// <remarks>

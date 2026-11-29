@@ -76,23 +76,30 @@ public sealed class ArchivePage : ContentPage
             Placeholder = "Search GP, circuit, country, winner…",
             PlaceholderColor = Themes.Current.TextSecondary,
             TextColor = Themes.Current.TextPrimary,
-            BackgroundColor = Themes.Current.SurfaceMuted,
+            BackgroundColor = Colors.Transparent,
             FontFamily = Tokens.MonoFont,
             FontSize = Tokens.FontCaption,
-            HeightRequest = Tokens.MinTouchTarget,
+            VerticalOptions = LayoutOptions.Center,
         };
         search.SetBinding(Entry.TextProperty, nameof(ArchiveViewModel.SearchText));
+        search.Margin = new Thickness(Tokens.Space3, 0);
 
         var decade = new Picker
         {
             TextColor = Themes.Current.TextPrimary,
             TitleColor = Themes.Current.TextSecondary,
-            BackgroundColor = Themes.Current.SurfaceMuted,
-            MinimumHeightRequest = Tokens.MinPickerHeight,
-            MinimumWidthRequest = 96,
+            BackgroundColor = Colors.Transparent,
+            MinimumWidthRequest = 88,
+            VerticalOptions = LayoutOptions.Center,
             ItemsSource = (System.Collections.IList)_viewModel.Decades,
         };
         decade.SetBinding(Picker.SelectedIndexProperty, nameof(ArchiveViewModel.DecadeIndex));
+        decade.Margin = new Thickness(Tokens.Space3, 0);
+
+        // The fields sit in the app's own surface rather than the platform's underlined box: a search input and a
+        // filter beside a rounded panel should look like the same screen.
+        var searchField = Surfaces.Field(search, Tokens.MinTouchTarget);
+        var decadeField = Surfaces.Field(decade, Tokens.MinTouchTarget);
 
         var onThisDay = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.LiveText, bold: true);
         onThisDay.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.OnThisDay));
@@ -165,11 +172,12 @@ public sealed class ArchivePage : ContentPage
                     new RowDefinition(GridLength.Auto),
                 },
                 ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
+                ColumnSpacing = Tokens.Space2,
                 BackgroundColor = Themes.Current.Background,
             };
 
-            wideLayout.Add(search, 0, 0);
-            wideLayout.Add(decade, 1, 0);
+            wideLayout.Add(searchField, 0, 0);
+            wideLayout.Add(decadeField, 1, 0);
 
             // The races pane goes in with its RefreshView, not around it: the list is the refresh wrapper's
             // content, and adding it elsewhere would re-parent it out from under its own pull-to-refresh.
@@ -207,8 +215,8 @@ public sealed class ArchivePage : ContentPage
         layout.Add(segment, 0, 0);
         Grid.SetColumnSpan(segment, 2);
 
-        layout.Add(search, 0, 1);
-        layout.Add(decade, 1, 1);
+        layout.Add(searchField, 0, 1);
+        layout.Add(decadeField, 1, 1);
         layout.Add(syncPanel, 0, 2);
         Grid.SetColumnSpan(syncPanel, 2);
         layout.Add(refresh, 0, 3);

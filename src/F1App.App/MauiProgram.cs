@@ -41,6 +41,12 @@ public static class MauiProgram
     {
         var builder = MauiApp.CreateBuilder();
 
+#if ANDROID
+        // The underlined Material field is the platform's look, not this app's; see FlatFields.
+        Platforms.Android.FlatFields.Install();
+#endif
+
+
         builder
             .UseMauiApp<App>()
             .UseSkiaSharp()

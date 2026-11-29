@@ -45,9 +45,10 @@ public sealed class ReportIssuePage : ContentPage
             Placeholder = "One line: what went wrong?",
             PlaceholderColor = Themes.Current.TextSecondary,
             TextColor = Themes.Current.TextPrimary,
-            BackgroundColor = Themes.Current.SurfaceMuted,
+            BackgroundColor = Colors.Transparent,
             FontSize = Tokens.FontBody,
-            HeightRequest = Tokens.MinTouchTarget,
+            VerticalOptions = LayoutOptions.Center,
+            Margin = new Thickness(Tokens.Space3, 0),
         };
         SemanticProperties.SetDescription(_title, "Issue title, one line");
 
@@ -57,9 +58,9 @@ public sealed class ReportIssuePage : ContentPage
             Placeholder = "What happened, and what did you expect instead?",
             PlaceholderColor = Themes.Current.TextSecondary,
             TextColor = Themes.Current.TextPrimary,
-            BackgroundColor = Themes.Current.SurfaceMuted,
+            BackgroundColor = Colors.Transparent,
             FontSize = Tokens.FontBody,
-            HeightRequest = 160,
+            Margin = new Thickness(Tokens.Space2, Tokens.Space2),
         };
         SemanticProperties.SetDescription(_details, "What happened and what you expected");
 
@@ -127,8 +128,8 @@ public sealed class ReportIssuePage : ContentPage
                         Spacing = Tokens.TouchSpacing,
                         Children = { _bug, _enhancement },
                     },
-                    _title,
-                    _details,
+                    Surfaces.Field(_title, Tokens.MinTouchTarget),
+                    Surfaces.Field(_details, 168),
                     new Grid
                     {
                         ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)],
