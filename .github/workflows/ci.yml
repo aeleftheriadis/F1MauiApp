@@ -42,21 +42,59 @@ jobs:
         run: |
           dotnet restore src/F1App.Domain/F1App.Domain.csproj
           dotnet restore src/F1App.Telemetry/F1App.Telemetry.csproj
+          dotnet restore src/F1App.Visuals/F1App.Visuals.csproj
           dotnet restore tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj
+          dotnet restore tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj
 
       - name: Build
         run: |
           dotnet build src/F1App.Domain/F1App.Domain.csproj -c Release --no-restore
           dotnet build src/F1App.Telemetry/F1App.Telemetry.csproj -c Release --no-restore
+          dotnet build src/F1App.Visuals/F1App.Visuals.csproj -c Release --no-restore
           dotnet build tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj -c Release --no-restore
+          dotnet build tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj -c Release --no-restore
 
       - name: Test
-        run: dotnet test tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj -c Release --no-build --logger "console;verbosity=normal"
+        # The visual tests draw onto an offscreen SKSurface and compare against committed PNGs - no device, no emulator.
+        run: |
+          dotnet test tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj -c Release --no-build --logger "console;verbosity=normal"
+          dotnet test tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj -c Release --no-build --logger "console;verbosity=normal"
 
       - name: Format check
         run: |
           dotnet format src/F1App.Telemetry/F1App.Telemetry.csproj --verify-no-changes
+          dotnet format src/F1App.Visuals/F1App.Visuals.csproj --verify-no-changes
           dotnet format tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj --verify-no-changes
+          dotnet format tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj --verify-no-changes
+
+  benchmarks:
+    name: benchmarks run (not a gate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - name: Restore
+        run: dotnet restore benchmarks/F1App.Benchmarks/F1App.Benchmarks.csproj
+
+      # Timing is uploaded, never asserted: runner neighbours move a mean by more than any regression this would catch.
+      # What must hold is that every benchmark still compiles and completes - a throwing benchmark exits non-zero and
+      # fails this job, which is the signal worth having at push time.
+      - name: Run the benchmarks
+        run: |
+          cd benchmarks/F1App.Benchmarks
+          dotnet run -c Release --no-restore --filter '*' --job short --exporters markdown json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-results
+          path: benchmarks/F1App.Benchmarks/BenchmarkDotNet.Artifacts/results/
+          if-no-files-found: warn
 
   live-checks:
     name: live checks still compile
