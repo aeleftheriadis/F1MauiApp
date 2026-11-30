@@ -236,3 +236,10 @@ Open items from docs/plan.md (source of truth for detail and status):
       artifact paths in the Windows UI test and in the release workflow's upload steps). Its DevFlow agent is **not**
       wanted: `Ailoha.Agent.Maui` already is this app's in-app agent, and two would be one too many. Adopt only on all
       four conditions in the doc, pinned to exact versions.
+- [ ] §T (docs/plan.md): the three 2026-11-30 reviews' leftovers. **T.1 first** — `FetchResult` has no "nothing
+      published" case, so 56 sites fabricate an HTTP status and 51 of them show it to a reader ("standings unavailable
+      (204)"). Then T.2 (Pit wall hero passes a circuit name to a GP-name catalogue — never matches), T.3 (rename
+      Pit wall → **Live**, which desktop already uses, and Facts → Champions; one at a time, tests and screenshot names
+      move with them), T.4 (Facts toolbar is four items against a measurement taken at three), T.5 (no page sets
+      `SemanticProperties.HeadingLevel`), T.6 (the two self-explanatory gates, Gate B needs people), T.7 (the rest).
+
