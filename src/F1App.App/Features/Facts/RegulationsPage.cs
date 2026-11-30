@@ -83,7 +83,7 @@ public sealed class RegulationsPage : ContentPage
             : new ScrollView
             {
                 BackgroundColor = Themes.Current.Background,
-                Padding = new Thickness(Tokens.Space3, 0, Tokens.Space3, Tokens.Space3),
+                Padding = new Thickness(Tokens.Space3, 0, Tokens.Space3, Tokens.Space6 * 2),
                 Content = BuildEmpty(),
             };
 

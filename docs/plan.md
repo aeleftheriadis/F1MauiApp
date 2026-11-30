@@ -359,10 +359,13 @@ ones this section hoped for:
   citable machine-readable source is not built. A car section showing an engine for a tenth of the grid and nothing
   else would be a screen that explains its own emptiness.
 - **Mid-season changes: no screen**, unchanged: no citable feed exists, and inventing a timeline is out.
-- **Regulations reading list: builds.** `fia.com/regulation/category/110` answers 200 server-rendered with 88 PDF
-  links covering 2018–2027, each with a title, a section, an issue and a date. No licence was located (`legal-notice`
-  is a 404), so titles, dates and links only — which is exactly what §E permits. **Not yet built**: it is the next
-  piece of this section.
+- **Regulations reading list: BUILT 2026-11-29.** `fia.com/regulation/category/110` answers 200 server-rendered with 88
+  PDF links per fetch, and the shipped reader turns them into **221 documents covering 2018–2027** — season groups, then
+  the FIA's own title, section, issue and date per row, each opening the PDF at fia.com. No licence was located
+  (`legal-notice` is a 404), so titles, dates and links only, which is what §E permits; the screen says so in its own
+  intro. Verified on the device (`docs/deploy/phone-pass/109-regulations.jpg`). The parser is regex-anchored on the PDF
+  href plus the row's own text, and a page whose shape changes reports "the regulations page changed shape" rather than
+  showing an empty list.
 - **Pit-stop board: built 2026-11-29.** A season's quickest stops, from the endpoint the race screen already reads, with
   the era stated on screen. The 2011 boundary is an *absence*, not missing durations: `/2010/1/pitstops.json` answers
   200 with zero stops. One request per race (43 stops of 2024 Bahrain arrive in one page at `limit=100`), so a season is

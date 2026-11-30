@@ -373,3 +373,23 @@ where careers and teams open), and `More` above.
 it read as a caption of the artwork. It is above the card now, directly under the page title — the same mistake shape as
 the Season picker: a line added to the right control and the wrong parent.
 
+## Theme switch, reproduced and fixed, 2026-11-29
+
+Reproduction: force the app to Dark, set the emulator's system theme to Light, then pick "Follow system" — a switch
+that must resolve to a different theme. Light↔Dark never failed, which is why the crash looked device-specific.
+
+**The cause was not the theme code.** The process died with `IllegalStateException: The specified child already has a
+parent` from `BorderHandler.UpdateContent`: the Season hub kept its hero `Image` in a field and put it inside a fresh
+`Border` on every rebuild without detaching it. A theme change rebuilds every loaded page, so if Season had been visited
+the rebuild threw, the throw surfaced through the binding, and Android killed the process. Fixed with the same
+`Surfaces.Detach` rule every other page follows.
+
+`107-theme-light.jpg`, `108-season-after-theme.jpg` — three consecutive switches with the OS theme opposite, no crash,
+same pid, app returns in the new theme and Season renders.
+
+## Regulations reading list on the device, 2026-11-29
+
+`109-regulations.jpg` — the FIA library as a reading list: **221 documents, 2018–2027**, grouped by season, each row the
+FIA's own title, section, issue and date, and a tap opens the PDF at fia.com. The screen says in its own intro that the
+app shows no regulation text, which is the licence position, not a missing feature.
+
