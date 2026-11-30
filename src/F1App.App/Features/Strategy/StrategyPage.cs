@@ -58,6 +58,9 @@ public sealed class StrategyPage : ContentPage
                     FontAttributes = FontAttributes.Bold,
                     TextColor = Themes.Current.TextPrimary,
                 }, Label.TextProperty, nameof(StrategyViewModel.Headline)),
+                Surfaces.PageIntro(
+                    "Each driver's stint strips for the session being replayed: one box per stint, coloured by "
+                    + "compound and sized by laps; Pit stops ranks the quickest stops of a season instead."),
                 Surfaces.Field(_picker, Tokens.MinTouchTarget),
                 Surfaces.StatusBar(_viewModel, nameof(StrategyViewModel.Status), nameof(StrategyViewModel.IsBusy)),
             },

@@ -90,6 +90,9 @@ public sealed class WeekendPage : ContentPage
                     FontFamily = Tokens.MonoFont,
                     TextColor = Themes.Current.LiveText,
                 }, Label.TextProperty, nameof(WeekendViewModel.Countdown)),
+                Surfaces.PageIntro(
+                    "The meeting running now or next, its whole timetable and a countdown to the next session; a past "
+                    + "session is replayed from Results instead."),
                 Surfaces.StatusBar(_viewModel, nameof(WeekendViewModel.Status), nameof(WeekendViewModel.IsBusy)),
             },
         };
