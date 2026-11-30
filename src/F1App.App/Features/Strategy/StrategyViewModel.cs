@@ -143,7 +143,13 @@ public sealed partial class StrategyViewModel : ObservableObject
 
             case HttpFailure failure:
                 Rows.Clear();
-                Status = $"strategy unavailable: {failure.StatusCode}: {failure.Reason}";
+
+                // The same sentence Results uses for the same provider answer: a 404 means this session has no telemetry
+                // published yet - it is a session that has not run, not a fault. Printing "404: Not Found" at a reader
+                // names the transport instead of the situation, and this screen was the only one doing it.
+                Status = failure.StatusCode == 404
+                    ? "no stint data published for this session yet"
+                    : $"strategy unavailable right now: {failure.Reason}";
                 break;
 
             case RateLimited limited:

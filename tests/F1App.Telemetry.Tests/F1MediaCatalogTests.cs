@@ -67,7 +67,14 @@ public sealed class F1MediaCatalogTests
     public void CircuitCardForMeeting_UsesTheVerifiedSlug()
     {
         Assert.EndsWith("/card/las-vegas.webp", F1MediaCatalog.CircuitCardForMeeting("Las Vegas Grand Prix")?.ToString());
-        Assert.Null(F1MediaCatalog.CircuitCardForMeeting("Abu Dhabi Grand Prix"));
+
+        // Corrected 2026-11-30. This asserted that Abu Dhabi had no card, on the strength of a comment that said the
+        // 2026 card "returns 404 at the slug pattern the other 22 races use". Measured twice today with curl:
+        // /card/abu-dhabi.webp answers 200, 57 424 bytes, and /card/barcelona-catalunya.webp answers 200, 90 874 bytes.
+        // The stale entry was not cosmetic: the next race is Abu Dhabi, so the Season hub drew no hero at all and a
+        // reader reported "no race image" while every URL the app could build was healthy.
+        Assert.EndsWith("/card/abu-dhabi.webp", F1MediaCatalog.CircuitCardForMeeting("Abu Dhabi Grand Prix")?.ToString());
+        Assert.EndsWith("/card/barcelona-catalunya.webp", F1MediaCatalog.CircuitCardForMeeting("Barcelona Grand Prix")?.ToString());
         Assert.Null(F1MediaCatalog.CircuitCardForMeeting(null));
     }
 

@@ -393,3 +393,23 @@ same pid, app returns in the new theme and Season renders.
 FIA's own title, section, issue and date, and a tap opens the PDF at fia.com. The screen says in its own intro that the
 app shows no regulation text, which is the licence position, not a missing feature.
 
+## The reported "404s and no race image", measured and fixed, 2026-11-30
+
+The full pass is `docs/research/2026-11-29-images-and-404s.md`: 28 screens and provider URLs measured one by one, and
+**no URL the app can build returns 404** — all 25 driver cutouts, 11 cars, 22 circuit cards, the OpenF1 images and the
+headshots answer 200. Four real defects came out of it instead:
+
+| Report | Actual cause | Fix |
+| --- | --- | --- |
+| No race image | `F1MediaCatalog` had no `Abu Dhabi Grand Prix` and no `abu-dhabi` slug — the very next race — because a comment said its card 404s. Measured: **200, 57 424 B** (Barcelona too, 90 874 B) | catalogue entries added; the test that asserted its absence corrected with the measurement |
+| `strategy unavailable: 404: Not Found` | the app asked OpenF1 for stints of **Abu Dhabi Practice 1**, a session four days away. The provider says `404 {"detail":"No results found."}`; Results translated that, Strategy printed it | same sentence Results uses: "no stint data published for this session yet" |
+| Standings looked broken (empty tables, footer said "25 drivers") | the rows loaded and the page never rebuilt after the async load — the same bug that was fixed on Pit stops the day before | rebuild after load |
+| Pit wall hero missing | it asks the catalogue with a **circuit short name** ("Lusail") against a dictionary keyed by **Grand Prix names** | **not fixed** — recorded below |
+
+Evidence: `110-season-hero-fixed.jpg` (a real Yas Marina photo on the next-race card), `111-strategy-nodata.jpg`,
+`112-standings-rows.jpg` (Antonelli 427, Verstappen 316, 25 drivers · 11 teams).
+
+**Still open, deliberately:** the Pit wall passes `mostRecent.Circuit.Name` as a meeting name, so its hero can never
+match. Fixing it changes the header text a reader sees ("Lusail 2026 · Race"), which is a product decision rather than a
+bug fix, so it is recorded instead of guessed — the Season hero, which is the one the report named, is fixed.
+
