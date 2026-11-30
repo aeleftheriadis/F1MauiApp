@@ -24,6 +24,7 @@ using F1App.Telemetry;
 using F1App.Telemetry.Providers;
 using F1App.Telemetry.News;
 using F1App.Telemetry.Replay;
+using F1App.Telemetry.Regulations;
 using F1App.Telemetry.Circuits;
 using F1App.Telemetry.Facts;
 using F1App.Telemetry.Media;
@@ -86,6 +87,11 @@ public static class MauiProgram
         var openF1Resilience = OpenF1Resilience.Create();
 
         var newsGate = RequestGate.ForRequestsPerMinute(20, TimeProvider.System, burst: 10);
+
+        // The FIA publishes no limit for its regulations library, and one screen load is one request kept for a day:
+        // a deliberately low pace is enough to stay polite.
+        var fiaGate = RequestGate.ForRequestsPerMinute(
+            ProviderLimits.FiaPerMinute, TimeProvider.System, burst: ProviderLimits.FiaBurst);
 
         // F1's artwork is hotlinked and held in memory only: no disk cache, nothing to redistribute.
         builder.Services.AddSingleton(_ => new F1App.Telemetry.Media.ImageMemoryCache(capacity: 96));
@@ -196,6 +202,11 @@ public static class MauiProgram
             sp.GetRequiredService<TimeProvider>(),
             sp.GetRequiredService<ILogger<NewsService>>()));
 
+        builder.Services.AddSingleton(sp => new FiaRegulationsClient(
+            sp.GetRequiredService<HttpClient>(),
+            fiaGate,
+            sp.GetRequiredService<TimeProvider>()));
+
         builder.Services.AddSingleton<AppSettings>();
         builder.Services.AddSingleton<TimingTowerViewModel>();
         builder.Services.AddSingleton<TimingTowerPage>();
@@ -246,6 +257,8 @@ public static class MauiProgram
             sp.GetRequiredService<TimeProvider>()));
         builder.Services.AddTransient<PitStopLeadersViewModel>();
         builder.Services.AddTransient<PitStopLeadersPage>();
+        builder.Services.AddTransient<RegulationsViewModel>();
+        builder.Services.AddTransient<RegulationsPage>();
         builder.Services.AddTransient<CircuitRecordViewModel>();
         builder.Services.AddTransient<CircuitRecordPage>();
         builder.Services.AddSingleton<MorePage>();

@@ -23,6 +23,8 @@ public sealed class FactsPage : ContentPage
             await Shell.Current.GoToAsync("standings")));
         ToolbarItems.Add(new ToolbarItem("Pit stops", "Pit stops", async () =>
             await Shell.Current.GoToAsync("pitstops")));
+        ToolbarItems.Add(new ToolbarItem("Regulations", "Regulations", async () =>
+            await Shell.Current.GoToAsync("regulations")));
 
         Content = BuildContent();
 
@@ -102,10 +104,10 @@ public sealed class FactsPage : ContentPage
         Spacing = Tokens.Space1,
         Children =
         {
-            // Standings and Pit stops exist only as toolbar items, so the page has to say that they exist.
+            // Standings, Pit stops and Regulations exist only as toolbar items, so the page has to say that they do.
             Surfaces.PageIntro(
-                "One world champion per season, newest first. Standings and Pit stops, in the toolbar, open the "
-                + "season tables and the quickest pit-lane stops."),
+                "One world champion per season, newest first. Standings, Pit stops and Regulations, in the toolbar, "
+                + "open the season tables, the quickest pit-lane stops and the FIA's own regulation PDFs."),
             ColumnHeaderLabel(),
         },
     };

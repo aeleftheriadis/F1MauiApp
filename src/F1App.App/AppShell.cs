@@ -89,6 +89,7 @@ public sealed partial class AppShell : Shell
         // Pushed from the Facts screen, which keeps its own list virtualised.
         Routing.RegisterRoute("standings", new ServicesRouteFactory(_services, typeof(StandingsPage)));
         Routing.RegisterRoute("pitstops", new ServicesRouteFactory(_services, typeof(PitStopLeadersPage)));
+        Routing.RegisterRoute("regulations", new ServicesRouteFactory(_services, typeof(RegulationsPage)));
 
         // Pushed from a standings row, with the driver already chosen.
         Routing.RegisterRoute("driver", new ServicesRouteFactory(_services, typeof(DriverCareerPage)));
