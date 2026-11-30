@@ -108,7 +108,18 @@ public sealed class ArchivePage : ContentPage
         var races = new CollectionView
         {
             ItemsSource = _viewModel.Races,
-            Header = onThisDay,
+            Header = new VerticalStackLayout
+            {
+                Spacing = Tokens.Space1,
+                Padding = new Thickness(Tokens.Space4, 0, Tokens.Space4, 0),
+                Children =
+                {
+                    Surfaces.PageIntro(
+                        "Every race since 1950 and the record book beside it. A race opens its classification, lap chart "
+                        + "and pit stops; Records ranks champions, poles and podiums."),
+                    onThisDay,
+                },
+            },
             ItemTemplate = new DataTemplate(BuildRaceRow),
             SelectionMode = SelectionMode.None,
             BackgroundColor = Themes.Current.Background,

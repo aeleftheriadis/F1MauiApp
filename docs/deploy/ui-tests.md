@@ -359,3 +359,17 @@ Two defects the device found that the unit tests could not: the page built its l
 load, so the board stayed empty beside a status line saying the season had been read; and the first status sentence ran
 past the right edge and was truncated mid-word, so it was shortened rather than wrapped.
 
+## UX pass: the shells agree, and the five tabs explain themselves, 2026-11-29
+
+`101-more-grouped.jpg` — `More` is grouped THIS RACE / THE LAP / RECORDS / ELSEWHERE, from the same list the desktop
+sidebar draws, under one sentence saying what the screen is.
+
+The five tabs, each captured with its new intro line: `102-tab-season.jpg` (the calendar, and where a round's weekend
+and the field live), `103-tab-pitwall.jpg` (the replayed session at a glance, and where Timing and Results fit),
+`104-tab-archive.jpg` (races plus the record book, and what opening a race gives), `105-tab-paddock.jpg` (the grid, and
+where careers and teams open), and `More` above.
+
+**One placement defect the device caught:** Paddock's intro went *inside* the dossier card, below the media credit, so
+it read as a caption of the artwork. It is above the card now, directly under the page title — the same mistake shape as
+the Season picker: a line added to the right control and the wrong parent.
+
