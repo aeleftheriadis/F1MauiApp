@@ -348,6 +348,32 @@ against a citable source; the mid-season-changes screen does not appear at all u
 that is the expected outcome. Inside a screen that *does* exist, a missing field is simply not drawn; it is never
 filled with a plausible-looking guess.
 
+### Status 2026-11-29: the research pass is done, and two of the four screens are settled
+
+`docs/research/2026-11-29-dossier-fields.md` answers the three open rows with real requests, and the answers are not the
+ones this section hoped for:
+
+- **Car specifications: no screen.** Wikidata has 573 car items; an engine is recorded for **30** of them and a weight
+  for **7** (1.2 %), a gearbox for none — the property does not exist. Wikipedia's infobox has the whole set for the
+  RB20, but it is HTML rendered from a template, unversioned and unvalidated, and §E's own rule says a field with no
+  citable machine-readable source is not built. A car section showing an engine for a tenth of the grid and nothing
+  else would be a screen that explains its own emptiness.
+- **Mid-season changes: no screen**, unchanged: no citable feed exists, and inventing a timeline is out.
+- **Regulations reading list: BUILT 2026-11-29.** `fia.com/regulation/category/110` answers 200 server-rendered with 88
+  PDF links per fetch, and the shipped reader turns them into **221 documents covering 2018–2027** — season groups, then
+  the FIA's own title, section, issue and date per row, each opening the PDF at fia.com. No licence was located
+  (`legal-notice` is a 404), so titles, dates and links only, which is what §E permits; the screen says so in its own
+  intro. Verified on the device (`docs/deploy/phone-pass/109-regulations.jpg`). The parser is regex-anchored on the PDF
+  href plus the row's own text, and a page whose shape changes reports "the regulations page changed shape" rather than
+  showing an empty list.
+- **Pit-stop board: built 2026-11-29.** A season's quickest stops, from the endpoint the race screen already reads, with
+  the era stated on screen. The 2011 boundary is an *absence*, not missing durations: `/2010/1/pitstops.json` answers
+  200 with zero stops. One request per race (43 stops of 2024 Bahrain arrive in one page at `limit=100`), so a season is
+  ~23 paced reads, kept for a day. Verified on the device against 2026: 901 timed stops over 23 races, the Dutch
+  Grand Prix's 12.1 s first (a short pit lane) and Azerbaijan's five 15.1 s stops on lap 36 (a safety-car scramble).
+  What it shows is the **whole pit-lane stop**, because that is what Jolpica publishes — about 24 s, not the ~2.4 s
+  stationary time F1's graphics show — and the screen says so once rather than on every row.
+
 ### Order, when this starts on its own branch
 
 1. **Research pass first**, as a background agent per the `research` skill, writing
@@ -998,3 +1024,96 @@ doc. Still open, and honestly the smaller half: no native event has ever been ob
 inventory is read from the SDK packages rather than from a payload this project produced. §5 of the research doc holds
 the exact commands (`pidof`, `kill -11`, `run-as cat cache/sentry/outbox`, `logcat -s Sentry:*`).
 
+
+## T. What the three reviews of 2026-11-30 left open — PLANNED 2026-11-30
+
+Three passes ran the same day — `docs/research/2026-11-30-architecture-review.md`,
+`docs/research/2026-11-30-self-explanatory-screens.md` and `docs/research/2026-11-29-images-and-404s.md` — and the fixes
+that came out of them are in the tree. This section is everything they found that **was not fixed**, with the reason, so
+none of it reads later as "nobody noticed".
+
+### T.1 The structural finding — `FetchResult` has no word for "nothing published"
+
+`FetchResult<T>` is `T | HttpFailure | RateLimited`. There is no case for *the provider answered correctly and there is
+nothing*. So 56 sites manufacture an HTTP status to mean it:
+
+| Fiction | Sites | Example |
+| --- | --- | --- |
+| `HttpFailure(204, sentence)` = nothing published | **56, across 27 files** | `Providers/JolpicaClient.cs:71`, `Weekend/TimetableComposer.cs:95` |
+| `HttpFailure(0, …)` = the transport died | 5 | `Providers/BlacktopClient.cs:186,229`, `Replay/OpenF1ReplayLoader.cs:212` |
+| `HttpFailure(502, …)` = the body did not parse | 3 | `Providers/OpenF1Client.cs:270` |
+| `HttpFailure(403, …)` = no key configured | 1 | `Providers/BlacktopClient.cs:250` |
+
+Only **5 of 56** consumers read the 204 as a sentinel; the other **51 render the fiction to a person**, through the
+status line and through the screen reader — *"standings unavailable (204): no standings published for 2026"* is a status
+code for a request that was never made. Two compensation layers already exist because the vocabulary is missing:
+`Providers/OpenF1Access` exists only to re-derive "401 means paywall, not outage", and every screen invents its own
+wording — the 2026-11-30 fix to Strategy is merely the twelfth.
+
+**Done means** a `NothingPublished` case (or an `Empty` success), the 32-site identical switch collapsed, and one
+status-wording function that the 51 sites call. **Order matters:** this goes first, because every later screen fix
+otherwise inherits the same lie. Cost: mechanical, one module, 27 files one at a time.
+
+### T.2 The Pit wall's hero can never find its picture
+
+`DefaultSessionResolver` passes `mostRecent.Circuit.Name` (`Services/DefaultSessionResolver.cs:84-89`) as a *meeting*
+name, and `F1MediaCatalog.Meetings` is keyed by Grand Prix names — so `CircuitForMeetingAsync("Lusail")` always misses
+and the Pit wall strip is never drawn. Two ways out, and it is a **product decision, not a bug fix**: change what the
+resolver passes (which also changes the header a reader sees, `Lusail 2026 · Race`), or give `F1Images` a hero fallback
+chain like `DriverAsync` already has (catalogue → OpenF1 `meetings.circuit_image` → nothing). The second is the durable
+one: it also covers a future venue missing from the catalogue, which is exactly what broke the Season hero on 2026-11-30.
+
+### T.3 Two labels are the problem, not the sentence
+
+The self-explanatory-screens pass concluded that two of the five tab labels cost more than any intro line can repay, and
+that **the better words are already shipped on desktop**:
+
+| Label | Rename to | Why | Cost |
+| --- | --- | --- | --- |
+| **Pit wall** | **Live** | It names a place at a circuit, not a screen. The desktop flyout already groups these two destinations as **Live** (`AppShell.Group("Live", …)`), so the two shells disagree about the same screen and the better word is already in the code | One Windows UI flow asserts the label, and several screenshot names carry `pitwall`. **Keep the route id and the `AutomationId`s** and nothing else moves |
+| **Facts** | **Champions** | The screen is a champions list; "Facts" promises nothing, which is why it needed a sentence listing its own toolbar | Same shape; the More group heading RECORDS stays accurate |
+
+**Do not batch these with line edits.** Land one label at a time, each with its own screenshot.
+
+### T.4 Facts' toolbar is the real defect behind its paragraph
+
+`Facts` carries **four** toolbar items now (Standings, Pit stops, Regulations, Refresh). `docs/deploy/ui-tests.md`
+records "three toolbar items still fit at 360 dp", a measurement that predates the fourth; the paragraph that listed
+them was written to compensate and has since been cut back to one sentence. **Done means** measured on a 360 dp phone,
+then either an overflow menu or one item moved into the page body.
+
+### T.5 Accessibility: no screen declares a heading level
+
+No page sets `SemanticProperties.HeadingLevel`, so the page title is not a heading a screen reader can jump to. Cheap
+and mechanical, and it belongs with the TalkBack pass only a person can run (§S.1) — whether the Settings switch is
+reachable at all is still unresolved, because it exposes no `checkable` node and a dump cannot distinguish "unexposed"
+from "my filter missed it".
+
+### T.6 The self-explanatory acceptance gates have not been run
+
+The research defines two and neither has happened:
+
+- **Gate A** (mechanical, ~15 minutes on one phone): for each of the fifteen destinations, answer three questions
+  without scrolling — *what is this, where does the data come from, where do I go next* — and pass only if the intro
+  line answers at least two.
+- **Gate B** (cold read, five people, ~2 hours): the comprehension test in §4 of that document.
+
+Run Gate A after any intro change. **Gate B needs people**, like TalkBack does.
+
+### T.7 Smaller items, recorded not scheduled
+
+- **Two numbering schemes across one seam.** OpenF1 calls Qatar round 23; Jolpica calls it 22 (measured 2026-11-30).
+  Nothing in the app crosses the two today — Archive races carry Jolpica rounds, the race detail is only reachable from
+  Archive, and `CalendarMatch` takes Jolpica's number — so this is **latent, not live**. It is a trap for the first
+  caller that passes a timetable slot's round to a Jolpica client, and it deserves a comment at the seam.
+- **The Debug APK cannot run.** A plain `adb install` of the Debug build dies with *"Failed to load
+  System.Private.CoreLib.dll"* — fast deployment keeps the assemblies out of the APK. Two reproduction attempts were
+  wasted on it on 2026-11-30 before switching to Release. **Test on Release, or use `dotnet build -t:Run`.**
+- **Hero art has no fallback candidate** (`Services/F1Images.cs:47` passes a single URL, unlike `DriverAsync`'s chain).
+  The same fix as T.2's second option covers both.
+- **`F1ImageResolver` cannot tell a fallback graphic from a portrait.** OpenF1's `headshot_url` now carries a
+  `d_driver_fallback_image.png/` prefix and both forms return the identical 11 206 bytes. A valid PNG is accepted and
+  cached as if it were a cutout. Worth a size or URL-shape check only if a screen is seen drawing the generic figure.
+- **Architecture items explicitly not worth doing**, listed so they are not re-litigated: deepening `OpenF1Client`; an
+  interface in front of `SqliteFactsCache` (25 `_cache is not null` checks are ugly, not wrong); merging the five typed
+  table families; touching `Themes`, `WidthSwitch`, `TimetableComposer` or `NewsService`.

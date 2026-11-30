@@ -122,6 +122,9 @@ public sealed class ReportIssuePage : ContentPage
                 Spacing = Tokens.Space3,
                 Children =
                 {
+                    Surfaces.PageIntro(
+                        "Builds a crash report from your description and the app's own log, and opens it as a prefilled "
+                        + "GitHub issue in your browser; nothing here needs a token."),
                     Surfaces.Text("WHAT KIND", Tokens.FontCaption, Themes.Current.TextSecondary, bold: true),
                     new HorizontalStackLayout
                     {

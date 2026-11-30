@@ -75,6 +75,8 @@ public sealed class TimingTowerPage : ContentPage
                     TextColor = Themes.Current.TextPrimary,
                     Text = "Live timing",
                 },
+                Surfaces.PageIntro(
+                    "Every driver and column for the replayed session."),
             },
         };
         header.Children.Add(Bind(new Label

@@ -93,6 +93,9 @@ public sealed class SettingsPage : ContentPage
                 Spacing = Tokens.Space3,
                 Children =
                 {
+                    Surfaces.PageIntro(
+                        "Appearance, the experimental live feed (it drives no screen yet), the optional gateway address "
+                        + "and token, and the thirteen news feeds."),
                     Section("APPEARANCE"),
                     Surfaces.Field(themePicker, Tokens.MinTouchTarget),
                     Section("LIVE FEED (EXPERIMENTAL)"),

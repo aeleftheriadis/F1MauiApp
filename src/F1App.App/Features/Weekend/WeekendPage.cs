@@ -90,6 +90,8 @@ public sealed class WeekendPage : ContentPage
                     FontFamily = Tokens.MonoFont,
                     TextColor = Themes.Current.LiveText,
                 }, Label.TextProperty, nameof(WeekendViewModel.Countdown)),
+                Surfaces.PageIntro(
+                    "This meeting's timetable and a countdown to the next session."),
                 Surfaces.StatusBar(_viewModel, nameof(WeekendViewModel.Status), nameof(WeekendViewModel.IsBusy)),
             },
         };

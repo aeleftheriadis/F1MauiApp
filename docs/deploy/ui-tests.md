@@ -346,3 +346,70 @@ earlier passes only ever used `input swipe`, which is not a finger; this is the 
 switch is reachable at all (see `docs/agent/findings.md`: it exposes no `checkable` node), and whether the Strategy
 strip's per-block descriptions double-announce against its row description.
 
+## §E pit-stop board on the device, 2026-11-29
+
+`96-facts-toolbar.jpg` — Facts now carries Standings, Pit stops and Refresh; three toolbar items still fit at 360 dp.
+`97-pit-loading.jpg` — a cold board reading "race 19 of 23", with no empty card beside it (a card saying "nothing to
+rank" while the season is still being read is a claim about data that has not arrived).
+`98-pit-leaders.jpg` — 2026: "quickest 20 of 901 timed stops over 23 races", Dutch Grand Prix 12.1 s first, Azerbaijan's
+five 15.1 s stops on lap 36. The status line states the two things a reader would otherwise assume wrongly: the time is
+the **whole pit-lane stop** and the series begins in **2011**.
+
+Two defects the device found that the unit tests could not: the page built its layout once and never rebuilt after the
+load, so the board stayed empty beside a status line saying the season had been read; and the first status sentence ran
+past the right edge and was truncated mid-word, so it was shortened rather than wrapped.
+
+## UX pass: the shells agree, and the five tabs explain themselves, 2026-11-29
+
+`101-more-grouped.jpg` — `More` is grouped THIS RACE / THE LAP / RECORDS / ELSEWHERE, from the same list the desktop
+sidebar draws, under one sentence saying what the screen is.
+
+The five tabs, each captured with its new intro line: `102-tab-season.jpg` (the calendar, and where a round's weekend
+and the field live), `103-tab-pitwall.jpg` (the replayed session at a glance, and where Timing and Results fit),
+`104-tab-archive.jpg` (races plus the record book, and what opening a race gives), `105-tab-paddock.jpg` (the grid, and
+where careers and teams open), and `More` above.
+
+**One placement defect the device caught:** Paddock's intro went *inside* the dossier card, below the media credit, so
+it read as a caption of the artwork. It is above the card now, directly under the page title — the same mistake shape as
+the Season picker: a line added to the right control and the wrong parent.
+
+## Theme switch, reproduced and fixed, 2026-11-29
+
+Reproduction: force the app to Dark, set the emulator's system theme to Light, then pick "Follow system" — a switch
+that must resolve to a different theme. Light↔Dark never failed, which is why the crash looked device-specific.
+
+**The cause was not the theme code.** The process died with `IllegalStateException: The specified child already has a
+parent` from `BorderHandler.UpdateContent`: the Season hub kept its hero `Image` in a field and put it inside a fresh
+`Border` on every rebuild without detaching it. A theme change rebuilds every loaded page, so if Season had been visited
+the rebuild threw, the throw surfaced through the binding, and Android killed the process. Fixed with the same
+`Surfaces.Detach` rule every other page follows.
+
+`107-theme-light.jpg`, `108-season-after-theme.jpg` — three consecutive switches with the OS theme opposite, no crash,
+same pid, app returns in the new theme and Season renders.
+
+## Regulations reading list on the device, 2026-11-29
+
+`109-regulations.jpg` — the FIA library as a reading list: **221 documents, 2018–2027**, grouped by season, each row the
+FIA's own title, section, issue and date, and a tap opens the PDF at fia.com. The screen says in its own intro that the
+app shows no regulation text, which is the licence position, not a missing feature.
+
+## The reported "404s and no race image", measured and fixed, 2026-11-30
+
+The full pass is `docs/research/2026-11-29-images-and-404s.md`: 28 screens and provider URLs measured one by one, and
+**no URL the app can build returns 404** — all 25 driver cutouts, 11 cars, 22 circuit cards, the OpenF1 images and the
+headshots answer 200. Four real defects came out of it instead:
+
+| Report | Actual cause | Fix |
+| --- | --- | --- |
+| No race image | `F1MediaCatalog` had no `Abu Dhabi Grand Prix` and no `abu-dhabi` slug — the very next race — because a comment said its card 404s. Measured: **200, 57 424 B** (Barcelona too, 90 874 B) | catalogue entries added; the test that asserted its absence corrected with the measurement |
+| `strategy unavailable: 404: Not Found` | the app asked OpenF1 for stints of **Abu Dhabi Practice 1**, a session four days away. The provider says `404 {"detail":"No results found."}`; Results translated that, Strategy printed it | same sentence Results uses: "no stint data published for this session yet" |
+| Standings looked broken (empty tables, footer said "25 drivers") | the rows loaded and the page never rebuilt after the async load — the same bug that was fixed on Pit stops the day before | rebuild after load |
+| Pit wall hero missing | it asks the catalogue with a **circuit short name** ("Lusail") against a dictionary keyed by **Grand Prix names** | **not fixed** — recorded below |
+
+Evidence: `110-season-hero-fixed.jpg` (a real Yas Marina photo on the next-race card), `111-strategy-nodata.jpg`,
+`112-standings-rows.jpg` (Antonelli 427, Verstappen 316, 25 drivers · 11 teams).
+
+**Still open, deliberately:** the Pit wall passes `mostRecent.Circuit.Name` as a meeting name, so its hero can never
+match. Fixing it changes the header text a reader sees ("Lusail 2026 · Race"), which is a product decision rather than a
+bug fix, so it is recorded instead of guessed — the Season hero, which is the one the report named, is fixed.
+

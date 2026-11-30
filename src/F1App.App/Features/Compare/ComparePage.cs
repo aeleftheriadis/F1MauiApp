@@ -126,6 +126,8 @@ public sealed class ComparePage : ContentPage, IDisposable
                     FontAttributes = FontAttributes.Bold,
                     TextColor = Themes.Current.TextPrimary,
                 }, Label.TextProperty, nameof(CompareViewModel.Headline)),
+                Surfaces.PageIntro(
+                    "Two drivers' speed traces over the replay window, by time."),
                 Surfaces.Field(_left, Tokens.MinTouchTarget),
                 Surfaces.Field(_right, Tokens.MinTouchTarget),
                 Bind(new Label

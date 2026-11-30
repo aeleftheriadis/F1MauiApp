@@ -704,6 +704,61 @@ public sealed class SqliteFactsCache
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Reads a cached pit-stop board for one season, or null when it is absent, stale or unreadable.</summary>
+    /// <remarks>
+    /// The body is JSON of the board's rows, not the rendered list: a cold board is one request per race of the season
+    /// — twenty-four at Jolpica's pace, about three minutes — and formatting the rows again costs nothing.
+    /// </remarks>
+    public async Task<string?> ReadPitStopBoardAsync(
+        int season,
+        DateTimeOffset now,
+        TimeSpan maxAge,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureSchemaAsync(connection, cancellationToken).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT body
+            FROM pit_stop_boards
+            WHERE season = $season AND fetched_at >= $since
+            """;
+        command.Parameters.AddWithValue("$season", season);
+        command.Parameters.AddWithValue("$since", (now - maxAge).ToString("O", CultureInfo.InvariantCulture));
+
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+    }
+
+    /// <summary>Stores a season's pit-stop board body.</summary>
+    public async Task WritePitStopBoardAsync(
+        int season,
+        string body,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureSchemaAsync(connection, cancellationToken).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            INSERT INTO pit_stop_boards (season, body, fetched_at)
+            VALUES ($season, $body, $now)
+            ON CONFLICT(season) DO UPDATE SET body = excluded.body, fetched_at = excluded.fetched_at
+            """;
+        command.Parameters.AddWithValue("$season", season);
+        command.Parameters.AddWithValue("$body", body);
+        command.Parameters.AddWithValue("$now", now.ToString("O", CultureInfo.InvariantCulture));
+
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Reads a cached career table for one driver, or null when it is absent or stale.</summary>
     /// <remarks>
     /// The body is JSON of the rows, not the rendered table: three paged requests are what this saves, and formatting the
@@ -803,6 +858,12 @@ public sealed class SqliteFactsCache
                  body       TEXT    NOT NULL,
                  fetched_at TEXT    NOT NULL
              );
+             CREATE TABLE IF NOT EXISTS pit_stop_boards (
+                 season INTEGER PRIMARY KEY,
+                 body TEXT NOT NULL,
+                 fetched_at TEXT NOT NULL
+             );
+
              CREATE TABLE IF NOT EXISTS lap_charts (
                  season     INTEGER NOT NULL,
                  round      INTEGER NOT NULL,

@@ -312,6 +312,8 @@ public sealed class PitWallPage : ContentPage, IDisposable
                     Label.TextProperty, nameof(PitWallViewModel.Conditions)),
                 Bind(Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TeleYellow),
                     Label.TextProperty, nameof(PitWallViewModel.RaceControl)),
+                Surfaces.PageIntro(
+                    "The replayed session at a glance: order, gaps, speed."),
             },
         };
 

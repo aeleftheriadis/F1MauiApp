@@ -145,7 +145,7 @@ Jolpica ┘   (per provider)                   └─> SQLite caches ─> pages
 | Archive | Jolpica `/{season}/results/1.json` vault in SQLite: every race since 1950 with its winner, all-time win records and "on this day", both computed from the same rows |
 | Race detail | Jolpica `/{season}/{round}/results|qualifying|pitstops.json` on demand, cached as raw payloads |
 | Facts | Jolpica champions, persisted |
-| News | nine public RSS/Atom feeds (r/formula1 removed 2026-11-22: Reddit now requires a login) |
+| News | thirteen public RSS/Atom feeds (r/formula1 removed 2026-11-22: Reddit now requires a login; four added 2026-11-29 for broadcaster, junior-formula, non-English technical and engineering coverage) |
 | Settings | theme, live-feed opt-in, diagnostics |
 | Report a problem | `logs/app.log` on the device, excerpted by `CrashDigest`; the issue is opened in the user's own browser. No telemetry endpoint exists (ADR-027) |
 

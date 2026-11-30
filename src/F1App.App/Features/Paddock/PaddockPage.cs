@@ -254,17 +254,30 @@ public sealed class PaddockPage : ContentPage
         {
             RowDefinitions =
             {
+                new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Star),
                 new RowDefinition(GridLength.Auto),
             },
             BackgroundColor = Themes.Current.Background,
         };
 
-        layout.Add(panes, 0, 0);
+        layout.Add(
+            new VerticalStackLayout
+            {
+                Padding = new Thickness(Tokens.Space4, Tokens.Space2, Tokens.Space4, 0),
+                Children =
+                {
+                    Surfaces.PageIntro(
+                        "This season's grid; pick a driver for their dossier."),
+                },
+            },
+            0,
+            0);
+        layout.Add(panes, 0, 1);
         layout.Add(
             Surfaces.StatusBar(_viewModel, nameof(PaddockViewModel.Status), nameof(PaddockViewModel.IsBusy)),
             0,
-            1);
+            2);
         return layout;
     }
 

@@ -80,13 +80,18 @@ public static class F1MediaCatalog
             ["Cadillac"] = "cadillac",
         }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Race slugs whose card answered 200 (22 of the 23 rounds; Abu Dhabi has no card).</summary>
+    /// <summary>Race slugs whose card answered 200.</summary>
     private static readonly FrozenSet<string> RaceSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "australia", "china", "japan", "miami", "canada", "monaco", "barcelona-catalunya",
         "austria", "great-britain", "belgium", "hungary", "netherlands", "italy", "spain",
         "azerbaijan", "bahrain", "singapore", "united-states", "mexico", "brazil", "las-vegas",
         "qatar",
+
+        // Added 2026-11-30: both answer 200 and were missing from the set, which is why the Season hero drew
+        // nothing for the next race. The comment that stood here claimed Abu Dhabi "returns 404 at the slug pattern
+        // the other 22 races use" - measured today, it answers 200 / 57 424 bytes.
+        "abu-dhabi",
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>A driver's full-body cutout, or <see langword="null"/> when the code is not in the catalogue.</summary>
@@ -142,6 +147,12 @@ public static class F1MediaCatalog
 
             ["Las Vegas Grand Prix"] = "las-vegas",
             ["Qatar Grand Prix"] = "qatar",
+
+            // Measured 2026-11-30: the Abu Dhabi card is 200 / 57 424 B and Barcelona's is 200 / 90 874 B. Neither
+            // name was in this map, so the next race had no hero at all - the failure that made a reader report
+            // "no race image" while every URL the app *could* build answered 200.
+            ["Abu Dhabi Grand Prix"] = "abu-dhabi",
+            ["Barcelona Grand Prix"] = "barcelona-catalunya",
         }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>A race's circuit card, looked up by the meeting name the feed uses.</summary>

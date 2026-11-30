@@ -69,7 +69,7 @@ public static class Themes
             {
                 if (!IsOverridden)
                 {
-                    Changed?.Invoke(null, EventArgs.Empty);
+                    RaiseChanged();
                 }
             };
         }
@@ -131,7 +131,44 @@ public static class Themes
             };
         }
 
-        Changed?.Invoke(null, EventArgs.Empty);
+        RaiseChanged();
+    }
+
+    /// <summary>Asks every open screen to rebuild, one turn of the dispatcher later.</summary>
+    /// <remarks>
+    /// <para>
+    /// Both paths go through here so that the rebuild never runs while a control's own event is still on the Java stack
+    /// — a theme is chosen in the theme <c>Picker</c>'s dialog callback, which writes <c>SelectedIndex</c>, which reaches
+    /// <c>SettingsViewModel.ThemeIndex</c>, which calls <see cref="Apply"/>. Assigning <c>page.Content</c> from inside
+    /// that callback is a hazard even when it works.
+    /// </para>
+    /// <para>
+    /// <b>It is not, however, what crashed the app on 2026-11-29.</b> That was measured: the process died with
+    /// <c>IllegalStateException: The specified child already has a parent</c> thrown from
+    /// <c>BorderHandler.UpdateContent</c>, because the Season hub kept its hero <c>Image</c> in a field and re-parented it
+    /// into a fresh <c>Border</c> on every rebuild without detaching it. Switching the theme is what triggered the
+    /// rebuild; the rebuild was the bug. Deferring here changed nothing about it — this was tried first, twice, and the
+    /// crash survived both — so the deferral stays as the safe ordering, not as the fix.
+    /// </para>
+    /// <para>
+    /// <c>DispatchDelayed</c> rather than <c>MainThread.BeginInvokeOnMainThread</c>: the latter runs the action
+    /// immediately when the caller is already on the main thread, which is exactly this case.
+    /// </para>
+    /// </remarks>
+    private static void RaiseChanged()
+    {
+        // DispatchDelayed, not BeginInvokeOnMainThread: the latter RUNS THE ACTION IMMEDIATELY when the caller is
+        // already on the main thread, which is exactly the case here - a theme picker's dialog callback on the UI
+        // thread. So the "deferral" was no deferral at all, and the rebuild still ran inside the listener. Going
+        // through the platform looper with a delay is what actually puts it after the callback has returned.
+        if (Application.Current?.Dispatcher is { } dispatcher)
+        {
+            dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(80), () => Changed?.Invoke(null, EventArgs.Empty));
+        }
+        else
+        {
+            Changed?.Invoke(null, EventArgs.Empty);
+        }
     }
 
     private static AppTheme EffectiveTheme() => _mode switch

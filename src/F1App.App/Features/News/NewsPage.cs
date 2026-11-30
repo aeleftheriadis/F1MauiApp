@@ -34,6 +34,16 @@ public sealed class NewsPage : ContentPage
             ItemTemplate = new DataTemplate(BuildRow),
             SelectionMode = SelectionMode.Single,
             BackgroundColor = Themes.Current.Background,
+            Header = new VerticalStackLayout
+            {
+                Spacing = Tokens.Space1,
+                Padding = new Thickness(Tokens.Space4, Tokens.Space3, Tokens.Space4, Tokens.Space1),
+                Children =
+                {
+                    Surfaces.PageIntro(
+                        "Headlines only; a tap opens the publisher's own page."),
+                },
+            },
         };
 
         _list!.SelectionChanged += async (_, args) =>

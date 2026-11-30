@@ -192,6 +192,9 @@ public sealed class TrackMapPage : ContentPage, IDisposable
             Children =
             {
                 titleRow,
+                // Above the picker and the media credit: a line under the credit read as a caption for the photo.
+                Surfaces.PageIntro(
+                    "Circuit shape from a real lap; markers follow the replay."),
                 _picker,
                 Bind(new Label
                 {

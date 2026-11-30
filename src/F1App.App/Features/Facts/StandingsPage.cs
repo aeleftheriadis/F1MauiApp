@@ -110,6 +110,13 @@ public sealed class StandingsPage : ContentPage
             _viewModel.Status = $"standings unavailable: {exception.GetType().Name}";
             F1App.Services.Diagnostics.Write("PAGE", exception, "standings page");
         }
+        finally
+        {
+            // The tables are built from the view model's collections, and this page builds its layout once per load.
+            // Without the rebuild the rows load (the status line says "25 drivers") and the screen stays empty - which
+            // is what a reader reported as a failure, and what the 404 pass proved was not a 404 at all.
+            Content = BuildContent();
+        }
     }
 
     private View BuildContent()

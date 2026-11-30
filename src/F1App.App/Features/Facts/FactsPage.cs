@@ -21,6 +21,10 @@ public sealed class FactsPage : ContentPage
         // Facts is the record book's front door; the tables behind it are one tap away.
         ToolbarItems.Add(new ToolbarItem("Standings", "Standings", async () =>
             await Shell.Current.GoToAsync("standings")));
+        ToolbarItems.Add(new ToolbarItem("Pit stops", "Pit stops", async () =>
+            await Shell.Current.GoToAsync("pitstops")));
+        ToolbarItems.Add(new ToolbarItem("Regulations", "Regulations", async () =>
+            await Shell.Current.GoToAsync("regulations")));
 
         Content = BuildContent();
 
@@ -95,7 +99,19 @@ public sealed class FactsPage : ContentPage
         }
     }
 
-    private static View BuildColumnHeader() => new Label
+    private static View BuildColumnHeader() => new VerticalStackLayout
+    {
+        Spacing = Tokens.Space1,
+        Children =
+        {
+            // Standings, Pit stops and Regulations exist only as toolbar items, so the page has to say that they do.
+            Surfaces.PageIntro(
+                "One world champion per season, newest first."),
+            ColumnHeaderLabel(),
+        },
+    };
+
+    private static Label ColumnHeaderLabel() => new()
     {
         Text = "WORLD CHAMPIONS",
         FontSize = Tokens.FontCaption,

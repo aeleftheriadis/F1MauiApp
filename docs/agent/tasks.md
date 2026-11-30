@@ -25,9 +25,14 @@ Open items from docs/plan.md (source of truth for detail and status):
 - [x] OpenF1 `race_control` — DONE 2026-11-22 (Pit wall: 4 newest messages). Open: flag-first ordering, Timing tower
 - [x] OpenF1 `session_result` — DONE 2026-11-22 (Results OFFICIAL column: points + DNF/DNS/DSQ)
 - [x] OpenF1 `weather` — DONE 2026-11-22 on the Pit wall header (latest sample, 1 request/session)
-- [ ] OpenF1 unused endpoints (inventory + priorities in docs/plan.md): session_result, race_control, weather,
-      starting_grid, overtakes, championship_drivers/teams (beta), team_radio (licensing). Measured available
-      keylessly except team_radio's licensing question and starting_grid's qualifying-session key.
+- [x] OpenF1 "unused" endpoints — **this line was wrong**, corrected 2026-11-29: `session_result`, `starting_grid`
+      and `overtakes` are all in use (`OpenF1Client` lines 75/93/104, drawn by Results as the OFFICIAL column, places
+      ±N and overtake counts), `race_control` and `weather` are on Timing and Pit wall, `championship_drivers` feeds the
+      Paddock dossier, `championship_teams` was closed as redundant with Standings, and `team_radio` stays out on
+      licensing. Nothing here is open — the inventory in `docs/plan.md` §K.1 had it right and this list did not.
+- [ ] §E regulations reading list — the research says it **builds** (fia.com answers 200 server-rendered, 88 PDF
+      links, 2018–2027, titles/dates/links only, no licence found so no text). Next piece of the section; the pit-stop
+      board beside it is done.
 - [x] Desktop visual pass via `F1APP_SHOTS=1` screenshots — 8 defects found and fixed 2026-11-22
 - [x] Phone visual pass — DONE 2026-11-29 (§S.1), in two rounds. Every destination captured at 1080×2400 @420 dpi in
       both themes; eight screens reviewed read-only (17 findings, 6 P1 fixed), 51 sub-floor type sites raised to the 12 pt
@@ -231,3 +236,10 @@ Open items from docs/plan.md (source of truth for detail and status):
       artifact paths in the Windows UI test and in the release workflow's upload steps). Its DevFlow agent is **not**
       wanted: `Ailoha.Agent.Maui` already is this app's in-app agent, and two would be one too many. Adopt only on all
       four conditions in the doc, pinned to exact versions.
+- [ ] §T (docs/plan.md): the three 2026-11-30 reviews' leftovers. **T.1 first** — `FetchResult` has no "nothing
+      published" case, so 56 sites fabricate an HTTP status and 51 of them show it to a reader ("standings unavailable
+      (204)"). Then T.2 (Pit wall hero passes a circuit name to a GP-name catalogue — never matches), T.3 (rename
+      Pit wall → **Live**, which desktop already uses, and Facts → Champions; one at a time, tests and screenshot names
+      move with them), T.4 (Facts toolbar is four items against a measurement taken at three), T.5 (no page sets
+      `SemanticProperties.HeadingLevel`), T.6 (the two self-explanatory gates, Gate B needs people), T.7 (the rest).
+

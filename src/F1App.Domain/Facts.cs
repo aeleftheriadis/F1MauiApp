@@ -325,6 +325,14 @@ public sealed record RaceQualifyingRow(
 /// which is the whole stop (about 24 s), not the stationary time F1's own graphics show (about 2.4 s).</param>
 public sealed record RacePitStopRow(string DriverName, int? Lap, int? StopNumber, double? DurationSeconds);
 
+/// <summary>One stop in a season's pit-stop board, carrying the race it belongs to.</summary>
+/// <remarks>
+/// Only measured stops become board rows: a stop without a published duration cannot be ranked against one that has
+/// it, and inventing a position for it would be worse than leaving it out. How many stops in the season were measured
+/// is reported beside the board, not implied by its length.
+/// </remarks>
+public sealed record SeasonPitStopRow(int Round, string Race, string Driver, int? Lap, double Seconds);
+
 /// <summary>Everything the archive can show about one race: classification, qualifying and pit stops.</summary>
 public sealed record RaceDetail(
     int Season,

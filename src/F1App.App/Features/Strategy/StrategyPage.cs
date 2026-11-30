@@ -58,6 +58,8 @@ public sealed class StrategyPage : ContentPage
                     FontAttributes = FontAttributes.Bold,
                     TextColor = Themes.Current.TextPrimary,
                 }, Label.TextProperty, nameof(StrategyViewModel.Headline)),
+                Surfaces.PageIntro(
+                    "One strip per stint per driver, coloured by tyre compound."),
                 Surfaces.Field(_picker, Tokens.MinTouchTarget),
                 Surfaces.StatusBar(_viewModel, nameof(StrategyViewModel.Status), nameof(StrategyViewModel.IsBusy)),
             },

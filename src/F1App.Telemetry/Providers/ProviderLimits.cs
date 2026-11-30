@@ -48,6 +48,13 @@ public static class ProviderLimits
     /// <summary>RSS publishers vary wildly; one conservative bucket covers all of them.</summary>
     public const int NewsPerMinute = 20;
 
+    /// <summary>The FIA regulations library publishes no rate limit at all; one screen load is one request.</summary>
+    /// <remarks>
+    /// Measured 2026-11-29: the library page answers an anonymous GET in full and documents no budget. Six a minute
+    /// is well under what a hand-paced reader would send, and the client keeps the result for a day.
+    /// </remarks>
+    public const int FiaPerMinute = 6;
+
     /// <summary>
     /// Per-minute pacing that stays under the hourly cap: 8 x 60 = 480 requests an hour.
     /// </summary>
@@ -65,6 +72,9 @@ public static class ProviderLimits
 
     /// <summary>Burst allowed for the news feeds.</summary>
     public const int NewsBurst = 10;
+
+    /// <summary>Burst allowed for the FIA regulations library.</summary>
+    public const int FiaBurst = 2;
 
     /// <summary>How many times a transient failure is retried before it is reported.</summary>
     public const int RetryAttempts = 3;

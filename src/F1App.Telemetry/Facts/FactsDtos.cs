@@ -111,7 +111,10 @@ internal sealed record JolpicaRaceDetailPitStopsPayload(
     [property: JsonPropertyName("MRData")] JolpicaRaceDetailPitStopsData? MrData);
 
 internal sealed record JolpicaRaceDetailPitStopsData(
-    [property: JsonPropertyName("RaceTable")] JolpicaPitStopsTable? RaceTable);
+    [property: JsonPropertyName("RaceTable")] JolpicaPitStopsTable? RaceTable,
+    [property: JsonPropertyName("total")] string? Total,
+    [property: JsonPropertyName("limit")] string? Limit,
+    [property: JsonPropertyName("offset")] string? Offset);
 
 internal sealed record JolpicaPitStopsTable(
     [property: JsonPropertyName("Races")] List<JolpicaPitStopsRace>? Races);

@@ -23,9 +23,35 @@ public sealed class MorePage : ContentPage
     {
         var list = new VerticalStackLayout { Spacing = 0 };
 
-        foreach (var (route, title, _) in AppShell.Secondary)
+        list.Children.Add(new VerticalStackLayout
         {
-            list.Children.Add(Row(title, route));
+            Spacing = Tokens.Space1,
+            Padding = new Thickness(Tokens.Space3, Tokens.Space2, Tokens.Space3, Tokens.Space2),
+            Children =
+            {
+                Surfaces.PageIntro(
+                    "The rest of the app, grouped by the question it answers."),
+            },
+        });
+
+        // Grouped from AppShell.Secondary, not from a list kept here: the desktop flyout draws the same groups, so a
+        // destination cannot end up under one heading on a phone and another on a desktop.
+        foreach (var group in AppShell.Secondary.GroupBy(static destination => destination.Group))
+        {
+            list.Children.Add(new VerticalStackLayout
+            {
+                Spacing = 0,
+                Padding = new Thickness(Tokens.Space3, Tokens.Space2, Tokens.Space3, 0),
+                Children =
+                {
+                    Surfaces.Mono(group.Key.ToUpperInvariant(), Tokens.FontCaption, Themes.Current.TextSecondary),
+                },
+            });
+
+            foreach (var (route, title, _, _) in group)
+            {
+                list.Children.Add(Row(title, route));
+            }
         }
 
         return new ScrollView

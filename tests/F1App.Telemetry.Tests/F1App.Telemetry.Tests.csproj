@@ -27,4 +27,9 @@
     <AssemblyMetadata Include="TestKey" Value="test-value" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Shipped pages the parsers are tested against, rather than a re-typed excerpt inside a test. -->
+    <Content Include="Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

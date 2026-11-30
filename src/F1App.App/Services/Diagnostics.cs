@@ -50,6 +50,20 @@ public static class Diagnostics
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             Write("CRASH", args.ExceptionObject as Exception ?? new Exception(args.ExceptionObject?.ToString() ?? "unknown"));
 
+#if ANDROID
+        // Android raises this for an exception on the main looper, and it is NOT the same path as the AppDomain hook
+        // above: a crash inside a UI event handler reached this raiser while app.log stayed empty, which is exactly how
+        // the theme-switch crash of 2026-11-29 became unreproducible anywhere except the phone it happened on.
+        Android.Runtime.AndroidEnvironment.UnhandledExceptionRaiser += (_, args) =>
+        {
+            // Logcat as well as the file: app.log sits in the app's private directory, which a Release install does
+            // not let anyone read, so a crash reported from a phone left nothing anyone could diagnose. The logcat line
+            // carries the managed exception and its inner exception, which is what a JavaProxyThrowable hides.
+            Android.Util.Log.Error("F1APP-CRASH", args.Exception?.ToString() ?? "unknown");
+            Write("CRASH", args.Exception, "android main thread");
+        };
+#endif
+
         TaskScheduler.UnobservedTaskException += (_, args) =>
         {
             Write("UNOBSERVED", args.Exception);
