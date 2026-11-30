@@ -9,6 +9,15 @@ public sealed class SeasonHubPage : ContentPage
     private readonly SeasonHubViewModel _viewModel;
     private readonly Picker _year;
     private readonly Image _heroArt = new();
+
+    /// <summary>The frame around <see cref="_heroArt"/>, hidden while there is nothing to put in it.</summary>
+    private readonly Border _heroArtFrame = new()
+    {
+        StrokeThickness = 0,
+        StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 4 },
+        BackgroundColor = Themes.Current.SurfaceMuted,
+        Content = null,
+    };
     private readonly F1Images _images;
     private bool _loaded;
     private readonly WidthSwitch _width;
@@ -71,7 +80,11 @@ public sealed class SeasonHubPage : ContentPage
         _ = LoadAsync(refresh: false);
     }
 
-    /// <summary>Loads the next race's circuit card, and leaves the panel empty when it cannot.</summary>
+    /// <summary>Loads the next race's circuit card, and hides its frame when it cannot.</summary>
+    /// <remarks>
+    /// The frame used to stay: a 118 pt grey panel above the next-race details, which reads as a broken image rather
+    /// than as art that has not arrived. A missing source now takes the frame with it.
+    /// </remarks>
     private async Task ApplyHeroArtAsync()
     {
         try
@@ -81,6 +94,7 @@ public sealed class SeasonHubPage : ContentPage
                 .ConfigureAwait(true);
 
             _heroArt.Source = art;
+            _heroArtFrame.IsVisible = art is not null;
         }
         catch (Exception exception)
         {
@@ -147,13 +161,12 @@ public sealed class SeasonHubPage : ContentPage
         // text rows. A thumbnail on every row would put 23 remote images behind a scroll for one screenful.
         _heroArt.Aspect = Aspect.AspectFill;
         _heroArt.HeightRequest = 118;
-        var heroArtFrame = new Border
-        {
-            StrokeThickness = 0,
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 4 },
-            BackgroundColor = Themes.Current.SurfaceMuted,
-            Content = _heroArt,
-        };
+        // The frame is a field so its visibility can follow the art, so it must leave the previous tree first - the
+        // same rule every other page follows with its reused controls. Without this, a theme change rebuilds the page
+        // and Android throws "The specified child already has a parent".
+        Surfaces.Detach(_heroArtFrame);
+        _heroArtFrame.Content = _heroArt;
+        var heroArtFrame = _heroArtFrame;
 
         var hero = Surfaces.Card(
             new VerticalStackLayout

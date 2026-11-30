@@ -69,7 +69,7 @@ public static class Themes
             {
                 if (!IsOverridden)
                 {
-                    Changed?.Invoke(null, EventArgs.Empty);
+                    RaiseChanged();
                 }
             };
         }
@@ -131,15 +131,39 @@ public static class Themes
             };
         }
 
-        // Deferred by one turn of the dispatcher, and that is the fix for a crash, not a style choice. Apply is called
-        // synchronously from the theme Picker's own SelectedIndexChanged (the binding writes ThemeIndex, whose setter
-        // calls this), and every screen rebuilds by assigning page.Content - so raising Changed inline destroys the very
-        // control whose event is still on the stack. On the emulator that leaves a picker that no longer opens after two
-        // switches; on a device it takes the process down, because the Android view behind the Picker is disconnected
-        // while its callback is still dispatching.
-        if (MainThread.IsMainThread)
+        RaiseChanged();
+    }
+
+    /// <summary>Asks every open screen to rebuild, one turn of the dispatcher later.</summary>
+    /// <remarks>
+    /// <para>
+    /// Both paths go through here so that the rebuild never runs while a control's own event is still on the Java stack
+    /// — a theme is chosen in the theme <c>Picker</c>'s dialog callback, which writes <c>SelectedIndex</c>, which reaches
+    /// <c>SettingsViewModel.ThemeIndex</c>, which calls <see cref="Apply"/>. Assigning <c>page.Content</c> from inside
+    /// that callback is a hazard even when it works.
+    /// </para>
+    /// <para>
+    /// <b>It is not, however, what crashed the app on 2026-11-29.</b> That was measured: the process died with
+    /// <c>IllegalStateException: The specified child already has a parent</c> thrown from
+    /// <c>BorderHandler.UpdateContent</c>, because the Season hub kept its hero <c>Image</c> in a field and re-parented it
+    /// into a fresh <c>Border</c> on every rebuild without detaching it. Switching the theme is what triggered the
+    /// rebuild; the rebuild was the bug. Deferring here changed nothing about it — this was tried first, twice, and the
+    /// crash survived both — so the deferral stays as the safe ordering, not as the fix.
+    /// </para>
+    /// <para>
+    /// <c>DispatchDelayed</c> rather than <c>MainThread.BeginInvokeOnMainThread</c>: the latter runs the action
+    /// immediately when the caller is already on the main thread, which is exactly this case.
+    /// </para>
+    /// </remarks>
+    private static void RaiseChanged()
+    {
+        // DispatchDelayed, not BeginInvokeOnMainThread: the latter RUNS THE ACTION IMMEDIATELY when the caller is
+        // already on the main thread, which is exactly the case here - a theme picker's dialog callback on the UI
+        // thread. So the "deferral" was no deferral at all, and the rebuild still ran inside the listener. Going
+        // through the platform looper with a delay is what actually puts it after the callback has returned.
+        if (Application.Current?.Dispatcher is { } dispatcher)
         {
-            MainThread.BeginInvokeOnMainThread(() => Changed?.Invoke(null, EventArgs.Empty));
+            dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(80), () => Changed?.Invoke(null, EventArgs.Empty));
         }
         else
         {
