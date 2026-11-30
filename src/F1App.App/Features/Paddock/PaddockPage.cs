@@ -268,8 +268,7 @@ public sealed class PaddockPage : ContentPage
                 Children =
                 {
                     Surfaces.PageIntro(
-                        "This season's grid. Pick a driver for their dossier; a driver's whole career opens from a "
-                        + "Standings row, and teams open from there too."),
+                        "This season's grid; pick a driver for their dossier."),
                 },
             },
             0,

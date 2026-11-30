@@ -41,8 +41,7 @@ public sealed class NewsPage : ContentPage
                 Children =
                 {
                     Surfaces.PageIntro(
-                        "Headlines from thirteen public feeds, as links only: a tap opens the article on the publisher's "
-                        + "site, which keeps the page and the copyright."),
+                        "Headlines only; a tap opens the publisher's own page."),
                 },
             },
         };

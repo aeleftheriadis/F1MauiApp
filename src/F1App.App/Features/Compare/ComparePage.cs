@@ -127,8 +127,7 @@ public sealed class ComparePage : ContentPage, IDisposable
                     TextColor = Themes.Current.TextPrimary,
                 }, Label.TextProperty, nameof(CompareViewModel.Headline)),
                 Surfaces.PageIntro(
-                    "Two drivers' speed traces over the same window of the session being replayed, plotted against "
-                    + "elapsed time rather than distance; Results is where that session is chosen."),
+                    "Two drivers' speed traces over the replay window, by time."),
                 Surfaces.Field(_left, Tokens.MinTouchTarget),
                 Surfaces.Field(_right, Tokens.MinTouchTarget),
                 Bind(new Label

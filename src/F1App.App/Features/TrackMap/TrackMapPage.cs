@@ -194,8 +194,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
                 titleRow,
                 // Above the picker and the media credit: a line under the credit read as a caption for the photo.
                 Surfaces.PageIntro(
-                    "Every circuit of the season, drawn from one car's recorded GPS lap; the markers appear only while "
-                    + "the map is the session Results chose to replay."),
+                    "Circuit shape from a real lap; markers follow the replay."),
                 _picker,
                 Bind(new Label
                 {

@@ -76,8 +76,7 @@ public sealed class TimingTowerPage : ContentPage
                     Text = "Live timing",
                 },
                 Surfaces.PageIntro(
-                    "The full timing tower for the session being replayed. The Pit wall tab is the same session at a "
-                    + "glance; Results is where the session is chosen."),
+                    "Every driver and column for the replayed session."),
             },
         };
         header.Children.Add(Bind(new Label

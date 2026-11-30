@@ -30,8 +30,7 @@ public sealed class MorePage : ContentPage
             Children =
             {
                 Surfaces.PageIntro(
-                    "The five tabs hold what opens on a race weekend. Everything else is here, grouped the way the "
-                    + "desktop sidebar groups it."),
+                    "The rest of the app, grouped by the question it answers."),
             },
         });
 

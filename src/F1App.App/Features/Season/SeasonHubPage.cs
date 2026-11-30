@@ -149,8 +149,7 @@ public sealed class SeasonHubPage : ContentPage
                 Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary),
                     Label.TextProperty, nameof(SeasonHubViewModel.Subhead)),
                 Surfaces.PageIntro(
-                    "The chosen season's calendar: the next race at the top with its countdown, every round below. "
-                    + "Open a round's weekend from here, or the full field from Paddock."),
+                    "Tap a race to replay it; Timing and Track then follow it."),
                 // The last picker outside a surface: FlatFields removes the platform's underline and the fill with it,
                 // so a bare picker reads as loose text. This one is the app's home screen.
                 Surfaces.Field(_year, Tokens.MinTouchTarget),

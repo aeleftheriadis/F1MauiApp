@@ -106,8 +106,7 @@ public sealed class FactsPage : ContentPage
         {
             // Standings, Pit stops and Regulations exist only as toolbar items, so the page has to say that they do.
             Surfaces.PageIntro(
-                "One world champion per season, newest first. Standings, Pit stops and Regulations, in the toolbar, "
-                + "open the season tables, the quickest pit-lane stops and the FIA's own regulation PDFs."),
+                "One world champion per season, newest first."),
             ColumnHeaderLabel(),
         },
     };

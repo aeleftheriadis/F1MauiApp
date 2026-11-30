@@ -115,8 +115,7 @@ public sealed class ArchivePage : ContentPage
                 Children =
                 {
                     Surfaces.PageIntro(
-                        "Every race since 1950 and the record book beside it. A race opens its classification, lap chart "
-                        + "and pit stops; Records ranks champions, poles and podiums."),
+                        "Every race since 1950; a race opens its own classification."),
                     onThisDay,
                 },
             },

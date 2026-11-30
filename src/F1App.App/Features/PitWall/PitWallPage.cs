@@ -313,8 +313,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
                 Bind(Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TeleYellow),
                     Label.TextProperty, nameof(PitWallViewModel.RaceControl)),
                 Surfaces.PageIntro(
-                    "The replayed session at a glance: conditions, flags, the order and the speed trace. Timing is the "
-                    + "full tower for the same session, and Results is where it is chosen."),
+                    "The replayed session at a glance: order, gaps, speed."),
             },
         };
 

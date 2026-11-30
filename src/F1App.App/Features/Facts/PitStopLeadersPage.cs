@@ -95,8 +95,7 @@ public sealed class PitStopLeadersPage : ContentPage
             {
                 Surfaces.Text("PIT STOPS", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true),
                 Surfaces.PageIntro(
-                    "The quickest pit-lane stops of a season, ranked across every race. Each race's own board is on its "
-                    + "race page; Strategy shows each driver's stints."),
+                    "The quickest pit-lane stops of a season, ranked across races."),
                 Surfaces.Mono(_viewModel.Headline, Tokens.FontCaption, Themes.Current.TextSecondary),
                 _season,
             },
