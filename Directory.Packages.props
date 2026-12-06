@@ -11,13 +11,13 @@
        workload's MSBuild targets stay at their own version; only the libraries move. -->
   <ItemGroup Label="Rendering">
     <!-- Same version as the views package: the renderer draws into a canvas that MAUI's SKCanvasView supplies. -->
-    <PackageVersion Include="SkiaSharp" Version="4.158.0" />
+    <PackageVersion Include="SkiaSharp" Version="4.159.0" />
   </ItemGroup>
 
   <ItemGroup Label="MAUI">
     <PackageVersion Include="Microsoft.Maui.Controls" Version="11.0.10" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageVersion Include="SkiaSharp.Views.Maui.Controls" Version="4.158.0" />
+    <PackageVersion Include="SkiaSharp.Views.Maui.Controls" Version="4.159.0" />
   </ItemGroup>
 
   <!-- Dev-only agent for UI inspection from the Ailoha CLI; registered inside #if DEBUG only. -->
