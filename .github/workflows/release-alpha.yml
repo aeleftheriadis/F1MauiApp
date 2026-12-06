@@ -78,7 +78,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
 
       - name: Install the workloads this project needs
         # Read from the project, not from a name written here: the csproj lists only the frameworks this host can build,

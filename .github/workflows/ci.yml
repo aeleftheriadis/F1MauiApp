@@ -111,7 +111,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
 
       # No cache, deliberately: a stale workload cache that satisfies the install step but not the build produces a
       # failure nobody can reproduce. Two minutes per run buys a result that means what it says.
