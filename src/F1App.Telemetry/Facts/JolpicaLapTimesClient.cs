@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using F1App.Domain;
+using F1App.Telemetry.Providers;
 
 namespace F1App.Telemetry.Facts;
 
@@ -62,12 +63,7 @@ public sealed class JolpicaLapTimesClient
 
             if (result is not PageResult payload)
             {
-                return result switch
-                {
-                    HttpFailure failure => failure,
-                    RateLimited limited => limited,
-                    _ => new HttpFailure(204, $"no lap times published for {season} round {round}"),
-                };
+                return FetchResultForwarding.ForwardNonValue<PageResult, ImmutableArray<LapTimeRow>>(result);
             }
 
             total = payload.Total;
@@ -190,7 +186,10 @@ public sealed class JolpicaLapTimesClient
             .ConfigureAwait(false);
 
         var data = payload?.MrData;
-        var races = data?.RaceTable?.Races ?? [];
+        if (data?.RaceTable?.Races is not { } races)
+        {
+            return new HttpFailure(502, "Jolpica lap times missing the race list");
+        }
         var rows = ImmutableArray.CreateBuilder<LapTimeRow>(PageSize);
 
         foreach (var lap in races.SelectMany(static race => race.Laps ?? []))

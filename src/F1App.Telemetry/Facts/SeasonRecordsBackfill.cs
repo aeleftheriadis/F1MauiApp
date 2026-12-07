@@ -63,7 +63,7 @@ public sealed class SeasonRecordsBackfill : IDisposable
     }
 
     /// <summary>Fetches every missing season, writing each one as it lands, and reports progress per season.</summary>
-    /// <returns>The first failure, or <see langword="null"/> when every missing season landed.</returns>
+    /// <returns>The first failure, an unpublished season if any remain, or <see langword="null"/> when all landed.</returns>
     public async Task<string?> BackfillAsync(
         IProgress<VaultSyncProgress>? progress,
         CancellationToken cancellationToken)
@@ -80,6 +80,7 @@ public sealed class SeasonRecordsBackfill : IDisposable
             var missing = await MissingSeasonsAsync(cancellationToken).ConfigureAwait(false);
             var done = 0;
             var rows = 0;
+            string? unpublished = null;
 
             foreach (var season in missing)
             {
@@ -95,7 +96,11 @@ public sealed class SeasonRecordsBackfill : IDisposable
                     };
                 }
 
-                if (!found.IsEmpty)
+                if (found.IsEmpty)
+                {
+                    unpublished ??= $"classifications not published for {season}";
+                }
+                else
                 {
                     await _cache
                         .WriteSeasonResultsAsync(season, found, _timeProvider.GetUtcNow(), cancellationToken)
@@ -107,7 +112,7 @@ public sealed class SeasonRecordsBackfill : IDisposable
                 done++;
             }
 
-            return null;
+            return unpublished;
         }
         finally
         {

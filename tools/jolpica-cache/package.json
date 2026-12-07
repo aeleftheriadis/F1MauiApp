@@ -1,0 +1,12 @@
+{
+  "name": "jolpica-cache",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/worker.test.js test/outage-rehearsal.test.mjs",
+    "dev": "wrangler dev --local --test-scheduled"
+  },
+  "devDependencies": {
+    "wrangler": "4.171.0"
+  }
+}

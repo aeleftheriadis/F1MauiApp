@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
 using F1App.Telemetry.Facts;
+using F1App.Telemetry.Providers;
 
 namespace F1App.Features.Facts;
 
@@ -97,16 +98,10 @@ public sealed partial class PitStopLeadersViewModel : ObservableObject
                     Fill(season);
                     break;
 
-                case HttpFailure failure:
+                case NothingPublished or HttpFailure or RateLimited:
                     Rows.Clear();
                     Headline = string.Empty;
-                    Status = failure.StatusCode == 204
-                        ? failure.Reason
-                        : $"pit stops unavailable ({failure.StatusCode}): {failure.Reason}";
-                    break;
-
-                case RateLimited limited:
-                    Status = $"rate limited, retry in {limited.RetryAfterSeconds}s";
+                    Status = FetchStatus.Describe(board, "pit stops");
                     break;
             }
         }

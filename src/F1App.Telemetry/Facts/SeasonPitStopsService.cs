@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using F1App.Domain;
+using F1App.Telemetry.Providers;
 
 namespace F1App.Telemetry.Facts;
 
@@ -121,12 +122,7 @@ public sealed class SeasonPitStopsService
 
         if (calendar is not ImmutableArray<RaceWeekend> races)
         {
-            return calendar switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, $"no calendar published for {season}"),
-            };
+            return FetchResultForwarding.ForwardNonValue<ImmutableArray<RaceWeekend>, SeasonPitStopBoard>(calendar);
         }
 
         var names = await _labels.GetDriverLabelsAsync(season, cancellationToken).ConfigureAwait(false);
@@ -137,6 +133,7 @@ public sealed class SeasonPitStopsService
         var rows = ImmutableArray.CreateBuilder<SeasonPitStopRow>(256);
         var stopsTotal = 0;
         var rounds = 0;
+        FetchResult<ImmutableArray<RawPitStop>>? firstFailure = null;
 
         foreach (var race in races.OrderBy(static race => race.Round))
         {
@@ -146,7 +143,12 @@ public sealed class SeasonPitStopsService
 
             if (loaded is not ImmutableArray<RawPitStop> stops)
             {
-                // One unreadable race does not sink the season, but it must not be counted as a race with no stops.
+                // Keep partial results, but don't call unreadable rounds empty if no stops were read.
+                if (loaded is HttpFailure or RateLimited)
+                {
+                    firstFailure ??= loaded;
+                }
+
                 progress?.Invoke(rounds, races.Length);
                 rounds++;
                 continue;
@@ -174,9 +176,14 @@ public sealed class SeasonPitStopsService
 
         if (stopsTotal == 0)
         {
-            return new HttpFailure(
-                204,
-                $"Jolpica publishes no pit stops for {season}: stop times begin in 2011");
+            return firstFailure switch
+            {
+                HttpFailure failure => failure,
+                RateLimited limited => limited,
+                _ => new NothingPublished(season < 2011
+                    ? $"Jolpica publishes no pit stops for {season}: stop times begin in 2011"
+                    : $"Jolpica publishes no pit stops for {season}"),
+            };
         }
 
         var payloadToCache = new PitStopBoardCachePayload(

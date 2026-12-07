@@ -1,7 +1,8 @@
-# Deploying the gateway (when we are ready)
+# Deploying the personal gateway
 
-Status: **not deployed.** The Worker lives in `tools/blacktop-proxy`, runs locally with `npm run dev`, and has been
-verified on this machine against the real providers. Nothing here has been run against a Cloudflare account yet.
+Status (2026-12-06): **owner reports the Worker is set up; hosted checks are pending.** The Worker lives in
+`tools/blacktop-proxy` and was previously verified locally against the real providers. A successful `/health` confirms
+that the Worker responds, not that its bindings, upstreams or app integration work.
 
 ## Why it exists
 
@@ -41,8 +42,9 @@ curl.exe -s -o NUL -w "%{http_code}`n" https://<name>.<subdomain>.workers.dev/he
 curl.exe -s -H "x-proxy-token: <token>" "https://<name>.<subdomain>.workers.dev/v1/weekend?year=2026"
 ```
 
-The token is the only thing between your 250/day and the open internet: keep it in `SecureStorage` on the devices that
-need it, never in the repo, never in a screenshot.
+After the hosted data route succeeds, set the personal gateway address and token in the app, restart, and verify
+that a timetable explicitly reports its source and that a Blacktop schedule offers no replay. Keep the token in
+`SecureStorage` on the devices that need it, never in the repo or a screenshot.
 
 ## Rollback
 

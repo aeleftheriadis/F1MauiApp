@@ -83,12 +83,13 @@ public sealed class JolpicaCircuitWinnersTests
         var (lookup, handler) = Create();
         handler.Map("2026.json", HttpStatusCode.OK, Calendar);
 
-        var failure = UnionAssert.Failure(await lookup.GetForRaceDateAsync(
+        var result = await lookup.GetForRaceDateAsync(
             2026,
             new DateTimeOffset(2026, 5, 5, 12, 0, 0, TimeSpan.Zero),
-            CancellationToken.None));
+            CancellationToken.None);
 
-        Assert.Equal(204, failure.StatusCode);
+        Assert.Equal("no calendar entry matches that race date", UnionAssert.Nothing(result).Reason);
+        Assert.Single(handler.Requests);
     }
 
     [Fact]

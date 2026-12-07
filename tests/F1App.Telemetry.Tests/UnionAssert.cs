@@ -16,10 +16,17 @@ internal static class UnionAssert
     {
         null => throw new XunitException("expected a success value, got null"),
         T value => value,
+        NothingPublished missing => throw new XunitException($"expected a success value, got NothingPublished: {missing.Reason}"),
         HttpFailure failure => throw new XunitException(
             $"expected a success value, got HttpFailure {failure.StatusCode}: {failure.Reason}"),
         RateLimited limited => throw new XunitException(
             $"expected a success value, got RateLimited (retry after {limited.RetryAfterSeconds}s)"),
+    };
+
+    public static NothingPublished Nothing<T>(FetchResult<T> result) => result switch
+    {
+        NothingPublished missing => missing,
+        _ => throw new XunitException($"expected NothingPublished, got {result.Value}"),
     };
 
     public static HttpFailure Failure<T>(FetchResult<T> result) => result switch

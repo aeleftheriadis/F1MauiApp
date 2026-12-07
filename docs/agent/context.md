@@ -5,6 +5,15 @@ Data-source rules and per-source limits live in `AGENTS.md` (project root); arch
 decisions in `docs/adr.md`, the value-ordered work list in `docs/plan.md` (that file is the execution ledger:
 items are marked done as they land).
 
+- Recovered the unfinished `agy` session on 2026-12-06. The [§T.1 plan](../superpowers/plans/2026-12-06-fetch-result-nothing-published.md)
+  is approved and partially implemented. See [tasks](tasks.md) and [handoff evidence](findings.md#2026-12-06--agy-handoff).
+- [Navigation review](../research/2026-12-06-navigation-ux-review.md) and [approved §T.8 plan](../superpowers/plans/2026-12-06-weekend-season-navigation.md).
+  Finish §T.1 before navigation; positive replay and native return are still device gates. No repo adoption of Spec Kit.
+- [Jolpica alpha cache](../superpowers/plans/2026-12-06-jolpica-alpha-cache.md): approved Worker and opt-in app path
+  are in this worktree. [Parallel verification](findings.md#2026-12-06--parallel-jolpica-follow-up) added a local outage
+  rehearsal. The [Durable Object gate](findings.md#2026-12-06--refresh-gate-implemented-locally) is now locally verified;
+  hosted recovery, staging and device gates are in [tasks](tasks.md). Cron is off and the alpha origin remains unset.
+
 - Plan execution happens directly on `master` in this tree (user's standing choice); commits only on explicit request.
 - Build gate: `dotnet build src/F1App.App/F1App.App.csproj -f net11.0-windows10.0.19041.0` → 0 warnings/0 errors.
 - Smoke: run the built exe, then read the app log walk (`walk -> ... complete`).
@@ -55,6 +64,6 @@ items are marked done as they land).
 * **Phone pass** — six screens reviewed in `docs/deploy/ui-tests.md` with fixes; eight more captured and awaiting review.
 * **Android lane** — `tests/F1App.UITests.Android` passes; the Fast Deployment traps it exposed are in
   `docs/deploy/ui-tests.md`.
-* **Open, in order of value**: the eight unreviewed screens; §G's gateway wiring (built, never deployed, never wired);
-  a first real `release-alpha` run; `SENTRY_DSN` never provisioned, so no crash has ever reached Sentry.
+* **Deployment checkpoint (2026-12-06):** the owner reports setting up the personal Worker and Sentry DSN. Hosted
+  gateway and crash-ingestion checks remain open; see [services](../deploy/services.md) and [tasks](tasks.md).
 

@@ -438,14 +438,10 @@ crashing or dropping the address. The restart is stated on the screen rather tha
 `endTime ?? startTime` is fixed for parity. Untestable here: the whole path against a deployed Worker — while the default,
 no-gateway behaviour is pinned by a test comparing the composer's output with the old loader's.
 
-**Closed 2026-11-29:** the "DECISION PENDING" heading was stale. The decision was taken the same day the options were
-measured — a *personal* Cloudflare Worker holding the key — and it survives; what is missing is not the decision but
-the **deployment** and the **wiring**. `tools/blacktop-proxy/wrangler.toml` still carries
-`REPLACE_WITH_YOUR_KV_NAMESPACE_ID`, `docs/deploy/blacktop-proxy.md` says "Status: not deployed", and `MauiProgram`
-registers neither `BlacktopClient` nor `TimetableComposer`, so no build of this app talks to any gateway today. The
-licensing limit is the durable one: pointing a *distributed* build at the owner's Worker would redistribute Blacktop's
-data, so a shipped build may point only at a Worker the reader runs, or at nothing. Full argument and file evidence in
-`docs/research/2026-11-29-endpoint-closure.md`.
+**Deployment update 2026-12-06:** the owner reports setting up the personal Cloudflare Worker. That supersedes the
+older not-deployed note, but the hosted route and app integration are not yet verified. `MauiProgram` registers
+`BlacktopClient` and `TimetableComposer`; without a gateway address the app still goes direct. The licensing limit
+remains: a distributed build must not point at the owner's Blacktop Worker. See [deployment checks](deploy/blacktop-proxy.md).
 
 The question: Blacktop needs a key, a sideloaded app cannot keep one, so does the data have to be served from a
 server? Three shapes, and only one of them needs hosting at all.
@@ -479,6 +475,23 @@ Blacktop does.
 is redistributed, every user's own 250/day applies, and no host's terms are involved. It does make "no account, no
 key" untrue for the app — which is a promise in `AGENTS.md` that the owner of this repository would have to change,
 not something to work around quietly.
+
+### G.1 Separate cache for anonymous data — planned 2026-12-06
+
+**Phase 1 — Jolpica-F1, after §T.1.** Pilot a separate Worker for calendars, race results and standings. Keep the
+personal Blacktop gateway independent. Serve the last known good response on an upstream outage within a bounded
+stale window, display its age, and preserve the app's direct and on-device cache paths. Empty or failed reads must
+not replace good data. The owner selected **all alpha users** and approved the [scheduled-refresh design](superpowers/specs/2026-12-06-jolpica-alpha-cache-design.md).
+The [approved implementation plan](superpowers/plans/2026-12-06-jolpica-alpha-cache.md) has local Worker and app wiring.
+The [Durable Object refresh gate](superpowers/plans/2026-12-06-jolpica-refresh-gate.md) is locally verified. Cron stays
+explicitly disabled pending approved hosted recovery and fixture staging; see the [runbook](deploy/jolpica-cache.md).
+Before rollout, verify licensing and provider limits again,
+cache hits, stale reads during an outage, and app fallback when the Worker is unreachable. Compare availability and
+upstream request counts against the direct path before enabling it broadly.
+
+**Phase 2 — OpenF1, later.** Revisit schedules once the Jolpica pilot demonstrates a benefit. Evaluate historical
+replay separately; a keyless cache cannot fetch new live telemetry during OpenF1's restricted window. Formula 1
+media stays hotlinked under `AGENTS.md`; neither phase proxies or rehosts artwork.
 
 ## H. Combining the three providers — SEAM BUILT 2026-11-28, SCREENS NOT YET WIRED
 
@@ -843,8 +856,8 @@ ADR-028 supersedes that part of ADR-027 and keeps everything else.
   the two that do, with exact steps, verification commands, quota behaviour and rotation.
 
 The v7 API was read off the assembly, not remembered: `BeforeSend` → `SetBeforeSend`, `SentryExceptionValues` →
-`SentryExceptions`. 269 tests, app builds with 0 warnings. **No event has reached a Sentry project yet** — no DSN is
-provisioned.
+`SentryExceptions`. 269 tests, app builds with 0 warnings at that checkpoint. On 2026-12-06, the owner reported setting
+up the DSN; crash delivery from a DSN-enabled build remains unverified.
 
 ### Q1. Android build verified, 2026-11-28
 
@@ -1032,7 +1045,7 @@ Three passes ran the same day — `docs/research/2026-11-30-architecture-review.
 that came out of them are in the tree. This section is everything they found that **was not fixed**, with the reason, so
 none of it reads later as "nobody noticed".
 
-### T.1 The structural finding — `FetchResult` has no word for "nothing published"
+### T.1 The structural finding — distinguish "nothing published" from failure (implemented 2026-12-06)
 
 `FetchResult<T>` is `T | HttpFailure | RateLimited`. There is no case for *the provider answered correctly and there is
 nothing*. So 56 sites manufacture an HTTP status to mean it:
@@ -1052,7 +1065,13 @@ wording — the 2026-11-30 fix to Strategy is merely the twelfth.
 
 **Done means** a `NothingPublished` case (or an `Empty` success), the 32-site identical switch collapsed, and one
 status-wording function that the 51 sites call. **Order matters:** this goes first, because every later screen fix
-otherwise inherits the same lie. Cost: mechanical, one module, 27 files one at a time.
+otherwise inherits the same lie.
+
+**Implementation, 2026-12-06:** [§T.1 plan](superpowers/plans/2026-12-06-fetch-result-nothing-published.md). The
+baseline was **57 across 27 Telemetry files** (one multiline site was missed). `NothingPublished` now separates genuine
+absence from malformed bodies and real failures; the C# source and tests no longer use 204 as an absence sentinel.
+331 telemetry, 13 visual and 6 Android Appium tests passed; Windows and Android Release builds and format checks passed.
+The targeted selection/replay fixture walk, TalkBack and iOS build remain open. See [evidence](agent/findings.md#2026-12-06--t1-execution).
 
 ### T.2 The Pit wall's hero can never find its picture
 
@@ -1065,15 +1084,10 @@ one: it also covers a future venue missing from the catalogue, which is exactly 
 
 ### T.3 Two labels are the problem, not the sentence
 
-The self-explanatory-screens pass concluded that two of the five tab labels cost more than any intro line can repay, and
-that **the better words are already shipped on desktop**:
-
-| Label | Rename to | Why | Cost |
-| --- | --- | --- | --- |
-| **Pit wall** | **Live** | It names a place at a circuit, not a screen. The desktop flyout already groups these two destinations as **Live** (`AppShell.Group("Live", …)`), so the two shells disagree about the same screen and the better word is already in the code | One Windows UI flow asserts the label, and several screenshot names carry `pitwall`. **Keep the route id and the `AutomationId`s** and nothing else moves |
-| **Facts** | **Champions** | The screen is a champions list; "Facts" promises nothing, which is why it needed a sentence listing its own toolbar | Same shape; the More group heading RECORDS stays accurate |
-
-**Do not batch these with line edits.** Land one label at a time, each with its own screenshot.
+**Correction, 2026-12-06:** the earlier pass proposed **Pit wall → Live** because Windows already has a Live group.
+Do not ship that rename: the label would imply live timing where the screen uses recorded sessions. **Facts → Champions**
+is still a candidate, but it doesn't make Standings discoverable. Test labels with the whole navigation journey (§T.8).
+Keep route IDs and `AutomationId`s stable for label-only work; update the smoke assertions and screenshots that display names.
 
 ### T.4 Facts' toolbar is the real defect behind its paragraph
 
@@ -1117,3 +1131,12 @@ Run Gate A after any intro change. **Gate B needs people**, like TalkBack does.
 - **Architecture items explicitly not worth doing**, listed so they are not re-litigated: deepening `OpenF1Client`; an
   interface in front of `SqliteFactsCache` (25 `_cache is not null` checks are ugly, not wrong); merging the five typed
   table families; touching `Themes`, `WidthSwitch`, `TimetableComposer` or `NewsService`.
+
+### T.8 Navigation and wayfinding — plan approved 2026-12-06, waiting for §T.1 verification
+
+[Full navigation review](research/2026-12-06-navigation-ux-review.md): 22 screens and five first-use journeys across
+phone and Windows. The [first device baseline](research/2026-12-06-replay-navigation-baseline.md) reproduced the
+missing session handoff and misleading replay status. The [approved design](superpowers/specs/2026-12-06-weekend-season-navigation-design.md)
+keeps both shells and adds contextual Weekend/Season actions. The [implementation plan](superpowers/plans/2026-12-06-weekend-season-navigation.md)
+orders replay state, Track, Weekend and Season; finish §T.1 first to avoid edits against inconsistent status contracts.
+The isolated Spec Kit pilot is complete; no repo adoption. Positive recorded movement and native return are open.

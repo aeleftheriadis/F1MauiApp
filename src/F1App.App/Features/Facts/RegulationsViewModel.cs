@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
+using F1App.Telemetry.Providers;
 using F1App.Telemetry.Regulations;
 using F1App.Theme;
 
@@ -62,21 +63,20 @@ public sealed partial class RegulationsViewModel : ObservableObject
 
         try
         {
-            switch (await _client.GetAsync(refresh, cancellationToken).ConfigureAwait(true))
+            var result = await _client.GetAsync(refresh, cancellationToken).ConfigureAwait(true);
+            switch (result)
             {
                 case ImmutableArray<FiaRegulation> found:
                     Fill(found);
                     break;
 
-                case HttpFailure failure:
+                case NothingPublished or HttpFailure:
                     Seasons.Clear();
-                    Status = failure.StatusCode == 204
-                        ? failure.Reason
-                        : $"regulations unavailable ({failure.StatusCode}): {failure.Reason}";
+                    Status = FetchStatus.Describe(result, "regulations");
                     break;
 
-                case RateLimited limited:
-                    Status = $"rate limited, retry in {limited.RetryAfterSeconds}s";
+                case RateLimited:
+                    Status = FetchStatus.Describe(result, "regulations");
                     break;
             }
         }

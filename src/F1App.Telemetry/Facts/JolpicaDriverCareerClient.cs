@@ -1,7 +1,9 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using F1App.Domain;
+using F1App.Telemetry.Providers;
 
 namespace F1App.Telemetry.Facts;
 
@@ -49,7 +51,19 @@ public sealed class JolpicaDriverCareerClient
 
         if (profile is not JolpicaSeasonDriversPayload driver)
         {
-            return Failure(profile, $"no driver published for {driverId}");
+            return FetchResultForwarding.ForwardNonValue<JolpicaSeasonDriversPayload, DriverCareer>(profile);
+        }
+
+        var entries = driver.MrData?.DriverTable?.Drivers;
+        if (entries is { Count: 0 })
+        {
+            return new NothingPublished($"no driver published for {driverId}");
+        }
+
+        var entry = entries?.FirstOrDefault();
+        if (entry?.DriverId is not { Length: > 0 } id)
+        {
+            return new HttpFailure(502, "unusable Jolpica driver identity");
         }
 
         var seasons = await GetAsync(
@@ -59,7 +73,7 @@ public sealed class JolpicaDriverCareerClient
 
         if (seasons is not JolpicaDriverSeasonsPayload seasonTable)
         {
-            return Failure(seasons, $"no seasons published for {driverId}");
+            return FetchResultForwarding.ForwardNonValue<JolpicaDriverSeasonsPayload, DriverCareer>(seasons);
         }
 
         // One row is enough: MRData.total is the count of wins, and asking for rows would be a paged read.
@@ -70,14 +84,7 @@ public sealed class JolpicaDriverCareerClient
 
         if (wins is not JolpicaSeasonResultsPayload winTable)
         {
-            return Failure(wins, $"no wins published for {driverId}");
-        }
-
-        var entry = driver.MrData?.DriverTable?.Drivers?.FirstOrDefault();
-
-        if (entry?.DriverId is not { Length: > 0 } id)
-        {
-            return new HttpFailure(204, $"no driver published for {driverId}");
+            return FetchResultForwarding.ForwardNonValue<JolpicaSeasonResultsPayload, DriverCareer>(wins);
         }
 
         return new DriverCareer(
@@ -110,14 +117,14 @@ public sealed class JolpicaDriverCareerClient
     /// <param name="driverId">Jolpica driver id.</param>
     /// <param name="progress">Called with (pages done, pages expected) after each page.</param>
     /// <param name="cancellationToken">Cancels between pages.</param>
-    public async Task<FetchResult<System.Collections.Immutable.ImmutableArray<CareerResultRow>>> GetResultsAsync(
+    public async Task<FetchResult<ImmutableArray<CareerResultRow>>> GetResultsAsync(
         string driverId,
         Action<int, int>? progress,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(driverId);
 
-        var rows = System.Collections.Immutable.ImmutableArray.CreateBuilder<CareerResultRow>(300);
+        var rows = ImmutableArray.CreateBuilder<CareerResultRow>(300);
         var seen = 0;
         var total = int.MaxValue;
 
@@ -131,12 +138,7 @@ public sealed class JolpicaDriverCareerClient
 
             if (payload is not JolpicaSeasonResultsPayload results)
             {
-                return payload switch
-                {
-                    HttpFailure failure => failure,
-                    RateLimited limited => limited,
-                    _ => new HttpFailure(204, $"no results published for {driverId}"),
-                };
+                return FetchResultForwarding.ForwardNonValue<JolpicaSeasonResultsPayload, ImmutableArray<CareerResultRow>>(payload);
             }
 
             total = ReadInt(results.MrData?.Total) ?? 0;
@@ -176,14 +178,6 @@ public sealed class JolpicaDriverCareerClient
     private static string Join(string? given, string? family) =>
         string.Join(' ', new[] { given, family }.Where(static part => !string.IsNullOrWhiteSpace(part)));
 
-    private static FetchResult<DriverCareer> Failure<T>(FetchResult<T> result, string reason) =>
-        result switch
-        {
-            HttpFailure failure => failure,
-            RateLimited limited => limited,
-            _ => new HttpFailure(204, reason),
-        };
-
     private static int? ReadInt(string? value) =>
         int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
 
@@ -221,7 +215,7 @@ public sealed class JolpicaDriverCareerClient
 
         if (payload is null)
         {
-            return new HttpFailure(204, "empty payload");
+            return new HttpFailure(502, "empty Jolpica driver payload");
         }
 
         return payload;

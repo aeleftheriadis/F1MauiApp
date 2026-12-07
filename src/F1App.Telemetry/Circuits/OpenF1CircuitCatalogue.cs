@@ -54,25 +54,22 @@ public sealed class OpenF1CircuitCatalogue
 
         var rows = await _client.GetSeasonSessionsAsync(year, cancellationToken).ConfigureAwait(false);
 
-        // One extra request for the whole season brings the images and the circuit type. It is best
-        // effort: a screen that draws circuits must not fail because a picture did not arrive.
+        if (rows is not ImmutableArray<OpenF1Session> sessions)
+        {
+            return FetchResultForwarding.ForwardNonValue<ImmutableArray<OpenF1Session>, ImmutableArray<CircuitEntry>>(rows);
+        }
+
+        if (sessions.IsEmpty)
+        {
+            return new NothingPublished($"no sessions published for {year}");
+        }
+
+        // Metadata is optional and cannot turn an absent calendar into a request for artwork.
         var meetingsResult = await _client.GetMeetingsAsync(year, cancellationToken).ConfigureAwait(false);
         var meetingsByKey = meetingsResult is ImmutableArray<OpenF1Meeting> meetings
             ? meetings.GroupBy(static meeting => meeting.MeetingKey)
                 .ToDictionary(static group => group.Key, static group => group.First())
             : [];
-
-        if (rows is not ImmutableArray<OpenF1Session> sessions || sessions.Length == 0)
-        {
-            // An empty season is a legitimate answer: the next calendar is published months ahead, and
-            // the app must say "not announced" rather than look broken.
-            return rows switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, $"no sessions published for {year}"),
-            };
-        }
 
         var builder = ImmutableArray.CreateBuilder<CircuitEntry>();
 

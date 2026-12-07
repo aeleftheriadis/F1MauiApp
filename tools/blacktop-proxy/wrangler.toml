@@ -8,4 +8,4 @@ compatibility_date = "2026-11-28"
 # ~60 upstream fetches a day costs ~120 KV writes (counter + cache entry), far inside that.
 [[kv_namespaces]]
 binding = "BLACKTOP_CACHE"
-id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+id = "eb7edb9e4b9143498f7529d242be614b"

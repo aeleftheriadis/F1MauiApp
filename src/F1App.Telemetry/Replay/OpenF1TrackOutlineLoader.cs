@@ -36,20 +36,20 @@ public sealed class OpenF1TrackOutlineLoader
             .GetLocationsAsync(sessionKey, from, from + OutlineWindow, driverNumber, cancellationToken)
             .ConfigureAwait(false);
 
-        if (rows is not ImmutableArray<OpenF1Location> locations || locations.Length == 0)
+        if (rows is not ImmutableArray<OpenF1Location> locations)
         {
-            return rows switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, "no GPS positions for that car in the outline window"),
-            };
+            return FetchResultForwarding.ForwardNonValue<ImmutableArray<OpenF1Location>, TrackOutline>(rows);
+        }
+
+        if (locations.IsEmpty)
+        {
+            return new NothingPublished("no GPS positions for that car in the outline window");
         }
 
         var outline = TrackOutline.FromLap(ToPoints(locations));
 
         return outline is null
-            ? new HttpFailure(204, $"car {driverNumber} completed no full lap in the outline window")
+            ? new NothingPublished($"car {driverNumber} completed no full lap in the outline window")
             : outline;
     }
 

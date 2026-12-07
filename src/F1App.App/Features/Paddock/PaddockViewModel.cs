@@ -306,11 +306,15 @@ public sealed partial class PaddockViewModel : ObservableObject
                 Status = "photo from Wikimedia Commons";
                 break;
 
-            case HttpFailure:
+            case NothingPublished:
                 await _cache.WriteAsync(driver.Name, null, _timeProvider.GetUtcNow(), cancellationToken)
                     .ConfigureAwait(true);
                 HasNoPortrait = true;
                 Status = "no freely licensed photo found for this driver";
+                break;
+
+            case HttpFailure failure:
+                Status = $"Commons photo unavailable: {failure.Reason}";
                 break;
 
             case RateLimited limited:

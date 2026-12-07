@@ -43,6 +43,30 @@ public sealed class StandingsTests
         Assert.Equal("British", standings.Constructors[0].Detail);
     }
 
+    [Fact]
+    public async Task GetSeasonStandingsAsync_NullRequiredTableIsAnUpstreamFailure()
+    {
+        var handler = new StubHttpHandler().Map("driverStandings.json", HttpStatusCode.OK, "null");
+
+        var result = await Create(handler).GetSeasonStandingsAsync(2024, CancellationToken.None);
+
+        Assert.Equal(502, UnionAssert.Failure(result).StatusCode);
+        Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    public async Task GetSeasonStandingsAsync_EmptyDriverTableKeepsAvailableConstructorRows()
+    {
+        var handler = new StubHttpHandler()
+            .Map("driverStandings.json", HttpStatusCode.OK, """{"MRData":{"total":"0","StandingsTable":{"StandingsLists":[]}}}""")
+            .Map("constructorStandings.json", HttpStatusCode.OK, Constructors);
+
+        var result = UnionAssert.Success(await Create(handler).GetSeasonStandingsAsync(2024, CancellationToken.None));
+
+        Assert.Empty(result.Drivers);
+        Assert.Equal("McLaren", Assert.Single(result.Constructors).Name);
+    }
+
     private static JolpicaStandingsClient Create(StubHttpHandler handler) =>
         new(new HttpClient(handler), RequestGate.ForRequestsPerMinute(60, TimeProvider.System));
 

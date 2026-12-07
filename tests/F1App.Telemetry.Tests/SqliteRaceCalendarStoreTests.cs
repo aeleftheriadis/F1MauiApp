@@ -87,6 +87,39 @@ public sealed class SqliteRaceCalendarStoreTests : IDisposable
         UnionAssert.Failure(result);
     }
 
+    [Fact]
+    public async Task GetSeasonAsync_PublishedCalendarBecomesEmpty_PreservesTheCachedRace()
+    {
+        var handler = new StubHttpHandler();
+        handler.Enqueue(HttpStatusCode.OK, OneRacePayload);
+        handler.Enqueue(HttpStatusCode.OK, """{"MRData":{"RaceTable":{"Races":[]}}}""");
+        var store = new SqliteRaceCalendarStore(_databasePath, new JolpicaClient(
+            new HttpClient(handler), new RequestGate(TimeSpan.FromMilliseconds(1), TimeProvider.System)));
+
+        var first = await store.GetSeasonAsync(2024, refresh: true, CancellationToken.None);
+        var refreshed = await store.GetSeasonAsync(2024, refresh: true, CancellationToken.None);
+        var cached = await store.GetSeasonAsync(2024, refresh: false, CancellationToken.None);
+
+        var race = Assert.Single(UnionAssert.Success(first));
+        Assert.Equal(race, Assert.Single(UnionAssert.Success(refreshed)));
+        Assert.Equal(race, Assert.Single(UnionAssert.Success(cached)));
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task GetSeasonAsync_UnpublishedAndNoCache_PreservesTheProviderReason()
+    {
+        var handler = new StubHttpHandler();
+        handler.Enqueue(HttpStatusCode.OK, """{"MRData":{"RaceTable":{"Races":[]}}}""");
+        var store = new SqliteRaceCalendarStore(_databasePath, new JolpicaClient(
+            new HttpClient(handler), new RequestGate(TimeSpan.FromMilliseconds(1), TimeProvider.System)));
+
+        var result = await store.GetSeasonAsync(2024, refresh: false, CancellationToken.None);
+
+        Assert.Equal("calendar payload contained no races", UnionAssert.Nothing(result).Reason);
+        Assert.Single(handler.Requests);
+    }
+
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

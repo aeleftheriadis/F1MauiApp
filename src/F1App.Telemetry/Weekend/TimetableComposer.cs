@@ -67,24 +67,19 @@ public sealed class TimetableComposer
         if (!_blacktop.HasKey)
         {
             // No fallback configured: report the first provider's own reason rather than inventing a generic one.
-            return openF1 switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, $"no timetable for {year}"),
-            };
+            return Providers.FetchResultForwarding.ForwardNonValue<WeekendSchedule, WeekendTimetable>(openF1);
         }
 
         var events = await _blacktop.GetFormulaOneEventsAsync(year, cancellationToken).ConfigureAwait(false);
 
-        if (events is not ImmutableArray<Providers.BlacktopEvent> rounds || rounds.Length == 0)
+        if (events is not ImmutableArray<Providers.BlacktopEvent> rounds)
         {
-            return events switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, $"no timetable for {year}"),
-            };
+            return Providers.FetchResultForwarding.ForwardNonValue<ImmutableArray<Providers.BlacktopEvent>, WeekendTimetable>(events);
+        }
+
+        if (rounds.IsEmpty)
+        {
+            return new NothingPublished($"no timetable for {year}");
         }
 
         var today = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
@@ -92,7 +87,7 @@ public sealed class TimetableComposer
 
         if (chosen is null)
         {
-            return new HttpFailure(204, $"no published round of {year} has a session schedule");
+            return new NothingPublished($"no published round of {year} has a session schedule");
         }
 
         var meeting = chosen;

@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 using F1App.Domain;
+using F1App.Telemetry.Providers;
 
 namespace F1App.Telemetry.Facts;
 
@@ -69,12 +70,7 @@ public sealed class JolpicaSeasonPitStopsClient
 
             if (loaded is not StopPage payload)
             {
-                return loaded switch
-                {
-                    HttpFailure failure => failure,
-                    RateLimited limited => limited,
-                    _ => new HttpFailure(204, $"no pit stops published for {season} round {round}"),
-                };
+                return FetchResultForwarding.ForwardNonValue<StopPage, ImmutableArray<RawPitStop>>(loaded);
             }
 
             total = payload.Total;
@@ -128,7 +124,10 @@ public sealed class JolpicaSeasonPitStopsClient
             .ConfigureAwait(false);
 
         var data = payload?.MrData;
-        var races = data?.RaceTable?.Races ?? [];
+        if (data?.RaceTable?.Races is not { } races)
+        {
+            return new HttpFailure(502, "Jolpica pit stops missing the race list");
+        }
         var found = ImmutableArray.CreateBuilder<RawPitStop>(48);
 
         foreach (var race in races)

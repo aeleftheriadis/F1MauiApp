@@ -82,7 +82,7 @@ public sealed class FiaRegulationsClient
         // empty, so it is reported as such instead of throwing or handing the screen zero rows.
         if (rows.IsDefaultOrEmpty)
         {
-            return new HttpFailure(204, "the regulations page changed shape: no document rows were found");
+            return new HttpFailure(502, "the regulations page changed shape: no document rows were found");
         }
 
         _cached = rows;

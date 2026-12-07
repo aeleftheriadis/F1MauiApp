@@ -45,45 +45,50 @@ public sealed class OpenF1SessionTimingLoader
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionName);
 
         var lapsResult = await _client.GetLapsAsync(sessionKey, cancellationToken).ConfigureAwait(false);
-        if (lapsResult is not ImmutableArray<OpenF1Lap> laps || laps.Length == 0)
+        if (lapsResult is not ImmutableArray<OpenF1Lap> laps)
         {
-            return Propagate(lapsResult, "no lap data published for that session");
+            return Propagate(lapsResult);
+        }
+
+        if (laps.IsEmpty)
+        {
+            return new NothingPublished("no lap data published for that session");
         }
 
         var positionsResult = await _client.GetPositionsAsync(sessionKey, cancellationToken).ConfigureAwait(false);
         if (positionsResult is not ImmutableArray<OpenF1Position> positions)
         {
-            return Propagate(positionsResult, "no position data published for that session");
+            return Propagate(positionsResult);
         }
 
         var intervalsResult = await _client.GetIntervalsAsync(sessionKey, cancellationToken).ConfigureAwait(false);
         if (intervalsResult is not ImmutableArray<OpenF1Interval> intervals)
         {
-            return Propagate(intervalsResult, "no interval data published for that session");
+            return Propagate(intervalsResult);
         }
 
         var stintsResult = await _client.GetStintsAsync(sessionKey, cancellationToken).ConfigureAwait(false);
         if (stintsResult is not ImmutableArray<OpenF1Stint> stints)
         {
-            return Propagate(stintsResult, "no stint data published for that session");
+            return Propagate(stintsResult);
         }
 
         var pitsResult = await _client.GetPitStopsAsync(sessionKey, cancellationToken).ConfigureAwait(false);
         if (pitsResult is not ImmutableArray<OpenF1PitStop> pits)
         {
-            return Propagate(pitsResult, "no pit data published for that session");
+            return Propagate(pitsResult);
         }
 
         var driversResult = await _client.GetDriversAsync(sessionKey, cancellationToken).ConfigureAwait(false);
         if (driversResult is not ImmutableArray<OpenF1Driver> drivers)
         {
-            return Propagate(driversResult, "no driver list published for that session");
+            return Propagate(driversResult);
         }
 
         var entries = Build(laps, positions, intervals, stints, pits, drivers);
 
         return entries.IsEmpty
-            ? new HttpFailure(204, "no driver could be classified from the published data")
+            ? new NothingPublished("no driver could be classified from the published data")
             : new SessionTiming(sessionKey, sessionName, start, entries);
     }
 
@@ -197,12 +202,6 @@ public sealed class OpenF1SessionTimingLoader
         };
     }
 
-    private static FetchResult<SessionTiming> Propagate<T>(
-        FetchResult<T> result,
-        string emptyMessage) => result switch
-        {
-            HttpFailure failure => failure,
-            RateLimited limited => limited,
-            _ => new HttpFailure(204, emptyMessage),
-        };
+    private static FetchResult<SessionTiming> Propagate<T>(FetchResult<T> result) =>
+        FetchResultForwarding.ForwardNonValue<T, SessionTiming>(result);
 }

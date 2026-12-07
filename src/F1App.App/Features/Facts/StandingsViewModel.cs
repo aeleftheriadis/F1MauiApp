@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
 using F1App.Telemetry.Facts;
+using F1App.Telemetry.Providers;
 
 namespace F1App.Features.Facts;
 
@@ -78,17 +79,32 @@ public sealed partial class StandingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
+    private long _tableLoad;
+    private long _causeLoad;
+
     private int Season => int.Parse(Seasons[Math.Clamp(SelectedSeason, 0, Seasons.Count - 1)], CultureInfo.InvariantCulture);
 
     /// <summary>Loads the chosen season's tables. The status history is loaded once.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
+        var season = Season;
+        var load = ++_tableLoad;
+        ++_causeLoad;
+        Drivers.Clear();
+        Constructors.Clear();
+        Causes.Clear();
+        CauseHeadline = string.Empty;
         IsBusy = true;
-        Status = string.Create(CultureInfo.InvariantCulture, $"loading {Season}");
+        Status = string.Create(CultureInfo.InvariantCulture, $"loading {season}");
 
         try
         {
-            var standings = await _client.GetSeasonStandingsAsync(Season, cancellationToken).ConfigureAwait(true);
+            DateTimeOffset? fetchedAt = null;
+            var standings = await _client.GetSeasonStandingsAsync(season, at => fetchedAt = at, cancellationToken).ConfigureAwait(true);
+            if (load != _tableLoad)
+            {
+                return;
+            }
 
             switch (standings)
             {
@@ -97,22 +113,35 @@ public sealed partial class StandingsViewModel : ObservableObject
                     Fill(Constructors, tables.Constructors.Select(ToRow));
                     Status = string.Create(
                         CultureInfo.InvariantCulture,
-                        $"{Season} · {Describe(tables.Drivers.Length, "drivers")} · {Describe(tables.Constructors.Length, "teams")}");
+                        $"{season} · {Describe(tables.Drivers.Length, "drivers")} · {Describe(tables.Constructors.Length, "teams")}")
+                        + FetchStatus.DescribeJolpicaAge(fetchedAt, _clock.GetUtcNow());
                     break;
 
-                case HttpFailure failure:
-                    Status = $"standings unavailable ({failure.StatusCode}): {failure.Reason}";
+                case NothingPublished or HttpFailure or RateLimited:
+                    Status = FetchStatus.Describe(standings, "standings");
                     break;
 
-                case RateLimited limited:
-                    Status = $"rate limited, retry in {limited.RetryAfterSeconds}s";
+                default:
+                    Status = "standings unavailable";
                     break;
             }
 
         }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            if (load == _tableLoad)
+            {
+                Status = $"standings unavailable: {exception.GetType().Name}";
+            }
+
+            F1App.Services.Diagnostics.Write("PAGE", exception, "standings page");
+        }
         finally
         {
-            IsBusy = false;
+            if (load == _tableLoad)
+            {
+                IsBusy = false;
+            }
         }
     }
 
@@ -122,23 +151,28 @@ public sealed partial class StandingsViewModel : ObservableObject
     /// </summary>
     public async Task LoadCausesAsync(CancellationToken cancellationToken)
     {
-        IsBusy = true;
-        CauseHeadline = string.Create(CultureInfo.InvariantCulture, $"reading {Season}");
+        var season = Season;
+        var load = ++_causeLoad;
+        Causes.Clear();
+        CauseHeadline = string.Create(CultureInfo.InvariantCulture, $"reading {season}");
 
         try
         {
             var fromCache = false;
             var facts = await _statuses
-                .GetAsync(Season, force: false, cached => fromCache = cached, cancellationToken)
+                .GetAsync(season, force: false, cached => fromCache = cached, cancellationToken)
                 .ConfigureAwait(true);
+            if (load != _causeLoad)
+            {
+                return;
+            }
 
             if (facts is not StatusFacts history)
             {
                 CauseHeadline = facts switch
                 {
-                    HttpFailure failure => $"retirements unavailable ({failure.StatusCode}): {failure.Reason}",
-                    RateLimited limited => $"rate limited, retry in {limited.RetryAfterSeconds}s",
-                    _ => $"no classifications published for {Season}",
+                    NothingPublished or HttpFailure or RateLimited => FetchStatus.Describe(facts, "retirements"),
+                    _ => "retirements unavailable",
                 };
                 return;
             }
@@ -151,16 +185,21 @@ public sealed partial class StandingsViewModel : ObservableObject
                     .Select(row => new StatusDisplayRow(
                         row.Count.ToString("N0", CultureInfo.InvariantCulture),
                         row.Status,
-                        $"{row.Status}: {row.Count:N0} results in {Season}")));
+                        $"{row.Status}: {row.Count:N0} results in {season}")));
 
             CauseHeadline = string.Create(
                 CultureInfo.InvariantCulture,
-                $"{Season} · {history.Finishes:N0} classified · {history.Retirements:N0} did not finish " +
+                $"{season} · {history.Finishes:N0} classified · {history.Retirements:N0} did not finish " +
                 $"across {history.ByStatus.Length} statuses{(fromCache ? " · cached" : string.Empty)}");
         }
-        finally
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            IsBusy = false;
+            if (load == _causeLoad)
+            {
+                CauseHeadline = $"retirements unavailable: {exception.GetType().Name}";
+            }
+
+            F1App.Services.Diagnostics.Write("PAGE", exception, "standings causes");
         }
     }
 

@@ -96,7 +96,7 @@ public static class Surfaces
     /// A load that shows nothing but text looks frozen. The spinner is the platform's own progress affordance
     /// and it is tied to the view model's <c>IsBusy</c>, so a screen cannot report "loading" without showing it.
     /// </remarks>
-    public static View StatusBar(object source, string statusPath, string busyPath)
+    public static View StatusBar(object source, string statusPath, string busyPath, bool wrap = false)
     {
         ArgumentNullException.ThrowIfNull(source);
 
@@ -116,6 +116,21 @@ public static class Surfaces
         label.SetBinding(Label.TextProperty, statusPath);
         label.VerticalTextAlignment = TextAlignment.Center;
 
+        if (wrap)
+        {
+            label.LineBreakMode = LineBreakMode.WordWrap;
+            var grid = new Grid
+            {
+                ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
+                Padding = new Thickness(Tokens.Space4, Tokens.Space2),
+                BindingContext = source,
+            };
+            spinner.Margin = new Thickness(0, 0, Tokens.Space2, 0);
+            grid.Add(spinner, 0, 0);
+            grid.Add(label, 1, 0);
+            return grid;
+        }
+
         var row = new HorizontalStackLayout
         {
             Spacing = Tokens.Space2,
@@ -125,6 +140,45 @@ public static class Surfaces
         };
 
         return row;
+    }
+
+    /// <summary>Links to the source and licence for Jolpica data presented by this app.</summary>
+    public static View JolpicaCredit()
+    {
+        var links = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = Tokens.Space1,
+        };
+        links.Add(CreditButton("Data: Jolpica-F1", "https://github.com/jolpica/jolpica-f1"), 0, 0);
+        links.Add(CreditButton("CC BY-NC-SA 4.0", "https://creativecommons.org/licenses/by-nc-sa/4.0/"), 1, 0);
+        return links;
+
+        static Button CreditButton(string text, string url)
+        {
+            var button = new Button
+            {
+                Text = text,
+                TextColor = Themes.Current.TextPrimary,
+                BackgroundColor = Themes.Current.SurfaceRaised,
+                MinimumHeightRequest = Tokens.MinTouchTarget,
+                Padding = new Thickness(Tokens.Space1),
+                FontSize = Tokens.FontCaption,
+            };
+            SemanticProperties.SetHint(button, "Opens in your browser");
+            button.Clicked += async (_, _) =>
+            {
+                try
+                {
+                    await Launcher.OpenAsync(new Uri(url));
+                }
+                catch (Exception exception)
+                {
+                    F1App.Services.Diagnostics.Write("PAGE", exception, "Jolpica attribution link");
+                }
+            };
+            return button;
+        }
     }
 
     /// <summary>

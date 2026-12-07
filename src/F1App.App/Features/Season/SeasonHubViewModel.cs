@@ -3,10 +3,10 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
 using F1App.Services;
+using F1App.Telemetry;
 using F1App.Telemetry.Circuits;
-using F1App.Theme;
-
 using F1App.Telemetry.Providers;
+using F1App.Theme;
 
 namespace F1App.Features.Season;
 
@@ -39,13 +39,14 @@ public sealed record SeasonRound(
 /// </remarks>
 public sealed partial class SeasonHubViewModel : ObservableObject
 {
-    private readonly IRaceCalendarStore _calendar;
+    private readonly SqliteRaceCalendarStore _calendar;
     private readonly OpenF1CircuitCatalogue _catalogue;
     private readonly SessionRunner _runner;
     private readonly TimeProvider _timeProvider;
+    private long _calendarLoad;
 
     public SeasonHubViewModel(
-        IRaceCalendarStore calendar,
+        SqliteRaceCalendarStore calendar,
         OpenF1CircuitCatalogue catalogue,
         SessionRunner runner,
         TimeProvider timeProvider)
@@ -112,38 +113,73 @@ public sealed partial class SeasonHubViewModel : ObservableObject
         }
 
         var year = Years[YearIndex];
+        var load = ++_calendarLoad;
         IsBusy = true;
         Headline = string.Create(CultureInfo.InvariantCulture, $"{year} season");
+        Subhead = "loading calendar";
         Status = "loading calendar";
+        Rounds.Clear();
+        HeroTitle = "—";
+        HeroDetail = string.Empty;
+        HeroCountdown = string.Empty;
 
-        var loaded = await _calendar.GetSeasonAsync(year, refresh, cancellationToken).ConfigureAwait(true);
-
-        switch (loaded)
+        try
         {
-            case System.Collections.Immutable.ImmutableArray<RaceWeekend> races:
-                // The calendar decides the rounds; OpenF1 decides which of them have telemetry to replay.
-                var sessions = await _catalogue.LoadSeasonAsync(year, cancellationToken).ConfigureAwait(true);
-                Build(races, sessions is System.Collections.Immutable.ImmutableArray<CircuitEntry> entries ? entries : []);
-                break;
+            DateTimeOffset? fetchedAt = null;
+            var loaded = await _calendar.GetSeasonAsync(year, refresh, at => fetchedAt = at, cancellationToken).ConfigureAwait(true);
+            if (load != _calendarLoad)
+            {
+                return;
+            }
 
-            case HttpFailure failure:
-                Rounds.Clear();
-                HeroTitle = "no calendar";
-                HeroDetail = OpenF1Access.IsSessionRestriction(failure)
-                    ? "restricted during a live session"
-                    : $"OpenF1 returned {failure.StatusCode}";
-                HeroCountdown = string.Empty;
-                Status = failure.StatusCode == 204
-                    ? string.Create(CultureInfo.InvariantCulture, $"{year} calendar not published yet")
-                    : OpenF1Access.Describe(failure, "calendar");
-                break;
+            switch (loaded)
+            {
+                case System.Collections.Immutable.ImmutableArray<RaceWeekend> races:
+                    // An unavailable replay catalogue must not hide a usable calendar.
+                    System.Collections.Immutable.ImmutableArray<CircuitEntry> entries = [];
+                    try
+                    {
+                        if (await _catalogue.LoadSeasonAsync(year, cancellationToken).ConfigureAwait(true)
+                            is System.Collections.Immutable.ImmutableArray<CircuitEntry> sessions)
+                        {
+                            entries = sessions;
+                        }
+                    }
+                    catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        F1App.Services.Diagnostics.Write("PAGE", exception, "season replay catalogue");
+                    }
 
-            case RateLimited limited:
-                Status = $"rate limited, retry in {limited.RetryAfterSeconds}s";
-                break;
+                    if (load == _calendarLoad)
+                    {
+                        Build(races, entries, fetchedAt);
+                    }
+
+                    break;
+
+                case NothingPublished or HttpFailure or RateLimited:
+                    Subhead = "no calendar";
+                    HeroTitle = "no calendar";
+                    Status = FetchStatus.Describe(loaded, "calendar");
+                    break;
+            }
         }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            if (load == _calendarLoad)
+            {
+                Status = $"calendar unavailable: {exception.GetType().Name}";
+            }
 
-        IsBusy = false;
+            F1App.Services.Diagnostics.Write("PAGE", exception, "season calendar");
+        }
+        finally
+        {
+            if (load == _calendarLoad)
+            {
+                IsBusy = false;
+            }
+        }
     }
 
     /// <summary>Switches the app's replay to this round's race session, the same path Results uses.</summary>
@@ -174,9 +210,11 @@ public sealed partial class SeasonHubViewModel : ObservableObject
 
     private void Build(
         System.Collections.Immutable.ImmutableArray<RaceWeekend> races,
-        System.Collections.Immutable.ImmutableArray<CircuitEntry> sessions)
+        System.Collections.Immutable.ImmutableArray<CircuitEntry> sessions,
+        DateTimeOffset? fetchedAt)
     {
         var now = _timeProvider.GetUtcNow();
+        var snapshotNote = FetchStatus.DescribeJolpicaAge(fetchedAt, now);
         Rounds.Clear();
 
         // Join on the race date: the two sources do not share circuit identifiers (ADR-004 in calendar terms).
@@ -220,7 +258,7 @@ public sealed partial class SeasonHubViewModel : ObservableObject
             HeroTitle = "season complete";
             HeroDetail = Rounds.Count > 0 ? Rounds[^1].Name : string.Empty;
             HeroCountdown = string.Empty;
-            Status = "no further rounds scheduled";
+            Status = "no further rounds scheduled" + snapshotNote;
             return;
         }
 
@@ -235,6 +273,6 @@ public sealed partial class SeasonHubViewModel : ObservableObject
             ? string.Create(CultureInfo.InvariantCulture, $"T-{(int)until.TotalDays}d {until.Hours}h")
             : string.Create(CultureInfo.InvariantCulture, $"T-{until.Hours}h {until.Minutes}m");
 
-        Status = "times shown in your timezone";
+        Status = "times shown in your timezone" + snapshotNote;
     }
 }

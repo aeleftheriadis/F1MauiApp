@@ -152,12 +152,10 @@ public sealed partial class CircuitMapViewModel : ObservableObject
                 await NoteNextSeasonAsync(year + 1, cancellationToken).ConfigureAwait(true);
                 return 0;
 
-            case HttpFailure failure:
-                Status = OpenF1Access.Describe(failure, "season");
-                IsBusy = false;
-                return -1;
-            case RateLimited limited:
-                Status = $"rate limited; retry in {limited.RetryAfterSeconds}s";
+            case NothingPublished or HttpFailure or RateLimited:
+                Status = loaded is HttpFailure failure && OpenF1Access.IsSessionRestriction(failure)
+                    ? OpenF1Access.RestrictedDuringSession
+                    : FetchStatus.Describe(loaded, "season");
                 IsBusy = false;
                 return -1;
             default:
@@ -220,7 +218,7 @@ public sealed partial class CircuitMapViewModel : ObservableObject
                     IsBusy = false;
                     return;
 
-                case HttpFailure failure when failure.StatusCode == 204:
+                case NothingPublished:
                     // This car did not complete a lap in the window; try the next one.
                     continue;
 
@@ -299,13 +297,13 @@ public sealed partial class CircuitMapViewModel : ObservableObject
                 await ApplyPhotoAsync(image, cancellationToken).ConfigureAwait(true);
                 break;
 
-            case HttpFailure:
+            case NothingPublished:
                 // Remembered as absent, so a circuit Commons has no photo of is not looked up twice.
                 await _media.WriteAsync(subject, null, _timeProvider.GetUtcNow(), cancellationToken)
                     .ConfigureAwait(true);
                 break;
 
-            case RateLimited:
+            case HttpFailure or RateLimited:
                 break;
         }
     }
@@ -355,12 +353,18 @@ public sealed partial class CircuitMapViewModel : ObservableObject
                     $"{year} calendar published: {entries.Length} circuits");
                 return true;
 
-            case ImmutableArray<CircuitEntry>:
+            case ImmutableArray<CircuitEntry> or NothingPublished:
                 Status = string.Create(CultureInfo.InvariantCulture, $"{year} calendar not announced yet");
                 return false;
 
+            case HttpFailure or RateLimited:
+                Status = next is HttpFailure failure && OpenF1Access.IsSessionRestriction(failure)
+                    ? OpenF1Access.RestrictedDuringSession
+                    : FetchStatus.Describe(next, $"{year} calendar");
+                return false;
+
             default:
-                Status = string.Create(CultureInfo.InvariantCulture, $"{year} calendar not announced yet");
+                Status = $"{year} calendar unavailable";
                 return false;
         }
     }

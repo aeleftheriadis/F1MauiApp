@@ -45,7 +45,6 @@ public sealed class StandingsPage : ContentPage
         {
             _viewModel.SelectedSeason = _season.SelectedIndex;
             await LoadAsync();
-            Content = BuildContent();
         };
 
         SemanticProperties.SetDescription(_season, "Season whose championship tables are shown");
@@ -86,37 +85,19 @@ public sealed class StandingsPage : ContentPage
 
     private async Task LoadCausesAsync()
     {
-        try
-        {
-            await _viewModel.LoadCausesAsync(CancellationToken.None);
-        }
-        catch (Exception exception)
-        {
-            _viewModel.CauseHeadline = $"retirements unavailable: {exception.GetType().Name}";
-            F1App.Services.Diagnostics.Write("PAGE", exception, "standings causes");
-        }
-
+        var pending = _viewModel.LoadCausesAsync(CancellationToken.None);
+        Content = BuildContent();
+        await pending;
         Content = BuildContent();
     }
 
     private async Task LoadAsync()
     {
-        try
-        {
-            await _viewModel.LoadAsync(CancellationToken.None);
-        }
-        catch (Exception exception)
-        {
-            _viewModel.Status = $"standings unavailable: {exception.GetType().Name}";
-            F1App.Services.Diagnostics.Write("PAGE", exception, "standings page");
-        }
-        finally
-        {
-            // The tables are built from the view model's collections, and this page builds its layout once per load.
-            // Without the rebuild the rows load (the status line says "25 drivers") and the screen stays empty - which
-            // is what a reader reported as a failure, and what the 404 pass proved was not a 404 at all.
-            Content = BuildContent();
-        }
+        // Tables are snapshots of the collections, so rebuild both when the old rows clear and when new rows arrive.
+        var pending = _viewModel.LoadAsync(CancellationToken.None);
+        Content = BuildContent();
+        await pending;
+        Content = BuildContent();
     }
 
     private View BuildContent()
@@ -143,6 +124,7 @@ public sealed class StandingsPage : ContentPage
                 Table("DRIVERS' CHAMPIONSHIP", _viewModel.Drivers, openCareer: true),
                 Table("CONSTRUCTORS' CHAMPIONSHIP", _viewModel.Constructors, openCareer: true, team: true),
                 Causes(),
+                Surfaces.JolpicaCredit(),
             },
         };
 
@@ -160,7 +142,7 @@ public sealed class StandingsPage : ContentPage
         layout.Add(header, 0, 0);
         layout.Add(new ScrollView { BackgroundColor = Themes.Current.Background, Content = sections }, 0, 1);
         layout.Add(
-            Surfaces.StatusBar(_viewModel, nameof(StandingsViewModel.Status), nameof(StandingsViewModel.IsBusy)),
+            Surfaces.StatusBar(_viewModel, nameof(StandingsViewModel.Status), nameof(StandingsViewModel.IsBusy), wrap: true),
             0,
             2);
 

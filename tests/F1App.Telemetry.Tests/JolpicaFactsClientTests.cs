@@ -82,9 +82,24 @@ public sealed class JolpicaFactsClientTests
     public async Task GetChampionsAsync_ReportsRateLimitingWhenEverySeasonFails()
     {
         var (client, handler) = Create();
-        handler.Map("driverStandings/1", HttpStatusCode.TooManyRequests, "{}");
+        handler.Enqueue(HttpStatusCode.TooManyRequests, "{}", TimeSpan.FromSeconds(7));
 
-        UnionAssert.Failure(await client.GetChampionsAsync(2024, 2024, CancellationToken.None));
+        var result = await client.GetChampionsAsync(2024, 2024, CancellationToken.None);
+
+        Assert.Equal(7, UnionAssert.Limited(result).RetryAfterSeconds);
+    }
+
+    [Fact]
+    public async Task GetChampionsAsync_WhenNoChampionWasRead_PreservesTheHttpFailure()
+    {
+        var (client, handler) = Create();
+        handler
+            .Map("2023/driverStandings/1", HttpStatusCode.OK, """{"MRData":{"StandingsTable":{"StandingsLists":[]}}}""")
+            .Map("2024/driverStandings/1", HttpStatusCode.ServiceUnavailable, "{}");
+
+        var result = await client.GetChampionsAsync(2023, 2024, CancellationToken.None);
+
+        Assert.Equal(503, UnionAssert.Failure(result).StatusCode);
     }
 
     [Fact]
@@ -169,6 +184,44 @@ public sealed class ChampionsServiceTests
         Assert.Equal(19, snapshot.Champions.Length);
         Assert.Equal(20, snapshot.Expected);
         Assert.Contains("19 of 20", snapshot.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetAsync_UnpublishedRefreshKeepsTheOriginalChampionsAndTimestamp()
+    {
+        var handler = new ChampionsHandler();
+        var client = new JolpicaFactsClient(new HttpClient(handler),
+            RequestGate.ForRequestsPerMinute(6000, TimeProvider.System, burst: 20));
+        var clock = new FixedTime { Now = new DateTimeOffset(2026, 12, 6, 0, 0, 0, TimeSpan.Zero) };
+        using var service = new ChampionsService(client, null, clock, NullLogger<ChampionsService>.Instance);
+        var before = await service.GetAsync(force: true, CancellationToken.None);
+        Assert.Equal(20, before.Champions.Length);
+        handler.Published = false;
+        clock.Now = clock.Now.AddDays(1);
+
+        var after = await service.GetAsync(force: true, CancellationToken.None);
+
+        Assert.Equal(before.Champions, after.Champions);
+        Assert.Equal(before.FetchedAt, after.FetchedAt);
+        Assert.Equal("showing cached champions · no champions found in that range", after.Problem);
+    }
+
+    private sealed class FixedTime : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private sealed class ChampionsHandler : HttpMessageHandler
+    {
+        public bool Published { get; set; } = true;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(Published ? OneSeason : """{"MRData":{"StandingsTable":{"StandingsLists":[]}}}"""),
+            });
     }
 
     [Fact]

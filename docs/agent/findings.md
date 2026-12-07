@@ -699,3 +699,185 @@ in a drawable rather than in the accessibility node, or my filter missed it beca
 Why it matters beyond cosmetics: the review's finding was that the switch is drawn ~29×14 dp against a 48 dp request. If it
 is also unexposed to accessibility services, the defect is not "too small" but "unreachable without sight".
 
+## 2026-12-06 — agy handoff
+
+- Recovered `Pi Agent Harness Extras Usage` (`95b7eee5-1de4-41b4-80b5-7086b5f8e1ce`) from Antigravity's local
+  transcript. The last user decision was `/plan`: draft and request approval, not implementation. The plan was not
+  saved before the two review subagents stopped with quota errors. `master` was clean on recovery at `faa6c81`.
+- Recovered baseline from Dec 5: telemetry 290 passed, visuals 13 passed, Windows app built with zero warnings and
+  errors. These are historical logs, not fresh Pi runs. The local `agy` skills manifest is under ignored `.agents/`.
+- **Correction (three independent Pi reviews, 2026-12-06):** the first count of 56 synthetic constructions missed
+  the multiline branch in `SeasonPitStopsService.cs:177–179`: `rg -nU 'new HttpFailure\(\s*204\b' src` finds **57
+  sites across 27 files** at `faa6c81`. These are sentinel sites, not genuine absences or one-to-one UI leaks. There
+  are seven direct production sentinel checks, not five; the earlier review missed weather and team career.
+- `FiaRegulationsClient` uses the sentinel for unrecognized markup. `JolpicaFactsClient` and `SeasonPitStopsService`
+  can use it after failed reads, including throttling. The UI review also found broad 404 handling in Results and
+  Strategy and previous-selection state that needs to be checked when adding the new case. The
+  [implementation draft](../superpowers/plans/2026-12-06-fetch-result-nothing-published.md) covers these cases and leaves
+  broader replay lifecycle and TalkBack work separate. No builds, tests or device checks were run in that planning pass.
+- Execution checkpoint: 290 telemetry tests passed before edits. Four focused assertions failed as expected on fake
+  204s; after preserving HTTP/throttle outcomes for champions and season stops, the focused suite passed (5) and
+  the telemetry suite passed (293). The union is not yet migrated across producers/consumers; do not ship this slice.
+- All four navigation/Spec Kit lanes completed. The [navigation review](../research/2026-12-06-navigation-ux-review.md)
+  maps 22 pages and five fan journeys. Season row taps request replay without navigating; Track can retain outdated
+  marker eligibility. Dead-looking Android tabs and hidden Windows children are historical findings to reproduce, not
+  current device verification. **Correction:** §T.3's proposed `Pit wall → Live` would mislabel replay, so it was
+  superseded. No app navigation changed. Spec Kit supports Pi and `agy`, but its project-local scaffold duplicates
+  the existing workflow; borrow acceptance scenarios only. The user subsequently authorized an isolated Spec Kit
+  pilot for the first journey; the recommendation above concerns adopting it in the app repo.
+- Four follow-on reviewers produced the [device checklist](../research/2026-12-06-navigation-device-checklist.md).
+  **Correction:** the route audit described career rows as actionable when they have IDs. At `faa6c81` none of the
+  driver rows do: `JolpicaStandingsClient` omits `SubjectId`, unlike the constructor mapping. Verified in pinned
+  source against the empty default and page tap guard. This blocks Driver Career via Standings regardless of device
+  or provider; keyboard and Back still need the native walkthrough. No app fix or device pass in this prep batch.
+- [Journey 1 baseline and pilot](../research/2026-12-06-replay-navigation-baseline.md): both native builds reproduced
+  premature replay success, missing Weekend handoff, and stale map art after a Track failure. Android Season tab
+  switching worked from pushed Weekend in this run. Isolated Spec Kit CLI init succeeded; a standalone checklist was
+  blocked without a plan. The independent reviewer completed on retry; recommends truthful state first and contextual
+  pushes with independent page state, not replacing Shell. Positive replay and nested native return remain unproven.
+- Weekend and Season design builder check identified three ambiguities. The design now scopes explicit replay to the
+  user actions, not startup; gives an ended recording a final-frame state until its generation is replaced; and allows
+  the Weekend clock to be pinned only in a native acceptance build, with real provider data. User approved the design.
+  The [implementation plan](../superpowers/plans/2026-12-06-weekend-season-navigation.md) separates four tasks and
+  flags §T.1 overlap in the runner, status mapping and four view models; default integration order is §T.1 first.
+  Windows/Android positive data and native return remain gates, not results from the planning pass.
+- End-of-planning worktree check saw an unrelated `src/F1App.App/F1App.App.csproj` change (UTF-8 BOM and
+  `UserSecretsId`) appear during the turn. No planning tool wrote that file; provenance was not established and the
+  change was left intact. The navigation plan neither needs nor adds credentials.
+
+## 2026-12-06 — T.1 execution
+
+- User approved Weekend/Season plan execution. Follow its dependency order: finish §T.1 before starting replay
+  generation and navigation. The existing standing preference and §T.1 ledger keep work in the current checkout.
+- Calendar/cache, timetable and Commons: six expected regression failures before changes, then 299 telemetry tests
+  passed. The old calendar refresh returned a successful empty list even when the last published rounds were still
+  cached. A cold read now returns typed absence; missing or unusable calendar rows are failures, not publication state.
+  The timetable preserves the OpenF1 absence reason with no gateway; Commons retries the plain search only on absence.
+- Replay input loader: four expected failures before changes, then 303 telemetry tests passed. Empty outline, replay GPS
+  and car data are distinguishable; HTTP 503 and retry-after still propagate. This is not a replay lifecycle fix or proof
+  of real marker movement. Weather: three expected failures before changes; old-era, missing modern session, empty modern
+  weather and genuine 404 retain distinct outcomes.
+- Latest verification: 312 telemetry tests passed, Windows Release compiled (zero errors/warnings), and the weather
+  diagnostic compiled without running provider probes. Telemetry library and telemetry-test format checks passed.
+  LSP left stale `FetchStatus` reference findings; the subsequent compiler run passed. No new native session or iOS
+  build was verified in this slice.
+- The previous checkpoint had 34 synthetic `new HttpFailure(204, …)` sites. After the Facts, Blacktop, circuit,
+  Strategy, Timing and race-detail pass, a multiline scan of `src`, `tests` and `tools` found no C# constructors
+  using 204; one stale Vault XML comment remains. The race-detail and lap-chart regression cases failed as expected
+  before wiring; afterwards 328 telemetry tests passed and Windows Release built with zero warnings and errors.
+  The remaining consumer/cache and non-Windows verification gates are open. The externally appearing
+  `F1App.App.csproj` and `tools/blacktop-proxy` edits were not touched.
+
+- Follow-up: `JolpicaPublicationTests` reproduced null Vault bodies appearing as empty seasons and empty
+  classifications appearing as zero non-finishes (2 failed, then 330 telemetry tests passed). Vault rejects an absent
+  race list but keeps a published empty season non-fatal. The standings summary uses typed absence; backfill and duels
+  still consume valid empty season lists without writing them. The 13 visual tests, four format checks, both local
+  Release heads (Windows and Android, 0 warnings/errors), and all 10 top-level C# tools compiled or passed. A multiline
+  C# scan found no 204 references. iOS and native selection/TalkBack checks were not run.
+- Final local §T.1 pass: the backfill regression failed first (an unpublished season incorrectly returned null/success),
+  then passed while older seasons still landed and the unpublished one stayed resumable. Standings clears all three
+  lists on selection and guards late table/retirement responses. 331 telemetry, 13 visual and 6 Android Appium tests;
+  Windows and Android Release compiled with 0 warnings/errors, all four format checks and 10 tool builds passed.
+  Android Appium smoke is not the targeted empty-publication/replay fixture walk and did not verify TalkBack.
+
+## 2026-12-06 — Worker and Sentry checkpoint
+
+- The owner reports setting up the personal Worker and Sentry DSN. No credentials were examined, no hosted route
+  was called, and no crash delivery was verified. The older “not deployed” and “DSN not provisioned” notes described
+  the previous state, not the current report.
+- The owner agreed to put Jolpica first and OpenF1 later in the roadmap. The local Jolpica follow-up is below.
+  `tools/blacktop-proxy/src/index.js`
+  already caches an OpenF1/Blacktop timetable and Jolpica calendar, classification and standings, behind the personal
+  token. `src/F1App.App/MauiProgram.cs` wires that gateway only through the Blacktop client; the main data clients
+  still call their providers directly. The second deployment would separate the anonymous cache from the Blacktop
+  credential, not give Cloudflare-provider failover by itself.
+- The [Jolpica-first pilot](../plan.md#g1-separate-cache-for-anonymous-data--planned-2026-12-06) calls for bounded,
+  visibly stale last-known-good data and a direct/offline fallback. [Jolpica](https://github.com/jolpica/jolpica-f1/blob/main/docs/rate_limits.md) recommends caching but limits
+  anonymous requests per IP; a shared cache must also pace cold fills. [Cloudflare KV](https://developers.cloudflare.com/kv/reference/faq/)
+  is eventually consistent. [OpenF1](https://openf1.org/) documents a live-data access window; a keyless cache cannot
+  supply data it has never fetched. Per `AGENTS.md`, keep Formula 1 artwork hotlinked, not rehosted.
+- Owner selected all alpha users and approved the [design](../superpowers/specs/2026-12-06-jolpica-alpha-cache-design.md):
+  scheduled refresh of a fixed set rather than letting public cache misses call upstream. The [implementation plan](../superpowers/plans/2026-12-06-jolpica-alpha-cache.md)
+  caps normal hourly work at six Jolpica requests, treats the two standings bodies as one snapshot, and keeps Worker
+  data out of existing durable local caches so stale data cannot become fresh on restart. The current
+  [Jolpica terms](https://github.com/jolpica/jolpica-f1/blob/main/TERMS.md) (updated 2026-12-05) license data under
+  CC BY-NC-SA 4.0 for non-commercial use; preserve attribution and keep the data terms separate from the app code
+  license. No deployment was performed.
+
+## 2026-12-06 — Jolpica pilot implemented locally
+
+- Four real anonymous Jolpica probes at 1.1 s spacing returned the expected calendar, standings pair and classification
+  for 2024. The default Node agent saw a 403 first; the configured project agent succeeded. See the
+  [Worker README](../../tools/jolpica-cache/README.md) for bytes and IDs.
+- Six Node tests verify zero public upstream fetches, staleness/expiry, no overwrite on invalid input, atomic standings,
+  persisted retry delay and rollout boundaries. Wrangler’s loopback fixture returned 404 cold, filled on its local cron,
+  and served 300/300 warm reads with zero public refresh calls while upstream returned 503. See the
+  [runbook](../deploy/jolpica-cache.md) for p50/p95. Wrangler 4.169.0's development dependency audit was not clean;
+  4.171.0 with the lock was audited at zero reported vulnerabilities. No Blacktop/package changes made by this pass.
+- 355 telemetry tests, 13 visual tests and six Android Appium smoke tests passed. Windows and Android Release builds
+  compiled with zero warnings/errors; four format checks, both workflow YAML checks and `git diff --check` passed.
+  MSBuild item inspection proved the absent and present metadata cases; app tests pin invalid-origin rejection.
+- Ruling: a configured miss leaves any usable direct SQLite payload in place; no Worker response is written to either
+  durable cache. Optional race sections retain their direct calls and may delay classification display; staging must
+  exercise a real throttle. A failed optional section does not erase the classification or become “not published.”
+- No hosted resources, repository variables, release, or credentials were touched. Targeted stale-device and TalkBack
+  behavior, iOS, hosted quota/reachability, and staging rollback are open.
+
+## 2026-12-06 — Parallel Jolpica follow-up
+
+- Three agents worked in parallel: one added `tools/jolpica-cache/test/outage-rehearsal.test.mjs`, one reviewed the
+  Worker, and one mapped native acceptance. The normal `npm --prefix tools/jolpica-cache test` suite now runs the
+  rehearsal: 7/7 passed, Node 26.14.0. It drives actual Worker handlers against fixture fetch and in-memory KV:
+  calendar, standings and classification miss cold, fill on schedule, retain original timestamps through 503,
+  and miss at hour 72. Each scheduled run made four fixture calls; public reads made none.
+- Real-upstream cron is blocked. A local probe returned a fixture `429 Retry-After: 7200` with an injected KV write
+  failure at tick zero; the Worker made another request at tick one hour. `tools/jolpica-cache/src/index.js` stores
+  cooldown in eventually consistent KV; a failed write leaves no shared deadline. Keep snapshots in KV, but enforce
+  the schedule against authoritative, fail-closed state before sending real requests. The runbook now requires a
+  separately named, fixture-only staging Worker with cron disabled and explicit approval.
+- Two additional local policy probes in `tools/jolpica-cache/src/policy.js`: ISO `2026-01-01` (not an HTTP date) yields a
+  60 s cooldown instead of 1 h; a `RaceTable.season` of `2025` containing valid `2026` rows is accepted for `2026`,
+  while the app requires the table season to match. Neither production behavior was changed in this follow-up.
+- Native acceptance: reuse `SeasonYearPicker`, `more.facts`, `more.results`, `more.timing`, and the existing Android
+  navigation helpers. The harness has no provider injection; use an isolated candidate with fixture HTTP handlers
+  (including direct providers) or a trusted HTTPS fixture and controlled direct responses. Verify filled-to-unpublished
+  selection, late-response isolation, stale timestamps and attribution, then empty GPS/car samples with a settled
+  failure reason. `TimingTowerViewModel.Render` sets `HasFailed` before `StatusLine`; the page announces on the former,
+  so prioritize the empty-replay TalkBack check. For iOS use a compatible Mac with matching Xcode/workload and a
+  compile-only simulator build; the release workflow is not a compile-only test. No native or hosted checks ran here.
+
+## 2026-12-06 — Worker policy corrections
+
+- Calendar validation now checks `RaceTable.season` before caching, matching the app's acceptance rule. The regression
+  asserts both the original payload and its timestamp survive a refresh where all individual race rows look valid but
+  the enclosing season is missing or wrong. Local fixtures now include a table season.
+- `Retry-After` now recognizes integer seconds and the three [RFC 9110 HTTP date forms](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.7),
+  interprets obsolete dates as UTC, and uses the existing 1 h fallback for invalid timestamps. All four focused tests
+  showed the expected failures first. `TZ=America/Los_Angeles npm --prefix tools/jolpica-cache test` passed 10/10;
+  the non-UTC timezone exercises the asctime case.
+- This fixes parsing, not persistence. [Cloudflare's SQLite-backed Durable Object storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)
+  is strongly consistent, unlike snapshot KV. Proposed: use a single internal refresh coordinator that persists an
+  in-progress marker before any Jolpica call. If the run disappears or the completion write fails, the marker stays
+  blocked pending operator recovery instead of allowing an early retry. No Durable Object binding, cloud resource,
+  app change or device check in this pass.
+
+## 2026-12-06 — Refresh gate implemented locally
+
+- `tools/jolpica-cache/src/refresh-gate.js` commits a pending marker before upstream access; the SQLite-backed
+  `RefreshGate` is bound in `tools/jolpica-cache/wrangler.toml` with `crons = []`. Public reads still use only snapshot
+  KV. A write failure after a 429 leaves the marker pending across a fresh coordinator instance; an errored 429
+  response body does not prevent saving its known deadline. Upstream budget and 72 h snapshot expiry are unchanged.
+- The first implementation showed eight failing assertions before GREEN. After independent review the errored-body
+  regression failed again before its fix. The follow-up review closed all three concerns (errored 429 body, truly
+  asynchronous settlement rejection, and receipt-time calculation). Parent rerun: 17/17 with
+  `TZ=America/Los_Angeles npm --prefix tools/jolpica-cache test`; Node syntax and `git diff --check` passed.
+- The implementation agent's Wrangler 4.171.0 fixture smoke used isolated local KV and Durable Object state:
+  calendar 404 → local `/__scheduled` RPC → calendar 200. It did not contact Jolpica; no hosted cron, provider quota,
+  or rollback was verified. The [runbook](../deploy/jolpica-cache.md#pending-refresh-recovery) records the documented
+  cron propagation delay, the limits of Data Studio for Durable Object KV data, and the still-unapproved private recovery.
+- Timing failure identity: assignment order explains stale speech for the first failure, not a missed second failure.
+  While Timing is hidden, the runner can clear failure A and fail B before the next render; `HasFailed` remains true
+  in the view model and equal status text also gives no change. Next local work: publish one identifiable failure with
+  its reason, show terminal text before dispatch, and verify one notification per distinct current failure (even with
+  equal text), no repeat when reopening unchanged state, then verify actual speech with TalkBack. No app fix yet.
+

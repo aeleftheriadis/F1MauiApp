@@ -2,9 +2,11 @@
 
 What this app talks to, what each one needs from you, and what to configure before a build is worth shipping.
 
-**The short version: there is nothing to deploy.** No backend, no database server, no hosting, no container. The app is
-a client; the data lives on the providers' servers and on the user's own device. "Deploying" this project means
-publishing a build and provisioning the two accounts below.
+**The app does not require a backend.** By default it reads providers directly and caches on the device. Sentry and
+the two Cloudflare Workers are optional; none is required to use the app.
+
+**2026-12-06:** The owner reports setting up the personal Blacktop Worker and Sentry DSN. Their hosted paths have
+not been independently verified. The separate [Jolpica cache pilot](jolpica-cache.md) is verified locally only.
 
 ---
 
@@ -19,10 +21,10 @@ publishing a build and provisioning the two accounts below.
 | **9 news feeds** | headlines as links | **No** | free | nothing |
 | **GitHub** | source, CI, releases, issues | **Yes** — an account and a repo | free for public repos | `.github/workflows/`, `SENTRY_DSN` secret |
 | **Sentry** | crash and error reporting **when a build carries a DSN** | **Yes** — free Developer plan | free: 1 user, 5 000 errors/month, 30-day retention | `SENTRY_DSN` repo secret → baked into the build |
-| **Cloudflare Workers** (`tools/blacktop-proxy`) | a proxy that would hold a provider key so the app never does | **Yes** — Cloudflare account, only if deployed | free plan: 100 000 requests/day, KV 1 000 writes/day | `wrangler secret put BLACKTOP_KEY` / `PROXY_TOKEN`; **not deployed, and not used by the app** |
+| **Cloudflare Workers** (`tools/blacktop-proxy`) | a proxy that would hold a provider key so the app never does | **Yes** — Cloudflare account, only if deployed | free plan: 100 000 requests/day, KV 1 000 writes/day | `wrangler secret put BLACKTOP_KEY` / `PROXY_TOKEN`; owner reports setup, hosted verification pending; off by default |
+| **Cloudflare Workers** (`tools/jolpica-cache`) | optional scheduled snapshot cache for Jolpica; no public-triggered upstream reads | **No** for app users; operator needs a Cloudflare account if deployed | free-tier candidate; verify quotas before activation | No keys; optional public `JOLPICA_CACHE_ORIGIN` workflow variable, unset by default |
 
-Five of the eight need no account at all. That is `ADR-001` doing its job: the app's data path has no credential to
-provision, rotate or leak.
+The direct app data path needs no user account or credential (`ADR-001`).
 
 ---
 
@@ -98,7 +100,7 @@ never depends on Sentry being reachable.
 | --- | --- |
 | Repository | `aeleftheriadis/F1MauiApp` (default branch `master`) |
 | Secrets | `SENTRY_DSN` (only one; both workflows run without it) |
-| CI | `.github/workflows/ci.yml` — pull requests into `master`: build, 269 tests, format, live checks compile |
+| CI | `.github/workflows/ci.yml` — pull requests into `master`: .NET and Jolpica Worker tests, builds, format, live checks compile |
 | Releases | `.github/workflows/release-alpha.yml` — push to `master` or a `v*` tag: tests, then Android APK (debug-signed), Windows zip, optional iOS simulator build, published as a **prerelease** |
 | Issues | GitHub Issues, five triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix` |
 

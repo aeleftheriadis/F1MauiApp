@@ -102,6 +102,18 @@ public static class MauiProgram
 
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<IClock, SystemClock>();
+        var cacheOrigin = BuildMetadata.Read("JolpicaCacheOrigin", typeof(MauiProgram).Assembly);
+        if (Uri.TryCreate(cacheOrigin, UriKind.Absolute, out var jolpicaOrigin) && JolpicaSnapshotClient.IsValidOrigin(jolpicaOrigin))
+        {
+            builder.Services.AddKeyedSingleton<HttpClient>("jolpica-cache", static (_, _) => new HttpClient(new HttpClientHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false,
+            }));
+            builder.Services.AddSingleton(sp => new JolpicaSnapshotClient(sp.GetRequiredKeyedService<HttpClient>("jolpica-cache"),
+                jolpicaOrigin, sp.GetRequiredService<TimeProvider>()));
+        }
+
         builder.Services.AddSingleton(_ =>
         {
             var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
@@ -124,14 +136,16 @@ public static class MauiProgram
             openF1Resilience,
             sp.GetRequiredService<SqlitePayloadCache>(),
             sp.GetRequiredService<TimeProvider>()));
-        builder.Services.AddSingleton(sp => new JolpicaClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
+        builder.Services.AddSingleton(sp => new JolpicaClient(sp.GetRequiredService<HttpClient>(), jolpicaGate,
+            sp.GetService<JolpicaSnapshotClient>()));
         builder.Services.AddSingleton(sp => new JolpicaFactsClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
         // The vault costs one request per season since 1950 and syncs once, resuming where it stopped: at
         // the published 500/hour it takes about ten minutes the first time, and is then cached for good.
         builder.Services.AddSingleton(sp => new JolpicaRaceVaultClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
         builder.Services.AddSingleton(sp => new JolpicaSeasonResultsClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
         builder.Services.AddSingleton(sp => new JolpicaLapTimesClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
-        builder.Services.AddSingleton(sp => new JolpicaStandingsClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
+        builder.Services.AddSingleton(sp => new JolpicaStandingsClient(sp.GetRequiredService<HttpClient>(), jolpicaGate,
+            sp.GetService<JolpicaSnapshotClient>()));
         builder.Services.AddSingleton(sp => new JolpicaDriverCareerClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
         builder.Services.AddSingleton(sp => new JolpicaTeamCareerClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
         builder.Services.AddSingleton(sp => new JolpicaCircuitRecordClient(
@@ -237,7 +251,8 @@ public static class MauiProgram
             sp.GetRequiredService<HttpClient>(),
             jolpicaGate,
             sp.GetRequiredService<SqlitePayloadCache>(),
-            sp.GetRequiredService<TimeProvider>()));
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetService<JolpicaSnapshotClient>()));
         builder.Services.AddTransient<RaceDetailViewModel>();
         builder.Services.AddTransient<RaceDetailPage>();
         builder.Services.AddTransient<StandingsViewModel>();

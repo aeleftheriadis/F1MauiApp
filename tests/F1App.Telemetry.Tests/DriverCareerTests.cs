@@ -51,6 +51,33 @@ public sealed class DriverCareerTests
         Assert.Equal(404, failure.StatusCode);
     }
 
+    [Fact]
+    public async Task GetAsync_NullProfileIsAnUpstreamFailure()
+    {
+        var handler = new StubHttpHandler().Enqueue(HttpStatusCode.OK, "null");
+        var client = new JolpicaDriverCareerClient(
+            new HttpClient(handler), RequestGate.ForRequestsPerMinute(600, TimeProvider.System));
+
+        Assert.Equal(502, UnionAssert.Failure(await client.GetAsync("nobody", CancellationToken.None)).StatusCode);
+        Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    public async Task GetAsync_EmptyIdentityListStopsBeforeRequestingWinsAndSeasons()
+    {
+        var handler = new StubHttpHandler()
+            .Map("/drivers/nobody.json", HttpStatusCode.OK, """{"MRData":{"total":"0","DriverTable":{"Drivers":[]}}}""")
+            .Map("/drivers/nobody/seasons.json", HttpStatusCode.OK, Seasons)
+            .Map("/drivers/nobody/results/1.json", HttpStatusCode.OK, Wins);
+        var client = new JolpicaDriverCareerClient(
+            new HttpClient(handler), RequestGate.ForRequestsPerMinute(600, TimeProvider.System));
+
+        var result = await client.GetAsync("nobody", CancellationToken.None);
+
+        Assert.Equal("no driver published for nobody", UnionAssert.Nothing(result).Reason);
+        Assert.Single(handler.Requests);
+    }
+
     private const string Driver = """
         {"MRData":{"total":"1","DriverTable":{"driverId":"max_verstappen","Drivers":[
           {"driverId":"max_verstappen","permanentNumber":"1","code":"VER","givenName":"Max","familyName":"Verstappen",

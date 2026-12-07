@@ -39,6 +39,7 @@ public sealed partial class ResultsViewModel : ObservableObject
     private readonly TimeProvider _timeProvider;
     private WeekendSchedule? _schedule;
     private SessionSlot? _selected;
+    private long _selectionLoad;
 
     public ResultsViewModel(
         TimetableComposer composer,
@@ -122,20 +123,14 @@ public sealed partial class ResultsViewModel : ObservableObject
                 Status = timetable.TelemetryAvailable ? where : $"{where} · {TimetableNotice.TimingsOnly}";
                 IsBusy = false;
                 return DefaultIndex(schedule);
-            case HttpFailure failure:
-                // The composer refuses a round with a sentence of its own - "Blacktop published no session window for
-                // …" - and a named refusal must not reach the screen as a bare status code. The 401 paywall keeps
-                // the wording it always had.
-                Status = OpenF1Access.IsSessionRestriction(failure)
-                    ? OpenF1Access.RestrictedDuringSession
-                    : $"timetable unavailable: {failure.Reason}";
-                IsBusy = false;
-                return -1;
-            case RateLimited limited:
-                Status = $"rate limited; retry in {limited.RetryAfterSeconds}s";
+            case NothingPublished or HttpFailure or RateLimited:
+                Status = FetchStatus.Describe(loaded, "timetable");
+                CanReplay = false;
                 IsBusy = false;
                 return -1;
             default:
+                Status = "timetable unavailable";
+                CanReplay = false;
                 IsBusy = false;
                 return -1;
         }
@@ -150,68 +145,80 @@ public sealed partial class ResultsViewModel : ObservableObject
         }
 
         var slot = _schedule.Sessions[index];
+        var load = ++_selectionLoad;
         _selected = slot;
+        Rows.Clear();
+        CanReplay = slot.HasTelemetry();
         IsBusy = true;
 
-        if (slot.SessionKey is not { } sessionKey)
+        try
         {
-            // A timetable from a source that publishes times but no telemetry: there is nothing to load, and asking
-            // with a made-up key would produce a wrong screen rather than an honest one.
-            Rows.Clear();
-            Status = $"no telemetry for {slot.Name} ({slot.Source}) · {TimetableNotice.TimingsOnly}";
-            IsBusy = false;
-            return;
-        }
+            if (slot.SessionKey is not { } sessionKey)
+            {
+                Status = $"no telemetry for {slot.Name} ({slot.Source}) · {TimetableNotice.TimingsOnly}";
+                return;
+            }
 
-        Status = $"loading {slot.Name}";
+            Status = $"loading {slot.Name}";
+            var loaded = await _timingLoader
+                .LoadAsync(sessionKey, slot.Name, slot.Start, cancellationToken)
+                .ConfigureAwait(true);
 
-        var loaded = await _timingLoader
-            .LoadAsync(sessionKey, slot.Name, slot.Start, cancellationToken)
-            .ConfigureAwait(true);
+            if (load != _selectionLoad)
+            {
+                return;
+            }
 
-        switch (loaded)
-        {
-            case SessionTiming timing:
-                Rows.Clear();
-
-                // Session bests are what the purple sector in a timing tower means.
-                var best1 = timing.Entries.Min(static entry => entry.BestSector1 ?? TimeSpan.MaxValue);
-                var best2 = timing.Entries.Min(static entry => entry.BestSector2 ?? TimeSpan.MaxValue);
-                var best3 = timing.Entries.Min(static entry => entry.BestSector3 ?? TimeSpan.MaxValue);
-
-                var official = await LoadOfficialAsync(sessionKey, cancellationToken).ConfigureAwait(true);
-                var grid = await LoadGridAsync(slot, cancellationToken).ConfigureAwait(true);
-                var passes = await LoadOvertakesAsync(sessionKey, cancellationToken).ConfigureAwait(true);
-
-                foreach (var entry in timing.Entries)
+            if (loaded is not SessionTiming timing)
+            {
+                Status = loaded switch
                 {
-                    Rows.Add(ToRow(entry, best1, best2, best3, official, grid, passes));
-                }
+                    HttpFailure failure when OpenF1Access.IsSessionRestriction(failure) => OpenF1Access.RestrictedDuringSession,
+                    NothingPublished or HttpFailure { StatusCode: 404 } when slot.Start > _timeProvider.GetUtcNow() =>
+                        "no classification published for this session yet",
+                    NothingPublished or HttpFailure or RateLimited => FetchStatus.Describe(loaded, "results"),
+                    _ => "results unavailable",
+                };
+                return;
+            }
 
-                Status = timing.Entries.Length == 0
-                    ? "no classified drivers"
-                    : official.Count == 0
-                        ? $"{timing.Entries.Length} drivers · {timing.Start.ToLocalTime():ddd dd MMM HH:mm} · official points not published yet"
-                        : $"{timing.Entries.Length} drivers · {timing.Start.ToLocalTime():ddd dd MMM HH:mm} · published data";
-                break;
+            // Session bests are what the purple sector in a timing tower means.
+            var best1 = timing.Entries.Min(static entry => entry.BestSector1 ?? TimeSpan.MaxValue);
+            var best2 = timing.Entries.Min(static entry => entry.BestSector2 ?? TimeSpan.MaxValue);
+            var best3 = timing.Entries.Min(static entry => entry.BestSector3 ?? TimeSpan.MaxValue);
 
-            case HttpFailure failure:
-                Rows.Clear();
+            var (official, officialStatus) = await LoadOfficialAsync(sessionKey, cancellationToken).ConfigureAwait(true);
+            if (load != _selectionLoad)
+            {
+                return;
+            }
 
-                // The provider's status code is not an explanation a reader can act on. A 404 means this session has no
-                // classification published yet, which is a state worth naming; anything else is a failure with a name.
-                Status = failure.StatusCode == 404
-                    ? "no classification published for this session yet"
-                    : $"results unavailable right now: {failure.Reason}";
-                break;
+            var grid = await LoadGridAsync(slot, cancellationToken).ConfigureAwait(true);
+            if (load != _selectionLoad)
+            {
+                return;
+            }
 
-            case RateLimited limited:
-                Rows.Clear();
-                Status = $"rate limited; retry in {limited.RetryAfterSeconds}s";
-                break;
+            var passes = await LoadOvertakesAsync(sessionKey, cancellationToken).ConfigureAwait(true);
+            if (load != _selectionLoad)
+            {
+                return;
+            }
+
+            foreach (var entry in timing.Entries)
+            {
+                Rows.Add(ToRow(entry, best1, best2, best3, official, grid, passes));
+            }
+
+            Status = $"{timing.Entries.Length} drivers · {timing.Start.ToLocalTime():ddd dd MMM HH:mm} · {officialStatus}";
         }
-
-        IsBusy = false;
+        finally
+        {
+            if (load == _selectionLoad)
+            {
+                IsBusy = false;
+            }
+        }
     }
 
     /// <summary>Switches the app's replay to the session on screen.</summary>
@@ -254,19 +261,21 @@ public sealed partial class ResultsViewModel : ObservableObject
         return index >= 0 ? index : 0;
     }
 
-    /// <summary>
-    /// The official FIA classification, keyed by driver number. Empty when it has not been published, which is
-    /// the normal answer for a few minutes after a session and the permanent answer for a live one.
-    /// </summary>
-    private async Task<Dictionary<int, OpenF1SessionResult>> LoadOfficialAsync(
+    /// <summary>The optional official FIA classification; its status does not suppress usable timing rows.</summary>
+    private async Task<(Dictionary<int, OpenF1SessionResult> Rows, string Status)> LoadOfficialAsync(
         int sessionKey,
         CancellationToken cancellationToken)
     {
         var loaded = await _client.GetSessionResultAsync(sessionKey, cancellationToken).ConfigureAwait(true);
 
-        return loaded is System.Collections.Immutable.ImmutableArray<OpenF1SessionResult> results
-            ? results.GroupBy(static row => row.DriverNumber).ToDictionary(static g => g.Key, static g => g.First())
-            : [];
+        return loaded switch
+        {
+            System.Collections.Immutable.ImmutableArray<OpenF1SessionResult> { IsEmpty: false } results =>
+                (results.GroupBy(static row => row.DriverNumber).ToDictionary(static g => g.Key, static g => g.First()), "published data"),
+            System.Collections.Immutable.ImmutableArray<OpenF1SessionResult> or NothingPublished =>
+                ([], "official points not published yet"),
+            _ => ([], "official results unavailable"),
+        };
     }
 
     /// <summary>

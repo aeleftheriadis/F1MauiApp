@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using F1App.Domain;
+using F1App.Telemetry.Providers;
 
 namespace F1App.Telemetry.Facts;
 
@@ -41,14 +42,19 @@ public sealed class JolpicaTeamCareerClient
 
         if (identity is not JolpicaConstructorIdentityPayload table)
         {
-            return Failure(identity, $"no constructor published for {constructorId}");
+            return FetchResultForwarding.ForwardNonValue<JolpicaConstructorIdentityPayload, TeamCareer>(identity);
         }
 
-        var entry = table.MrData?.ConstructorTable?.Constructors?.FirstOrDefault();
+        var entries = table.MrData?.ConstructorTable?.Constructors;
+        if (entries is { Count: 0 })
+        {
+            return new NothingPublished($"no constructor published for {constructorId}");
+        }
 
+        var entry = entries?.FirstOrDefault();
         if (entry?.ConstructorId is not { Length: > 0 } id)
         {
-            return new HttpFailure(204, $"no constructor published for {constructorId}");
+            return new HttpFailure(502, "unusable Jolpica constructor identity");
         }
 
         var lineage = TeamLineages.ForCanonical(id, entry.Name ?? id);
@@ -63,25 +69,17 @@ public sealed class JolpicaTeamCareerClient
                 FactsJsonContext.Default.JolpicaSeasonResultsPayload,
                 cancellationToken).ConfigureAwait(false);
 
-            switch (row)
+            if (row is not JolpicaSeasonResultsPayload payload)
             {
-                case JolpicaSeasonResultsPayload payload:
-                    wins += ReadInt(payload.MrData?.Total) ?? 0;
-                    break;
-
-                // A name that never won answers with no races rather than a failure, so a count of zero is not an error.
-                case HttpFailure { StatusCode: 204 }:
-                    break;
-
-                case HttpFailure failure:
-                    return Failure(row, failure.Reason);
-
-                case RateLimited limited:
-                    return Failure(row, $"rate limited, retry in {limited.RetryAfterSeconds}s");
-
-                default:
-                    break;
+                return FetchResultForwarding.ForwardNonValue<JolpicaSeasonResultsPayload, TeamCareer>(row);
             }
+
+            if (ReadInt(payload.MrData?.Total) is not int count || count < 0)
+            {
+                return new HttpFailure(502, "Jolpica constructor results missing a usable win total");
+            }
+
+            wins += count;
         }
 
         return new TeamCareer(
@@ -115,12 +113,7 @@ public sealed class JolpicaTeamCareerClient
 
             if (seasons is not JolpicaDriverSeasonsPayload payload)
             {
-                return seasons switch
-                {
-                    HttpFailure failure => failure,
-                    RateLimited limited => limited,
-                    _ => new HttpFailure(204, $"no seasons published for {name.Id}"),
-                };
+                return FetchResultForwarding.ForwardNonValue<JolpicaDriverSeasonsPayload, IReadOnlyDictionary<string, (int First, int Last)>>(seasons);
             }
 
             var years = (payload.MrData?.SeasonTable?.Seasons ?? [])
@@ -139,14 +132,6 @@ public sealed class JolpicaTeamCareerClient
 
         return ranges;
     }
-
-    private static FetchResult<TeamCareer> Failure<T>(FetchResult<T> result, string reason) =>
-        result switch
-        {
-            HttpFailure failure => failure,
-            RateLimited limited => limited,
-            _ => new HttpFailure(204, reason),
-        };
 
     private static int? ReadInt(string? value) =>
         int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
@@ -185,7 +170,7 @@ public sealed class JolpicaTeamCareerClient
 
         if (payload is null)
         {
-            return new HttpFailure(204, "empty payload");
+            return new HttpFailure(502, "empty Jolpica constructor payload");
         }
 
         return payload;

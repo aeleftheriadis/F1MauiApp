@@ -38,14 +38,14 @@ public sealed class OpenF1WeekendLoader
 
         var rows = await _client.GetSeasonSessionsAsync(year, cancellationToken).ConfigureAwait(false);
 
-        if (rows is not ImmutableArray<OpenF1Session> sessions || sessions.Length == 0)
+        if (rows is not ImmutableArray<OpenF1Session> sessions)
         {
-            return rows switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, "no sessions published for that season"),
-            };
+            return FetchResultForwarding.ForwardNonValue<ImmutableArray<OpenF1Session>, WeekendSchedule>(rows);
+        }
+
+        if (sessions.IsEmpty)
+        {
+            return new NothingPublished("no sessions published for that season");
         }
 
         var now = _timeProvider.GetUtcNow();
@@ -71,7 +71,7 @@ public sealed class OpenF1WeekendLoader
 
         if (meetings.Length == 0)
         {
-            return new HttpFailure(204, "no meeting in that season has a published timetable");
+            return new NothingPublished("no meeting in that season has a published timetable");
         }
 
         var meeting = meetings.FirstOrDefault(group => group[0].DateStart <= now && group[^1].DateEnd >= now)

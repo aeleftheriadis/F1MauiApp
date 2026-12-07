@@ -1,5 +1,6 @@
 using F1App.Domain;
 using F1App.Telemetry;
+using F1App.Telemetry.Providers;
 using F1App.Telemetry.Replay;
 using Microsoft.Extensions.Logging;
 
@@ -243,13 +244,19 @@ public sealed class SessionRunner : IAsyncDisposable
                         _store.RejectedCount);
                     break;
 
+                case NothingPublished:
+                    FailureReason = FetchStatus.Describe(loaded, "replay");
+                    break;
+
                 case HttpFailure failure:
-                    FailureReason = $"OpenF1 returned {failure.StatusCode}: {failure.Reason}";
+                    FailureReason = OpenF1Access.IsSessionRestriction(failure)
+                        ? OpenF1Access.RestrictedDuringSession
+                        : FetchStatus.Describe(loaded, "replay");
                     _logger.LogWarning("Session {Key} failed to load: {Reason}", request.SessionKey, FailureReason);
                     break;
 
-                case RateLimited limited:
-                    FailureReason = $"OpenF1 rate limit hit; retry in {limited.RetryAfterSeconds}s";
+                case RateLimited:
+                    FailureReason = FetchStatus.Describe(loaded, "replay");
                     _logger.LogWarning("Session {Key} was rate limited.", request.SessionKey);
                     break;
 

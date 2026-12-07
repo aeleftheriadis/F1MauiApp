@@ -70,10 +70,32 @@ public sealed class SeasonPitStopsTests
             rounds: [(1, "Bahrain Grand Prix")],
             stopsFor: _ => """{"MRData":{"total":"0","RaceTable":{"Races":[]}}}""");
 
-        var failure = UnionAssert.Failure(await service.GetAsync(2010, null, null, CancellationToken.None));
+        var missing = UnionAssert.Nothing(await service.GetAsync(2010, null, null, CancellationToken.None));
 
-        Assert.Equal(204, failure.StatusCode);
-        Assert.Contains("2011", failure.Reason, StringComparison.Ordinal);
+        Assert.Contains("2011", missing.Reason, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    public async Task GetAsync_WhenNoStopsWereRead_PreservesTheFailedRound(HttpStatusCode status)
+    {
+        var service = Service(
+            2024,
+            [(1, "Bahrain Grand Prix"), (2, "Saudi Arabian Grand Prix")],
+            _ => """{"MRData":{"total":"0","RaceTable":{"Races":[]}}}""",
+            statusFor: round => round == 2 ? status : HttpStatusCode.OK);
+
+        var result = await service.GetAsync(2024, null, null, CancellationToken.None);
+
+        if (status == HttpStatusCode.TooManyRequests)
+        {
+            Assert.Equal(60, UnionAssert.Limited(result).RetryAfterSeconds);
+        }
+        else
+        {
+            Assert.Equal(503, UnionAssert.Failure(result).StatusCode);
+        }
     }
 
     [Fact]
@@ -101,14 +123,14 @@ public sealed class SeasonPitStopsTests
     private static SeasonPitStopsService Service(
         int season,
         (int Round, string Name)[] rounds,
-        Func<int, string> stopsFor)
+        Func<int, string> stopsFor,
+        Func<int, HttpStatusCode>? statusFor = null)
     {
-        var routes = new Dictionary<string, string>(StringComparer.Ordinal);
         var handler = new StubHttpHandler();
 
         foreach (var (round, _) in rounds)
         {
-            handler.Map($"/{season}/{round}/pitstops.json", HttpStatusCode.OK, stopsFor(round));
+            handler.Map($"/{season}/{round}/pitstops.json", statusFor?.Invoke(round) ?? HttpStatusCode.OK, stopsFor(round));
         }
 
         handler.Map(

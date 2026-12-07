@@ -62,36 +62,41 @@ public sealed class OpenF1ReplayLoader
 
         if (outlineResult is not TrackOutline outline)
         {
-            return outlineResult switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, $"driver {outlineDriver} completed no full lap in the outline window"),
-            };
+            return FetchResultForwarding.ForwardNonValue<TrackOutline, ReplaySession>(outlineResult);
         }
 
         var locationRows = await _client
             .GetLocationsAsync(sessionKey, from, from + duration, null, cancellationToken)
             .ConfigureAwait(false);
 
-        if (locationRows is not ImmutableArray<OpenF1Location> locations || locations.Length == 0)
+        if (locationRows is not ImmutableArray<OpenF1Location> locations)
         {
             return Propagate(locationRows);
+        }
+
+        if (locations.IsEmpty)
+        {
+            return new NothingPublished("no GPS positions published for the replay window");
         }
 
         var carRows = await _client
             .GetCarDataAsync(sessionKey, from, from + duration, cancellationToken)
             .ConfigureAwait(false);
 
-        if (carRows is not ImmutableArray<OpenF1CarData> cars || cars.Length == 0)
+        if (carRows is not ImmutableArray<OpenF1CarData> cars)
         {
             return Propagate(carRows);
+        }
+
+        if (cars.IsEmpty)
+        {
+            return new NothingPublished("no car telemetry published for the replay window");
         }
 
         var samples = Pair(outline, locations, cars);
         if (samples.IsEmpty)
         {
-            return new HttpFailure(204, "no position sample could be paired with car telemetry");
+            return new NothingPublished("no position sample could be paired with car telemetry");
         }
 
         var driverRows = await _client
@@ -100,12 +105,7 @@ public sealed class OpenF1ReplayLoader
 
         if (driverRows is not ImmutableArray<OpenF1Driver> drivers)
         {
-            return driverRows switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, "no driver list published for that session"),
-            };
+            return Propagate(driverRows);
         }
 
         var identities = drivers
@@ -205,11 +205,7 @@ public sealed class OpenF1ReplayLoader
         _ => DrsState.Unavailable,
     };
 
-    private static FetchResult<ReplaySession> Propagate<T>(FetchResult<T> result) => result switch
-    {
-        HttpFailure failure => failure,
-        RateLimited limited => limited,
-        null => new HttpFailure(0, "provider returned no value"),
-        _ => new HttpFailure(0, "unexpected provider result"),
-    };
+    private static FetchResult<ReplaySession> Propagate<T>(FetchResult<T> result) => result.Value is null
+        ? new HttpFailure(0, "provider returned no value")
+        : FetchResultForwarding.ForwardNonValue<T, ReplaySession>(result);
 }

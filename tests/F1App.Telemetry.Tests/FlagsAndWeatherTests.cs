@@ -47,11 +47,42 @@ public sealed class FlagsAndWeatherTests
         var client = new RaceConditionsClient(
             new OpenF1Client(new HttpClient(handler), RequestGate.ForRequestsPerMinute(600, TimeProvider.System)));
 
-        var failure = UnionAssert.Failure(
+        var missing = UnionAssert.Nothing(
             await client.GetAsync(1974, new DateOnly(1974, 1, 13), CancellationToken.None));
 
-        Assert.Equal(204, failure.StatusCode);
+        Assert.Equal("weather begins in 2023", missing.Reason);
         Assert.Empty(handler.Requests);
+    }
+
+    [Theory]
+    [InlineData(7, "no weather published for that session", 2)]
+    [InlineData(8, "no session published for that race date", 1)]
+    public async Task GetAsync_ModernRaceWithoutConditions_ReportsTheMissingInput(int day, string reason, int requests)
+    {
+        var handler = new StubHttpHandler()
+            .Map("sessions?year=", HttpStatusCode.OK, Sessions)
+            .Map("weather?session_key=", HttpStatusCode.OK, "[]");
+        var client = new RaceConditionsClient(
+            new OpenF1Client(new HttpClient(handler), RequestGate.ForRequestsPerMinute(600, TimeProvider.System)));
+
+        var result = await client.GetAsync(2024, new DateOnly(2024, 7, day), CancellationToken.None);
+
+        Assert.Equal(reason, UnionAssert.Nothing(result).Reason);
+        Assert.Equal(requests, handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task GetAsync_WeatherEndpointReturnsNotFound_PreservesTheHttpFailure()
+    {
+        var handler = new StubHttpHandler()
+            .Map("sessions?year=", HttpStatusCode.OK, Sessions)
+            .Map("weather?session_key=", HttpStatusCode.NotFound, "{}");
+        var client = new RaceConditionsClient(
+            new OpenF1Client(new HttpClient(handler), RequestGate.ForRequestsPerMinute(600, TimeProvider.System)));
+
+        var result = await client.GetAsync(2024, new DateOnly(2024, 7, 7), CancellationToken.None);
+
+        Assert.Equal(404, UnionAssert.Failure(result).StatusCode);
     }
 
     [Fact]

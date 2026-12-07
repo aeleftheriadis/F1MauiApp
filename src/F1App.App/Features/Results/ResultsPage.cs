@@ -149,7 +149,7 @@ public sealed class ResultsPage : ContentPage
 
             // A header over zero rows is not an empty state: it is a table that looks broken. Say what is missing.
             EmptyView = Surfaces.Text(
-                "No classification for this session yet. Pick another session, or reload in a moment.",
+                "No rows to display. Check the status above for details.",
                 Tokens.FontBody,
                 Themes.Current.TextSecondary),
         };

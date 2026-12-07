@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using F1App.Domain;
+using F1App.Telemetry.Providers;
 
 namespace F1App.Telemetry.Facts;
 
@@ -20,23 +21,51 @@ public sealed class JolpicaStandingsClient
 
     private readonly HttpClient _http;
     private readonly RequestGate _gate;
+    private readonly JolpicaSnapshotClient? _snapshots;
 
     /// <summary>Creates the client.</summary>
-    public JolpicaStandingsClient(HttpClient http, RequestGate gate)
+    public JolpicaStandingsClient(HttpClient http, RequestGate gate) : this(http, gate, snapshots: null)
+    {
+    }
+
+    /// <summary>Creates a client with an optional snapshot source for opt-in standings reads.</summary>
+    public JolpicaStandingsClient(HttpClient http, RequestGate gate, JolpicaSnapshotClient? snapshots)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(gate);
 
         _http = http;
         _gate = gate;
+        _snapshots = snapshots;
     }
 
-    /// <summary>Drivers' and constructors' standings for one season, as they stood at its last classified round.</summary>
+    /// <summary>Drivers' and constructors' standings for one season, read directly from Jolpica.</summary>
+    public Task<FetchResult<SeasonStandings>> GetSeasonStandingsAsync(int season, CancellationToken cancellationToken) =>
+        GetSeasonStandingsAsync(season, onSnapshot: null, cancellationToken);
+
+    /// <summary>Opts in to the Worker when a callback is supplied; both tables must agree before it is called.</summary>
     public async Task<FetchResult<SeasonStandings>> GetSeasonStandingsAsync(
         int season,
+        Action<DateTimeOffset>? onSnapshot,
         CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(season, 1950);
+
+        if (onSnapshot is not null && _snapshots?.CoversSeason(season) == true)
+        {
+            var snapshot = await _snapshots.TryReadAsync($"v1/{season}/standings", 2, cancellationToken).ConfigureAwait(false);
+            var cachedDrivers = ReadSnapshotTable(snapshot, 0, season);
+            var cachedTeams = ReadSnapshotTable(snapshot, 1, season);
+            if (snapshot is not null && cachedDrivers?.Round == cachedTeams?.Round
+                && cachedDrivers?.DriverStandings is { Count: > 0 and <= PageSize } driverRows
+                && cachedTeams?.ConstructorStandings is { Count: > 0 and <= PageSize } teamRows
+                && driverRows.TrueForAll(static row => row?.Driver?.DriverId is { Length: > 0 } && ReadInt(row.Position) is > 0)
+                && teamRows.TrueForAll(static row => row?.Constructor?.ConstructorId is { Length: > 0 } && ReadInt(row.Position) is > 0))
+            {
+                onSnapshot(snapshot.FetchedAt);
+                return new SeasonStandings(season, ReadDrivers(driverRows), ReadConstructors(teamRows));
+            }
+        }
 
         var drivers = await GetAsync(
             $"https://api.jolpi.ca/ergast/f1/{season}/driverStandings.json?limit={PageSize}",
@@ -45,12 +74,7 @@ public sealed class JolpicaStandingsClient
 
         if (drivers is not JolpicaChampionPayload driverPayload)
         {
-            return drivers switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, $"no standings published for {season}"),
-            };
+            return FetchResultForwarding.ForwardNonValue<JolpicaChampionPayload, SeasonStandings>(drivers);
         }
 
         var constructors = await GetAsync(
@@ -61,12 +85,7 @@ public sealed class JolpicaStandingsClient
 
         if (constructors is not JolpicaChampionPayload constructorPayload)
         {
-            return constructors switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, $"no constructor standings published for {season}"),
-            };
+            return FetchResultForwarding.ForwardNonValue<JolpicaChampionPayload, SeasonStandings>(constructors);
         }
 
         var list = driverPayload.MrData?.StandingsTable?.StandingsLists?.FirstOrDefault();
@@ -76,6 +95,14 @@ public sealed class JolpicaStandingsClient
             season,
             ReadDrivers(list?.DriverStandings),
             ReadConstructors(constructorList?.ConstructorStandings));
+    }
+
+    private static JolpicaStandingsList? ReadSnapshotTable(JolpicaSnapshot? snapshot, int index, int season)
+    {
+        var lists = snapshot?.Parse(index, FactsJsonContext.Default.JolpicaChampionPayload)?.MrData?.StandingsTable?.StandingsLists;
+        return lists is { Count: 1 } && ReadInt(lists[0]?.Season) == season && ReadInt(lists[0]?.Round) is >= 1 and <= 30
+            ? lists[0]
+            : null;
     }
 
     private static ImmutableArray<StandingRow> ReadDrivers(List<JolpicaDriverStanding>? rows)
@@ -162,7 +189,7 @@ public sealed class JolpicaStandingsClient
 
         if (payload is null)
         {
-            return new HttpFailure(204, "empty payload");
+            return new HttpFailure(502, "empty Jolpica standings payload");
         }
 
         return payload;

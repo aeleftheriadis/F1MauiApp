@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
 using F1App.Telemetry.Facts;
+using F1App.Telemetry.Providers;
 
 namespace F1App.Features.Facts;
 
@@ -80,9 +81,8 @@ public sealed partial class TeamCareerViewModel : ObservableObject
             {
                 Status = loaded switch
                 {
-                    HttpFailure failure => $"team record unavailable ({failure.StatusCode}): {failure.Reason}",
-                    RateLimited limited => $"rate limited, retry in {limited.RetryAfterSeconds}s",
-                    _ => "team record not published",
+                    NothingPublished or HttpFailure or RateLimited => FetchStatus.Describe(loaded, "team record"),
+                    _ => "team record unavailable",
                 };
                 return;
             }

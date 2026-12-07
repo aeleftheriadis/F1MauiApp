@@ -34,7 +34,7 @@ public sealed class JolpicaRaceVaultClient
         _gate = gate;
     }
 
-    /// <summary>Every race of one season, oldest round first. A season with no races yet is a 204, not an error.</summary>
+    /// <summary>Every published race of one season, oldest round first; empty before any winner is published.</summary>
     public async Task<FetchResult<ImmutableArray<ArchivedRace>>> GetSeasonRacesAsync(
         int season,
         CancellationToken cancellationToken)
@@ -69,17 +69,17 @@ public sealed class JolpicaRaceVaultClient
             .DeserializeAsync(stream, FactsJsonContext.Default.JolpicaRaceVaultPayload, cancellationToken)
             .ConfigureAwait(false);
 
-        var races = payload?.MrData?.RaceTable?.Races;
-        var builder = ImmutableArray.CreateBuilder<ArchivedRace>(races?.Count ?? 0);
-
-        if (races is not null)
+        if (payload?.MrData?.RaceTable?.Races is not { } races)
         {
-            foreach (var race in races)
+            return new HttpFailure(502, "Jolpica race vault missing the race list");
+        }
+
+        var builder = ImmutableArray.CreateBuilder<ArchivedRace>(races.Count);
+        foreach (var race in races)
+        {
+            if (Parse(season, race) is { } archived)
             {
-                if (Parse(season, race) is { } archived)
-                {
-                    builder.Add(archived);
-                }
+                builder.Add(archived);
             }
         }
 
