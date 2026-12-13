@@ -1,6 +1,11 @@
 # Jolpica cache pilot runbook
 
-**Status (2026-12-06):** Local Worker and app integration implemented. No hosted namespace, deployment or alpha activation. The personal Blacktop Worker is separate. This pilot never serves OpenF1 or Formula 1 artwork.
+**Status (2026-12-13):** `f1app-jolpica-cache` is deployed to Cloudflare with its dedicated KV and Durable Object.
+[Five real snapshots were seeded once](../agent/findings.md#2026-12-13--real-jolpica-snapshots-served-from-cloudflare)
+from a local refresh into the former namespace. The protected deployment uses a new, empty production KV namespace.
+The [hourly trigger](../agent/findings.md#2026-12-13--hourly-jolpica-cron-enabled) is registered (`0 * * * *`, UTC);
+the first hosted fill is not yet verified. The app is not connected. Snapshots expire 72 hours from fetch. Blacktop
+is separate. This pilot never serves OpenF1 or Formula 1 artwork.
 
 ## Staging checks before activation
 
@@ -16,6 +21,86 @@
 | Worker down, cache miss or expired | Try the direct path once per needed endpoint, within the Worker transport’s 2 s budget plus the existing direct gate. Keep usable SQLite data; a Worker miss is never reported as “not published.” |
 | Direct provider 429 | Preserve the direct rate-limit status if no local calendar is available. If an optional race section fails, keep the classification and report that section as unavailable. |
 | §T.1 acceptance | Empty required results and an empty replay input end with a readable terminal reason, not a spinner; a real failure is distinct and the screen reader announces the same status. |
+
+## Private-alpha access
+
+The live Worker requires an enrollment key for HTTP reads. Anonymous and wrong-key requests returned `401` on the
+protected deployment. The owner still needs to verify the valid key and the first hosted scheduled fill. Enrollment
+mitigates anonymous abuse; it does not prove app identity. Use a Release private build and
+keep `JOLPICA_CACHE_ORIGIN` unset for public builds. See the [Play attestation design](../superpowers/specs/2026-12-13-worker-access-design.md).
+The [HTTPS enrollment rehearsal](../agent/findings.md#2026-12-13--private-alpha-https-enrollment-rehearsal) verified
+Standings on both Debug clients. Before enrolling testers, verify live authorization and a hosted scheduled fill, and
+investigate the direct fallback's 403. The staging cache was seeded from a recording, not from cron.
+
+### 1. Issue one key per device
+
+Use PowerShell in a private local session. The raw key stays in `$key`; the temporary Wrangler file contains only
+its SHA-256 digest. The example initializes a one-device allowlist. When adding a device, keep the digests of all
+other devices that should retain access; deploying this example unchanged replaces the previous allowlist.
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+$key = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+
+$sha = [Security.Cryptography.SHA256]::Create()
+try { $hash = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($key)) } finally { $sha.Dispose() }
+$digest = [BitConverter]::ToString($hash).Replace('-', '').ToLowerInvariant()
+
+$secretsFile = Join-Path $env:TEMP "jolpica-worker-secrets-$([guid]::NewGuid()).json"
+@{ JOLPICA_ALPHA_KEY_DIGESTS = (ConvertTo-Json -InputObject @($digest) -Compress) } |
+    ConvertTo-Json -Compress |
+    Set-Content -LiteralPath $secretsFile -Encoding Ascii
+```
+
+Keep a private operator record of each device label and digest. Deliver the raw `$key` privately to its tester.
+Never put the bearer key in shell history, screenshots, debug UI agents, tickets, the repository, or build metadata.
+Do not use a Cloudflare deploy credential, `BLACKTOP_KEY`, or `PROXY_TOKEN` in place of the enrollment key.
+
+### 2. Dry-run the live config, then deploy after approval
+
+From the repo root, use [the live config](../../tools/jolpica-cache/wrangler.live.toml). It preserves the existing
+`f1app-jolpica-cache` name, current production KV binding, SQLite Durable Object, `workers.dev` route, and hourly UTC
+cron. Preview URLs stay disabled. Use the replacement KV ID in that file: Cloudflare rejected the old ID with
+`10041`. A dry run alone does not check whether Cloudflare accepts a KV ID. Do not bind the rehearsal fixture namespace
+or deploy the local-only `wrangler.toml` to the live Worker.
+
+```powershell
+$wrangler = './tools/jolpica-cache/node_modules/wrangler/bin/wrangler.js'
+$liveConfig = './tools/jolpica-cache/wrangler.live.toml'
+node $wrangler deploy --dry-run --config $liveConfig --secrets-file $secretsFile
+node $wrangler triggers deploy --dry-run --show-diff --config $liveConfig
+```
+
+Stop if either command fails, the target bindings differ, or the trigger diff reports a change. Check Cloudflare's
+Domains & Routes for unexpected ingress before proceeding. After explicit live cutover approval, deploy the reviewed
+code and the secret together. Adding the secret to the currently deployed anonymous code is not enough.
+
+```powershell
+node $wrangler deploy --config $liveConfig --secrets-file $secretsFile
+```
+
+### 3. Verify and enroll
+
+Probe a populated snapshot over HTTPS. This example keeps the raw key out of `curl.exe` arguments by passing the
+header over standard input. Expect **401** from the first request and **200** from the second once a snapshot exists.
+With a valid key and an empty or expired cache, expect **404** instead. Recheck a revoked key
+for **401**, verify a fresh scheduled `fetchedAt`, and confirm no alternate URL bypasses authorization.
+
+```powershell
+$year = [DateTime]::UtcNow.Year
+$url = "https://f1app-jolpica-cache.f1mauiapp.workers.dev/v1/$year/calendar"
+curl.exe -sS -o NUL -w '%{http_code}\n' $url
+"Authorization: Bearer $key" | curl.exe -sS --header '@-' -o NUL -w '%{http_code}\n' $url
+```
+
+On an approved private build configured for that HTTPS origin, open **More → Settings → Jolpica private alpha** on
+Android, paste the raw key, and select **Save key**. A missing or rejected key uses the normal direct/local path;
+HTTP reads cannot trigger refresh. **Clear key** removes the device copy but does not revoke a copied key. Revoke
+one key by removing its digest and promoting the updated allowlist. An empty allowlist denies all HTTP reads.
+Roll back only to a reviewed authenticated version with the current allowlist, or disable HTTP ingress. Do not restore
+anonymous reads, re-enable old keys, or stop cron merely to change access.
 
 ## Pending refresh recovery
 

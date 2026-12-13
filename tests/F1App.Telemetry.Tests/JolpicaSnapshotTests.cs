@@ -10,6 +10,7 @@ public sealed class JolpicaSnapshotTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 6, 18, 0, 0, TimeSpan.Zero);
     private static readonly Uri Origin = new("https://snapshot.test/");
+    private static readonly string DummyKey = new('A', 43);
     private const string Calendar = """
         {"MRData":{"RaceTable":{"season":"2026","Races":[{"round":"1","raceName":"Bahrain GP","date":"2026-03-08","Circuit":{"circuitId":"bahrain","circuitName":"Bahrain"}}]}}}
         """;
@@ -45,6 +46,52 @@ public sealed class JolpicaSnapshotTests
 
         Assert.Empty(worker.Requests);
         Assert.Equal(3, direct.Requests.Count);
+    }
+
+    [Fact]
+    public async Task MissingEnrollment_DoesNotCallWorker()
+    {
+        var worker = new StubHttpHandler().Enqueue(HttpStatusCode.Unauthorized, "");
+        var direct = new StubHttpHandler().Enqueue(HttpStatusCode.OK, Calendar);
+        using var workerHttp = new HttpClient(worker);
+        using var directHttp = new HttpClient(direct);
+        var client = new JolpicaClient(directHttp, Gate(), new JolpicaSnapshotClient(workerHttp, Origin, new FixedClock(), static () => Task.FromResult<string?>(null)));
+
+        UnionAssert.Success(await client.GetSeasonAsync(2026, _ => Assert.Fail("Unexpected snapshot"), CancellationToken.None));
+
+        Assert.Empty(worker.Requests);
+        Assert.Null(Assert.Single(direct.Authorization));
+    }
+
+    [Theory]
+    [InlineData("https://other.test/v1/2026/calendar")]
+    [InlineData("http://snapshot.test/")]
+    public async Task InvalidConfiguredOrigin_DoesNotCallWorker(string endpoint)
+    {
+        var worker = new StubHttpHandler().Enqueue(HttpStatusCode.OK, Envelope(Now, Calendar));
+        var direct = new StubHttpHandler().Enqueue(HttpStatusCode.OK, Calendar);
+        using var workerHttp = new HttpClient(worker);
+        using var directHttp = new HttpClient(direct);
+        var client = new JolpicaClient(directHttp, Gate(), new JolpicaSnapshotClient(workerHttp, new Uri(endpoint), new FixedClock(), GetDummyKey));
+
+        UnionAssert.Success(await client.GetSeasonAsync(2026, _ => Assert.Fail("Unexpected snapshot"), CancellationToken.None));
+
+        Assert.Empty(worker.Requests);
+        Assert.Null(Assert.Single(direct.Authorization));
+    }
+
+    [Fact]
+    public async Task UnauthorizedWorker_FallsBackOnceWithoutCredential()
+    {
+        var worker = new StubHttpHandler().Enqueue(HttpStatusCode.Unauthorized, "");
+        var direct = new StubHttpHandler().Enqueue(HttpStatusCode.OK, Calendar);
+        var client = Create(direct, worker);
+
+        UnionAssert.Success(await client.GetSeasonAsync(2026, _ => Assert.Fail("Unexpected snapshot"), CancellationToken.None));
+
+        Assert.Equal(new Uri(Origin, "v1/2026/calendar"), Assert.Single(worker.Requests));
+        Assert.Equal($"Bearer {DummyKey}", Assert.Single(worker.Authorization));
+        Assert.Null(Assert.Single(direct.Authorization));
     }
 
     [Fact]
@@ -86,7 +133,7 @@ public sealed class JolpicaSnapshotTests
         using var workerHttp = outcome == "timeout" ? new HttpClient(new NeverResponds()) : new HttpClient(worker);
         var direct = new StubHttpHandler();
         direct.Enqueue(HttpStatusCode.ServiceUnavailable, "down");
-        var client = new JolpicaClient(new HttpClient(direct), Gate(), new JolpicaSnapshotClient(workerHttp, Origin, new FixedClock()));
+        var client = new JolpicaClient(new HttpClient(direct), Gate(), new JolpicaSnapshotClient(workerHttp, Origin, new FixedClock(), GetDummyKey));
 
         var failure = UnionAssert.Failure(await client.GetSeasonAsync(2026, _ => Assert.Fail("Unexpected snapshot"), CancellationToken.None));
         Assert.Equal(503, failure.StatusCode);
@@ -103,7 +150,7 @@ public sealed class JolpicaSnapshotTests
         using var cts = new CancellationTokenSource();
         using var worker = new HttpClient(new NeverResponds(cts));
         var direct = new StubHttpHandler();
-        var client = new JolpicaClient(new HttpClient(direct), Gate(), new JolpicaSnapshotClient(worker, Origin, new FixedClock()));
+        var client = new JolpicaClient(new HttpClient(direct), Gate(), new JolpicaSnapshotClient(worker, Origin, new FixedClock(), GetDummyKey));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetSeasonAsync(2026, _ => Assert.Fail("Unexpected snapshot"), cts.Token));
         Assert.Empty(direct.Requests);
@@ -202,7 +249,9 @@ public sealed class JolpicaSnapshotTests
         {"MRData":{"StandingsTable":{"StandingsLists":[{"season":"2026","round":"{{{{round}}}}","{{{{kind}}}}":[{{{{row}}}}]}]}}}
         """;
 
-    private static JolpicaSnapshotClient Snapshot(StubHttpHandler worker) => new(new HttpClient(worker), Origin, new FixedClock());
+    private static JolpicaSnapshotClient Snapshot(StubHttpHandler worker) => new(new HttpClient(worker), Origin, new FixedClock(), GetDummyKey);
+
+    private static Task<string?> GetDummyKey() => Task.FromResult<string?>(DummyKey);
 
     private sealed class OptionalSectionFailure : HttpMessageHandler
     {
@@ -220,7 +269,7 @@ public sealed class JolpicaSnapshotTests
     }
 
     private static JolpicaClient Create(StubHttpHandler direct, StubHttpHandler worker, bool disabled = false) =>
-        new(new HttpClient(direct), Gate(), new JolpicaSnapshotClient(new HttpClient(worker), disabled ? null : Origin, new FixedClock()));
+        new(new HttpClient(direct), Gate(), new JolpicaSnapshotClient(new HttpClient(worker), disabled ? null : Origin, new FixedClock(), GetDummyKey));
 
     private static RequestGate Gate() => new(TimeSpan.FromMilliseconds(1), TimeProvider.System);
 

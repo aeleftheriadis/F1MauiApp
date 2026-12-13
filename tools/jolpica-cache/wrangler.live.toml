@@ -1,0 +1,22 @@
+# Live Jolpica Worker. Use only for an explicitly approved cutover; wrangler.toml is local-only.
+# Deploy with JOLPICA_ALPHA_KEY_DIGESTS as a Worker secret, never in this file.
+name = "f1app-jolpica-cache"
+main = "src/worker.js"
+compatibility_date = "2026-12-06"
+workers_dev = true
+preview_urls = false
+
+[triggers]
+crons = ["0 * * * *"]
+
+[[kv_namespaces]]
+binding = "JOLPICA_CACHE"
+id = "eef150f806434773a47cc53fe93fb824"
+
+[[durable_objects.bindings]]
+name = "JOLPICA_REFRESH"
+class_name = "RefreshGate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RefreshGate"]

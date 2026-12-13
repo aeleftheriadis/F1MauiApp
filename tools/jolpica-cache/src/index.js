@@ -4,6 +4,11 @@ import {
 } from './policy.js';
 
 const miss = () => new Response('cache miss', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+const authUnavailable = () => new Response(null, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+const unauthorized = () => new Response(null, { status: 401, headers: {
+  'Cache-Control': 'no-store', 'WWW-Authenticate': 'Bearer',
+} });
+const encoder = new TextEncoder();
 
 async function getSnapshot(kv, key, now) {
   const value = await kv.get(key, 'json');
@@ -114,7 +119,21 @@ export async function refreshSnapshots(kv, fetchUpstream, now, wait = (ms) => ne
 }
 
 export default {
-  fetch(request, env) {
+  async fetch(request, env) {
+    let digests;
+    try {
+      digests = JSON.parse(env.JOLPICA_ALPHA_KEY_DIGESTS);
+    } catch {
+      return authUnavailable();
+    }
+    if (!Array.isArray(digests) || digests.length === 0 || !digests.every(
+      digest => typeof digest === 'string' && digest.length === 64 && /^[0-9a-f]{64}$/.test(digest))) {
+      return authUnavailable();
+    }
+    const key = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
+    if (!key) return unauthorized();
+    const digest = await crypto.subtle.digest('SHA-256', encoder.encode(key));
+    if (!digests.includes(new Uint8Array(digest).toHex())) return unauthorized();
     return readSnapshot(request, env.JOLPICA_CACHE, new Date());
   },
   scheduled(_controller, env, ctx) {

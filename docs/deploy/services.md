@@ -6,7 +6,8 @@ What this app talks to, what each one needs from you, and what to configure befo
 the two Cloudflare Workers are optional; none is required to use the app.
 
 **2026-12-06:** The owner reports setting up the personal Blacktop Worker and Sentry DSN. Their hosted paths have
-not been independently verified. The separate [Jolpica cache pilot](jolpica-cache.md) is verified locally only.
+not been independently verified as of that date. See the [Jolpica cache runbook](jolpica-cache.md) for the hosted
+private-alpha deployment and the outstanding scheduled-refresh check.
 
 ---
 
@@ -22,7 +23,7 @@ not been independently verified. The separate [Jolpica cache pilot](jolpica-cach
 | **GitHub** | source, CI, releases, issues | **Yes** — an account and a repo | free for public repos | `.github/workflows/`, `SENTRY_DSN` secret |
 | **Sentry** | crash and error reporting **when a build carries a DSN** | **Yes** — free Developer plan | free: 1 user, 5 000 errors/month, 30-day retention | `SENTRY_DSN` repo secret → baked into the build |
 | **Cloudflare Workers** (`tools/blacktop-proxy`) | a proxy that would hold a provider key so the app never does | **Yes** — Cloudflare account, only if deployed | free plan: 100 000 requests/day, KV 1 000 writes/day | `wrangler secret put BLACKTOP_KEY` / `PROXY_TOKEN`; owner reports setup, hosted verification pending; off by default |
-| **Cloudflare Workers** (`tools/jolpica-cache`) | optional scheduled snapshot cache for Jolpica; no public-triggered upstream reads | **No** for app users; operator needs a Cloudflare account if deployed | free-tier candidate; verify quotas before activation | No keys; optional public `JOLPICA_CACHE_ORIGIN` workflow variable, unset by default |
+| **Cloudflare Workers** (`tools/jolpica-cache`) | optional scheduled snapshot cache for Jolpica; no HTTP-triggered upstream reads | **No** user account; operator needs a Cloudflare account | free-tier candidate; verify quotas before activation | `JOLPICA_CACHE_ORIGIN` (HTTPS origin only); the live Worker requires a separately enrolled device key; the public app is not connected |
 
 The direct app data path needs no user account or credential (`ADR-001`).
 

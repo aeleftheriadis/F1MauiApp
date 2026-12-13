@@ -14,7 +14,14 @@ items are marked done as they land).
 - [Jolpica alpha cache](../superpowers/plans/2026-12-06-jolpica-alpha-cache.md): approved Worker and opt-in app path
   are in this worktree. [Parallel verification](findings.md#2026-12-06--parallel-jolpica-follow-up) added a local outage
   rehearsal. The [Durable Object gate](findings.md#2026-12-06--refresh-gate-implemented-locally) is now locally verified;
-  hosted recovery, staging and device gates are in [tasks](tasks.md). Cron is off and the alpha origin remains unset.
+  [Hourly cron is registered](findings.md#2026-12-13--hourly-jolpica-cron-enabled), but the first scheduled fill and
+  hosted recovery remain unverified. The alpha origin remains unset. The owner requires
+  [proof of app identity for both Workers](findings.md#2026-12-13--app-identity-is-required), not a client API key.
+  [Private HTTPS enrollment rehearsal](findings.md#2026-12-13--private-alpha-https-enrollment-rehearsal): Windows and
+  Android Standings loaded with an accepted key; fallback was attempted but direct Jolpica returned 403. Staging is
+  disabled. The canonical Worker now serves the protected version at 100%; live anonymous and wrong-key requests
+  returned 401. The owner's key passed the gate and reached a cache miss. Verify the first scheduled fill and
+  authorized 200 before removing the rehearsal Worker. See the [operator runbook](../deploy/jolpica-cache.md#private-alpha-access).
 
 - Current branch: `feature/jolpica-cache-and-fetch-status` (explicit user request, 2026-12-06). Commit or push only
   on explicit request.

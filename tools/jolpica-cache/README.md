@@ -1,6 +1,8 @@
 # Jolpica alpha cache
 
-An unauthenticated, read-only snapshot Worker, separate from the personal Blacktop proxy. No account, API key or payment is required to read its public routes. It is not a general Jolpica proxy.
+A read-only snapshot Worker, separate from the personal Blacktop proxy. This source requires a privately issued
+alpha key for HTTP reads; previously deployed anonymous versions do not change automatically. Jolpica itself is still
+anonymous and the Worker is not a general Jolpica proxy.
 
 ## Provider contract
 
@@ -10,7 +12,7 @@ The published anonymous budget is [4 requests per second and 500 per hour](https
 
 ## Read and refresh behavior
 
-- `GET /v1/{year}/calendar` and `/v1/{year}/standings`; `GET /v1/{year}/{round}/classification` for up to three eligible rounds. Only the current UTC season is served. `404` means cache miss, not absence at Jolpica; use the existing direct path. `503` means KV unavailable.
+- `GET /v1/{year}/calendar` and `/v1/{year}/standings`; `GET /v1/{year}/{round}/classification` for up to three eligible rounds. Only the current UTC season is served. Send `Authorization: Bearer <enrollment key>`. `401` means missing or rejected key; `404` means a cache miss; `503` means auth configuration or KV is unavailable. Use the existing direct path on a failed read.
 - Responses include `fetchedAt` and unchanged JSON texts in `bodies`. Driver and constructor standings belong to the same round and are stored as one snapshot. Entries expire after 72 h; a successful public read makes no upstream request. Classification costs two KV reads; calendar and standings cost one each.
 - When enabled, an hourly cron makes at most six sequential upstream requests (144/day in the normal schedule), at least one second apart. The checked-in cron is disabled. The internal SQLite-backed `JOLPICA_REFRESH` Durable Object claims each run before upstream access and persists the cooldown after a 429; a claim with an unknown outcome stays pending. Public routes use `JOLPICA_CACHE` only, with no refresh or unlock route. Invalid or empty results do not replace a retained snapshot. KV propagation means a newly written value may not be immediately visible at every edge.
 
@@ -20,6 +22,8 @@ The published anonymous budget is [4 requests per second and 500 per hour](https
 npm test                    # unit fixtures, no network or install
 ```
 
-For a binding smoke, run Wrangler locally on loopback with isolated storage and a copy of the config pointing to `test/wrangler-smoke-fixture.js`. That entry replaces upstream fetch with in-memory fixture responses. A cold read returns 404; invoking `/__scheduled` in that fixture runtime fills local KV. Do not invoke `/__scheduled` on `npm run dev` with the checked-in config: it targets the real refresh entry point and can contact Jolpica even with `crons = []`.
+For a binding smoke, run Wrangler locally on loopback with isolated storage and a copy of the config pointing to `test/wrangler-smoke-fixture.js`. That entry replaces upstream fetch with in-memory fixture responses. Supply a fixture-only JSON digest allowlist as
+`JOLPICA_ALPHA_KEY_DIGESTS` and a matching test bearer key. An authorized cold read returns 404; invoking `/__scheduled`
+in that fixture runtime fills local KV. An unauthorized read returns 401 both before and after the fill. Do not invoke `/__scheduled` on `npm run dev` with the checked-in config: it targets the real refresh entry point and can contact Jolpica even with `crons = []`.
 
 Do not deploy the placeholder namespace or enable hosted previews. See the [pilot runbook](../../docs/deploy/jolpica-cache.md) for staging, pending-claim recovery and rollback. Local tests do not establish hosted behavior. The Blacktop Worker is not part of this rollout.

@@ -2,6 +2,7 @@
 // Node 22+, no install, servers or network. This rehearses the Worker's cache-miss
 // signal for direct fallback, not the app's fallback or a hosted rollback.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import worker, { refreshSnapshots } from '../src/index.js';
 import { runGatedRefresh } from '../src/refresh-gate.js';
@@ -72,7 +73,10 @@ test('Jolpica cold miss, scheduled fill, 503 retention and 72h miss without publ
     assert.equal(waitUntil.mock.callCount(), 1);
     await waitUntil.mock.calls[0].arguments[0];
   };
-  const read = (route) => worker.fetch(new Request(`https://cache.test/v1/${season}/${route}`), { JOLPICA_CACHE: env.JOLPICA_CACHE });
+  const key = Buffer.alloc(32, 1).toString('base64url');
+  const read = (route) => worker.fetch(new Request(`https://cache.test/v1/${season}/${route}`, {
+    headers: { Authorization: `Bearer ${key}` },
+  }), { JOLPICA_CACHE: env.JOLPICA_CACHE, JOLPICA_ALPHA_KEY_DIGESTS: JSON.stringify([createHash('sha256').update(key).digest('hex')]) });
   const expectMisses = async () => {
     for (const route of Object.keys(snapshots)) {
       const response = await read(route);

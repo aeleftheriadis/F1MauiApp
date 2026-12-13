@@ -210,9 +210,41 @@ Open items from docs/plan.md (source of truth for detail and status):
       17 Worker tests, local Wrangler binding smoke and scoped re-review passed. Checked-in cron is disabled.
 - [ ] §G.1 before real upstream: approve and verify a private, audited operator recovery procedure for a pending
       Durable Object claim. No automatic expiry or public reset. See [the runbook](../deploy/jolpica-cache.md#pending-refresh-recovery).
-- [ ] §G.1 staging and activation: obtain approval for separate fixture-only hosted staging with no cron. Verify the
-      three screens, TalkBack and rollback; after local blockers close and separate approval, check the real provider's
-      reachability and quota before seeking alpha approval. See [the runbook](../deploy/jolpica-cache.md).
+- [x] **Local Worker deployment — 2026-12-13:** both Workers deployed from Wrangler and passed the
+      [hosted smoke checks](findings.md#2026-12-13--local-worker-deployment). Existing Blacktop auth and KV retained;
+      Jolpica is reachable with empty KV and cron off. No authenticated Blacktop upstream check, alpha change or CI.
+- [x] **Controlled local Jolpica refresh — 2026-12-13:** [real upstream rehearsal](findings.md#2026-12-13--controlled-real-jolpica-refresh-local-only)
+      produced five valid snapshots from six GETs. Hosted egress and Durable Object recovery remain open.
+- [x] **Seed hosted Jolpica KV — 2026-12-13:** [published five real snapshots](findings.md#2026-12-13--real-jolpica-snapshots-served-from-cloudflare)
+      to the existing namespace and verified every route returned 200. No cron or app activation in this step.
+- [x] **Enable Jolpica cron — 2026-12-13:** [registered `0 * * * *` UTC](findings.md#2026-12-13--hourly-jolpica-cron-enabled)
+      on the existing Worker with no version change.
+- [ ] **Confirm the first scheduled Jolpica fill — agent:** the live calendar still showed the 08:39 UTC manual seed
+      at 09:53 UTC on 2026-12-13. Inspect Cloudflare Cron Events read-only and establish why no new calendar was
+      observed. Private pending-claim recovery remains unverified.
+- [x] **Jolpica private-alpha access — local implementation, 2026-12-13:** added a fail-closed read gate and
+      per-installation key in platform SecureStorage. [Unit, local Worker and Ailoha evidence](findings.md#2026-12-13--jolpica-private-alpha-access-local-implementation).
+- [x] **Private-alpha HTTPS enrollment rehearsal — 2026-12-13:** verified authorized, revoked, missing and cleared
+      key scenarios on Windows and Android Standings. [Evidence](findings.md#2026-12-13--private-alpha-https-enrollment-rehearsal).
+      Staging keys were revoked and staging ingress disabled; no staging cron.
+- [x] **Jolpica live deployment config and key runbook — 2026-12-13:** added
+      `tools/jolpica-cache/wrangler.live.toml`; checked active bindings and the live trigger diff without deploying.
+- [x] **Protected production deploy — 2026-12-13:** created the approved replacement production KV and deployed
+      the guarded Worker at 100% on `f1app-jolpica-cache`; anonymous and wrong-key GETs returned 401.
+- [ ] **Private-alpha post-deploy verification:** owner's key returned 404 with the empty production KV, confirming
+      it passed the guard on the calendar route. Confirm a fresh hosted fill and valid-key 200 before retiring the
+      disabled rehearsal Worker; investigate direct standings HTTP 403 before enrolling testers. See
+      [the runbook](../deploy/jolpica-cache.md#3-verify-and-enroll).
+- [ ] **Worker app attestation after Google Play distribution:** implement for both Workers when a real Play-signed
+      candidate can prove app identity; no Windows/other-store exception. See the [access design](../superpowers/specs/2026-12-13-worker-access-design.md).
+- [ ] **Worker CI (agent + owner):** owner selected on-demand deployment and one name per Worker on 2026-12-13.
+      The requested end state is Jolpica scheduled refresh on and connected in the alpha app. Review the
+      [proposed design](../superpowers/specs/2026-12-13-worker-ci-deployment-design.md) after local deployment and
+      before wiring GitHub Actions.
+- [ ] §G.1 broader staging and activation: the HTTPS enrollment rehearsal covered Standings on both clients and all
+      three routes at HTTP level. Still verify Season and Archive → Race on both clients, stale-age/TalkBack,
+      the other staged outage cases, private Release candidates, and hosted upstream reachability and quota before
+      activation. See [the runbook](../deploy/jolpica-cache.md).
 - [ ] Revisit OpenF1 schedule caching only after measuring the Jolpica pilot; historical replay is a separate decision.
 - [x] Android build verified locally 2026-11-28: `dotnet build -f net11.0-android -c Debug` succeeds with 0 errors and
       produces `com.companyname.f1mauiapp.apk` + `-Signed.apk`, with `Sentry.dll` and the Android bindings packed in.

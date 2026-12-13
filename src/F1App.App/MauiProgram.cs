@@ -110,8 +110,9 @@ public static class MauiProgram
                 AllowAutoRedirect = false,
                 UseCookies = false,
             }));
+            builder.Services.AddSingleton(_ => new JolpicaEnrollment(jolpicaOrigin, SecureStorage.Default));
             builder.Services.AddSingleton(sp => new JolpicaSnapshotClient(sp.GetRequiredKeyedService<HttpClient>("jolpica-cache"),
-                jolpicaOrigin, sp.GetRequiredService<TimeProvider>()));
+                jolpicaOrigin, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<JolpicaEnrollment>().ReadKeyAsync));
         }
 
         builder.Services.AddSingleton(_ =>

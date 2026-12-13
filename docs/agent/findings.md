@@ -1023,3 +1023,248 @@ The prior [Ailoha walkthrough](#2026-12-12--ailoha-regression-recheck) and
 The Timing probe and screenshots remain local, as does the generated Wrangler cache. No hosted deployment or
 §T.8 implementation in this batch.
 
+## 2026-12-13 — Jolpica staging preflight
+
+[PR #22](https://github.com/aeleftheriadis/F1MauiApp/pull/22) is open. The checked-in Worker config is local-only:
+all-zero KV ID, no hostname, no cron. The test smoke entry is for loopback only; do not deploy it. The package
+lock pins Wrangler 4.173.1, but this checkout's installed copy reports 4.171.0; use `npm ci` in the deployment
+workflow. There is no Worker deployment workflow yet. A staging pipeline needs a separate Worker, KV namespace,
+HTTPS hostname and Cloudflare credentials kept in a GitHub environment, never in the app. Keep scheduled upstream
+refresh and `JOLPICA_CACHE_ORIGIN` off; follow the [staging and recovery gates](../deploy/jolpica-cache.md).
+[Jolpica's terms](https://github.com/jolpica/jolpica-f1/blob/main/TERMS.md) and
+[anonymous limits](https://github.com/jolpica/jolpica-f1/blob/main/docs/rate_limits.md) still specify non-commercial
+CC BY-NC-SA 4.0, 4 req/s and 500 req/hour. No Cloudflare resources, secrets or GitHub settings changed.
+
+## 2026-12-13 — Local Worker deploy preflight
+
+Owner requested a first deployment from local Wrangler, with GitHub Actions to follow. Local Cloudflare auth is
+active. The existing `blacktop-proxy` has both required secret names and its **current** deployment uses the
+checked-in KV ID. The first read incorrectly inspected the oldest deployment; Wrangler returned the entries
+oldest-first. Sorting by `created_on` verified the live binding and identified rollback version
+`af03a336-2024-4772-96cc-54dab1971834`. For `f1app-jolpica-cache`, deployments returned script-not-found (10007)
+and the selected account had no KV namespace with that exact title.
+
+Fresh local check: 13 Blacktop and 17 Jolpica tests passed. Wrangler dry runs packaged both Workers, with
+Blacktop at its locked 4.171.0 and an isolated install of Jolpica's locked 4.173.1. Jolpica's dry run confirms
+the bundle and binding shape only; the bundled config still has the all-zero local KV placeholder. First hosted
+deploy needs a real namespace and `workers.dev` enabled for that Worker, with cron off and the app disconnected.
+No Cloudflare writes, CI changes or deployments during this preflight.
+
+## 2026-12-13 — Local Worker deployment
+
+After owner approval, deployed both Workers from the local Cloudflare login and read back 100% traffic on each
+new version. The 13 Blacktop and 17 Jolpica local tests and both dry runs passed before deploy.
+
+| Worker | Active version | Hosted verification |
+| --- | --- | --- |
+| [Blacktop](https://blacktop-proxy.f1mauiapp.workers.dev/health) | `9bbb858c-572f-4543-ae8a-198b5f5232a4` | `/health` → 200; valid timetable route without token → 401. Matching KV and both existing secret bindings verified on the uploaded version before activation. |
+| [Jolpica](https://f1app-jolpica-cache.f1mauiapp.workers.dev/v1/2026/calendar) | `b4992281-c10c-47c9-899a-e91b75d1b5d8` | Cold calendar → 404 `cache miss`; POST → 405 with `Allow: GET`; real KV and SQLite Durable Object bound. |
+
+Blacktop was promoted with `versions upload`/`versions deploy` without applying triggers or rotating secrets.
+Its prior version `af03a336-2024-4772-96cc-54dab1971834` remains the rollback target. Jolpica's new namespace
+is `f1app-jolpica-cache` (look up its ID with `wrangler kv namespace list`). The real deploy config is local in
+`%TEMP%/f1-jolpica-wrangler.FjyEdhCY/wrangler.toml`, using the project source and Wrangler 4.173.1 with
+`workers_dev = true`, `preview_urls = false`, and `crons = []`. The tracked config retains its local placeholder.
+No live upstream check, cron activation, app origin, release, or GitHub Actions changes. Next: use the two
+existing deployments in the [CI design](../superpowers/specs/2026-12-13-worker-ci-deployment-design.md).
+
+Read-only recheck: Cloudflare lists exactly one namespace named `f1app-jolpica-cache`, and the active Worker
+version above still binds that namespace as `JOLPICA_CACHE`. The public calendar still returns `404 cache miss`.
+No duplicate namespace was created or bound.
+
+## 2026-12-13 — Controlled real Jolpica refresh, local only
+
+Ran the production `scheduled`, `runGatedRefresh`, `refreshSnapshots` and Worker read handlers in Node with
+isolated in-memory KV and Durable Object adapters and the real anonymous Jolpica endpoint. One run made six
+paced GETs with the app user agent: calendar, both standings and rounds 23, 22 and 21. All returned 200 and
+the local claim settled with no throttle deadline. The local calendar changed from 404 to 200 (23 rounds);
+standings returned 25 drivers and 11 constructors together; three classifications each returned 22 rows.
+All five snapshots preserved the original bodies and included attribution headers; none of their public reads
+made an upstream call. Snapshot timestamps span 08:35:30–08:35:37 UTC.
+
+At the end of the local rehearsal the hosted calendar still returned `404 cache miss`. This did not prove
+Cloudflare egress or hosted recovery.
+
+## 2026-12-13 — Real Jolpica snapshots served from Cloudflare
+
+Confirmed the existing Worker version `b4992281-c10c-47c9-899a-e91b75d1b5d8` was active at 100% and the dedicated
+remote namespace was empty. Ran the production snapshot builder locally for one real batch (six GETs, all 200,
+no throttle), validated all output using the Worker read handler, and used Wrangler `kv bulk put --remote` with the
+existing `JOLPICA_CACHE` binding. Verified exactly five remote keys with original fetch time plus 72 h expiry.
+The hosted calendar, standings and classifications for rounds 23, 22 and 21 all returned 200, with payloads matching
+the uploaded data and the original attribution headers. POST still returns 405. The calendar expires at
+approximately 2026-12-16 08:39 UTC absent a later refresh. Rechecked Jolpica's first-party terms (non-commercial,
+CC BY-NC-SA 4.0) and rate limits (4/s, 500/hour anonymous).
+
+This was a one-time seed, not a hosted scheduled run. The seed did not change the code version, cron, Durable
+Object state, Blacktop, app or CI.
+
+## 2026-12-13 — Hourly Jolpica cron enabled
+
+Owner requested activation before completing the runbook's recovery rehearsal. Updated only the local deployment
+config (`%TEMP%/f1-jolpica-wrangler.FjyEdhCY/wrangler.toml`) and used `wrangler triggers deploy --name f1app-jolpica-cache`.
+The preflight diff showed only `0 * * * *` added, and the post-deploy dry run found no differences at 08:42 UTC.
+Version `b4992281-c10c-47c9-899a-e91b75d1b5d8` remained at 100%; the public calendar still returned 200 with its
+08:39 UTC seed timestamp. App, Blacktop, CI and tracked Wrangler config unchanged. The first expected tick is
+09:00 UTC, subject to up to 15 minutes propagation. A tick has not been observed; compare hosted `fetchedAt` with the
+seed, and check Cloudflare Cron Events if it does not advance. To pause, set `crons = []` in the same deployment
+config and redeploy triggers only. A pause does not clear a pending Durable Object claim; follow the
+[recovery runbook](../deploy/jolpica-cache.md#pending-refresh-recovery).
+
+## 2026-12-13 — Worker access policy review
+
+Source review only. Blacktop validates `x-proxy-token` before KV reads or upstream requests on valid data routes;
+`/health` is public. The app already permits an operator-supplied gateway token in platform SecureStorage.
+The upstream `BLACKTOP_KEY` stays in the Worker. Jolpica's anonymous fetch handler only reads snapshots from KV;
+only the scheduled handler enters the refresh gate. The client exposes a build-time HTTPS origin, not a credential.
+
+A key compiled into a distributed MAUI binary cannot prove app identity. A manually provisioned, revocable
+credential can restrict the Worker to enrolled callers without shipping a credential. It authenticates possession,
+not the app binary. Public anti-abuse limits can protect service capacity but do not deny anonymous access.
+Cloudflare's [Worker rate-limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)
+is per location, not a hard global budget. Resolve private enrollment versus public use before modifying either
+Worker or the app; do not reuse the upstream provider key or a Cloudflare deploy token for client authentication.
+
+## 2026-12-13 — App identity is required
+
+The owner clarified that both Workers must require proof of **app** identity, not just possession of an enrolled key.
+This supersedes the earlier key-only private-alpha proposal. Neither deployment currently enforces app attestation.
+
+- [Play Integrity verdicts](https://developer.android.com/google/play/integrity/verdicts) distinguish app/package and
+  signing certificate recognition from Play entitlement. A Play testing track is the first rollout candidate if
+  Play distribution is acceptable; validate the real signed alpha before relying on its verdicts.
+- If Android must remain sideloaded, investigate hardware-backed [Android Key Attestation](https://developer.android.com/privacy-and-security/security-key-attestation)
+  on supported physical devices. The [application ID field](https://source.android.com/docs/security/features/keystore/attestation#attestationapplicationid-schema)
+  carries package and signer identity as reported by Android; the server must verify that evidence with trusted boot
+  state, device support, certificate trust and revocation, then bind requests to proof of possession of the attested key.
+- [Apple App Attest](https://developer.apple.com/documentation/devicecheck/validating-apps-that-connect-to-your-server)
+  supports server-verified app identity and signed assertions on supported devices. Windows
+  [Device Health Attestation](https://learn.microsoft.com/en-us/windows/security/operating-system-security/system-security/protect-high-value-assets-by-controlling-the-health-of-windows-10-based-devices)
+  validates device and measured boot, not the identity of the calling MAUI app. No suitable Windows app-level proof
+  is verified for the current desktop distribution.
+
+Require verified, fresh, replay-resistant request evidence or an equivalent sender-bound session, deny by default, and
+close alternate HTTP routes before declaring enforcement. Attestation is not a guarantee against automation of a genuine
+app; retain abuse controls. The owner chose Google Play for future attestation and explicitly kept current HTTP access
+while the design is prepared. The [access design](../superpowers/specs/2026-12-13-worker-access-design.md) separates an
+interim Jolpica credential in SecureStorage from the eventual attestation gate. No code, secrets, Worker configuration,
+or deployment changed in this review.
+
+## 2026-12-13 — Jolpica private alpha access local implementation
+
+Implemented the approved [private-alpha plan](../superpowers/plans/2026-12-13-jolpica-private-alpha-access.md)
+inline in the existing feature checkout, as requested. The Worker checks a bearer key against the SHA-256 digest
+allowlist before KV; absent/invalid config denies access. The app stores the operator-issued key in platform
+SecureStorage, binds it to the build's HTTPS origin and resets to direct/local data when no Worker snapshot is usable.
+The scheduled refresh, Blacktop, live Worker configuration, CI and release settings were not changed.
+
+- RED: three Worker auth checks and two .NET transport regressions failed against the pre-change code. GREEN:
+  20/20 Worker tests and 360/360 telemetry tests passed. Telemetry and its tests passed format verification.
+- Isolated local Wrangler scheduled smoke: authorized calendar 404 → 200; no-key requests 401 before and after the
+  scheduled fill. The fixture fetched no real upstream data. Builds of the Windows Debug and Android Debug test apps
+  succeeded with 0 warnings and 0 errors. The C# design-time LSP misresolved debug Ailoha and the new type; the actual
+  platform builds and running screens are the verification evidence.
+- Windows desktop Ailoha: visited Settings, saved and cleared a dummy key. Inspected `windows-saved.png` and
+  `windows-cleared.png` in `%TEMP%/f1-alpha-ui.hC9Wf0rf`. The field was blank after saving; status updated on both actions.
+- Android emulator `emulator-5554` Ailoha: same Settings flow with a dummy key. Inspected `android-saved.png` and
+  `android-cleared.png` in the same folder. The three controls and status fit without clipping.
+- No production credentials were provisioned or used. The device UI runs exercised SecureStorage enrollment, not an
+  end-to-end authorized HTTPS snapshot. Authorization/fallback was verified at the isolated Worker and transport layers;
+  a private HTTPS candidate and hosted cutover remain open at this checkpoint. No peer agent was dispatched; review was inline.
+
+## 2026-12-13 — Private-alpha HTTPS enrollment rehearsal
+
+With owner approval for staging only, tested `f1app-jolpica-auth-check-3a11e2` on Cloudflare. It used a separate
+KV (`e9d0f544004043a5ae547d1ee9b94573`) and Durable Object, `preview_urls = false`, and no cron or custom routes.
+Its fixture entry cannot reach upstream. Seeded recorded real calendar, standings and round 23 classification from
+read-only GETs to the existing public cache; kept the original response JSON, timestamps, license and 72 h expiry.
+Rechecked the provider's noncommercial CC BY-NC-SA 4.0 terms and anonymous limits (4/s, 500/hour).
+
+- Over HTTPS, both staged keys could read; the populated routes matched recorded snapshots and had source and license
+  links. Anonymous returned 401; authorized unseeded round 22 returned 404. Wrangler's secret list confirmed
+  `JOLPICA_ALPHA_KEY_DIGESTS` was `secret_text`. After removing one digest, that key returned 401 while the other still
+  returned 200. No production key was issued or used.
+- Windows desktop and Android emulator `emulator-5560`: Debug builds bound to the staging origin succeeded with zero
+  warnings and errors. Ailoha inspected Settings and Standings: the accepted key loaded 25 drivers and 11 teams;
+  absent, revoked and cleared keys all used the direct path, which displayed `standings unavailable: Forbidden`.
+  A separate direct HTTP request with the app's user agent also returned 403. This proves fallback is attempted,
+  not that the provider is available. The first emulator rejected installation for lack of space; the second had
+  sufficient space and passed without clearing the first device's data.
+- Inspected `windows-{no-key,authorized,revoked,cleared}.png` and `android-{no-key,authorized,revoked,cleared}.png`
+  under `%TEMP%/f1-jolpica-https.pMGcSI8V`. No bearer values in screenshots. Calendar and classification were checked
+  at the HTTP layer only; the staging device run did not cover their screens, stale-age/TalkBack, or Release builds.
+- Cleared fixture enrollment on both devices, uploaded an empty allowlist (`e22e330d-c61e-4783-80c7-a62b28be3cd5`),
+  and confirmed 503 with either former key or none. Disabled the staging route; its base and all three tested version
+  URLs returned 404. Kept the isolated resources; seeded KV entries expire automatically. No live Worker, cron, CI,
+  or release configuration changed.
+- Read-only live checks: Blacktop health was 200; Jolpica calendar was 200, but at 09:53 UTC still carried the 08:39 UTC
+  manual seed timestamp. That is not evidence that cron filled the cache. Investigate Cron Events and direct 403 before
+  requesting production cutover. App identity remains out of scope for the API-key rehearsal.
+
+## 2026-12-13 — PR readiness for private-alpha access
+
+[PR #22](https://github.com/aeleftheriadis/F1MauiApp/pull/22) already targets `master`. Its eight successful checks
+cover remote head `73e2cfc`, not the uncommitted enrollment change. Fresh local checks: 20 Worker tests and 360
+telemetry tests passed; `git diff --check` was clean. Update the existing PR with a scoped commit if authorized;
+exclude the local Blacktop observability config, live-probe lock churn and scratch directories. The Worker CI design
+is a separate proposal. No commit, push or PR edit was made in this readiness check.
+
+A merge into `master` triggers `release-alpha.yml`, but the repository has no `JOLPICA_CACHE_ORIGIN` variable and
+there is no checked-in Worker deploy workflow. Keep the public builds direct-only and wait for CI on the updated
+commit before merging. Treat hosted cutover as a separate approval, blocked on the direct 403 and hosted cron evidence.
+
+## 2026-12-13 — Live Jolpica Wrangler config verified without deployment
+
+Created `tools/jolpica-cache/wrangler.live.toml` from the last live config. Wrangler reported
+`b4992281-c10c-47c9-899a-e91b75d1b5d8` still active at 100%; the active version's `JOLPICA_CACHE` and `JOLPICA_REFRESH`
+bindings and compatibility date match. Wrangler 4.171.0 ran the bundle dry run with a disposable digest-only secrets
+file. `triggers deploy --dry-run --show-diff` reported no differences; no cron, hostname or preview changes were made.
+The [runbook](../deploy/jolpica-cache.md#private-alpha-access) now has copyable PowerShell issuance, dry-run, deploy,
+verification and enrollment steps. The issuance snippet ran on PowerShell 5.1 and wrote only the digest JSON; the
+raw test key did not leave that process. No production key, Cloudflare deploy, CI edit, release, commit, or push
+was performed during that check. The owner subsequently reported deploying the protected Worker. That report
+supersedes the pre-deploy status, but is not evidence of live 401/200 behavior or a scheduled cache fill.
+
+**Post-deploy report:** The owner got `200` with no key, a wrong key, and the valid key on the calendar. Treat the
+route as public until verified. The working-tree `src/worker.js` re-exports `src/index.js`, whose guard returns
+`401` for missing or unrecognized keys and `503` for missing or invalid configuration before KV. The guard is
+still uncommitted locally; deploying a clean checkout or only setting the secret does not deploy this code.
+Compare the Cloudflare active version and traffic share with the version printed by the owner's deploy. The previous
+anonymous version was `b4992281-c10c-47c9-899a-e91b75d1b5d8`. If a different version is active, inspect its deployed
+bundle for `JOLPICA_ALPHA_KEY_DIGESTS` and check for caching if the bundle has the guard.
+
+**Cloudflare deployment check:** Read-only Wrangler `deployments status` and `versions list` against
+`tools/jolpica-cache/wrangler.live.toml` found only `b4992281-c10c-47c9-899a-e91b75d1b5d8`, serving 100% in
+live deployment `85b46e7a-6b87-426a-9638-6973bbbce26d`. No newer version exists on this Worker to promote.
+This accounts for anonymous `200` on the live target; it does not establish where the owner's command deployed.
+No Cloudflare changes were made. To replace it, identify the intended newer version or deploy the guarded bundle
+with the operator's intended digest allowlist; do not reuse the disposable dry-run digest.
+
+The owner identified `f1app-jolpica-auth-check-3a11e2` as the newer deployment. Read-only Wrangler checks confirmed
+its active version is still `e22e330d-c61e-4783-80c7-a62b28be3cd5`, the HTTPS rehearsal teardown version, with
+separate staging KV and Durable Object bindings. Trigger comparison matched its disabled hostname, disabled previews,
+and empty cron list. The equivalent check on `f1app-jolpica-cache` matched its live hostname and hourly cron.
+The dashboard's `production` label refers to the staging Worker's default environment, not the live Jolpica service.
+No Cloudflare changes were made. Consolidation needs the owner's choice of which Worker to keep; recommend deploying
+the protected production bundle to the canonical hostname with a real allowlist before removing the staging Worker.
+
+**Protected deploy blocked:** The owner chose the live hostname and supplied a digest-only file. The file shape and
+bundle guard passed preflight, and the trigger diff was empty. Cloudflare rejected the version upload with `10041`
+(`KV namespace not found`) for `d3ebaebfab774f918185a72b6cbda036`. The same account's namespace listing no longer
+includes that ID; the only Jolpica-named namespace listed was the staging fixture namespace. Deployment status was
+unchanged (`b4992281-c10c-47c9-899a-e91b75d1b5d8` at 100%), and an anonymous calendar GET still returned `200`.
+The existing response does not prove that the old namespace can be rebound. No replacement namespace was created,
+no staging data was promoted, and no Worker was removed during the failed attempt.
+
+**Protected deploy completed after approval:** Created the dedicated `f1app-jolpica-cache` KV namespace
+`eef150f806434773a47cc53fe93fb824`, updated the live config, and deployed the guarded bundle and owner-provided
+allowlist. Cloudflare reports `3fe7877e-81cf-49b0-8c0e-7ad7fc03ceff` at 100% with the new KV binding, original
+Durable Object namespace and secret binding. The post-deploy trigger diff was empty. Live calendar GETs with
+no key and an unrecognized 43-character key both returned `401` with `WWW-Authenticate: Bearer`. The replacement
+namespace listed zero keys. The raw key was not used by the agent; the owner still needs to verify it. Scheduled
+fill and valid-key `200` are open. The old version is inactive in history; the disabled rehearsal Worker is intact.
+
+The owner then reported `404` using the enrollment key on the calendar route. The guard precedes the snapshot lookup,
+so this result is consistent with accepted authorization and a cache miss. The replacement production KV still listed
+zero keys at 10:56 UTC, before the next hourly tick at 11:00 UTC. No manual refresh or staging removal was performed.
+

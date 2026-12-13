@@ -15,7 +15,7 @@ globalThis.fetch = async (url) => {
 
 export default {
   fetch(request, env) {
-    return worker.fetch(request, { JOLPICA_CACHE: env.JOLPICA_CACHE });
+    return worker.fetch(request, env);
   },
   scheduled(controller, env, ctx) {
     return worker.scheduled(controller, { JOLPICA_REFRESH: {

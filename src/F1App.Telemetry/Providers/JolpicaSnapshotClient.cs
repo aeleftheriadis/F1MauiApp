@@ -1,25 +1,31 @@
+using System.Buffers;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
 namespace F1App.Telemetry.Providers;
 
-/// <summary>Reads bounded, timestamped snapshots from a configured anonymous Jolpica Worker.</summary>
+/// <summary>Reads bounded, timestamped snapshots from an enrolled Jolpica Worker.</summary>
 public sealed class JolpicaSnapshotClient
 {
     private const int MaxEnvelopeBytes = 4 * 1024 * 1024;
+    private static readonly SearchValues<char> KeyAlphabet = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_");
     private readonly HttpClient _http;
     private readonly Uri? _origin;
     private readonly TimeProvider _clock;
+    private readonly Func<Task<string?>> _getKey;
 
     /// <summary>Creates a reader. Use a dedicated HTTP transport with redirects and cookies disabled.</summary>
-    public JolpicaSnapshotClient(HttpClient http, Uri? endpoint, TimeProvider clock)
+    public JolpicaSnapshotClient(HttpClient http, Uri? endpoint, TimeProvider clock, Func<Task<string?>> getKey)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(getKey);
 
         _http = http;
         _origin = IsValidOrigin(endpoint) ? endpoint : null;
         _clock = clock;
+        _getKey = getKey;
     }
 
     /// <summary>Only a bare HTTPS origin is valid; null or invalid configuration disables the reader.</summary>
@@ -29,11 +35,15 @@ public sealed class JolpicaSnapshotClient
         UserInfo.Length: 0, AbsolutePath: "/", Query.Length: 0, Fragment.Length: 0, Host.Length: > 0,
     };
 
+    /// <summary>A 32-byte enrollment key encoded as unpadded base64url.</summary>
+    public static bool IsValidKey(string? key) => key is { Length: 43 } && !key.AsSpan().ContainsAnyExcept(KeyAlphabet);
+
     internal bool CoversSeason(int season) => _origin is not null && season == _clock.GetUtcNow().Year;
 
     internal async Task<JolpicaSnapshot?> TryReadAsync(string path, int expectedBodies, CancellationToken cancellationToken)
     {
-        if (_origin is null)
+        if (_origin is null || !Uri.TryCreate(_origin, path, out var target) || target.UserInfo.Length != 0
+            || Uri.Compare(_origin, target, UriComponents.SchemeAndServer, UriFormat.UriEscaped, StringComparison.OrdinalIgnoreCase) != 0)
         {
             return null;
         }
@@ -42,7 +52,16 @@ public sealed class JolpicaSnapshotClient
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
         try
         {
-            using var response = await _http.GetAsync(new Uri(_origin, path), HttpCompletionOption.ResponseHeadersRead,
+            var key = await _getKey().WaitAsync(operation.Token).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!IsValidKey(key))
+            {
+                return null;
+            }
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, target);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
                 operation.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import worker, { readSnapshot, refreshSnapshots } from '../src/index.js';
 import { cooldownUntil } from '../src/policy.js';
@@ -80,19 +81,61 @@ function coordinator(storage, kv, fetchUpstream) {
   return (time, clock = () => time) => runGatedRefresh(ctx, () => refreshSnapshots(kv, fetchUpstream, time, noWait, clock), clock);
 }
 
- test('publicReadsNeverFetchUpstream', async (t) => {
+const firstKey = Buffer.alloc(32, 1).toString('base64url');
+const secondKey = Buffer.alloc(32, 2).toString('base64url');
+const allowlist = (...keys) => JSON.stringify(keys.map(key => createHash('sha256').update(key).digest('hex')));
+const http = (env, header, path = 'calendar', method = 'GET') => worker.fetch(
+  new Request(`${root}/${new Date().getUTCFullYear()}/${path}`, {
+    method, headers: header === undefined ? {} : { Authorization: header },
+  }), env);
+
+test('HTTP rejects missing, malformed, unknown and revoked keys before reading KV', async (t) => {
+  const get = t.mock.fn(async () => null);
+  const env = { JOLPICA_CACHE: { get }, JOLPICA_ALPHA_KEY_DIGESTS: allowlist(secondKey) };
+  for (const header of [undefined, 'Basic abc', 'Bearer wrong', `Bearer ${firstKey}`, `Bearer ${'A'.repeat(200)}`]) {
+    const response = await http(env, header);
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  }
+  assert.equal(get.mock.callCount(), 0);
+});
+
+test('invalid key digest configuration denies HTTP access before reading KV', async (t) => {
+  const get = t.mock.fn(async () => null);
+  for (const config of [undefined, '{', '{}', '[]', '[false]', JSON.stringify(['a'.repeat(64), 'invalid'])]) {
+    const env = { JOLPICA_CACHE: { get }, JOLPICA_ALPHA_KEY_DIGESTS: config };
+    assert.equal((await http(env, `Bearer ${firstKey}`)).status, 503);
+  }
+  assert.equal(get.mock.callCount(), 0);
+});
+
+test('enrolled keys read the existing snapshot and can be revoked independently', async () => {
+  const value = { fetchedAt: new Date().toISOString(), bodies: ['{}'] };
+  const env = { JOLPICA_CACHE: { get: async () => value }, JOLPICA_ALPHA_KEY_DIGESTS: allowlist(firstKey, secondKey) };
+  for (const key of [firstKey, secondKey]) {
+    const hit = await http(env, `Bearer ${key}`);
+    assert.equal(hit.status, 200);
+    assert.deepEqual(await hit.json(), value);
+    assert.match(hit.headers.get('Link'), /creativecommons\.org/);
+  }
+  env.JOLPICA_ALPHA_KEY_DIGESTS = allowlist(secondKey);
+  assert.equal((await http(env, `Bearer ${firstKey}`)).status, 401);
+  assert.equal((await http(env, `Bearer ${secondKey}`)).status, 200);
+});
+
+test('HTTP reads never fetch upstream or trigger refresh', async (t) => {
   const liveYear = new Date().getUTCFullYear();
   const kv = memory([[`${liveYear}/calendar`, { fetchedAt: new Date().toISOString(), bodies: ['{}'], rounds: [] }]]);
-  const fetchSpy = t.mock.method(globalThis, 'fetch', () => { throw new Error('Public reads cannot refresh'); });
-  for (let i = 0; i < 30; i++) {
-    assert.equal((await worker.fetch(new Request(`${root}/${liveYear}/calendar`), { JOLPICA_CACHE: kv })).status, 200);
-    assert.equal((await worker.fetch(new Request(`${root}/${liveYear}/standings`), { JOLPICA_CACHE: kv })).status, 404);
-    assert.equal((await worker.fetch(new Request(`${root}/${liveYear}/calendar?refresh=1`), { JOLPICA_CACHE: kv })).status, 404);
-  }
+  const fetchSpy = t.mock.method(globalThis, 'fetch', () => { throw new Error('HTTP reads cannot refresh'); });
+  const env = { JOLPICA_CACHE: kv, JOLPICA_ALPHA_KEY_DIGESTS: allowlist(firstKey) };
+  const auth = `Bearer ${firstKey}`;
+  assert.equal((await http(env, auth)).status, 200);
+  assert.equal((await http(env, auth, 'standings')).status, 404);
+  assert.equal((await http(env, auth, 'calendar?refresh=1')).status, 404);
+  assert.equal((await http(env, auth, 'calendar', 'POST')).status, 405);
   assert.equal(fetchSpy.mock.callCount(), 0);
-  assert.equal((await serve(kv, calendar, 'POST')).status, 405);
   assert.equal((await serve({ get: async () => { throw new Error('KV down'); } }, calendar)).status, 503);
- });
+});
 
  test('snapshotFreshnessBoundary', async () => {
   const almostExpired = snapshot(72 * hour - 1, ['{}'], [4]);
