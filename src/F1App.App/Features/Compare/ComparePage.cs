@@ -32,8 +32,8 @@ public sealed class ComparePage : ContentPage, IDisposable
         BackgroundColor = Themes.Current.Background;
         SafeAreaEdges = SafeAreaEdges.Container;
 
-        _left = NewPicker("Left car", nameof(CompareViewModel.Drivers));
-        _right = NewPicker("Right car", nameof(CompareViewModel.Drivers));
+        _left = NewPicker("Left car");
+        _right = NewPicker("Right car");
 
         _left.SelectedIndexChanged += (_, _) =>
         {
@@ -154,20 +154,15 @@ public sealed class ComparePage : ContentPage, IDisposable
         return layout;
     }
 
-    private static Picker NewPicker(string title, string itemsPath)
+    private Picker NewPicker(string title) => new()
     {
-        var picker = new Picker
-        {
-            Title = title,
-            TextColor = Themes.Current.TextPrimary,
-            TitleColor = Themes.Current.TextSecondary,
-            BackgroundColor = Colors.Transparent,
-            MinimumHeightRequest = Tokens.MinPickerHeight,
-        };
-
-        picker.SetBinding(Picker.ItemsSourceProperty, itemsPath);
-        return picker;
-    }
+        Title = title,
+        ItemsSource = _viewModel.Drivers,
+        TextColor = Themes.Current.TextPrimary,
+        TitleColor = Themes.Current.TextSecondary,
+        BackgroundColor = Colors.Transparent,
+        MinimumHeightRequest = Tokens.MinPickerHeight,
+    };
 
     private void OnPaintSurface(object? sender, SKPaintSurfaceEventArgs e)
     {

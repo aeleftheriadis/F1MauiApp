@@ -55,21 +55,16 @@ public sealed class JolpicaCircuitWinners
     {
         var calendar = await _calendar.GetSeasonAsync(season, cancellationToken).ConfigureAwait(false);
 
-        if (calendar is not ImmutableArray<RaceWeekend> races || races.Length == 0)
+        if (calendar is not ImmutableArray<RaceWeekend> races)
         {
-            return calendar switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, "no calendar for that season"),
-            };
+            return FetchResultForwarding.ForwardNonValue<ImmutableArray<RaceWeekend>, CircuitWinners>(calendar);
         }
 
         var race = races.FirstOrDefault(candidate => candidate.RaceStart.UtcDateTime.Date == raceDate.UtcDateTime.Date);
 
         if (race is null)
         {
-            return new HttpFailure(204, "no calendar entry matches that race date");
+            return new NothingPublished("no calendar entry matches that race date");
         }
 
         return await GetAsync(race.Circuit.Id, race.Circuit.Name, cancellationToken).ConfigureAwait(false);
@@ -142,9 +137,14 @@ public sealed class JolpicaCircuitWinners
             .ConfigureAwait(false);
 
         var raceList = payload?.MrData?.RaceTable?.Races;
-        if (raceList is null || raceList.Count == 0)
+        if (raceList is null)
         {
-            return new HttpFailure(204, "no winners published for that circuit");
+            return new HttpFailure(502, "Jolpica circuit results missing the race list");
+        }
+
+        if (raceList.Count == 0)
+        {
+            return new NothingPublished("no winners published for that circuit");
         }
 
         var wins = new Dictionary<string, (int Count, int LastSeason)>(StringComparer.Ordinal);

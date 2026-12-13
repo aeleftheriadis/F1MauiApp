@@ -1,0 +1,133 @@
+# Jolpica cache pilot runbook
+
+**Status (2026-12-13):** `f1app-jolpica-cache` is deployed to Cloudflare with its dedicated KV and Durable Object.
+[Five real snapshots were seeded once](../agent/findings.md#2026-12-13--real-jolpica-snapshots-served-from-cloudflare)
+from a local refresh into the former namespace. The protected deployment uses a new, empty production KV namespace.
+The [hourly trigger](../agent/findings.md#2026-12-13--hourly-jolpica-cron-enabled) is registered (`0 * * * *`, UTC);
+the first hosted fill is not yet verified. The app is not connected. Snapshots expire 72 hours from fetch. Blacktop
+is separate. This pilot never serves OpenF1 or Formula 1 artwork.
+
+## Staging checks before activation
+
+1. Recheck the [Jolpica terms](https://github.com/jolpica/jolpica-f1/blob/main/TERMS.md) and [limits](https://github.com/jolpica/jolpica-f1/blob/main/docs/rate_limits.md). The pilot is anonymous and non-commercial; preserve the CC BY-NC-SA 4.0 data credit. See the [provider probe and Worker contract](../../tools/jolpica-cache/README.md).
+2. With approval, use a distinct staging Worker name, HTTPS hostname, KV namespace bound as `JOLPICA_CACHE`, and SQLite-backed `JOLPICA_REFRESH` binding. Use a separate staging configuration with `crons = []` and fixture responses, not the all-zero local namespace. Verify status codes, age, attribution, KV convergence and refresh gate behavior in staging. Do not enable a real-upstream schedule until the owner approves recovery and separate real-upstream verification; enabling it sends upstream requests even with no alpha clients. Measure the Cloudflare budget and Jolpica reachability only after that approval.
+3. Build a private verification candidate with `-p:JolpicaCacheOrigin=https://<staging-host>/`. The origin is public, not a secret. The URL must be bare HTTPS; HTTP, paths, query strings, and credentials are rejected. An omitted or invalid value uses the direct/local paths. Do not set `JOLPICA_CACHE_ORIGIN` in the repository until activation is approved.
+4. Walk Season, Standings, and Archive → Race on Android and Windows. Use a cache-aware staging fixture for the cases below. Verify iOS separately on macOS CI; a successful Windows/Android build is not iOS evidence.
+
+| Staging case | Acceptance |
+| --- | --- |
+| Fresh and 2 h stale snapshot | Rows match the corresponding Jolpica fixture; stale status is visible without horizontal clipping and TalkBack announces the same age once. Tap both attribution links. Fixture data is for private verification, not an alpha release. |
+| Superseded selection | Change from a filled current season to a season with no rows. The new selection owns all rows and status, and a delayed old snapshot cannot restore the old age or rows. A direct success clears prior snapshot status. |
+| Worker down, cache miss or expired | Try the direct path once per needed endpoint, within the Worker transport’s 2 s budget plus the existing direct gate. Keep usable SQLite data; a Worker miss is never reported as “not published.” |
+| Direct provider 429 | Preserve the direct rate-limit status if no local calendar is available. If an optional race section fails, keep the classification and report that section as unavailable. |
+| §T.1 acceptance | Empty required results and an empty replay input end with a readable terminal reason, not a spinner; a real failure is distinct and the screen reader announces the same status. |
+
+## Private-alpha access
+
+The live Worker requires an enrollment key for HTTP reads. Anonymous and wrong-key requests returned `401` on the
+protected deployment. The owner still needs to verify the valid key and the first hosted scheduled fill. Enrollment
+mitigates anonymous abuse; it does not prove app identity. Use a Release private build and
+keep `JOLPICA_CACHE_ORIGIN` unset for public builds. See the [Play attestation design](../superpowers/specs/2026-12-13-worker-access-design.md).
+The [HTTPS enrollment rehearsal](../agent/findings.md#2026-12-13--private-alpha-https-enrollment-rehearsal) verified
+Standings on both Debug clients. Before enrolling testers, verify live authorization and a hosted scheduled fill, and
+investigate the direct fallback's 403. The staging cache was seeded from a recording, not from cron.
+
+### 1. Issue one key per device
+
+Use PowerShell in a private local session. The raw key stays in `$key`; the temporary Wrangler file contains only
+its SHA-256 digest. The example initializes a one-device allowlist. When adding a device, keep the digests of all
+other devices that should retain access; deploying this example unchanged replaces the previous allowlist.
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+$key = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+
+$sha = [Security.Cryptography.SHA256]::Create()
+try { $hash = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($key)) } finally { $sha.Dispose() }
+$digest = [BitConverter]::ToString($hash).Replace('-', '').ToLowerInvariant()
+
+$secretsFile = Join-Path $env:TEMP "jolpica-worker-secrets-$([guid]::NewGuid()).json"
+@{ JOLPICA_ALPHA_KEY_DIGESTS = (ConvertTo-Json -InputObject @($digest) -Compress) } |
+    ConvertTo-Json -Compress |
+    Set-Content -LiteralPath $secretsFile -Encoding Ascii
+```
+
+Keep a private operator record of each device label and digest. Deliver the raw `$key` privately to its tester.
+Never put the bearer key in shell history, screenshots, debug UI agents, tickets, the repository, or build metadata.
+Do not use a Cloudflare deploy credential, `BLACKTOP_KEY`, or `PROXY_TOKEN` in place of the enrollment key.
+
+### 2. Dry-run the live config, then deploy after approval
+
+From the repo root, use [the live config](../../tools/jolpica-cache/wrangler.live.toml). It preserves the existing
+`f1app-jolpica-cache` name, current production KV binding, SQLite Durable Object, `workers.dev` route, and hourly UTC
+cron. Preview URLs stay disabled. Use the replacement KV ID in that file: Cloudflare rejected the old ID with
+`10041`. A dry run alone does not check whether Cloudflare accepts a KV ID. Do not bind the rehearsal fixture namespace
+or deploy the local-only `wrangler.toml` to the live Worker.
+
+```powershell
+$wrangler = './tools/jolpica-cache/node_modules/wrangler/bin/wrangler.js'
+$liveConfig = './tools/jolpica-cache/wrangler.live.toml'
+node $wrangler deploy --dry-run --config $liveConfig --secrets-file $secretsFile
+node $wrangler triggers deploy --dry-run --show-diff --config $liveConfig
+```
+
+Stop if either command fails, the target bindings differ, or the trigger diff reports a change. Check Cloudflare's
+Domains & Routes for unexpected ingress before proceeding. After explicit live cutover approval, deploy the reviewed
+code and the secret together. Adding the secret to the currently deployed anonymous code is not enough.
+
+```powershell
+node $wrangler deploy --config $liveConfig --secrets-file $secretsFile
+```
+
+### 3. Verify and enroll
+
+Probe a populated snapshot over HTTPS. This example keeps the raw key out of `curl.exe` arguments by passing the
+header over standard input. Expect **401** from the first request and **200** from the second once a snapshot exists.
+With a valid key and an empty or expired cache, expect **404** instead. Recheck a revoked key
+for **401**, verify a fresh scheduled `fetchedAt`, and confirm no alternate URL bypasses authorization.
+
+```powershell
+$year = [DateTime]::UtcNow.Year
+$url = "https://f1app-jolpica-cache.f1mauiapp.workers.dev/v1/$year/calendar"
+curl.exe -sS -o NUL -w '%{http_code}\n' $url
+"Authorization: Bearer $key" | curl.exe -sS --header '@-' -o NUL -w '%{http_code}\n' $url
+```
+
+On an approved private build configured for that HTTPS origin, open **More → Settings → Jolpica private alpha** on
+Android, paste the raw key, and select **Save key**. A missing or rejected key uses the normal direct/local path;
+HTTP reads cannot trigger refresh. **Clear key** removes the device copy but does not revoke a copied key. Revoke
+one key by removing its digest and promoting the updated allowlist. An empty allowlist denies all HTTP reads.
+Roll back only to a reviewed authenticated version with the current allowlist, or disable HTTP ingress. Do not restore
+anonymous reads, re-enable old keys, or stop cron merely to change access.
+
+## Pending refresh recovery
+
+Repeated `Jolpica refresh blocked: pending claim` warnings on later ticks signal a refresh whose outcome cannot be confirmed. A warning during an overlapping run can also mean the first run is still active. Check for a preceding scheduled exception and `Jolpica refresh throttled until <UTC timestamp>` in the affected environment. KV reads are independent of the gate and continue until the snapshots reach their normal expiry.
+
+1. With approval, remove the affected environment's trigger explicitly with `crons = []`. [Cloudflare Cron Trigger changes](https://developers.cloudflare.com/workers/configuration/cron-triggers/) can take up to 15 minutes to propagate. Separately verify that no refresh is still running; trigger removal alone does not establish that the coordinator is idle.
+2. Establish the earliest safe retry from the available throttle record and provider guidance. If the safe time is unknown, leave the trigger paused; do not assume waiting one hour or even until KV expiry is sufficient. Deploying with the same Durable Object identity does not reset a pending claim.
+3. Before any hosted unblock, the owner must approve a private, audited way to update the existing coordinator state to a verified safe deadline, plus the time and conditions for resuming the trigger. The coordinator stores its marker through Durable Object KV methods; [Data Studio's documented SQL-only view](https://developers.cloudflare.com/durable-objects/observability/data-studio/) does not confirm that the marker can be inspected directly. No private reset code is implemented and no hosted operation is authorized here. Never expose a public unlock, rotate `jolpica-refresh`, or clear storage to resume.
+
+## Rollback
+
+- **New clients:** Remove the public `JOLPICA_CACHE_ORIGIN` workflow variable and rebuild. Verify the build has no matching `AssemblyMetadata` and that the three screens use their direct/local paths. Do not change Sentry or Blacktop.
+- **Installed clients:** With approval, withdraw or disable the Worker route and its cron; installed clients cannot lose their compiled origin, but will do bounded direct fallback. Exercise it with a staging candidate first: confirm the HTTPS snapshot endpoint is no longer served, clients fall back within budget, and no refresh runs at the next former cron tick. Verify direct-provider request headroom before activating or rolling back broadly.
+- Do not publish an alpha until staged measurements, device and rollback evidence are recorded, and the owner explicitly approves activation.
+
+## Local evidence and limits
+
+Run `npm --prefix tools/jolpica-cache test` from the repo root. The fixture-only suite verifies fail-closed admission and failed throttle settlement across a coordinator restart. The outage rehearsal calls the actual Worker handlers and checks cold miss, scheduled fill, preservation through upstream 503, and a miss at exactly 72 h. It makes no network requests and does not verify installed-client fallback or hosted KV behavior.
+
+**Refresh gate locally verified (2026-12-06):** With Wrangler 4.171.0 on loopback and isolated local KV and Durable Object storage, the fixture's `/__scheduled` event resolved the `jolpica-refresh` RPC and filled the calendar. The public route, wired only to KV, went from 404 to 200. This is a synthetic development event, not an enabled cron or real provider request. It does not verify hosted outages, quotas, or rollback.
+
+In the earlier pilot rehearsal on Windows with Wrangler 4.171.0 on loopback, a fixture-only scheduled run filled local KV, and a second run with upstream 503 preserved all snapshots. Each row below is 100 sequential reads; times are application-request p50/p95 in milliseconds. “Cold” is a **KV miss**, not a Cloudflare cold start. The direct standings fixture is two requests; both tables come in one Worker response.
+
+| Route | Direct fixture p50/p95 (ms) | Cold KV miss p50/p95 (ms) | Warm Worker during outage p50/p95 (ms) |
+| --- | ---: | ---: | ---: |
+| Calendar | 5.39 / 6.91 | 7.12 / 12.55 | 6.60 / 9.17 |
+| Standings pair | 10.77 / 16.16 | 6.38 / 8.70 | 6.83 / 10.39 |
+| Classification | 5.66 / 7.68 | 6.11 / 8.51 | 7.87 / 11.66 |
+
+**300/300 warm reads succeeded while the direct fixture returned 503.** The fixture counted four upstream calls in each scheduled run and zero from any public read. This demonstrates local outage behavior, not hosted latency, capacity, availability, or provider acceptance from a Cloudflare IP.

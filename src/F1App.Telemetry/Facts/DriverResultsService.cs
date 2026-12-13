@@ -77,12 +77,7 @@ public sealed class DriverResultsService
 
         if (rows is not ImmutableArray<CareerResultRow> read)
         {
-            return rows switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, $"no results published for {driverId}"),
-            };
+            return rows;
         }
 
         fromCache?.Invoke(false);

@@ -104,6 +104,11 @@ public sealed partial class ChampionsService : IDisposable
 
                     return new ChampionsSnapshot(champions, expected, _cachedAt, Describe(champions.Length, expected));
 
+                case NothingPublished missing:
+                    return _cached.IsDefaultOrEmpty
+                        ? new ChampionsSnapshot([], expected, now, missing.Reason)
+                        : new ChampionsSnapshot(_cached, _expected, _cachedAt, $"showing cached champions · {missing.Reason}");
+
                 case HttpFailure failure:
                     LogChampionsFailed(_logger, failure.StatusCode, failure.Reason);
                     // A stale list beats an empty screen; say so rather than pretending it is current.

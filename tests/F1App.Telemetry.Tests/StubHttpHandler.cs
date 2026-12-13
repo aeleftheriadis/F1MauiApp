@@ -17,6 +17,7 @@ internal sealed class StubHttpHandler : HttpMessageHandler
     private readonly List<(string Fragment, HttpStatusCode Status, string Body)> _routes = [];
 
     public List<Uri> Requests { get; } = [];
+    public List<string?> Authorization { get; } = [];
 
     public StubHttpHandler Enqueue(HttpStatusCode status, string body, TimeSpan? retryAfter = null)
     {
@@ -36,6 +37,7 @@ internal sealed class StubHttpHandler : HttpMessageHandler
         CancellationToken cancellationToken)
     {
         Requests.Add(request.RequestUri!);
+        Authorization.Add(request.Headers.Authorization?.ToString());
 
         foreach (var route in _routes)
         {

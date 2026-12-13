@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using F1App.Domain;
 using F1App.Telemetry.Providers;
@@ -49,19 +50,14 @@ public sealed class RaceConditionsClient
         // race page down for any pre-2023 race, so the era is answered here instead.
         if (season < FirstWeatherSeason)
         {
-            return new HttpFailure(204, $"weather begins in {FirstWeatherSeason}");
+            return new NothingPublished($"weather begins in {FirstWeatherSeason}");
         }
 
         var sessions = await _client.GetSeasonSessionsAsync(season, cancellationToken).ConfigureAwait(false);
 
-        if (sessions is not System.Collections.Immutable.ImmutableArray<OpenF1Session> published)
+        if (sessions is not ImmutableArray<OpenF1Session> published)
         {
-            return sessions switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, $"no sessions published for {season}"),
-            };
+            return FetchResultForwarding.ForwardNonValue<ImmutableArray<OpenF1Session>, RaceConditions>(sessions);
         }
 
         // The race session is the one that starts on the race's own date; a sprint weekend still has exactly one.
@@ -72,19 +68,19 @@ public sealed class RaceConditionsClient
 
         if (race is null)
         {
-            return new HttpFailure(204, "no session published for that race date");
+            return new NothingPublished("no session published for that race date");
         }
 
         var weather = await _client.GetWeatherAsync(race.SessionKey, cancellationToken).ConfigureAwait(false);
 
-        if (weather is not System.Collections.Immutable.ImmutableArray<OpenF1Weather> samples || samples.Length == 0)
+        if (weather is not ImmutableArray<OpenF1Weather> samples)
         {
-            return weather switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, "no weather published for that session"),
-            };
+            return FetchResultForwarding.ForwardNonValue<ImmutableArray<OpenF1Weather>, RaceConditions>(weather);
+        }
+
+        if (samples.IsEmpty)
+        {
+            return new NothingPublished("no weather published for that session");
         }
 
         var latest = samples.MaxBy(static sample => sample.Date)!;

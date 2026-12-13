@@ -108,6 +108,25 @@ public sealed class SeasonRecordsBackfillTests : IDisposable
         Assert.Equal(new[] { 2022, 2023, 2024 }, await cache.ReadSeasonResultSeasonsAsync(CancellationToken.None));
     }
 
+    [Fact]
+    public async Task BackfillAsync_UnpublishedSeasonStaysPendingWithoutBlockingOlderClassifications()
+    {
+        var cache = new SqliteFactsCache(_path);
+        var now = TimeProvider.System.GetUtcNow();
+        await cache.WriteRacesAsync(2024, [Race(2024)], now, CancellationToken.None);
+        await cache.WriteRacesAsync(2025, [Race(2025)], now, CancellationToken.None);
+        var handler = new StubHttpHandler()
+            .Map("2025/results.json", HttpStatusCode.OK, """{"MRData":{"total":"0","RaceTable":{"Races":[]}}}""")
+            .Map("2024/results.json", HttpStatusCode.OK, Results(2024));
+        using var backfill = Backfill(handler, cache);
+
+        var problem = await backfill.BackfillAsync(null, CancellationToken.None);
+
+        Assert.Equal("classifications not published for 2025", problem);
+        Assert.Equal(new[] { 2025 }, await backfill.MissingSeasonsAsync(CancellationToken.None));
+        Assert.Equal(new[] { 2024 }, await cache.ReadSeasonResultSeasonsAsync(CancellationToken.None));
+    }
+
     public void Dispose()
     {
         try

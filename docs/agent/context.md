@@ -5,7 +5,39 @@ Data-source rules and per-source limits live in `AGENTS.md` (project root); arch
 decisions in `docs/adr.md`, the value-ordered work list in `docs/plan.md` (that file is the execution ledger:
 items are marked done as they land).
 
-- Plan execution happens directly on `master` in this tree (user's standing choice); commits only on explicit request.
+- Recovered the unfinished `agy` session on 2026-12-06. The [§T.1 plan](../superpowers/plans/2026-12-06-fetch-result-nothing-published.md)
+  is implemented; the only open acceptance item is the iOS compile. See [tasks](tasks.md) and [handoff evidence](findings.md#2026-12-06--agy-handoff).
+- [Navigation review](../research/2026-12-06-navigation-ux-review.md) and [approved §T.8 plan](../superpowers/plans/2026-12-06-weekend-season-navigation.md).
+  [Baseline reconciliation](findings.md#2026-12-12--t8-baseline-reconciliation) identifies the replay state work still needed
+  before the Weekend/Season handoff. Real replay markers passed via standalone Results on both targets; native return
+  from a contextual visit is still open. No repo adoption of Spec Kit.
+- [Jolpica alpha cache](../superpowers/plans/2026-12-06-jolpica-alpha-cache.md): approved Worker and opt-in app path
+  are in this worktree. [Parallel verification](findings.md#2026-12-06--parallel-jolpica-follow-up) added a local outage
+  rehearsal. The [Durable Object gate](findings.md#2026-12-06--refresh-gate-implemented-locally) is now locally verified;
+  [Hourly cron is registered](findings.md#2026-12-13--hourly-jolpica-cron-enabled), but the first scheduled fill and
+  hosted recovery remain unverified. The alpha origin remains unset. The owner requires
+  [proof of app identity for both Workers](findings.md#2026-12-13--app-identity-is-required), not a client API key.
+  [Private HTTPS enrollment rehearsal](findings.md#2026-12-13--private-alpha-https-enrollment-rehearsal): Windows and
+  Android Standings loaded with an accepted key; fallback was attempted but direct Jolpica returned 403. Staging is
+  disabled. The canonical Worker now serves the protected version at 100%; live anonymous and wrong-key requests
+  returned 401. The owner's key passed the gate and reached a cache miss. Verify the first scheduled fill and
+  authorized 200 before removing the rehearsal Worker. See the [operator runbook](../deploy/jolpica-cache.md#private-alpha-access).
+
+- Current branch: `feature/jolpica-cache-and-fetch-status` (explicit user request, 2026-12-06). Commit or push only
+  on explicit request.
+- 2026-12-12: [full Windows/Android Ailoha review](../research/2026-12-12-windows-android-ailoha-review.md) found
+  a duplicate-route crash on Android text-size change, stale Timing rows and mixed palettes. The
+  [regression recheck](findings.md#2026-12-12--ailoha-regression-recheck) verified the fixes and real moving
+  replay markers on Windows and Android Debug. The [Android timing-table follow-up](findings.md#2026-12-12--android-timing-table-text)
+  verified the scaled-text fix at 1.0× and 1.3×. The [Track caption follow-up](findings.md#2026-12-12--track-replay-and-atlas-caption)
+  verified replay and atlas labels on both platforms. The [shutdown probe](findings.md#2026-12-12--replay-shutdown)
+  covers disposal with an in-flight replay and a queued switch. [Results selection acceptance](findings.md#2026-12-12--results-selection-acceptance)
+  verified cold and changed selections. [Results Reload recovery](findings.md#2026-12-12--results-reload-recovery)
+  then verified recovery from a cached empty timetable on both platforms. [Native TalkBack](findings.md#2026-12-12--native-talkback-acceptance)
+  verified one spoken reason per new Timing failure and none on unchanged reopen. Android Release passed after
+  an SDK-managed Crossgen2 restore; the iOS compile remains open. The
+  [dependency refresh baseline](../research/2026-12-12-dependency-refresh.md) tracks the applied Jolpica bump and
+  pending Blacktop/NuGet batches.
 - Build gate: `dotnet build src/F1App.App/F1App.App.csproj -f net11.0-windows10.0.19041.0` → 0 warnings/0 errors.
 - Smoke: run the built exe, then read the app log walk (`walk -> ... complete`).
 - `docs/design/pitwall-prototype-4.html` — visual reference (5 tabs: Season, Pit wall, Paddock, Archive, Media).
@@ -55,6 +87,6 @@ items are marked done as they land).
 * **Phone pass** — six screens reviewed in `docs/deploy/ui-tests.md` with fixes; eight more captured and awaiting review.
 * **Android lane** — `tests/F1App.UITests.Android` passes; the Fast Deployment traps it exposed are in
   `docs/deploy/ui-tests.md`.
-* **Open, in order of value**: the eight unreviewed screens; §G's gateway wiring (built, never deployed, never wired);
-  a first real `release-alpha` run; `SENTRY_DSN` never provisioned, so no crash has ever reached Sentry.
+* **Deployment checkpoint (2026-12-06):** the owner reports setting up the personal Worker and Sentry DSN. Hosted
+  gateway and crash-ingestion checks remain open; see [services](../deploy/services.md) and [tasks](tasks.md).
 

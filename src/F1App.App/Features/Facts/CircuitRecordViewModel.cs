@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
 using F1App.Telemetry.Facts;
+using F1App.Telemetry.Providers;
 
 namespace F1App.Features.Facts;
 
@@ -92,9 +93,8 @@ public sealed partial class CircuitRecordViewModel : ObservableObject
             {
                 Status = loaded switch
                 {
-                    HttpFailure failure => $"venue unavailable ({failure.StatusCode}): {failure.Reason}",
-                    RateLimited limited => $"rate limited, retry in {limited.RetryAfterSeconds}s",
-                    _ => "venue not published",
+                    NothingPublished or HttpFailure or RateLimited => FetchStatus.Describe(loaded, "venue"),
+                    _ => "venue unavailable",
                 };
                 return;
             }
@@ -125,7 +125,11 @@ public sealed partial class CircuitRecordViewModel : ObservableObject
 
         if (loaded is not CircuitWinners history)
         {
-            WinnersStatus = "winner history not published";
+            WinnersStatus = loaded switch
+            {
+                NothingPublished or HttpFailure or RateLimited => FetchStatus.Describe(loaded, "winner history"),
+                _ => "winner history unavailable",
+            };
             return;
         }
 

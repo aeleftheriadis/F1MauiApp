@@ -141,6 +141,20 @@ public sealed class TimetableComposerTests
     }
 
     [Fact]
+    public async Task LoadAsync_OpenF1UnpublishedAndNoGateway_KeepsTheReasonWithoutCallingBlacktop()
+    {
+        var gateway = new StubHttpHandler();
+        var blacktop = new BlacktopClient(
+            new HttpClient(gateway), RequestGate.ForRequestsPerMinute(6000, TimeProvider.System, burst: 10), string.Empty);
+        var composer = new TimetableComposer(Loader("[]", HttpStatusCode.OK), blacktop, TimeProvider.System);
+
+        var result = await composer.LoadAsync(2026, CancellationToken.None);
+
+        Assert.Equal("no sessions published for that season", UnionAssert.Nothing(result).Reason);
+        Assert.Empty(gateway.Requests);
+    }
+
+    [Fact]
     public void PickMeeting_PrefersTheRoundRunningToday_ThenTheNext_ThenTheLast()
     {
         var rounds = new[]

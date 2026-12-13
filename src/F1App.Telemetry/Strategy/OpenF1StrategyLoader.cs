@@ -32,25 +32,20 @@ public sealed class OpenF1StrategyLoader
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionName);
 
         var stintsResult = await _client.GetStintsAsync(sessionKey, cancellationToken).ConfigureAwait(false);
-        if (stintsResult is not ImmutableArray<OpenF1Stint> stints || stints.Length == 0)
+        if (stintsResult is not ImmutableArray<OpenF1Stint> stints)
         {
-            return stintsResult switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, "no stint data published for that session"),
-            };
+            return FetchResultForwarding.ForwardNonValue<ImmutableArray<OpenF1Stint>, StrategyTimeline>(stintsResult);
+        }
+
+        if (stints.IsEmpty)
+        {
+            return new NothingPublished("no stint data published for that session");
         }
 
         var driversResult = await _client.GetDriversAsync(sessionKey, cancellationToken).ConfigureAwait(false);
         if (driversResult is not ImmutableArray<OpenF1Driver> drivers)
         {
-            return driversResult switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, "no driver list published for that session"),
-            };
+            return FetchResultForwarding.ForwardNonValue<ImmutableArray<OpenF1Driver>, StrategyTimeline>(driversResult);
         }
 
         var codes = drivers

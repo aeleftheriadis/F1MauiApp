@@ -189,6 +189,7 @@ public sealed class SeasonHubPage : ContentPage
         {
             ItemsSource = _viewModel.Rounds,
             ItemTemplate = new DataTemplate(BuildRow),
+            Footer = Surfaces.JolpicaCredit(),
             SelectionMode = SelectionMode.None,
             BackgroundColor = Themes.Current.Background,
         };
@@ -198,7 +199,7 @@ public sealed class SeasonHubPage : ContentPage
         refresh.SetBinding(RefreshView.IsRefreshingProperty, nameof(SeasonHubViewModel.IsBusy), mode: BindingMode.OneWay);
         refresh.Command = new Command(async () => await LoadAsync(refresh: true));
 
-        var status = Surfaces.StatusBar(_viewModel, nameof(SeasonHubViewModel.Status), nameof(SeasonHubViewModel.IsBusy));
+        var status = Surfaces.StatusBar(_viewModel, nameof(SeasonHubViewModel.Status), nameof(SeasonHubViewModel.IsBusy), wrap: true);
 
         var layout = new Grid
         {

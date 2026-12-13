@@ -1,0 +1,21 @@
+name = "f1app-jolpica-cache"
+main = "src/worker.js"
+compatibility_date = "2026-12-06"
+workers_dev = false
+preview_urls = false
+
+[triggers]
+crons = []
+
+# Placeholder used only by local Wrangler. Staging needs its own real namespace.
+[[kv_namespaces]]
+binding = "JOLPICA_CACHE"
+id = "00000000000000000000000000000000"
+
+[[durable_objects.bindings]]
+name = "JOLPICA_REFRESH"
+class_name = "RefreshGate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RefreshGate"]

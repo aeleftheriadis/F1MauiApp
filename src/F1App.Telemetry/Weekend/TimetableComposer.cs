@@ -55,9 +55,13 @@ public sealed class TimetableComposer
     /// Returns the running or next meeting of <paramref name="year"/>, from OpenF1 when it answers and from Blacktop
     /// when it does not.
     /// </summary>
-    public async Task<FetchResult<WeekendTimetable>> LoadAsync(int year, CancellationToken cancellationToken)
+    public Task<FetchResult<WeekendTimetable>> LoadAsync(int year, CancellationToken cancellationToken) =>
+        LoadAsync(year, refresh: false, cancellationToken);
+
+    /// <summary>Loads the timetable, optionally skipping cached OpenF1 season data for an explicit retry.</summary>
+    public async Task<FetchResult<WeekendTimetable>> LoadAsync(int year, bool refresh, CancellationToken cancellationToken)
     {
-        var openF1 = await _openF1.LoadAsync(year, cancellationToken).ConfigureAwait(false);
+        var openF1 = await _openF1.LoadAsync(year, refresh, cancellationToken).ConfigureAwait(false);
 
         if (openF1 is WeekendSchedule schedule)
         {
@@ -67,24 +71,19 @@ public sealed class TimetableComposer
         if (!_blacktop.HasKey)
         {
             // No fallback configured: report the first provider's own reason rather than inventing a generic one.
-            return openF1 switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, $"no timetable for {year}"),
-            };
+            return Providers.FetchResultForwarding.ForwardNonValue<WeekendSchedule, WeekendTimetable>(openF1);
         }
 
         var events = await _blacktop.GetFormulaOneEventsAsync(year, cancellationToken).ConfigureAwait(false);
 
-        if (events is not ImmutableArray<Providers.BlacktopEvent> rounds || rounds.Length == 0)
+        if (events is not ImmutableArray<Providers.BlacktopEvent> rounds)
         {
-            return events switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, $"no timetable for {year}"),
-            };
+            return Providers.FetchResultForwarding.ForwardNonValue<ImmutableArray<Providers.BlacktopEvent>, WeekendTimetable>(events);
+        }
+
+        if (rounds.IsEmpty)
+        {
+            return new NothingPublished($"no timetable for {year}");
         }
 
         var today = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
@@ -92,7 +91,7 @@ public sealed class TimetableComposer
 
         if (chosen is null)
         {
-            return new HttpFailure(204, $"no published round of {year} has a session schedule");
+            return new NothingPublished($"no published round of {year} has a session schedule");
         }
 
         var meeting = chosen;

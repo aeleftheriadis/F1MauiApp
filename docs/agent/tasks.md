@@ -2,6 +2,17 @@
 
 Open items from docs/plan.md (source of truth for detail and status):
 
+- [ ] [§7.1 Dependency refresh](../plan.md#71-dependency-refresh--planned) — agent: see the
+      [version matrix and evidence](../research/2026-12-12-dependency-refresh.md).
+  - [x] 2026-12-12: inventoried direct NuGet pins, sampled transitives, and prepared both Worker upgrades.
+  - [x] 2026-12-12: Jolpica Wrangler 4.173.1 manifest/lock; Node 24 locked install and audit (scripts disabled),
+        17/17 tests, local Wrangler/workerd version checks. No Worker deployment.
+  - [ ] Blacktop: fix Node 24 test invocation, then review the new workerd lifecycle approval before the bump.
+  - [x] 2026-12-12: Android Release baseline restored; SDK 11.0.101 downloaded Crossgen2 11.0.1 via NuGet, and
+        the Android build passed with ReadyToRun and zero warnings/errors.
+  - [ ] NuGet: test the native SQLite repair first, then validate the proposed independent batches with
+        platform locks and an all-transitive audit.
+
 - [x] Plan 1: historical session picker — DONE 2026-11-21, tap a Season round card; build 0w/0e, walk clean
 - [x] Plan 2 (core): Archive tab — DONE 2026-11-21. All races since 1950 + all-time win records (ADR-013, race_vault table, live sync verified: 1,147 races / 76 seasons). Still open: worm chart, stint matrix, normalised points.
 - [x] Plan 3 (part): teammate head-to-head in the Paddock dossier — DONE 2026-11-22, 111 tests, live data verified. Open: season radar (must not invent axes), PU/penalty tracker (no open source).
@@ -180,8 +191,63 @@ Open items from docs/plan.md (source of truth for detail and status):
 - [x] Sentry + services doc, 2026-11-28: ADR-028 accepts Sentry, correcting ADR-027's over-application of ADR-001 (a DSN
       is a public write key). Wired via AssemblyMetadata from the SENTRY_DSN secret, so a build without a DSN sends
       nothing; frames scrubbed, toggle in Settings. `docs/deploy/services.md` documents every service. 269 tests.
-- [ ] Provision `SENTRY_DSN` (`gh secret set SENTRY_DSN`) and confirm one real crash arrives — the forward path has never
-      been exercised end to end.
+- [x] Personal Worker and Sentry DSN setup reported by the owner on 2026-12-06; no credentials inspected.
+- [ ] Verify the hosted Worker: `/health`, a token-authenticated data route, and the optional app timetable path.
+- [ ] Verify Sentry end to end: use a DSN-enabled build to confirm one crash arrives with scrubbed frames.
+- [x] Cache rollout order agreed 2026-12-06: Jolpica-F1 first, OpenF1 later; F1 media stays hotlinked.
+- [x] Jolpica pilot audience confirmed 2026-12-06: all alpha users.
+- [x] [Jolpica alpha cache design](../superpowers/specs/2026-12-06-jolpica-alpha-cache-design.md) approved 2026-12-06.
+- [x] [§G.1 Jolpica implementation](../superpowers/plans/2026-12-06-jolpica-alpha-cache.md) — 2026-12-06.
+      Worker, opt-in app reads, attribution and stale status implemented. Six Worker tests and an outage fixture pass;
+      the alpha origin remains unset.
+- [x] §G.1 parallel local follow-up — 2026-12-06. Outage rehearsal integrated into the normal Worker suite (7/7);
+      independent Worker review and device acceptance map recorded in [findings](findings.md#2026-12-06--parallel-jolpica-follow-up).
+- [x] §G.1 Worker validation — 2026-12-06. `Retry-After` recognizes HTTP dates in UTC and rejects non-HTTP dates;
+      the Worker preserves the last good calendar if the new payload has a missing or mismatched table season.
+      Four focused checks failed before the fix; all ten Worker tests passed after it.
+- [x] §G.1 refresh gate local design approved 2026-12-06: one internal Durable Object, payloads remain in KV.
+- [x] [§G.1 refresh gate](../superpowers/plans/2026-12-06-jolpica-refresh-gate.md) — locally complete 2026-12-06.
+      17 Worker tests, local Wrangler binding smoke and scoped re-review passed. Checked-in cron is disabled.
+- [ ] §G.1 before real upstream: approve and verify a private, audited operator recovery procedure for a pending
+      Durable Object claim. No automatic expiry or public reset. See [the runbook](../deploy/jolpica-cache.md#pending-refresh-recovery).
+- [x] **Local Worker deployment — 2026-12-13:** both Workers deployed from Wrangler and passed the
+      [hosted smoke checks](findings.md#2026-12-13--local-worker-deployment). Existing Blacktop auth and KV retained;
+      Jolpica is reachable with empty KV and cron off. No authenticated Blacktop upstream check, alpha change or CI.
+- [x] **Controlled local Jolpica refresh — 2026-12-13:** [real upstream rehearsal](findings.md#2026-12-13--controlled-real-jolpica-refresh-local-only)
+      produced five valid snapshots from six GETs. Hosted egress and Durable Object recovery remain open.
+- [x] **Seed hosted Jolpica KV — 2026-12-13:** [published five real snapshots](findings.md#2026-12-13--real-jolpica-snapshots-served-from-cloudflare)
+      to the existing namespace and verified every route returned 200. No cron or app activation in this step.
+- [x] **Enable Jolpica cron — 2026-12-13:** [registered `0 * * * *` UTC](findings.md#2026-12-13--hourly-jolpica-cron-enabled)
+      on the existing Worker with no version change.
+- [ ] **Confirm the first scheduled Jolpica fill — agent:** the live calendar still showed the 08:39 UTC manual seed
+      at 09:53 UTC on 2026-12-13. Inspect Cloudflare Cron Events read-only and establish why no new calendar was
+      observed. Private pending-claim recovery remains unverified.
+- [x] **Jolpica private-alpha access — local implementation, 2026-12-13:** added a fail-closed read gate and
+      per-installation key in platform SecureStorage. [Unit, local Worker and Ailoha evidence](findings.md#2026-12-13--jolpica-private-alpha-access-local-implementation).
+- [x] **Private-alpha HTTPS enrollment rehearsal — 2026-12-13:** verified authorized, revoked, missing and cleared
+      key scenarios on Windows and Android Standings. [Evidence](findings.md#2026-12-13--private-alpha-https-enrollment-rehearsal).
+      Staging keys were revoked and staging ingress disabled; no staging cron.
+- [x] **Jolpica live deployment config and key runbook — 2026-12-13:** added
+      `tools/jolpica-cache/wrangler.live.toml`; checked active bindings and the live trigger diff without deploying.
+- [x] **Protected production deploy — 2026-12-13:** created the approved replacement production KV and deployed
+      the guarded Worker at 100% on `f1app-jolpica-cache`; anonymous and wrong-key GETs returned 401.
+- [x] **Node 24 Worker test compatibility — 2026-12-13:** replaced `Uint8Array.toHex()` in the Worker. All 20
+      tests pass locally on CI's Node 24.22.3 and on Node 26.15.0. Verify the replacement GitHub Actions run on PR #22.
+- [ ] **Private-alpha post-deploy verification:** owner's key returned 404 with the empty production KV, confirming
+      it passed the guard on the calendar route. Confirm a fresh hosted fill and valid-key 200 before retiring the
+      disabled rehearsal Worker; investigate direct standings HTTP 403 before enrolling testers. See
+      [the runbook](../deploy/jolpica-cache.md#3-verify-and-enroll).
+- [ ] **Worker app attestation after Google Play distribution:** implement for both Workers when a real Play-signed
+      candidate can prove app identity; no Windows/other-store exception. See the [access design](../superpowers/specs/2026-12-13-worker-access-design.md).
+- [ ] **Worker CI (agent + owner):** owner selected on-demand deployment and one name per Worker on 2026-12-13.
+      The requested end state is Jolpica scheduled refresh on and connected in the alpha app. Review the
+      [proposed design](../superpowers/specs/2026-12-13-worker-ci-deployment-design.md) after local deployment and
+      before wiring GitHub Actions.
+- [ ] §G.1 broader staging and activation: the HTTPS enrollment rehearsal covered Standings on both clients and all
+      three routes at HTTP level. Still verify Season and Archive → Race on both clients, stale-age/TalkBack,
+      the other staged outage cases, private Release candidates, and hosted upstream reachability and quota before
+      activation. See [the runbook](../deploy/jolpica-cache.md).
+- [ ] Revisit OpenF1 schedule caching only after measuring the Jolpica pilot; historical replay is a separate decision.
 - [x] Android build verified locally 2026-11-28: `dotnet build -f net11.0-android -c Debug` succeeds with 0 errors and
       produces `com.companyname.f1mauiapp.apk` + `-Signed.apk`, with `Sentry.dll` and the Android bindings packed in.
 - [ ] iOS build cannot be verified on Windows (needs a Mac); it is only exercised by the optional `build_ios` path.
@@ -236,10 +302,74 @@ Open items from docs/plan.md (source of truth for detail and status):
       artifact paths in the Windows UI test and in the release workflow's upload steps). Its DevFlow agent is **not**
       wanted: `Ailoha.Agent.Maui` already is this app's in-app agent, and two would be one too many. Adopt only on all
       four conditions in the doc, pinned to exact versions.
-- [ ] §T (docs/plan.md): the three 2026-11-30 reviews' leftovers. **T.1 first** — `FetchResult` has no "nothing
-      published" case, so 56 sites fabricate an HTTP status and 51 of them show it to a reader ("standings unavailable
-      (204)"). Then T.2 (Pit wall hero passes a circuit name to a GP-name catalogue — never matches), T.3 (rename
-      Pit wall → **Live**, which desktop already uses, and Facts → Champions; one at a time, tests and screenshot names
-      move with them), T.4 (Facts toolbar is four items against a measurement taken at three), T.5 (no page sets
+- [ ] §T (docs/plan.md): the three 2026-11-30 reviews' leftovers. §T.1 code completed below. Next review items: T.2 (Pit wall hero
+      passes a circuit name to a GP-name catalogue — never matches), T.3 (labels revisited by T.8; do not rename a
+      recorded replay screen to **Live**), T.4 (Facts toolbar has four items against a measurement taken at three), T.5 (no page sets
       `SemanticProperties.HeadingLevel`), T.6 (the two self-explanatory gates, Gate B needs people), T.7 (the rest).
+- [x] [§T.1 implementation](../superpowers/plans/2026-12-06-fetch-result-nothing-published.md) — 2026-12-06.
+      331 telemetry, 13 visual and 6 Android Appium tests passed; Windows/Android Release, four format checks and 10
+      C# tools passed. No C# 204 references. See [evidence](findings.md#2026-12-06--t1-execution).
+- [x] §T.1 Timing failure announcement — managed path verified 2026-12-12 with a fixture against the Windows app
+      assembly. Each distinct terminal attempt returns its visible reason once, including identical retries.
+- [x] §T.1 Ailoha visual acceptance — 2026-12-12: confirmed two settled no-GPS-samples failures and unchanged
+      reopen on Windows Debug and Android Debug (Pixel 7 emulator). See [Timing evidence](findings.md#2026-12-12--timing-announcement-verification).
+- [x] §T.1 Results selection acceptance — 2026-12-12: Windows and Android verified populated → unpublished →
+      HTTP 404 → populated, plus cold no-timetable state. [Ailoha evidence](findings.md#2026-12-12--results-selection-acceptance).
+- [x] §T.1 Results recovery — 2026-12-12: Reload retries an empty timetable even when the previous empty response
+      is cached. Windows and Android: cold absence → native Reload → 22 recorded drivers without reopening.
+      [Verification](findings.md#2026-12-12--results-reload-recovery).
+- [x] §T.1 native TalkBack — 2026-12-12: the Pixel 7 clone spoke the same reason once for each of two failures
+      and only the page title on unchanged reopen. [Recorded speech and assertions](findings.md#2026-12-12--native-talkback-acceptance).
+- [ ] §T.1 iOS compile (agent): run on a host with matching Xcode and .NET for iOS workload; see the
+      [CI compatibility blocker](../deploy/ci.md#ciyml--the-pull-request-gate). Android Release baseline passes.
+- [x] 2026-12-12: [full two-platform Ailoha walkthrough](../research/2026-12-12-windows-android-ailoha-review.md) —
+      14 Windows and 15 Android shell destinations plus three Facts child routes per platform; open gates in report.
+- [x] 2026-12-12: Android now registers global routes once per app. On the Pixel 7 clone, OS text scale 1.0→1.3
+      kept PID 3567; More → Facts → Standings and Back worked at 1.3×. Physical device not checked.
+- [x] 2026-12-12: Results reports the actual outcome; Timing clears stale rows after a populated Race → failed
+      Qualifying switch on both platforms. Local managed probe covers stale rows and identical retries. Usable
+      Yas Marina Race replay moves real GPS markers on both targets. The full §T.8 handoff is separate.
+- [x] 2026-12-12: sampled mixed palettes no longer reproduced through Light/Dark switches on Windows and Android;
+      checked Settings, revisited pages and the Report form. System-theme changes were not part of this regression run.
+- [x] 2026-12-12: sampled Windows picker values, Results status/cells, Android Weekend wrapping, and Android
+      Facts overflow at 1.3× inspected. [Builds and Ailoha evidence](findings.md#2026-12-12--ailoha-regression-recheck).
+- [x] 2026-12-12: Android Timing/Pit wall no longer split the sampled headings, two-digit positions or gap/interval
+      values at 1.3×. Verified at 1.0× and 1.3× on the Pixel 7 emulator, with a Windows smoke check.
+      [Before/after screenshots](findings.md#2026-12-12--android-timing-table-text).
+- [x] 2026-12-12: Track names the recorded session on the replay map and identifies the atlas without replay cars.
+      Windows and Android verified Yas Marina replay → Melbourne atlas → Yas Marina replay.
+      [Ailoha evidence](findings.md#2026-12-12--track-replay-and-atlas-caption).
+- [x] 2026-12-12: `SessionRunner` shutdown cancels and drains its load, tolerates repeated disposal, and declines
+      queued replay requests. [Red/green probe and two-platform startup smoke](findings.md#2026-12-12--replay-shutdown).
+- [x] **§T.8 Navigation UX static review — done 2026-12-06:** all four reviews synthesized into the
+      [navigation report](../research/2026-12-06-navigation-ux-review.md): 22 pages, five journeys, ranked findings,
+      platform-specific checks. Spec Kit is useful for acceptance scenarios, not audit evidence; no install.
+- [ ] **§T.8 Navigation UX device baseline and design — one journey at a time (agent + user):** start with
+      Weekend → Results → replay → Timing/Track. Then verify Archive, Standings, Pit stops/FIA, and Settings/Report.
+      Walk on Android and Windows, with iPhone when available; separate prior evidence from current behavior.
+  - [x] Journey 1 baseline — done 2026-12-06: [Android and Windows evidence](../research/2026-12-06-replay-navigation-baseline.md)
+        confirmed misleading replay success, missing contextual handoff and stale Track art. The 2026-12-12 recheck
+        verified real Race replay/markers via Results; it did not cover the planned handoff or return focus.
+  - [x] Journey 1 Spec Kit pilot — done 2026-12-06: pinned CLI init and template resolver succeeded in temp; manual
+        Specify draft only, no plan/tasks. Separate checklist requires a plan. Borrow acceptance format, no repo adoption.
+  - [x] Independent replay review — done 2026-12-06 on retry after provider quota failure. Keep native shells, make
+        replay state truthful first, carry typed slot context into separate page state, and render matching geometry.
+  - [x] Scope selection — 2026-12-06: user chose Weekend **and** Season. Both keep native Shell and use distinct
+        open/replay actions.
+  - [x] Design builder check — done 2026-12-06: keep startup behavior; retain only the current ended replay's final
+        snapshot; show replaced state on a superseded visit; allow a pinned clock only in an isolated native test build.
+  - [x] [Design](../superpowers/specs/2026-12-06-weekend-season-navigation-design.md) approved 2026-12-06 (“go”).
+  - [x] [Implementation plan](../superpowers/plans/2026-12-06-weekend-season-navigation.md) approved 2026-12-06 (“yes”).
+  - [x] Reconciled the shared baseline on 2026-12-12: §T.1 status/Results/Android speech contracts are verified;
+        iOS remains a separate compile gate. [§T.8 baseline reconciliation](findings.md#2026-12-12--t8-baseline-reconciliation).
+  - [ ] Task 1: authoritative generation-bound replay state and coherent Timing reads; preserve shutdown, explicit
+        readiness and TalkBack behavior. Add deterministic runner regressions first.
+  - [ ] Task 2: guard atlas selection against stale artwork/completions, and bind contextual Track to the exact replay.
+  - [ ] Task 3: typed Weekend → Results → replay Timing/Map, including native Back and focus on both platforms.
+  - [ ] Task 4: separate Season race-detail and replay actions; verify the originating year/row and race identity.
+  - [x] Journeys 2–5 protocol — done 2026-12-06: four agents prepared the [device checklist](../research/2026-12-06-navigation-device-checklist.md).
+  - [ ] Run journeys 2–5 on devices serially after journey 1: Archive, Standings, Pit stops/FIA, Settings/Report.
+  - [ ] Journey 3 prerequisite defect: `JolpicaStandingsClient` drops the driver's `SubjectId`; even published rows
+        cannot open Driver Career. Capture baseline, add an ID assertion to the existing fixture and fix the mapping
+        as an isolated change. Validate row activation and Back separately.
 

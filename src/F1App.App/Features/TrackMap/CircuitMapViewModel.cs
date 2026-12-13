@@ -116,13 +116,34 @@ public sealed partial class CircuitMapViewModel : ObservableObject
     [ObservableProperty]
     public partial string Winners { get; set; }
 
-    /// <summary>True when the map on screen is the session the app is replaying.</summary>
-    [ObservableProperty]
-    public partial bool IsReplayCircuit { get; set; }
+    /// <summary>The usable replay for the selected circuit, never an atlas outline with overlaid replay data.</summary>
+    internal ReplaySession? ReplayForSelection
+    {
+        get
+        {
+            var replay = _runner.Loaded;
+            return replay is not null && _runner.FailureReason is null &&
+                SelectedIndex >= 0 && SelectedIndex < _entries.Length &&
+                _entries[SelectedIndex].Circuit.Id == _runner.CircuitId
+                ? replay
+                : null;
+        }
+    }
 
-    /// <summary>Identity of a car in the replayed session, or <see langword="null"/> when it is not loaded.</summary>
-    public Driver? LoadedDriver(int driverNumber) =>
-        IsReplayCircuit ? _runner.Loaded?.DriverFor(driverNumber) : null;
+    internal long ReplayGeneration => _runner.Generation;
+
+    internal int ReplayCircuitIndex()
+    {
+        for (var index = 0; index < _entries.Length; index++)
+        {
+            if (_entries[index].Circuit.Id == _runner.CircuitId)
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
 
     /// <summary>Loads the season list and notes whether the next season is published yet.</summary>
     /// <returns>The index to select by default.</returns>
@@ -152,12 +173,10 @@ public sealed partial class CircuitMapViewModel : ObservableObject
                 await NoteNextSeasonAsync(year + 1, cancellationToken).ConfigureAwait(true);
                 return 0;
 
-            case HttpFailure failure:
-                Status = OpenF1Access.Describe(failure, "season");
-                IsBusy = false;
-                return -1;
-            case RateLimited limited:
-                Status = $"rate limited; retry in {limited.RetryAfterSeconds}s";
+            case NothingPublished or HttpFailure or RateLimited:
+                Status = loaded is HttpFailure failure && OpenF1Access.IsSessionRestriction(failure)
+                    ? OpenF1Access.RestrictedDuringSession
+                    : FetchStatus.Describe(loaded, "season");
                 IsBusy = false;
                 return -1;
             default:
@@ -174,6 +193,7 @@ public sealed partial class CircuitMapViewModel : ObservableObject
             return;
         }
 
+        SelectedIndex = index;
         var entry = _entries[index];
         IsBusy = true;
         Outline = null;
@@ -190,7 +210,6 @@ public sealed partial class CircuitMapViewModel : ObservableObject
             {
                 case TrackOutline outline:
                     Outline = outline;
-                    IsReplayCircuit = entry.RaceSessionKey == _runner.SessionKey;
                     Facts =
                         $"{entry.Circuit.Name}, {entry.Circuit.Country}" +
                         (string.IsNullOrWhiteSpace(entry.CircuitType) ? string.Empty : $" ({entry.CircuitType})") +
@@ -206,9 +225,7 @@ public sealed partial class CircuitMapViewModel : ObservableObject
                     ImageCredit = entry.CircuitImage is null && entry.CountryFlag is null
                         ? string.Empty
                         : "track icon and flag: Formula 1 media, via OpenF1";
-                    Status = IsReplayCircuit
-                        ? "geometry from recorded GPS · markers follow the replay"
-                        : "geometry from recorded GPS; no hand-drawn map";
+                    Status = string.Empty;
                     IsBusy = false;
 
                     await LoadWinnersAsync(entry, cancellationToken).ConfigureAwait(true);
@@ -220,7 +237,7 @@ public sealed partial class CircuitMapViewModel : ObservableObject
                     IsBusy = false;
                     return;
 
-                case HttpFailure failure when failure.StatusCode == 204:
+                case NothingPublished:
                     // This car did not complete a lap in the window; try the next one.
                     continue;
 
@@ -299,13 +316,13 @@ public sealed partial class CircuitMapViewModel : ObservableObject
                 await ApplyPhotoAsync(image, cancellationToken).ConfigureAwait(true);
                 break;
 
-            case HttpFailure:
+            case NothingPublished:
                 // Remembered as absent, so a circuit Commons has no photo of is not looked up twice.
                 await _media.WriteAsync(subject, null, _timeProvider.GetUtcNow(), cancellationToken)
                     .ConfigureAwait(true);
                 break;
 
-            case RateLimited:
+            case HttpFailure or RateLimited:
                 break;
         }
     }
@@ -355,12 +372,18 @@ public sealed partial class CircuitMapViewModel : ObservableObject
                     $"{year} calendar published: {entries.Length} circuits");
                 return true;
 
-            case ImmutableArray<CircuitEntry>:
+            case ImmutableArray<CircuitEntry> or NothingPublished:
                 Status = string.Create(CultureInfo.InvariantCulture, $"{year} calendar not announced yet");
                 return false;
 
+            case HttpFailure or RateLimited:
+                Status = next is HttpFailure failure && OpenF1Access.IsSessionRestriction(failure)
+                    ? OpenF1Access.RestrictedDuringSession
+                    : FetchStatus.Describe(next, $"{year} calendar");
+                return false;
+
             default:
-                Status = string.Create(CultureInfo.InvariantCulture, $"{year} calendar not announced yet");
+                Status = $"{year} calendar unavailable";
                 return false;
         }
     }

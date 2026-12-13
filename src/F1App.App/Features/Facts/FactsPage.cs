@@ -18,13 +18,13 @@ public sealed class FactsPage : ContentPage
         BackgroundColor = Themes.Current.Background;
         SafeAreaEdges = SafeAreaEdges.Container;
 
-        // Facts is the record book's front door; the tables behind it are one tap away.
-        ToolbarItems.Add(new ToolbarItem("Standings", "Standings", async () =>
-            await Shell.Current.GoToAsync("standings")));
-        ToolbarItems.Add(new ToolbarItem("Pit stops", "Pit stops", async () =>
-            await Shell.Current.GoToAsync("pitstops")));
-        ToolbarItems.Add(new ToolbarItem("Regulations", "Regulations", async () =>
-            await Shell.Current.GoToAsync("regulations")));
+        // Keep the title and Refresh readable at large text sizes; use the native menu for destinations.
+        ToolbarItems.Add(new ToolbarItem("Standings", null, async () =>
+            await Shell.Current.GoToAsync("standings"), ToolbarItemOrder.Secondary, priority: 0));
+        ToolbarItems.Add(new ToolbarItem("Pit stops", null, async () =>
+            await Shell.Current.GoToAsync("pitstops"), ToolbarItemOrder.Secondary, priority: 1));
+        ToolbarItems.Add(new ToolbarItem("Regulations", null, async () =>
+            await Shell.Current.GoToAsync("regulations"), ToolbarItemOrder.Secondary, priority: 2));
 
         Content = BuildContent();
 
@@ -104,9 +104,7 @@ public sealed class FactsPage : ContentPage
         Spacing = Tokens.Space1,
         Children =
         {
-            // Standings, Pit stops and Regulations exist only as toolbar items, so the page has to say that they do.
-            Surfaces.PageIntro(
-                "One world champion per season, newest first."),
+            Surfaces.PageIntro("One world champion per season, newest first. More records are in the toolbar menu."),
             ColumnHeaderLabel(),
         },
     };

@@ -1,0 +1,29 @@
+# Dependency refresh baseline — 2026-12-12
+
+Scope: `feature/jolpica-cache-and-fetch-status` at `94e6241` plus local Timing changes. These are registry candidates, not a compatibility guarantee. Preserve .NET SDK, workloads, target frameworks, existing VSTest execution, and deployment settings. Current versions come from `Directory.Packages.props` and checked-in locks; links are primary registry sources.
+
+## NuGet batches (not applied)
+
+| Batch | Current → candidate | Validation before acceptance |
+| --- | --- | --- |
+| Storage | [Microsoft.Data.Sqlite](https://www.nuget.org/packages/Microsoft.Data.Sqlite/11.0.1) 11.0.0 → 11.0.1 | Check cache persistence; separately verify the shipped native SQLite version. |
+| HTTP/logging | [Microsoft.Extensions.Http.Resilience](https://www.nuget.org/packages/Microsoft.Extensions.Http.Resilience/11.1.0) 11.0.1 → 11.1.0, [Microsoft.Extensions.Logging.Debug](https://www.nuget.org/packages/Microsoft.Extensions.Logging.Debug/11.0.1) 11.0.0 → 11.0.1 | Check resolved Polly dependencies, rate limits, retries, and startup. |
+| Rendering | [SkiaSharp](https://www.nuget.org/packages/SkiaSharp/4.159.0) and [MAUI views](https://www.nuget.org/packages/SkiaSharp.Views.Maui.Controls/4.159.0) 4.158.0 → 4.159.0 together | Confirm matching managed/native assets, Windows rendering goldens, benchmark smoke, and Ailoha on Windows and Android. |
+| MAUI | [Microsoft.Maui.Controls](https://www.nuget.org/packages/Microsoft.Maui.Controls/11.0.20) 11.0.10 → 11.0.20 | Verify against the unchanged workload on Windows/Android and compile iOS on a compatible macOS host. Keep Ailoha Debug-only. |
+| VSTest | [Microsoft.NET.Test.Sdk](https://www.nuget.org/packages/Microsoft.NET.Test.Sdk/18.13.0) 18.12.0 → 18.13.0; [xunit.runner.visualstudio](https://www.nuget.org/packages/xunit.runner.visualstudio/4.0.2) 4.0.1 → 4.0.2 | Compare discovery counts for both xUnit and both Appium projects; confirm Coverlet output. No runner or framework migration. |
+| UI harness | [NUnit](https://www.nuget.org/packages/NUnit/4.6.1) 4.3.2 → 4.6.1, [NUnit3TestAdapter](https://www.nuget.org/packages/NUnit3TestAdapter/5.2.0) 5.0.0 → 5.2.0 | Verify Appium flows separately from unit-test updates. Review [NUnit 5 breaking changes](https://docs.nunit.org/articles/nunit/V5BreakingChanges.html) and adapter 6 independently. |
+
+- **Native SQLite first:** `SQLitePCLRaw.bundle_e_sqlite3` 3.0.5 currently resolves `SQLite` 3.53.4 in Telemetry and its app/test/benchmark consumers. [SQLite's upstream CVE list](https://sqlite.org/cves.html) shows fixes in 3.54.0. Managed Sqlite 11.0.1 still allows the same bundle/native floor. Check for an updated bundle first; otherwise test a narrow [SQLite 3.55.0](https://www.nuget.org/packages/SQLite/3.55.0) dependency in Telemetry. Verify `sqlite_version()` and existing cache reads on shipped platforms. App exposure to the upstream conditions was not established.
+- **Appium 9.0.0 held:** [Appium 9.1.0 metadata](https://api.nuget.org/v3-flatcontainer/appium.webdriver/9.1.0/appium.webdriver.nuspec) adds a `System.Text.Json` floor of 10.0.13, which falls in [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) and [GHSA-mr7c-36pq-2g89](https://github.com/advisories/GHSA-mr7c-36pq-2g89). Verify patched lock resolution and actual assembly/runtime servicing before taking 9.1.0. The current UI locks do not contain the standalone JSON package.
+- **BenchmarkDotNet 0.16.0-preview.1 held:** [latest stable 0.15.8](https://www.nuget.org/packages/BenchmarkDotNet/0.15.8) lacks the .NET 11 runtime moniker; [preview.1 defines it](https://raw.githubusercontent.com/dotnet/BenchmarkDotNet/v0.16.0-preview.1/src/BenchmarkDotNet.Annotations/Jobs/RuntimeMoniker.cs). A prerelease is intentional; the newer preview was not tested.
+- No newer same-ID stable candidates: CommunityToolkit.Mvvm 8.4.2, Ailoha.Agent.Maui 0.2.4, Sentry 7.1.0, Polly.Core 8.9.1, xunit 2.9.3, coverlet.collector 10.1.1. `xunit.v3` is a migration, not an update to `xunit`.
+- The 18 direct IDs and selected resolved transitives were sampled against [NuGet VulnerabilityInfo](https://api.nuget.org/v3/vulnerabilities/index.json) (2026-12-11 snapshot); no match found for those checked. That is not an exhaustive audit, especially for platform bindings, bundled native code, or iOS. Run all-transitive NuGet audit on each host's restored graph and review per-host locks. The [Android Release baseline](2026-12-12-windows-android-ailoha-review.md#crossgen2-restored-with-sdk-ownership) now passes with SDK-managed Crossgen2.
+
+## Workers
+
+The [npm registry](https://registry.npmjs.org/wrangler) listed Wrangler 4.173.1 as the latest stable with Node `>=22.19.0`. Both isolated proposals resolved 4.171.0 → 4.173.1 and workerd 1.20261201.1 → 1.20261208.1 with portable Node 24.24.0 and npm 11.21.3. Each audit reported zero advisories and each strict locked install exited zero with scripts disabled.
+
+- **Jolpica applied:** exact Wrangler pin and generated lock. The checked-in candidate bytes match the isolated verification copy, where the normal `npm test` passed 17/17 and Wrangler/workerd returned the expected local versions. Lifecycle scripts were not exercised. Worker code, config, cron, and hosted state unchanged.
+- **Blacktop held:** current `npm test` calls `node --test test/`, which fails on Node 24 in both baseline and candidate (`MODULE_NOT_FOUND`); `node --test test/policy.test.js` runs the same 13 tests successfully. Fix the invocation separately. The existing approval for `workerd@1.20261201.1` does not apply to 1.20261208.1; review lifecycle approval explicitly before the Wrangler bump. No Blacktop change was applied.
+
+Full child reports (`pending-checks.task-1.md` and `pending-checks.task-2.md`) are in this Pi session's managed output directory for workflow `a3dc19cf-a337-4bd9-add2-660e88a253b6`.

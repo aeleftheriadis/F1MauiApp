@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -62,14 +63,9 @@ public sealed class JolpicaCircuitRecordClient
 
         var calendar = await _calendar.GetSeasonAsync(season, cancellationToken).ConfigureAwait(false);
 
-        if (calendar is not System.Collections.Immutable.ImmutableArray<RaceWeekend> races)
+        if (calendar is not ImmutableArray<RaceWeekend> races)
         {
-            return calendar switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, $"no calendar for {season}"),
-            };
+            return FetchResultForwarding.ForwardNonValue<ImmutableArray<RaceWeekend>, CircuitRecord>(calendar);
         }
 
         var race = races.FirstOrDefault(
@@ -77,7 +73,7 @@ public sealed class JolpicaCircuitRecordClient
 
         if (race is null)
         {
-            return new HttpFailure(204, "no calendar entry matches that race date");
+            return new NothingPublished("no calendar entry matches that race date");
         }
 
         return await GetAsync(race.Circuit.Id, cancellationToken).ConfigureAwait(false);
@@ -118,11 +114,16 @@ public sealed class JolpicaCircuitRecordClient
             .DeserializeAsync(stream, FactsJsonContext.Default.JolpicaCircuitPayload, cancellationToken)
             .ConfigureAwait(false);
 
-        var circuit = payload?.MrData?.CircuitTable?.Circuits?.FirstOrDefault();
+        var entries = payload?.MrData?.CircuitTable?.Circuits;
+        if (entries is { Count: 0 })
+        {
+            return new NothingPublished($"no circuit published for {circuitId}");
+        }
 
+        var circuit = entries?.FirstOrDefault();
         if (circuit?.CircuitId is not { Length: > 0 } id)
         {
-            return new HttpFailure(204, $"no circuit published for {circuitId}");
+            return new HttpFailure(502, "unusable Jolpica circuit payload");
         }
 
         return new CircuitRecord(

@@ -28,6 +28,16 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
 jobs:
+  jolpica-cache:
+    name: Jolpica Worker tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm --prefix tools/jolpica-cache test
+
   core:
     name: build · test · format
     runs-on: ubuntu-latest

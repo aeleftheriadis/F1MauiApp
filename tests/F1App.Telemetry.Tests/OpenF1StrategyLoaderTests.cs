@@ -76,8 +76,21 @@ public sealed class OpenF1StrategyLoaderTests
         var (loader, handler) = Create();
         handler.Enqueue(HttpStatusCode.OK, "[]");
 
-        Assert.Equal(
-            204,
-            UnionAssert.Failure(await loader.LoadAsync(9472, "Race", CancellationToken.None)).StatusCode);
+        var result = await loader.LoadAsync(9472, "Race", CancellationToken.None);
+
+        Assert.Equal("no stint data published for that session", UnionAssert.Nothing(result).Reason);
+        Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    public async Task LoadAsync_DriverRequestFailed_PreservesTheFailureInsteadOfReportingUnpublishedStints()
+    {
+        var (loader, handler) = Create();
+        handler.Enqueue(HttpStatusCode.OK, Stints).Enqueue(HttpStatusCode.ServiceUnavailable, "{}");
+
+        var result = await loader.LoadAsync(9472, "Race", CancellationToken.None);
+
+        Assert.Equal(503, UnionAssert.Failure(result).StatusCode);
+        Assert.Equal(2, handler.Requests.Count);
     }
 }

@@ -342,4 +342,11 @@ public sealed record RaceDetail(
     DateOnly Date,
     ImmutableArray<RaceClassificationRow> Classification,
     ImmutableArray<RaceQualifyingRow> Qualifying,
-    ImmutableArray<RacePitStopRow> PitStops);
+    ImmutableArray<RacePitStopRow> PitStops)
+{
+    /// <summary>True when qualifying could not be read, rather than being confirmed absent.</summary>
+    public bool QualifyingUnavailable { get; init; }
+
+    /// <summary>True when pit stops could not be read, rather than being confirmed absent.</summary>
+    public bool PitStopsUnavailable { get; init; }
+}

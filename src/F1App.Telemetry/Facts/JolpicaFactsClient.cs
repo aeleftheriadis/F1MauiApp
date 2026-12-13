@@ -47,7 +47,7 @@ public sealed class JolpicaFactsClient
         ArgumentOutOfRangeException.ThrowIfLessThan(toSeason, fromSeason);
 
         var found = new System.Collections.Concurrent.ConcurrentBag<SeasonChampion>();
-        string? firstFailure = null;
+        object? firstFailure = null;
 
         await Parallel.ForEachAsync(
             Enumerable.Range(fromSeason, toSeason - fromSeason + 1),
@@ -66,21 +66,24 @@ public sealed class JolpicaFactsClient
                         found.Add(champion);
                         break;
 
-                    case RateLimited limited:
-                        // Backing off is the gate's job; remember the reason and let the rest finish.
-                        Interlocked.CompareExchange(ref firstFailure, $"rate limited ({limited.RetryAfterSeconds}s)", null);
+                    case RateLimited:
+                    case HttpFailure:
+                        Interlocked.CompareExchange(ref firstFailure, result.Value, null);
                         break;
 
-                    case HttpFailure failure:
-                        Interlocked.CompareExchange(ref firstFailure, $"season {season}: {failure.StatusCode}", null);
+                    case NothingPublished:
                         break;
-
                 }
             }).ConfigureAwait(false);
 
         if (found.IsEmpty)
         {
-            return new HttpFailure(204, firstFailure ?? "no champions found in that range");
+            return firstFailure switch
+            {
+                HttpFailure failure => failure,
+                RateLimited limited => limited,
+                _ => new NothingPublished("no champions found in that range"),
+            };
         }
 
         return found.OrderBy(static champion => champion.Season).ToImmutableArray();
@@ -123,7 +126,7 @@ public sealed class JolpicaFactsClient
         if (list?.DriverStandings is not { Count: > 0 } standings)
         {
             // A season with no champion yet (a future calendar) is not an error, just nothing to show.
-            return new HttpFailure(204, $"no champion published for {season}");
+            return new NothingPublished($"no champion published for {season}");
         }
 
         var champion = standings[0];

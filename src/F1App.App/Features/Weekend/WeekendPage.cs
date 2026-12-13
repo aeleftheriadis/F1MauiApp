@@ -92,7 +92,7 @@ public sealed class WeekendPage : ContentPage
                 }, Label.TextProperty, nameof(WeekendViewModel.Countdown)),
                 Surfaces.PageIntro(
                     "This meeting's timetable and a countdown to the next session."),
-                Surfaces.StatusBar(_viewModel, nameof(WeekendViewModel.Status), nameof(WeekendViewModel.IsBusy)),
+                Surfaces.StatusBar(_viewModel, nameof(WeekendViewModel.Status), nameof(WeekendViewModel.IsBusy), wrap: true),
             },
         };
 

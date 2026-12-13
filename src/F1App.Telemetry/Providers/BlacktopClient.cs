@@ -129,9 +129,7 @@ public sealed class BlacktopClient
                     row.Location?.Country?.Name ?? string.Empty,
                     ReadSessions(row.Schedule)))
                 .ToImmutableArray(),
-            HttpFailure failure => failure,
-            RateLimited limited => limited,
-            _ => new HttpFailure(204, $"no Formula 1 events published for {year}"),
+            _ => FetchResultForwarding.ForwardNonValue<BlacktopPagePayload, ImmutableArray<BlacktopEvent>>(loaded),
         };
     }
 
@@ -178,7 +176,7 @@ public sealed class BlacktopClient
                 .ConfigureAwait(false);
 
             return rows is null
-                ? new HttpFailure(204, "no classification published for that session")
+                ? new HttpFailure(502, "empty Blacktop classification payload")
                 : rows.Select(ToResultRow).ToImmutableArray();
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
@@ -221,7 +219,7 @@ public sealed class BlacktopClient
                 .ConfigureAwait(false);
 
             return page is null
-                ? new HttpFailure(204, "empty payload")
+                ? new HttpFailure(502, "empty Blacktop events payload")
                 : page;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)

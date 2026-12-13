@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using F1App.Domain;
+using F1App.Telemetry.Providers;
 
 namespace F1App.Telemetry.Facts;
 
@@ -83,12 +84,12 @@ public sealed class LapChartService
 
         if (laps is not ImmutableArray<LapTimeRow> rows)
         {
-            return laps switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, $"no lap times published for {season} round {round}"),
-            };
+            return FetchResultForwarding.ForwardNonValue<ImmutableArray<LapTimeRow>, LapChartData>(laps);
+        }
+
+        if (rows.IsEmpty)
+        {
+            return new NothingPublished($"no lap times published for {season} round {round}");
         }
 
         var labels = await _client.GetDriverLabelsAsync(season, cancellationToken).ConfigureAwait(false);

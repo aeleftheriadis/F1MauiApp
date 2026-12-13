@@ -2,9 +2,10 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
 using F1App.Services;
-using F1App.Theme;
+using F1App.Telemetry.Providers;
 using F1App.Telemetry.Strategy;
 using F1App.Telemetry.Weekend;
+using F1App.Theme;
 
 namespace F1App.Features.Strategy;
 
@@ -27,15 +28,19 @@ public sealed partial class StrategyViewModel : ObservableObject
 
     private readonly TimetableComposer _composer;
     private readonly OpenF1StrategyLoader _strategyLoader;
+    private readonly TimeProvider _timeProvider;
     private WeekendSchedule? _schedule;
+    private long _selectionLoad;
 
-    public StrategyViewModel(TimetableComposer composer, OpenF1StrategyLoader strategyLoader)
+    public StrategyViewModel(TimetableComposer composer, OpenF1StrategyLoader strategyLoader, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(composer);
         ArgumentNullException.ThrowIfNull(strategyLoader);
+        ArgumentNullException.ThrowIfNull(timeProvider);
 
         _composer = composer;
         _strategyLoader = strategyLoader;
+        _timeProvider = timeProvider;
 
         Headline = "strategy";
         Status = "select a session";
@@ -65,7 +70,7 @@ public sealed partial class StrategyViewModel : ObservableObject
         }
 
         Status = "loading the weekend timetable";
-        var year = DateTimeOffset.UtcNow.Year;
+        var year = _timeProvider.GetUtcNow().Year;
         var loaded = await _composer.LoadAsync(year, cancellationToken).ConfigureAwait(true);
 
         switch (loaded)
@@ -85,11 +90,8 @@ public sealed partial class StrategyViewModel : ObservableObject
                     ? "pick a session"
                     : $"pick a session · {TimetableNotice.TimingsOnly}";
                 return 0;
-            case HttpFailure failure:
-                Status = $"timetable unavailable: {failure.Reason}";
-                return -1;
-            case RateLimited limited:
-                Status = $"rate limited; retry in {limited.RetryAfterSeconds}s";
+            case NothingPublished or HttpFailure or RateLimited:
+                Status = FetchStatus.Describe(loaded, "timetable");
                 return -1;
             default:
                 Status = "timetable unavailable";
@@ -106,59 +108,60 @@ public sealed partial class StrategyViewModel : ObservableObject
         }
 
         var slot = _schedule.Sessions[index];
+        var load = ++_selectionLoad;
+        Rows.Clear();
         IsBusy = true;
 
-        if (slot.SessionKey is not { } sessionKey)
+        try
         {
-            Status = $"no stint data for {slot.Name} ({slot.Source}) · {TimetableNotice.TimingsOnly}";
-            IsBusy = false;
-            return;
-        }
+            if (slot.SessionKey is not { } sessionKey)
+            {
+                Status = $"no stint data for {slot.Name} ({slot.Source}) · {TimetableNotice.TimingsOnly}";
+                return;
+            }
 
-        Status = $"loading {slot.Name}";
+            Status = $"loading {slot.Name}";
+            var loaded = await _strategyLoader
+                .LoadAsync(sessionKey, slot.Name, cancellationToken)
+                .ConfigureAwait(true);
+            if (load != _selectionLoad)
+            {
+                return;
+            }
 
-        var loaded = await _strategyLoader
-            .LoadAsync(sessionKey, slot.Name, cancellationToken)
-            .ConfigureAwait(true);
-
-        switch (loaded)
-        {
-            case StrategyTimeline timeline:
-                Rows.Clear();
-
-                var longest = timeline.Drivers.Length == 0
-                    ? 1
-                    : timeline.Drivers.Max(static driver => driver.Stints.Sum(
-                        static stint => Math.Max(1, stint.LapEnd - stint.LapStart + 1)));
-
-                _pixelsPerLap = Math.Clamp(_stripWidth / Math.Max(1, longest), 1d, 12d);
-
-                foreach (var driver in timeline.Drivers)
+            if (loaded is not StrategyTimeline timeline)
+            {
+                Status = loaded switch
                 {
-                    Rows.Add(ToRow(driver));
-                }
+                    HttpFailure failure when OpenF1Access.IsSessionRestriction(failure) => OpenF1Access.RestrictedDuringSession,
+                    NothingPublished or HttpFailure { StatusCode: 404 } when slot.Start > _timeProvider.GetUtcNow() =>
+                        "no stint data published for this session yet",
+                    NothingPublished or HttpFailure or RateLimited => FetchStatus.Describe(loaded, "strategy"),
+                    _ => "strategy unavailable",
+                };
+                return;
+            }
 
-                Status = $"{timeline.Drivers.Length} drivers · {timeline.LastLap} laps";
-                break;
+            var longest = timeline.Drivers.Length == 0
+                ? 1
+                : timeline.Drivers.Max(static driver => driver.Stints.Sum(
+                    static stint => Math.Max(1, stint.LapEnd - stint.LapStart + 1)));
+            _pixelsPerLap = Math.Clamp(_stripWidth / Math.Max(1, longest), 1d, 12d);
 
-            case HttpFailure failure:
-                Rows.Clear();
+            foreach (var driver in timeline.Drivers)
+            {
+                Rows.Add(ToRow(driver));
+            }
 
-                // The same sentence Results uses for the same provider answer: a 404 means this session has no telemetry
-                // published yet - it is a session that has not run, not a fault. Printing "404: Not Found" at a reader
-                // names the transport instead of the situation, and this screen was the only one doing it.
-                Status = failure.StatusCode == 404
-                    ? "no stint data published for this session yet"
-                    : $"strategy unavailable right now: {failure.Reason}";
-                break;
-
-            case RateLimited limited:
-                Rows.Clear();
-                Status = $"rate limited; retry in {limited.RetryAfterSeconds}s";
-                break;
+            Status = $"{timeline.Drivers.Length} drivers · {timeline.LastLap} laps";
         }
-
-        IsBusy = false;
+        finally
+        {
+            if (load == _selectionLoad)
+            {
+                IsBusy = false;
+            }
+        }
     }
 
     /// <summary>Pirelli's compound colours, so the strip reads the way a fan expects.</summary>

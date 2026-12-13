@@ -81,13 +81,18 @@ public sealed class ReportIssuePage : ContentPage
 
         _status = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
 
+        _attach.Toggled += (_, _) => UpdatePreview();
         Content = BuildContent();
-        ApplyKind();
-        UpdatePreview();
+        Themes.RebuildOnChange(this, BuildContent);
     }
 
     private View BuildContent()
     {
+        Surfaces.Detach(_title, _details, _attach, _status, _bug, _enhancement);
+        _title.TextColor = _details.TextColor = _attach.ThumbColor = Themes.Current.TextPrimary;
+        _title.PlaceholderColor = _details.PlaceholderColor = _status.TextColor = Themes.Current.TextSecondary;
+        ApplyKind();
+
         var open = new Button
         {
             AutomationId = "report.open",
@@ -110,8 +115,6 @@ public sealed class ReportIssuePage : ContentPage
             Margin = new Thickness(0, Tokens.TouchSpacing, 0, 0),
         };
         copy.Clicked += async (_, _) => await CopyAsync();
-
-        _attach.Toggled += (_, _) => UpdatePreview();
 
         return new ScrollView
         {

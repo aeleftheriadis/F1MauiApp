@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
 using F1App.Services;
+using F1App.Telemetry.Providers;
 using F1App.Telemetry.Weekend;
 using F1App.Theme;
 
@@ -105,15 +106,14 @@ public sealed partial class WeekendViewModel : ObservableObject
                     Status = timetable.TelemetryAvailable ? where : $"{where} · {TimetableNotice.TimingsOnly}";
                     break;
 
-                case HttpFailure failure:
-                    Status = $"no timetable: {failure.StatusCode}: {failure.Reason}";
-                    IsBusy = false;
-                    return;
+                case NothingPublished or HttpFailure or RateLimited:
+                    if (_schedule is null)
+                    {
+                        PhaseLabel = "no timetable";
+                    }
 
-                case RateLimited limited:
-                    Status = $"rate limited; retry in {limited.RetryAfterSeconds}s";
-                    IsBusy = false;
-                    return;
+                    Status = FetchStatus.Describe(loaded, "timetable");
+                    break;
             }
 
             IsBusy = false;

@@ -10,9 +10,8 @@ namespace F1App.Features.TimingTower;
 /// Projects the newest telemetry snapshot onto the timing tower rows.
 /// </summary>
 /// <remarks>
-/// <see cref="Render"/> is driven by a UI-thread timer, not by the ingest loop. Reading the store is
-/// therefore the only shared state, and repeated samples between two ticks collapse into one update
-/// by construction.
+/// <see cref="Render"/> is driven by a UI-thread timer, not by the ingest loop. Repeated samples
+/// between two ticks collapse into one update.
 /// </remarks>
 public sealed partial class TimingTowerViewModel : ObservableObject
 {
@@ -22,6 +21,8 @@ public sealed partial class TimingTowerViewModel : ObservableObject
     private readonly IClock _clock;
     private readonly Dictionary<int, TimingRow> _rowsByDriver = [];
     private int _contextSessionKey = -1;
+    private long _rowGeneration = -1;
+    private ReplayFailure? _lastReportedFailure;
 
     public TimingTowerViewModel(
         TelemetrySnapshotStore store,
@@ -81,12 +82,13 @@ public sealed partial class TimingTowerViewModel : ObservableObject
         }
 
         _contextSessionKey = _runner.SessionKey;
-        _ = RefreshContextAsync();
+        Conditions = string.Empty;
+        RaceControl = string.Empty;
+        _ = RefreshContextAsync(_contextSessionKey);
     }
 
-    private async Task RefreshContextAsync()
+    private async Task RefreshContextAsync(int key)
     {
-        var key = _contextSessionKey;
 
         try
         {
@@ -95,7 +97,7 @@ public sealed partial class TimingTowerViewModel : ObservableObject
             // LIGHT"), and nothing in the strip carries a timestamp to tell a reader which one still applies.
             var context = await _context.GetAsync(key, maxMessages: 1, CancellationToken.None).ConfigureAwait(true);
 
-            if (key != _contextSessionKey)
+            if (key != _runner.SessionKey)
             {
                 // The replay moved on while this read was in flight; the newer one wins.
                 return;
@@ -106,22 +108,32 @@ public sealed partial class TimingTowerViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
-            Conditions = string.Empty;
-            RaceControl = string.Empty;
+            // Context was cleared before the request; an older failure must not clear newer data.
         }
     }
 
-    /// <summary>Pulls one snapshot and pushes it into the rows. Must be called on the UI thread.</summary>
-    public void Render()
+    /// <summary>Pulls one snapshot and updates the rows. Must be called on the UI thread.</summary>
+    /// <returns>The reason to announce for a newly rendered failure, or null.</returns>
+    public string? Render()
     {
-        SessionLabel = _runner.FailureReason is null
-            ? _runner.SessionLabel
-            : $"no data · {_runner.SessionLabel}";
-
-        HasFailed = _runner.FailureReason is not null;
+        var generation = _runner.Generation;
+        var failure = _runner.Failure;
+        SessionLabel = failure is null ? _runner.SessionLabel : $"no data · {failure.SessionLabel}";
+        var loaded = _runner.Loaded;
 
         Span<TelemetryFrame> frames = stackalloc TelemetryFrame[TelemetrySnapshotStore.MaxDriverNumber];
-        var count = _store.ReadInto(frames);
+        var count = failure is null ? _store.ReadInto(frames) : 0;
+        if (generation != _runner.Generation)
+        {
+            count = 0;
+        }
+
+        if (generation != _rowGeneration || (count == 0 && Rows.Count != 0))
+        {
+            Rows.Clear();
+            _rowsByDriver.Clear();
+            _rowGeneration = generation;
+        }
 
         for (var i = 0; i < count; i++)
         {
@@ -129,7 +141,7 @@ public sealed partial class TimingTowerViewModel : ObservableObject
 
             if (!_rowsByDriver.TryGetValue(frame.DriverNumber, out var row))
             {
-                var identity = _runner.Loaded?.DriverFor(frame.DriverNumber);
+                var identity = loaded?.DriverFor(frame.DriverNumber);
                 var colour = identity is null ? (Color?)null : Color.FromArgb(identity.TeamColorHex);
 
                 row = new TimingRow(frame.DriverNumber, identity?.Code ?? $"CAR {frame.DriverNumber}", colour);
@@ -148,9 +160,19 @@ public sealed partial class TimingTowerViewModel : ObservableObject
             }
         }
 
-        StatusLine = _runner.FailureReason
+        StatusLine = failure?.Reason
             ?? (count == 0
                 ? "loading recorded session"
                 : $"{count} cars · replay {_clock.UtcNow.ToLocalTime():HH:mm:ss}");
+        HasFailed = failure is not null;
+
+        // A retry can fail with the same reason before the tower renders the loading state.
+        if (ReferenceEquals(failure, _lastReportedFailure))
+        {
+            return null;
+        }
+
+        _lastReportedFailure = failure;
+        return failure?.Reason;
     }
 }

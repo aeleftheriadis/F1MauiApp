@@ -120,6 +120,7 @@ public sealed class RaceDetailPage : ContentPage
                 WeatherSection(),
                 Section("FASTEST LAPS", _viewModel.BestLaps),
                 ChartSection(),
+                Surfaces.JolpicaCredit(),
             },
         };
 
@@ -140,7 +141,7 @@ public sealed class RaceDetailPage : ContentPage
             0,
             1);
         layout.Add(
-            Surfaces.StatusBar(_viewModel, nameof(RaceDetailViewModel.Status), nameof(RaceDetailViewModel.IsBusy)),
+            Surfaces.StatusBar(_viewModel, nameof(RaceDetailViewModel.Status), nameof(RaceDetailViewModel.IsBusy), wrap: true),
             0,
             2);
 

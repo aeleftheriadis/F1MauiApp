@@ -50,10 +50,10 @@ public sealed class CircuitRecordTests
         var client = new JolpicaCircuitRecordClient(Calendar(handler), new HttpClient(handler),
             RequestGate.ForRequestsPerMinute(600, TimeProvider.System));
 
-        var failure = UnionAssert.Failure(
-            await client.GetForRaceDateAsync(2024, new DateOnly(2024, 7, 8), CancellationToken.None));
+        var result = await client.GetForRaceDateAsync(2024, new DateOnly(2024, 7, 8), CancellationToken.None);
 
-        Assert.Equal(204, failure.StatusCode);
+        Assert.Equal("no calendar entry matches that race date", UnionAssert.Nothing(result).Reason);
+        Assert.Single(handler.Requests);
     }
 
     private static JolpicaClient Calendar(StubHttpHandler handler) =>

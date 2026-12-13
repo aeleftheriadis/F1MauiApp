@@ -76,10 +76,10 @@ public sealed class OpenF1CircuitCatalogueTests
         var (catalogue, handler) = Create();
         handler.Enqueue(HttpStatusCode.OK, "[]");
 
-        var failure = UnionAssert.Failure(await catalogue.LoadSeasonAsync(2027, CancellationToken.None));
+        var result = await catalogue.LoadSeasonAsync(2027, CancellationToken.None);
 
-        Assert.Equal(204, failure.StatusCode);
-        Assert.Contains("2027", failure.Reason, StringComparison.Ordinal);
+        Assert.Equal("no sessions published for 2027", UnionAssert.Nothing(result).Reason);
+        Assert.Single(handler.Requests);
     }
 
     [Fact]

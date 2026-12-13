@@ -104,6 +104,24 @@ public sealed class BlacktopClientTests
     }
 
     [Fact]
+    public async Task GetFormulaOneEventsAsync_NullPayloadIsAnUpstreamFailure()
+    {
+        var result = await Client("null", HttpStatusCode.OK).GetFormulaOneEventsAsync(2026, CancellationToken.None);
+
+        Assert.Equal(502, UnionAssert.Failure(result).StatusCode);
+    }
+
+    [Fact]
+    public async Task GetSessionResultsAsync_NullIsAFailureButAnEmptyListIsAValue()
+    {
+        var missing = await Client("null", HttpStatusCode.OK).GetSessionResultsAsync("e2", "race", CancellationToken.None);
+        var empty = await Client("[]", HttpStatusCode.OK).GetSessionResultsAsync("e2", "race", CancellationToken.None);
+
+        Assert.Equal(502, UnionAssert.Failure(missing).StatusCode);
+        Assert.Empty(UnionAssert.Success(empty));
+    }
+
+    [Fact]
     public async Task AnyCall_WithoutAKey_AnswersWithoutTouchingTheNetwork()
     {
         var handler = new CountingHandler(EventsPayload, HttpStatusCode.OK);

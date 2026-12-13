@@ -2,13 +2,13 @@ using F1App.Theme;
 
 namespace F1App.Features.TimingTower;
 
-/// <summary>The live timing tower: 20 virtualized rows, updated in place.</summary>
+/// <summary>The recorded timing tower: virtualized rows updated in place.</summary>
 public sealed class TimingTowerPage : ContentPage
 {
-    // Header and rows build from these, so a caption cannot drift from the column it labels. The widths still sum to
-    // the 280 dp they did before BRK existed - DRIVER, SPEED and GEAR give up the 28 - so the brake column costs the
-    // narrowest phone nothing.
-    private static readonly double[] ColumnWidths = [30d, 54d, 54d, 46d, 28d, 40d, 28d];
+    // Android's scaled monospace needs more room for two-digit positions and the DRIVER caption.
+    private static readonly double[] ColumnWidths = DeviceInfo.Current.Platform == DevicePlatform.Android
+        ? [35d, 62d, 46d, 40d, 30d, 43d, 34d]
+        : [30d, 54d, 54d, 46d, 28d, 40d, 28d];
 
     private static readonly string[] ColumnCaptions = ["#", "DRIVER", "SPEED", "GEAR", "DRS", "THR", "BRK"];
 
@@ -33,17 +33,12 @@ public sealed class TimingTowerPage : ContentPage
         _renderTimer.Interval = TimeSpan.FromMilliseconds(33);
         _renderTimer.Tick += (_, _) =>
         {
-            _viewModel.Render();
-            _viewModel.EnsureContext();
-        };
-
-        // The status line ticks 30 times a second, so it is not announced. The failure flag flips once.
-        _viewModel.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(TimingTowerViewModel.HasFailed) && _viewModel.HasFailed)
+            if (_viewModel.Render() is { } reason)
             {
-                SemanticScreenReader.Announce(_viewModel.StatusLine);
+                A11y.Announce(reason);
             }
+
+            _viewModel.EnsureContext();
         };
     }
 
@@ -73,7 +68,7 @@ public sealed class TimingTowerPage : ContentPage
                     FontSize = Tokens.FontTitle,
                     FontAttributes = FontAttributes.Bold,
                     TextColor = Themes.Current.TextPrimary,
-                    Text = "Live timing",
+                    Text = "Recorded timing",
                 },
                 Surfaces.PageIntro(
                     "Every driver and column for the replayed session."),
@@ -144,9 +139,7 @@ public sealed class TimingTowerPage : ContentPage
             BackgroundColor = Themes.Current.SurfaceMuted,
         }, Label.TextProperty, nameof(TimingTowerViewModel.SessionLabel));
 
-        // The badge is a statement of provenance, so it is not decorative: expose it as text to
-        // assistive technology rather than relying on the red fill.
-        SemanticProperties.SetDescription(badge, "Data source: a recorded session loaded from OpenF1");
+        // Keep the bound badge text accessible: it may identify a failure rather than a loaded session.
         return badge;
     }
 
@@ -174,7 +167,7 @@ public sealed class TimingTowerPage : ContentPage
     {
         var grid = new Grid
         {
-            ColumnSpacing = Tokens.Space2,
+            ColumnSpacing = DeviceInfo.Current.Platform == DevicePlatform.Android ? 5 : Tokens.Space2,
             Padding = padding,
             BackgroundColor = Themes.Current.Background,
         };

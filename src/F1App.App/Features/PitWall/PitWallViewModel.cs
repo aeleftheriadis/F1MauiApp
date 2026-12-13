@@ -214,9 +214,16 @@ public sealed partial class PitWallViewModel : ObservableObject
         Headline = _runner.SessionLabel;
         Status = "loading classification";
 
+        var sessionKey = _runner.SessionKey;
         var loaded = await _timing
-            .LoadAsync(_runner.SessionKey, _runner.SessionLabel, _clock.UtcNow, cancellationToken)
+            .LoadAsync(sessionKey, _runner.SessionLabel, _clock.UtcNow, cancellationToken)
             .ConfigureAwait(true);
+
+        if (sessionKey != _runner.SessionKey)
+        {
+            IsBusy = false;
+            return;
+        }
 
         switch (loaded)
         {
@@ -224,17 +231,23 @@ public sealed partial class PitWallViewModel : ObservableObject
                 _timingData = timing;
                 BuildRows(timing);
                 IsLoaded = true;
-                Status = $"{timing.Entries.Length} cars · classification from OpenF1 · speeds live from the replay";
+                Status = $"{timing.Entries.Length} cars · classification from OpenF1 · speeds from the recorded replay";
                 break;
 
-            case HttpFailure failure:
-                Status = $"classification unavailable ({failure.StatusCode}); showing live order only";
-                BuildRowsFromStore();
-                IsLoaded = true;
+            case NothingPublished or HttpFailure:
+                Status = loaded is HttpFailure failure && OpenF1Access.IsSessionRestriction(failure)
+                    ? OpenF1Access.RestrictedDuringSession
+                    : FetchStatus.Describe(loaded, "classification");
+                if (_runner.Loaded?.SessionKey == sessionKey && BuildRowsFromStore() > 0)
+                {
+                    Status += " · showing recorded samples only";
+                    IsLoaded = true;
+                }
+
                 break;
 
-            case RateLimited limited:
-                Status = $"rate limited, retry in {limited.RetryAfterSeconds}s";
+            case RateLimited:
+                Status = FetchStatus.Describe(loaded, "classification");
                 break;
         }
 
@@ -348,7 +361,7 @@ public sealed partial class PitWallViewModel : ObservableObject
         }
     }
 
-    private void BuildRowsFromStore()
+    private int BuildRowsFromStore()
     {
         Rows.Clear();
         var count = _store.ReadInto(_frames);
@@ -371,8 +384,10 @@ public sealed partial class PitWallViewModel : ObservableObject
                 sector2: Themes.Current.SurfaceMuted,
                 sector3: Themes.Current.SurfaceMuted,
                 teamColor: identity is null ? Themes.Current.TextSecondary : Parse(identity.TeamColorHex),
-                accessibleText: $"{identity?.Code ?? frame.DriverNumber.ToString()}, live only"));
+                accessibleText: $"{identity?.Code ?? frame.DriverNumber.ToString()}, recorded replay"));
         }
+
+        return count;
     }
 
     private void UpdateFocus(Dictionary<int, (short Speed, byte Gear, string Drs)> live)

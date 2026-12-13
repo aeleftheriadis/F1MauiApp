@@ -33,7 +33,7 @@ Console.WriteLine($"weather 1974 Argentine GP: {old}");
 
 var ok = missing == 3
          && modern is RaceConditions { Samples: > 5 }
-         && old is HttpFailure { StatusCode: 204 };
+         && old is NothingPublished { Reason: "weather begins in 2023" };
 
 Console.WriteLine(ok ? "OK: flags resolve where published, weather reads 2023+ and says so before" : "MISMATCH");
 return ok ? 0 : 1;

@@ -72,7 +72,7 @@ public sealed class FiaRegulationsReaderTests
         var failure = UnionAssert.Failure(await Client(handler).GetAsync(refresh: true, CancellationToken.None));
 
         Assert.Empty(FiaRegulationsReader.Read("""<html><body><div class="regulations">nothing</div></body></html>"""));
-        Assert.Equal(204, failure.StatusCode);
+        Assert.Equal(502, failure.StatusCode);
         Assert.Contains("changed shape", failure.Reason, StringComparison.Ordinal);
     }
 

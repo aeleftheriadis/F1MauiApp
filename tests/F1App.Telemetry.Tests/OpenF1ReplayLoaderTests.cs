@@ -195,9 +195,46 @@ public sealed class OpenF1ReplayLoaderTests
 
         var result = await loader.LoadAsync(SessionKey, "label", From, TimeSpan.FromSeconds(2), 44, CancellationToken.None);
 
-        var failure = UnionAssert.Failure(result);
-        Assert.Equal(204, failure.StatusCode);
+        Assert.Equal("car 44 completed no full lap in the outline window", UnionAssert.Nothing(result).Reason);
         Assert.Single(handler.Requests);
+    }
+
+    [Theory]
+    [InlineData(0, "no GPS positions for that car in the outline window")]
+    [InlineData(1, "no GPS positions published for the replay window")]
+    [InlineData(2, "no car telemetry published for the replay window")]
+    public async Task LoadAsync_RequiredWindowIsEmpty_IdentifiesTheMissingInput(int completeRequests, string reason)
+    {
+        var (loader, handler) = Create();
+        if (completeRequests > 0)
+        {
+            handler.Enqueue(HttpStatusCode.OK, OutlineJson(44));
+        }
+
+        if (completeRequests > 1)
+        {
+            handler.Enqueue(HttpStatusCode.OK, LocationsJson());
+        }
+
+        handler.Enqueue(HttpStatusCode.OK, "[]");
+
+        var result = await loader.LoadAsync(SessionKey, "label", From, TimeSpan.FromSeconds(2), 44, CancellationToken.None);
+
+        Assert.Equal(reason, UnionAssert.Nothing(result).Reason);
+        Assert.Equal(completeRequests + 1, handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task LoadAsync_ReplayLocationsThrottled_PreservesRetryAfterWithoutReadingCarTelemetry()
+    {
+        var (loader, handler) = Create();
+        handler.Enqueue(HttpStatusCode.OK, OutlineJson(44))
+            .Enqueue(HttpStatusCode.TooManyRequests, "{}", TimeSpan.FromSeconds(37));
+
+        var result = await loader.LoadAsync(SessionKey, "label", From, TimeSpan.FromSeconds(2), 44, CancellationToken.None);
+
+        Assert.Equal(37, UnionAssert.Limited(result).RetryAfterSeconds);
+        Assert.Equal(2, handler.Requests.Count);
     }
 
     [Fact]

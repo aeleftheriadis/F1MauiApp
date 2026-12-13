@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using F1App.Domain;
+using F1App.Telemetry.Providers;
 
 namespace F1App.Telemetry.Media;
 
@@ -22,7 +23,7 @@ public sealed record OpenImage(
 /// Commons is queried through its public API with no key and no account, and every result carries the
 /// licence and the author, which the app must display. Results are not always recent - a query for
 /// "Max Verstappen" can return a 2017 photo - so the file title is shown alongside the attribution and the
-/// current year is tried first. When nothing is found the caller gets a 204 and must say so rather than
+/// current year is tried first. When nothing is found the caller gets a typed absence and must say so rather than
 /// fall back to a placeholder that looks like a real photo.
 /// </remarks>
 public sealed partial class WikimediaImageClient
@@ -60,23 +61,17 @@ public sealed partial class WikimediaImageClient
             return candidates[0];
         }
 
-        if (recent is RateLimited limited)
+        // An older photo may exist even when the current year has none. Do not retry an actual failure.
+        if (recent is not NothingPublished)
         {
-            return limited;
-        }
-
-        // "Nothing this year" is not a failure to retry: the plain search may still answer, as it does for a
-        // 2017 portrait of a driver whose 2026 photos do not exist yet.
-        if (recent is HttpFailure { StatusCode: not 204 } failure)
-        {
-            return failure;
+            return FetchResultForwarding.ForwardNonValue<ImmutableArray<OpenImage>, OpenImage>(recent);
         }
 
         var plain = await SearchAsync(subject, cancellationToken).ConfigureAwait(false);
 
-        return plain is ImmutableArray<OpenImage> { Length: > 0 } fallback
+        return plain is ImmutableArray<OpenImage> fallback
             ? fallback[0]
-            : NoImage(plain, subject);
+            : FetchResultForwarding.ForwardNonValue<ImmutableArray<OpenImage>, OpenImage>(plain);
     }
 
     /// <summary>
@@ -106,10 +101,10 @@ public sealed partial class WikimediaImageClient
                 }
             }
 
-            return new HttpFailure(204, $"no aerial photograph of '{subject}' on Commons");
+            return new NothingPublished($"no aerial photograph of '{subject}' on Commons");
         }
 
-        return NoImage(found, query);
+        return FetchResultForwarding.ForwardNonValue<ImmutableArray<OpenImage>, OpenImage>(found);
     }
 
     /// <summary>
@@ -135,15 +130,6 @@ public sealed partial class WikimediaImageClient
 
         return false;
     }
-
-    /// <summary>Carries a failed search's own reason, or names the absence when the search found nothing usable.</summary>
-    private static FetchResult<OpenImage> NoImage(FetchResult<ImmutableArray<OpenImage>> found, string query) =>
-        found switch
-        {
-            HttpFailure failure => failure,
-            RateLimited limited => limited,
-            _ => new HttpFailure(204, $"no freely licensed image found for '{query}'"),
-        };
 
     private async Task<FetchResult<ImmutableArray<OpenImage>>> SearchAsync(string query, CancellationToken cancellationToken)
     {
@@ -179,11 +165,16 @@ public sealed partial class WikimediaImageClient
             .DeserializeAsync(stream, MediaJsonContext.Default.CommonsResponse, cancellationToken)
             .ConfigureAwait(false);
 
-        var pages = payload?.Query?.Pages;
+        if (payload is null)
+        {
+            return new HttpFailure(502, "empty Commons response");
+        }
+
+        var pages = payload.Query?.Pages;
 
         if (pages is null || pages.Count == 0)
         {
-            return new HttpFailure(204, $"no freely licensed image found for '{query}'");
+            return new NothingPublished($"no freely licensed image found for '{query}'");
         }
 
         var candidates = ImmutableArray.CreateBuilder<OpenImage>(pages.Count);
@@ -207,7 +198,7 @@ public sealed partial class WikimediaImageClient
         }
 
         return candidates.Count == 0
-            ? new HttpFailure(204, $"no usable image in the first results for '{query}'")
+            ? new NothingPublished($"no usable image in the first results for '{query}'")
             : candidates.ToImmutable();
     }
 

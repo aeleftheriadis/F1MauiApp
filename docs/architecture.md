@@ -122,8 +122,9 @@ Jolpica ┘   (per provider)                   └─> SQLite caches ─> pages
 * **One gate per provider.** Free-tier budgets are per credential, so OpenF1, Jolpica, Wikimedia and the news
   feeds each own a `RequestGate` (token bucket: burst, then a sustained rate). A 429 from any provider
   penalises its own gate and returns `RateLimited`; nothing retries in a loop.
-* **`FetchResult<T>` is a union** (`T | HttpFailure | RateLimited`). Providers cannot invent a fourth outcome
-  and callers cannot ignore a failure — every `switch` over it is exhaustive.
+* **`FetchResult<T>` is a union** (`T | NothingPublished | HttpFailure | RateLimited`). Required data that
+  is genuinely absent is distinct from a failed read or a retry delay. A valid empty optional list can still
+  be a value; callers must handle the cases they consume explicitly.
 * **The telemetry store is latest-value, not a queue.** One slot per driver, newest sample wins, stale
   sequences rejected. A queue drained at a fixed cadence accumulates latency without bound; a snapshot at
   most one frame old cannot.

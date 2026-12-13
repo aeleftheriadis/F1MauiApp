@@ -139,8 +139,19 @@ public sealed class OpenF1SessionTimingLoaderTests
 
         var result = await loader.LoadAsync(SessionKey, "Race", Start, CancellationToken.None);
 
-        var failure = UnionAssert.Failure(result);
-        Assert.Equal(204, failure.StatusCode);
+        Assert.Equal("no lap data published for that session", UnionAssert.Nothing(result).Reason);
+        Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    public async Task LoadAsync_RealNotFoundIsARequestFailure()
+    {
+        var (loader, handler) = Create();
+        handler.Enqueue(HttpStatusCode.NotFound, "{}");
+
+        var result = await loader.LoadAsync(SessionKey, "Race", Start, CancellationToken.None);
+
+        Assert.Equal(404, UnionAssert.Failure(result).StatusCode);
         Assert.Single(handler.Requests);
     }
 

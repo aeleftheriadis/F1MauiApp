@@ -36,9 +36,16 @@ public sealed class SqliteRaceCalendarStore : IRaceCalendarStore
     }
 
     /// <inheritdoc />
+    public Task<FetchResult<ImmutableArray<RaceWeekend>>> GetSeasonAsync(
+        int season,
+        bool refresh,
+        CancellationToken cancellationToken) => GetSeasonAsync(season, refresh, onSnapshot: null, cancellationToken);
+
+    /// <summary>Optionally reads a Worker snapshot without overwriting durable local data.</summary>
     public async Task<FetchResult<ImmutableArray<RaceWeekend>>> GetSeasonAsync(
         int season,
         bool refresh,
+        Action<DateTimeOffset>? onSnapshot,
         CancellationToken cancellationToken)
     {
         if (!refresh)
@@ -50,28 +57,47 @@ public sealed class SqliteRaceCalendarStore : IRaceCalendarStore
             }
         }
 
-        var fetched = await _provider.GetSeasonAsync(season, cancellationToken).ConfigureAwait(false);
+        var useSnapshot = onSnapshot is not null && _provider.CoversSnapshot(season);
+        var usedSnapshot = false;
+        FetchResult<ImmutableArray<RaceWeekend>> fetched;
+        try
+        {
+            fetched = await _provider.GetSeasonAsync(season, useSnapshot ? ReportSnapshot : null, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception) when (useSnapshot && !cancellationToken.IsCancellationRequested
+            && exception is HttpRequestException or IOException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            fetched = new HttpFailure(0, "Jolpica calendar request failed");
+        }
 
         switch (fetched)
         {
             case ImmutableArray<RaceWeekend> races:
-                if (races.Length > 0)
+                if (!usedSnapshot && races.Length > 0)
                 {
                     await WriteAsync(races, cancellationToken).ConfigureAwait(false);
                 }
 
                 return races;
 
-            case HttpFailure failure:
-                // Offline with a stale cache is still better than an empty calendar.
+            case HttpFailure or NothingPublished:
+            case RateLimited when useSnapshot:
+                // Keep the last published rounds if the provider is offline or temporarily publishes none.
                 var stale = await ReadAsync(season, cancellationToken).ConfigureAwait(false);
-                return stale.Length > 0 ? stale : failure;
+                return stale.Length > 0 ? stale : fetched;
 
             case RateLimited limited:
                 return limited;
 
             default:
                 return new HttpFailure(0, "unexpected provider result");
+        }
+
+        void ReportSnapshot(DateTimeOffset fetchedAt)
+        {
+            usedSnapshot = true;
+            onSnapshot!(fetchedAt);
         }
     }
 

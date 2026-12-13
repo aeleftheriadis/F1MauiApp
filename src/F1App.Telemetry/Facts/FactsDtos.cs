@@ -76,6 +76,8 @@ internal sealed record JolpicaRaceDetailTable(
     [property: JsonPropertyName("Races")] List<JolpicaRaceDetailRace>? Races);
 
 internal sealed record JolpicaRaceDetailRace(
+    [property: JsonPropertyName("season")] string? Season,
+    [property: JsonPropertyName("round")] string? Round,
     [property: JsonPropertyName("raceName")] string? RaceName,
     [property: JsonPropertyName("date")] string? Date,
     [property: JsonPropertyName("Circuit")] JolpicaVaultCircuit? Circuit,

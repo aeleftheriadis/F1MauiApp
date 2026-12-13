@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
 using F1App.Telemetry.Facts;
+using F1App.Telemetry.Providers;
 
 namespace F1App.Features.Facts;
 
@@ -100,9 +101,8 @@ public sealed partial class DriverCareerViewModel : ObservableObject
             {
                 Status = loaded switch
                 {
-                    HttpFailure failure => $"career unavailable ({failure.StatusCode}): {failure.Reason}",
-                    RateLimited limited => $"rate limited, retry in {limited.RetryAfterSeconds}s",
-                    _ => "career not published",
+                    NothingPublished or HttpFailure or RateLimited => FetchStatus.Describe(loaded, "career"),
+                    _ => "career unavailable",
                 };
                 return;
             }
@@ -153,9 +153,8 @@ public sealed partial class DriverCareerViewModel : ObservableObject
             {
                 ResultsStatus = loaded switch
                 {
-                    HttpFailure failure => $"career results unavailable ({failure.StatusCode}): {failure.Reason}",
-                    RateLimited limited => $"rate limited, retry in {limited.RetryAfterSeconds}s",
-                    _ => "career results not published",
+                    NothingPublished or HttpFailure or RateLimited => FetchStatus.Describe(loaded, "career results"),
+                    _ => "career results unavailable",
                 };
                 return;
             }

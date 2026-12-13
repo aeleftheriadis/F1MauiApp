@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <!-- Each target framework is listed only on a host that can build it. Apple targets need Xcode and a macOS
@@ -37,6 +37,7 @@
          Deriving the RID from the build host makes a plain `dotnet build -f` and a VS F5 work
          without passing Platform; an explicit -r or -p:Platform still wins. -->
     <RuntimeIdentifier Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows' and '$(RuntimeIdentifier)' == ''">win-$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</RuntimeIdentifier>
+    <UserSecretsId>eee7f02a-9113-48ab-ba93-a050ae3d76af</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
@@ -61,6 +62,8 @@
     <!-- Crash reporting is off in every build that does not set $(SentryDsn). CI injects it from the SENTRY_DSN
          secret; a local build has no DSN and therefore sends nothing, which is the default the project wants. -->
     <AssemblyMetadata Include="SentryDsn" Value="$(SentryDsn)" Condition="'$(SentryDsn)' != ''" />
+    <!-- Optional public HTTPS origin; local and alpha builds are direct-only when this is unset. -->
+    <AssemblyMetadata Include="JolpicaCacheOrigin" Value="$(JolpicaCacheOrigin)" Condition="'$(JolpicaCacheOrigin)' != ''" />
     <PackageReference Include="SkiaSharp.Views.Maui.Controls" />
     <!-- Debug builds only: not merely unregistered in release, but not shipped at all.
          Excluded rather than conditioned out of the graph: a NuGet lock file is per project, not per configuration, so a

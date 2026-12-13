@@ -4,6 +4,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
 using F1App.Telemetry.Facts;
+using F1App.Telemetry.Providers;
 
 namespace F1App.Features.Races;
 
@@ -23,6 +24,7 @@ public sealed partial class RaceDetailViewModel : ObservableObject
     private readonly LapChartService _chartService;
     private readonly RaceConditionsClient _conditions;
     private readonly TimeProvider _timeProvider;
+    private long _detailLoad;
 
     public RaceDetailViewModel(
         JolpicaRaceDetailClient client,
@@ -102,6 +104,7 @@ public sealed partial class RaceDetailViewModel : ObservableObject
     /// <summary>Sets which race to show; the page calls this before loading.</summary>
     public void Select(int season, int round)
     {
+        ++_detailLoad;
         Season = season;
         Round = round;
     }
@@ -115,57 +118,87 @@ public sealed partial class RaceDetailViewModel : ObservableObject
             return;
         }
 
+        var load = ++_detailLoad;
+        var season = Season;
+        var round = Round;
+        Classification.Clear();
+        Qualifying.Clear();
+        PitStops.Clear();
+        RaceDate = default;
+        Headline = "race";
+        Subhead = string.Empty;
+        PitStopNote = string.Empty;
+        Weather = string.Empty;
         IsBusy = true;
-        Status = string.Create(CultureInfo.InvariantCulture, $"loading {Season} round {Round}");
+        Status = string.Create(CultureInfo.InvariantCulture, $"loading {season} round {round}");
 
-        var loaded = await _client.GetAsync(Season, Round, cancellationToken).ConfigureAwait(true);
-
-        switch (loaded)
+        try
         {
-            case RaceDetail detail:
-                Headline = detail.RaceName;
-                RaceDate = detail.Date;
-                Subhead = string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"{detail.Season} · round {detail.Round} · {detail.CircuitName} · {detail.Date:dd MMM yyyy}");
+            DateTimeOffset? fetchedAt = null;
+            var loaded = await _client.GetAsync(season, round, at => fetchedAt = at, cancellationToken).ConfigureAwait(true);
+            if (load != _detailLoad)
+            {
+                return;
+            }
 
-                Fill(Classification, detail.Classification.Select(ToRow));
-                Fill(Qualifying, detail.Qualifying.Select(ToQualifyingRow));
-                var board = PitStopBoard.Order(detail.PitStops, out var fastest);
-                Fill(PitStops, board.Select(row => ToPitStopRow(row, fastest)));
-                PitStopNote = DescribePitStops(board, fastest);
-                Weather = "reading conditions";
-                var conditions = await _conditions
-                    .GetAsync(Season, detail.Date, cancellationToken)
-                    .ConfigureAwait(true);
+            if (loaded is not RaceDetail detail)
+            {
+                Status = loaded is NothingPublished or HttpFailure or RateLimited
+                    ? FetchStatus.Describe(loaded, "race") : "race unavailable";
+                return;
+            }
 
+            Headline = detail.RaceName;
+            RaceDate = detail.Date;
+            Subhead = string.Create(CultureInfo.InvariantCulture,
+                $"{detail.Season} · round {detail.Round} · {detail.CircuitName} · {detail.Date:dd MMM yyyy}");
+            Fill(Classification, detail.Classification.Select(ToRow));
+            Fill(Qualifying, detail.Qualifying.Select(ToQualifyingRow));
+            var board = PitStopBoard.Order(detail.PitStops, out var fastest);
+            Fill(PitStops, board.Select(row => ToPitStopRow(row, fastest)));
+            PitStopNote = detail.PitStopsUnavailable ? "pit stops unavailable" : DescribePitStops(board, fastest);
+            var qualifying = detail.QualifyingUnavailable ? "qualifying unavailable" : Describe(detail.Qualifying.Length, "qualifying");
+            var stops = detail.PitStopsUnavailable ? "pit stops unavailable" : Describe(detail.PitStops.Length, "pit stops");
+            Status = string.Create(CultureInfo.InvariantCulture, $"{detail.Classification.Length} classified · {qualifying} · {stops}")
+                + FetchStatus.DescribeJolpicaAge(fetchedAt, _timeProvider.GetUtcNow());
+
+            Weather = "reading conditions";
+            var conditions = await _conditions.GetAsync(season, detail.Date, cancellationToken).ConfigureAwait(true);
+            if (load == _detailLoad)
+            {
                 Weather = conditions switch
                 {
                     RaceConditions read => read.Summary,
-                    // OpenF1 starts in 2023, so an older race has no conditions to show - and says that, rather than
-                    // leaving a blank row that reads like a failure.
-                    HttpFailure { StatusCode: 204 } => "no weather published - the provider's weather begins in 2023",
-                    HttpFailure { StatusCode: 401 } => "weather unavailable: the provider is behind a paywall right now",
-                    HttpFailure failure => $"weather unavailable ({failure.StatusCode}): {failure.Reason}",
-                    RateLimited limited => $"rate limited, retry in {limited.RetryAfterSeconds}s",
-                    _ => "weather not published",
+                    HttpFailure failure when OpenF1Access.IsSessionRestriction(failure) =>
+                        "weather unavailable: OpenF1 restricts anonymous access while a session is live",
+                    NothingPublished or HttpFailure or RateLimited => FetchStatus.Describe(conditions, "weather"),
+                    _ => "weather unavailable",
                 };
-
-                Status = string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"{detail.Classification.Length} classified · {Describe(detail.Qualifying.Length, "qualifying")} · {Describe(detail.PitStops.Length, "pit stops")}");
-                break;
-
-            case HttpFailure failure:
-                Status = $"race unavailable ({failure.StatusCode}): {failure.Reason}";
-                break;
-
-            case RateLimited limited:
-                Status = $"rate limited, retry in {limited.RetryAfterSeconds}s";
-                break;
+            }
         }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            if (load == _detailLoad)
+            {
+                if (Classification.Count == 0)
+                {
+                    Status = $"race unavailable: {exception.GetType().Name}";
+                }
+                else
+                {
+                    Weather = "weather unavailable";
+                }
+            }
 
-        IsBusy = false;
+            F1App.Services.Diagnostics.Write("PAGE", exception, "race detail");
+        }
+        finally
+        {
+            if (load == _detailLoad)
+            {
+                IsBusy = false;
+            }
+        }
     }
 
     /// <summary>
@@ -198,9 +231,8 @@ public sealed partial class RaceDetailViewModel : ObservableObject
         {
             ChartStatus = chart switch
             {
-                HttpFailure failure => $"lap chart unavailable ({failure.StatusCode}): {failure.Reason}",
-                RateLimited limited => $"rate limited, retry in {limited.RetryAfterSeconds}s",
-                _ => "lap chart not published",
+                NothingPublished or HttpFailure or RateLimited => FetchStatus.Describe(chart, "lap chart"),
+                _ => "lap chart unavailable",
             };
             IsBusy = false;
             return;

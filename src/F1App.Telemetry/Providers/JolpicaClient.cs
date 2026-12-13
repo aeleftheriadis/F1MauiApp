@@ -17,23 +17,51 @@ public sealed class JolpicaClient
     private const string BaseAddress = "https://api.jolpi.ca/ergast/f1/";
     private readonly HttpClient _http;
     private readonly RequestGate _gate;
+    private readonly JolpicaSnapshotClient? _snapshots;
 
     /// <summary>Creates a client over a shared <paramref name="http"/>; <paramref name="gate"/> holds the provider budget.</summary>
-    public JolpicaClient(HttpClient http, RequestGate gate)
+    public JolpicaClient(HttpClient http, RequestGate gate) : this(http, gate, snapshots: null)
+    {
+    }
+
+    /// <summary>Creates a client with an optional snapshot source for opt-in calendar reads.</summary>
+    public JolpicaClient(HttpClient http, RequestGate gate, JolpicaSnapshotClient? snapshots)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(gate);
 
         _http = http;
         _gate = gate;
+        _snapshots = snapshots;
     }
 
-    /// <summary>Fetches and maps the race calendar for <paramref name="season"/>.</summary>
+    internal bool CoversSnapshot(int season) => _snapshots?.CoversSeason(season) == true;
+
+    /// <summary>Fetches and maps the race calendar for <paramref name="season"/> directly from Jolpica.</summary>
+    public Task<FetchResult<ImmutableArray<RaceWeekend>>> GetSeasonAsync(int season, CancellationToken cancellationToken) =>
+        GetSeasonAsync(season, onSnapshot: null, cancellationToken);
+
+    /// <summary>Opts in to the Worker when a callback is supplied; reports the timestamp only for accepted snapshots.</summary>
     public async Task<FetchResult<ImmutableArray<RaceWeekend>>> GetSeasonAsync(
         int season,
+        Action<DateTimeOffset>? onSnapshot,
         CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(season, 1950);
+
+        if (onSnapshot is not null && _snapshots is not null && _snapshots.CoversSeason(season))
+        {
+            var snapshot = await _snapshots.TryReadAsync($"v1/{season}/calendar", 1, cancellationToken).ConfigureAwait(false);
+            var table = snapshot?.Parse(0, JolpicaJsonContext.Default.JolpicaResponse)?.MrData?.RaceTable;
+            if (snapshot is not null && table?.Season == season.ToString(CultureInfo.InvariantCulture)
+                && table.Races is { Count: > 0 and <= 30 } rows && rows.TrueForAll(static race => race is not null)
+                && MapCalendar(season, table) is ImmutableArray<RaceWeekend> mapped && mapped.Length == rows.Count
+                && mapped.All(static race => race.Round is >= 1 and <= 30))
+            {
+                onSnapshot(snapshot.FetchedAt);
+                return mapped;
+            }
+        }
 
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -65,10 +93,20 @@ public sealed class JolpicaClient
             .DeserializeAsync(stream, JolpicaJsonContext.Default.JolpicaResponse, cancellationToken)
             .ConfigureAwait(false);
 
-        var races = payload?.MrData?.RaceTable?.Races;
+        return MapCalendar(season, payload?.MrData?.RaceTable);
+    }
+
+    private static FetchResult<ImmutableArray<RaceWeekend>> MapCalendar(int season, JolpicaRaceTable? table)
+    {
+        var races = table?.Races;
         if (races is null)
         {
-            return new HttpFailure(204, "calendar payload contained no races");
+            return new HttpFailure(502, "calendar payload missing the race list");
+        }
+
+        if (races.Count == 0)
+        {
+            return new NothingPublished("calendar payload contained no races");
         }
 
         var builder = ImmutableArray.CreateBuilder<RaceWeekend>(races.Count);
@@ -81,7 +119,9 @@ public sealed class JolpicaClient
             }
         }
 
-        return builder.ToImmutable();
+        return builder.Count == 0
+            ? new HttpFailure(502, "calendar payload contained no usable race rows")
+            : builder.ToImmutable();
     }
 
     private static RaceWeekend? Map(int season, JolpicaRace race)

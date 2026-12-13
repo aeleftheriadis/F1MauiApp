@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 using F1App.Domain;
+using F1App.Telemetry.Providers;
 
 namespace F1App.Telemetry.Facts;
 
@@ -55,12 +56,7 @@ public sealed class JolpicaSeasonResultsClient
 
             if (result is not PageResult payload)
             {
-                return result switch
-                {
-                    HttpFailure failure => failure,
-                    RateLimited limited => limited,
-                    _ => new HttpFailure(204, $"no results published for {season}"),
-                };
+                return FetchResultForwarding.ForwardNonValue<PageResult, ImmutableArray<RaceResultRow>>(result);
             }
 
             total = payload.Total;
@@ -113,7 +109,10 @@ public sealed class JolpicaSeasonResultsClient
             .ConfigureAwait(false);
 
         var data = payload?.MrData;
-        var races = data?.RaceTable?.Races ?? [];
+        if (data?.RaceTable?.Races is not { } races)
+        {
+            return new HttpFailure(502, "Jolpica season results missing the race list");
+        }
         var rows = ImmutableArray.CreateBuilder<RaceResultRow>(PageSize);
 
         foreach (var race in races)

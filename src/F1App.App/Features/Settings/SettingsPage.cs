@@ -22,6 +22,22 @@ public sealed class SettingsPage : ContentPage
         // The palette swap is the C# equivalent of a dictionary swap: rebuild from the new palette.
         Themes.RebuildOnChange(this, BuildContent);
         A11y.WatchStatus(_viewModel, nameof(SettingsViewModel.Observation), () => _viewModel.Observation);
+        A11y.WatchStatus(_viewModel, nameof(SettingsViewModel.JolpicaKeyStatus), () => _viewModel.JolpicaKeyStatus);
+    }
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (_viewModel.HasJolpicaEnrollment)
+        {
+            _viewModel.RefreshJolpicaKeyStatusCommand.Execute(null);
+        }
+    }
+
+    protected override void OnDisappearing()
+    {
+        _viewModel.JolpicaKeyInput = null;
+        base.OnDisappearing();
     }
 
     private View BuildContent()
@@ -111,6 +127,7 @@ public sealed class SettingsPage : ContentPage
                     observation,
                     CrashSection(),
                     GatewaySection(_viewModel),
+                    _viewModel.HasJolpicaEnrollment ? JolpicaEnrollmentSection(_viewModel) : new VerticalStackLayout { IsVisible = false },
                     Section("NEWS SOURCES"),
                     sources,
                     Section("NOT INCLUDED"),
@@ -240,6 +257,69 @@ public sealed class SettingsPage : ContentPage
                 },
                 Surfaces.Field(address, Tokens.MinTouchTarget),
                 Surfaces.Field(token, Tokens.MinTouchTarget),
+            },
+        };
+    }
+
+    private static View JolpicaEnrollmentSection(SettingsViewModel viewModel)
+    {
+        var key = new Entry
+        {
+            AutomationId = "JolpicaAlphaKey",
+            Placeholder = "Enrollment key",
+            PlaceholderColor = Themes.Current.TextSecondary,
+            IsPassword = true,
+            IsSpellCheckEnabled = false,
+            IsTextPredictionEnabled = false,
+            TextColor = Themes.Current.TextPrimary,
+            BackgroundColor = Colors.Transparent,
+            FontFamily = Tokens.MonoFont,
+            FontSize = Tokens.FontCaption,
+            Margin = new Thickness(Tokens.Space3, 0),
+        };
+        key.SetBinding(Entry.TextProperty, nameof(SettingsViewModel.JolpicaKeyInput), BindingMode.TwoWay);
+        key.SetBinding(IsEnabledProperty, nameof(SettingsViewModel.CanManageJolpicaKey));
+        SemanticProperties.SetDescription(key, "Private Jolpica enrollment key");
+
+        Button Action(string text, string id, System.Windows.Input.ICommand command)
+        {
+            var button = new Button
+            {
+                Text = text,
+                AutomationId = id,
+                Command = command,
+                BackgroundColor = Themes.Current.SurfaceMuted,
+                TextColor = Themes.Current.TextPrimary,
+                MinimumHeightRequest = Tokens.MinTouchTarget,
+            };
+            button.SetBinding(IsEnabledProperty, nameof(SettingsViewModel.CanManageJolpicaKey));
+            return button;
+        }
+
+        var status = new Label
+        {
+            AutomationId = "JolpicaAlphaStatus",
+            FontSize = Tokens.FontCaption,
+            TextColor = Themes.Current.TextSecondary,
+        };
+        status.SetBinding(Label.TextProperty, nameof(SettingsViewModel.JolpicaKeyStatus));
+
+        return new VerticalStackLayout
+        {
+            Spacing = Tokens.Space2,
+            Children =
+            {
+                Section("JOLPICA PRIVATE ALPHA"),
+                new Label
+                {
+                    Text = "Enter the key issued for this device. Without a usable key, the app uses direct Jolpica data.",
+                    FontSize = Tokens.FontCaption,
+                    TextColor = Themes.Current.TextSecondary,
+                },
+                Surfaces.Field(key, Tokens.MinTouchTarget),
+                Action("Save key", "SaveJolpicaAlphaKey", viewModel.SaveJolpicaKeyCommand),
+                Action("Clear key", "ClearJolpicaAlphaKey", viewModel.ClearJolpicaKeyCommand),
+                status,
             },
         };
     }

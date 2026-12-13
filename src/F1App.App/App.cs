@@ -17,6 +17,7 @@ public sealed class App : Application
         // Application.Current exists from here on, which UserAppTheme needs. Doing it before the shell is
         // built means every page is constructed against the palette the user chose.
         Themes.Initialize();
+        AppShell.RegisterRoutes(services);
     }
 
     protected override Window CreateWindow(IActivationState? activationState) =>

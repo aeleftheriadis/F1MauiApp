@@ -26,6 +26,8 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
   BASE_VERSION: 0.1.0
+  # Import this as an MSBuild property; unset means direct-only.
+  JolpicaCacheOrigin: ${{ vars.JOLPICA_CACHE_ORIGIN }}
 
 jobs:
   version:

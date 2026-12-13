@@ -90,8 +90,23 @@ public static class Themes
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(build);
 
-        EventHandler onChanged = (_, _) => page.Content = build();
+        var renderedPalette = Current;
+        EventHandler onChanged = (_, _) =>
+        {
+            var palette = Current;
+            if (ReferenceEquals(palette, renderedPalette))
+            {
+                return;
+            }
+
+            renderedPalette = palette;
+            page.BackgroundColor = palette.Background;
+            page.Content = build();
+        };
         var listening = false;
+
+        // A cached page may have missed the event while detached from the window.
+        page.Appearing += onChanged;
 
         page.Loaded += (_, _) =>
         {
@@ -102,6 +117,7 @@ public static class Themes
 
             listening = true;
             Changed += onChanged;
+            onChanged(null, EventArgs.Empty);
         };
 
         page.Unloaded += (_, _) =>

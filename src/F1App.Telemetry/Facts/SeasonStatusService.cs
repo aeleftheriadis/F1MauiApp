@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using F1App.Domain;
+using F1App.Telemetry.Providers;
 
 namespace F1App.Telemetry.Facts;
 
@@ -69,17 +70,17 @@ public sealed class SeasonStatusService
 
         if (rows is not ImmutableArray<RaceResultRow> results)
         {
-            return rows switch
-            {
-                HttpFailure failure => failure,
-                RateLimited limited => limited,
-                _ => new HttpFailure(204, $"no classifications published for {season}"),
-            };
+            return FetchResultForwarding.ForwardNonValue<ImmutableArray<RaceResultRow>, StatusFacts>(rows);
+        }
+
+        if (results.IsDefaultOrEmpty)
+        {
+            return new NothingPublished($"no classifications published for {season}");
         }
 
         fromCache?.Invoke(false);
 
-        if (_cache is not null && !results.IsDefaultOrEmpty)
+        if (_cache is not null)
         {
             await _cache
                 .WriteSeasonResultsAsync(season, results, _clock.GetUtcNow(), cancellationToken)

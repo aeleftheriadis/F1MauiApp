@@ -62,9 +62,7 @@ public sealed class WikimediaImageClientTests
 
         var found = await client.FindAerialAsync("Jeddah", CancellationToken.None);
 
-        var failure = UnionAssert.Failure(found);
-        Assert.Equal(204, failure.StatusCode);
-        Assert.Contains("no aerial photograph", failure.Reason, StringComparison.Ordinal);
+        Assert.Contains("no aerial photograph", UnionAssert.Nothing(found).Reason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -74,7 +72,7 @@ public sealed class WikimediaImageClientTests
 
         var found = await client.FindAerialAsync("Las Vegas", CancellationToken.None);
 
-        Assert.Equal(204, UnionAssert.Failure(found).StatusCode);
+        Assert.Equal("no aerial photograph of 'Las Vegas' on Commons", UnionAssert.Nothing(found).Reason);
     }
 
     [Fact]
@@ -94,7 +92,7 @@ public sealed class WikimediaImageClientTests
 
         var found = await client.FindAerialAsync("Montréal", CancellationToken.None);
 
-        Assert.Equal(204, UnionAssert.Failure(found).StatusCode);
+        Assert.Equal("no aerial photograph of 'Montréal' on Commons", UnionAssert.Nothing(found).Reason);
     }
 
     [Fact]
@@ -107,6 +105,50 @@ public sealed class WikimediaImageClientTests
 
         Assert.Equal("F1 1978 circuit ile notre dame.png", UnionAssert.Success(found).Title);
     }
+
+    [Fact]
+    public async Task FindAsync_RecentSearchUnpublished_RetriesWithoutTheYear()
+    {
+        var handler = new StubHttpHandler();
+        handler.Enqueue(HttpStatusCode.OK, """{"batchcomplete":true}""");
+        handler.Enqueue(HttpStatusCode.OK, DiagramThenPhotograph);
+        var client = Client(handler);
+
+        var found = await client.FindAsync("Some Subject", CancellationToken.None);
+
+        Assert.Equal("F1 1978 circuit ile notre dame.png", UnionAssert.Success(found).Title);
+        Assert.Equal(2, handler.Requests.Count);
+        var first = Uri.UnescapeDataString(handler.Requests[0].Query);
+        var second = Uri.UnescapeDataString(handler.Requests[1].Query);
+        Assert.Contains("Some Subject ", first, StringComparison.Ordinal);
+        Assert.Contains("Some Subject&", second, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    public async Task FindAsync_RecentSearchFailed_DoesNotTryThePlainSearch(HttpStatusCode status)
+    {
+        var handler = new StubHttpHandler();
+        handler.Enqueue(status, "{}");
+        var client = Client(handler);
+
+        var found = await client.FindAsync("Some Subject", CancellationToken.None);
+
+        if (status == HttpStatusCode.TooManyRequests)
+        {
+            Assert.Equal(60, UnionAssert.Limited(found).RetryAfterSeconds);
+        }
+        else
+        {
+            Assert.Equal((int)status, UnionAssert.Failure(found).StatusCode);
+        }
+
+        Assert.Single(handler.Requests);
+    }
+
+    private static WikimediaImageClient Client(HttpMessageHandler handler) =>
+        new(new HttpClient(handler), RequestGate.ForRequestsPerMinute(6000, TimeProvider.System, burst: 10), TimeProvider.System);
 
     private static WikimediaImageClient Client(string body) =>
         new(

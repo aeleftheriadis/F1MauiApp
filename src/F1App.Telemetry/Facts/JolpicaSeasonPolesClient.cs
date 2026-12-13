@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 using F1App.Domain;
+using F1App.Telemetry.Providers;
 
 namespace F1App.Telemetry.Facts;
 
@@ -57,12 +58,7 @@ public sealed class JolpicaSeasonPolesClient
 
             if (loaded is not PolePage payload)
             {
-                return loaded switch
-                {
-                    HttpFailure failure => failure,
-                    RateLimited limited => limited,
-                    _ => new HttpFailure(204, $"no qualifying published for {season}"),
-                };
+                return FetchResultForwarding.ForwardNonValue<PolePage, ImmutableArray<SeasonPole>>(loaded);
             }
 
             total = payload.Total;
@@ -115,7 +111,10 @@ public sealed class JolpicaSeasonPolesClient
             .ConfigureAwait(false);
 
         var data = payload?.MrData;
-        var races = data?.RaceTable?.Races ?? [];
+        if (data?.RaceTable?.Races is not { } races)
+        {
+            return new HttpFailure(502, "Jolpica qualifying missing the race list");
+        }
         var found = ImmutableArray.CreateBuilder<SeasonPole>(24);
         var results = 0;
 

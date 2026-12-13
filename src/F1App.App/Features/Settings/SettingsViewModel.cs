@@ -1,7 +1,9 @@
 using System.Collections;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using F1App.Services;
 using F1App.Telemetry.LiveFeed;
+using F1App.Telemetry.Providers;
 using F1App.Theme;
 
 namespace F1App.Features.Settings;
@@ -11,14 +13,16 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly AppSettings _settings;
     private readonly TimeProvider _timeProvider;
+    private readonly JolpicaEnrollment? _jolpicaEnrollment;
 
-    public SettingsViewModel(AppSettings settings, TimeProvider timeProvider)
+    public SettingsViewModel(AppSettings settings, TimeProvider timeProvider, JolpicaEnrollment? jolpicaEnrollment = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _settings = settings;
         _timeProvider = timeProvider;
+        _jolpicaEnrollment = jolpicaEnrollment;
 
         Observation = string.Empty;
     }
@@ -93,6 +97,68 @@ public sealed partial class SettingsViewModel : ObservableObject
 
             _settings.GatewayToken = value;
             OnPropertyChanged();
+        }
+    }
+
+    public bool HasJolpicaEnrollment => _jolpicaEnrollment is not null;
+    public bool CanManageJolpicaKey => !IsManagingJolpicaKey;
+
+    [ObservableProperty]
+    public partial string? JolpicaKeyInput { get; set; }
+
+    [ObservableProperty]
+    public partial string JolpicaKeyStatus { get; set; } = "Checking enrollment…";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanManageJolpicaKey))]
+    public partial bool IsManagingJolpicaKey { get; set; }
+
+    [RelayCommand]
+    private Task RefreshJolpicaKeyStatusAsync() => ManageJolpicaKeyAsync(async enrollment =>
+        JolpicaKeyStatus = await enrollment.IsEnrolledAsync() ? "Key saved on this device." : "No key saved. Using direct Jolpica data.");
+
+    [RelayCommand]
+    private Task SaveJolpicaKeyAsync() => ManageJolpicaKeyAsync(async enrollment =>
+    {
+        var key = JolpicaKeyInput?.Trim();
+        JolpicaKeyInput = null;
+        if (!JolpicaSnapshotClient.IsValidKey(key))
+        {
+            JolpicaKeyStatus = "Enter a valid enrollment key. No changes were saved.";
+            return;
+        }
+
+        await enrollment.SaveAsync(key!);
+        JolpicaKeyStatus = "Key saved on this device.";
+    });
+
+    [RelayCommand]
+    private Task ClearJolpicaKeyAsync() => ManageJolpicaKeyAsync(async enrollment =>
+    {
+        JolpicaKeyInput = null;
+        await enrollment.ClearAsync();
+        JolpicaKeyStatus = "No key saved. Using direct Jolpica data.";
+    });
+
+    private async Task ManageJolpicaKeyAsync(Func<JolpicaEnrollment, Task> action)
+    {
+        if (_jolpicaEnrollment is null || IsManagingJolpicaKey)
+        {
+            return;
+        }
+
+        IsManagingJolpicaKey = true;
+        try
+        {
+            await action(_jolpicaEnrollment);
+        }
+        catch (Exception)
+        {
+            JolpicaKeyStatus = "Could not access secure storage. Try again or ask the operator to revoke the key.";
+        }
+        finally
+        {
+            IsManagingJolpicaKey = false;
         }
     }
 
