@@ -879,5 +879,147 @@ is also unexposed to accessibility services, the defect is not "too small" but "
   While Timing is hidden, the runner can clear failure A and fail B before the next render; `HasFailed` remains true
   in the view model and equal status text also gives no change. Next local work: publish one identifiable failure with
   its reason, show terminal text before dispatch, and verify one notification per distinct current failure (even with
-  equal text), no repeat when reopening unchanged state, then verify actual speech with TalkBack. No app fix yet.
+  equal text), no repeat when reopening unchanged state, then verify actual speech with TalkBack. No app fix in that pass.
+
+## 2026-12-12 — Timing announcement verification
+
+- A fixture using the built Windows app assembly and an HTTP handler returning `[]` reproduced both bugs:
+  the first notification carried `contacting OpenF1` and the second (same reason) never fired. No live service was used.
+- `SessionRunner` now publishes one immutable failure with the label and reason. `TimingTowerViewModel.Render` returns
+  a reason once per failure after updating the visible state, and the page passes it to the guarded announcer from
+  its visible render timer. A local probe verified loading and unchanged ticks are silent, while A, B, and an
+  identical retry of B each return precisely the reason shown. Rerun after building Windows Release x64:
+  prepend its `win-x64` output directory to `PATH` and run `dotnet run --project .superpowers/debug/timing/TimingProbe.csproj`.
+  The probe is local only; it does not drive MAUI controls or play speech. Windows Release and 355 telemetry tests passed.
+- The first green probe exposed a separate teardown bug: `DisposeAsync` disposes `_switchLock` before releasing it
+  in `finally`, throwing `ObjectDisposedException`. The probe originally left teardown out; the
+  [shutdown follow-up](#2026-12-12--replay-shutdown) adds and verifies it.
+- Android Release `--no-restore` compiled managed code but failed at ReadyToRun with `NETSDK1094` under SDK 11.0.101.
+  A first restore rewrote three lockfiles' implicit SDK ILLink dependency; those generated changes were reverted.
+  The subagent reproduced the failure: Android x64 and arm64 runtime packs resolve, but MSBuild requests host
+  `Microsoft.NETCore.App.Crossgen2.win-x64` 11.0.1 and only 11.0.0 was cached. The assets have no Crossgen2 download
+  entry. Next: restore with Release properties in an isolated copy, then rerun Release without disabling ReadyToRun.
+- **Ailoha visual check passed for the no-samples state.** An isolated Debug build on native Windows x64 (dark)
+  and a cloned Pixel 7 emulator (Android 16, light) intercepted exactly two empty GPS results per platform. The
+  actual loader and Timing page showed the settled reason on A and B, and showed B on unchanged reopen, without
+  fabricated rows or a stale loading label. Screenshot inspection showed one complete line on Windows (1424×745)
+  and two unclipped lines on Android (411×913). Both Debug builds had zero warnings/errors. The CLI queried empty
+  trees; the Ailoha agent's HTTP tree endpoint provided the assertions, and CLI navigation/taps/screenshots worked.
+- Native TalkBack speech was **not heard** (service installed but disabled on the clone); the managed probe is not
+  evidence of speech. Initial empty selection and iOS compile also remain open. No production app code, fixture
+  behavior, provider configuration, or original AVD settings were changed during the visual check.
+- Ailoha logs, screenshots (`windows-failure-{a,b}.png`, `android-failure-{a,b}.png`), fixture and build commands
+  are in the Pi workflow `a3dc19cf-a337-4bd9-add2-660e88a253b6` output (`pending-checks.task-3.md`, `task3-evidence/`).
+  Owner requires [two-platform Ailoha verification](../../AGENTS.md#required-ui-verification-with-ailoha) for
+  user-visible changes. The parallel [dependency refresh findings](../research/2026-12-12-dependency-refresh.md)
+  track the Worker and NuGet batches separately.
+
+## 2026-12-12 — Full Windows and Android Ailoha walkthrough
+
+- [Walkthrough report](../research/2026-12-12-windows-android-ailoha-review.md): 14 Windows and 15 Android shell
+  screens plus Standings, Pit stops and Regulations per platform. Real recorded Yas Marina data populated Timing,
+  Pit wall, Strategy and Compare. Detached Ailoha screenshots and native picker evidence are indexed in the report.
+- The prior fixture established failure text and deduplication but started without timing rows. The live-provider
+  walkthrough exposed a separate populated→failed switch defect: last Race rows survived under a Qualifying failure
+  on both platforms. Also found mixed palettes after theme changes and a distinct Android font-scale relaunch crash
+  (`Duplicated Route: "weekend"`). These are open, not regressions fixed by the prior announcement work.
+- Android Release baseline is no longer blocked here. Matching Release/ReadyToRun NuGet restore resolved Crossgen2
+  11.0.1 for SDK 11.0.101, with no tracked lock change. A separate `--no-restore` build passed with signed APK/AAB,
+  0 warnings and 0 errors. The review report has commands and proof for both Android RIDs.
+
+## 2026-12-12 — Ailoha regression recheck
+
+Recheck of the [walkthrough](../research/2026-12-12-windows-android-ailoha-review.md) after the [corrective pass](../superpowers/plans/2026-12-12-ailoha-regression-fixes.md). Evidence is local at `%TEMP%\f1-ui-review.PAlkJSGL\evidence\fixes`; screenshots show actual recorded OpenF1 data, not a simulator feed. App source matched both isolated Debug copies. Windows x64 (1424×745 and 784×752) and Pixel 7 Android 16/API 36 emulator (411×913, including 1.3× text).
+
+| Scenario | Windows | Android |
+| --- | --- | --- |
+| Shell recreation / Facts | `windows-final-facts.png`: title, Refresh and overflow affordance visible. | `android-font-scale-pids.log`: same PID 3567 at 1.0× and 1.3×; no new process exit recorded. `android-final-facts-menu.png` and its native XML show Facts/Refresh and three overflow actions. Opened Standings and backed out; its provider answered Forbidden. |
+| Populated Race → unavailable Qualifying | `windows-final-results-qualifying-unavailable.png`, `windows-final-timing-qualifying-unavailable.png`: Results gives the incomplete GPS lap reason and Timing shows no old race rows. | Same with `android-final-results-qualifying-unavailable.png` and `android-final-timing-qualifying-unavailable.png`. Weather and race control for Qualifying can still be present without replay rows. |
+| Usable Race on Track | `windows-track-race-{start,later}.png`: labeled car markers moved along the Yas Marina outline. | `android-final-track-moving-{1,2}.png`: car markers changed positions on the same recorded GPS circuit. |
+| Theme and form | `windows-theme-verified-{settings,results}-{dark,light}.png`: Ailoha changed the Settings picker property and revisited the same Results state in both palettes. `windows-final-report-light.png` shows the Report form in Light. | Native Settings picker; `android-final-settings-{light,dark}.png`, `android-final-report-{light,dark}.png`, and `android-final-timing-{light,dark}.png`: sampled controls and backgrounds follow the selected theme. Report's historic crash text is not a new crash. |
+| Clipped text and replay labeling | `windows-final-results-{light,narrow}.png`, `windows-final-{compare,strategy}.png`: picker selections visible; Results official details fit/wrap. `windows-final-pitwall.png` shows `RECORDED REPLAY`. | `android-final-results.png` and `android-final-weekend-large.png`: Results cells and Weekend timezone wrap. `android-final-pitwall.png` shows `RECORDED REPLAY`, not Live. |
+
+- Debug builds exited 0 with zero warnings and errors (`windows-build.log`, `android-build.log`). Telemetry: 355 passed; Visuals: 13 passed; zero failed/skipped. The local `.superpowers/debug/timing/TimingProbe.csproj` seeds one previous row, then checks three terminal attempts (including an identical retry), zero retained rows, and one visible failure reason per attempt. It passed against the final Windows app assembly; it is not a CI test. The C# LSP probe was inconclusive on most sampled paths; compiler builds supplied the compilation check.
+- Remaining evidence gaps: physical Android, native speech, iOS and Release UI, initial empty selection, System theme changes, populated Jolpica-dependent screens, and the full §T.8 Weekend/Season handoff and focus restoration. Windows theme interaction used property automation, not the native dropdown gesture. At 1.3× Android still split some tight Timing/Pit wall columns at the time of this recheck (fixed in the follow-up below). Track then still said `atlas geometry from recorded GPS` while replay markers were shown (fixed in the caption follow-up below). No new deployment or provider changes in this pass.
+
+## 2026-12-12 — Android timing table text
+
+At 1.3× text on the 411×913 Pixel 7 emulator, the original fixed columns were too narrow for Android's scaled monospace font. Ailoha captures of the real Yas Marina Race showed `DRIVER` split after `DRIVE`, the zero missing from position `10`, and Pit wall splitting gap/interval digits onto a second line. The Android-only layouts redistribute column widths and spacing, shorten Pit wall's position/driver headings, and give the tyre badge more room. System text scaling, full timing precision, all columns and the virtualized lists are unchanged.
+
+- Evidence: `%TEMP%\f1-ui-review.PAlkJSGL\evidence\android-table-wrap`. Compare `android-before-{pit-wall,timing}-1.3.png` with `android-final-{pit-wall,timing}-{1.0,1.3}.png`: complete headings, Timing positions 10–12, and Pit wall examples `+15.802`, `+6.269` and `+50.671` remain readable on one line. Windows `windows-final-{pit-wall,timing}.png` show the original desktop columns with populated data.
+- Both final Debug builds: zero warnings/errors. The telemetry and visuals suites passed 355 and 13 tests; the layout check itself was visual, not a unit-test assertion. No physical phone, narrower viewport, or higher text setting was checked. No Track, replay logic, or provider changes in this follow-up.
+
+## 2026-12-12 — Track replay and atlas caption
+
+The old Windows and Android screenshots showed replay cars next to the atlas success message. The view model reported the result of fetching atlas geometry, even though the canvas independently chose the matching replay outline. The visible caption and the canvas description now come from the same replay decision; atlas fetch failures still surface separately. Replay eligibility, GPS loading, and marker rendering did not change.
+
+- Ailoha: Windows desktop (Light) and Pixel 7 emulator (Dark, 1.3×). On each, `*-replay.png` shows `Recorded replay: Yas Marina Circuit Race` and real car markers. Selecting Melbourne through the circuit picker's `SelectedIndex` shows `Circuit atlas · no replay cars` and only the red reference point in `*-atlas.png`. Returning to Yas Marina restored the replay caption in `*-replay-return.json`. On Windows, the tree also confirmed an exact match between the visible caption and the canvas accessibility name in both modes. Native screen-reader output was not checked.
+- Evidence: `%TEMP%\f1-ui-review.PAlkJSGL\evidence\track-caption`. Early Debug commands hit their time limits; the completed runs (`windows-build-direct.log`, `android-build-direct.log`) both report zero warnings/errors. Telemetry: 355 passed; existing Visuals Release assembly: 13 passed. `git diff --check` passed. No provider, deployment, or broader navigation changes.
+
+## 2026-12-12 — Replay shutdown
+
+The Windows-assembly probe holds a replay's first HTTP response until cancellation has been observed, queues a switch and another disposal, then releases the response. Before the fix it failed with `ObjectDisposedException` in `SemaphoreSlim.Release` from `SessionRunner.DisposeAsync`. Moving `Dispose` after `Release` would still race the queued callers. Shutdown now marks the runner closed under its existing gate, drains the replay, and releases the gate so queued calls can observe closure. The private semaphore never exposes its native wait handle and lives with its owner; the replay cancellation source is still disposed. `Start` uses a nonblocking gate attempt so activity recreation cannot restart a closing runner.
+
+- Probe: `.superpowers/debug/timing/TimingProbe.csproj` (`CheckShutdownAsync`), against the matching built Windows app assembly. `probe-red-runtime.log` captures the exception; `probe-green-runtime.log` confirms cancellation and draining, idempotent disposal, denial of the queued switch, no restart, disposal after a settled replay, and the original Timing status assertions. No network used by the probe; it is local, not CI.
+- Evidence: `%TEMP%\f1-ui-review.PAlkJSGL\evidence\replay-shutdown`. Final Windows and Android Debug builds report 0 warnings/errors; 355 telemetry and 13 visuals tests passed. LSP returned a stale buffer (reported errors beyond current EOF); source copies were byte-identical and the actual builds supplied compilation evidence. Ailoha `windows-timing.png` and `android-timing.png` show startup replay populating Timing with 22 recorded Yas Marina cars (Pixel 7 emulator at 1.3×); this is a startup smoke, not a native lifecycle teardown test. No navigation, provider, or deployment changes.
+
+## 2026-12-12 — Results selection acceptance
+
+Ailoha exercised the existing Results screen on native WinUI Debug x64 (Light) and the Pixel 7 clone at 1.3× (Dark). The isolated Debug copies replayed recorded OpenF1 responses extracted from the clone's cache for the actual Abu Dhabi Race, and injected only the targeted empty and 404 responses. No mock results, synthetic telemetry, or fixture code entered the repo. Fixture networking was offline (uncaptured requests were refused); the Results and replay source was byte-identical to the worktree.
+
+| Scenario | Observed on both platforms |
+| --- | --- |
+| Race | 22 drivers and visible classification rows (`*-race.png`). |
+| Qualifying, HTTP 200 `[]` for laps | `no lap data published for that session`; neutral empty view, no old rows or spinner (`*-empty.png`). |
+| Practice 1, HTTP 404 for laps | `results not found`, not an unpublished-data explanation; no rows or spinner (`*-not-found.png`). |
+| Back to Race | 22 drivers again after both failures (`*-return.json`). |
+| Cold launch, season sessions HTTP 200 `[]` | Empty picker, `no sessions published for that season`, no spinner or replay action (`*-cold.png` and Ailoha trees). |
+
+- Evidence: `%TEMP%\f1-ui-review.PAlkJSGL\evidence\t1-selection`. Android took the More → Results path; both used Ailoha picker-property automation for switching. Screenshots were inspected. `android-requests.log` confirms the HTTP statuses/bodies. Both fixture and restored normal Debug builds reported zero warnings/errors; the normal APK was reinstalled on the clone.
+- New follow-up: Android's native Reload tap did not change the cold state or make another request (`android-cold-after-reload.json`, identical `android-requests-after-reload.log`). `ResultsPage`'s toolbar requires a valid picker index and initial load is only kicked off once, so the control cannot recover the empty schedule. This was separate from correctly reporting absence; the subsequent [Reload recovery fix](#2026-12-12--results-reload-recovery) handles it.
+- Native TalkBack speech was not verified; the emulator had the service installed but unbound. The iOS compile remains open: no local macOS/Xcode, and the checked-in CI note records an incompatible runner/workload pairing for the previously attempted lane. No workflow, deployment, or product changes.
+
+## 2026-12-12 — Results Reload recovery
+
+The prior Android acceptance supplied the red case: native Reload after a cold empty timetable made no request. The toolbar required a picker selection, and reusing only the first-load path would have read the cached HTTP 200 `[]` for another six hours. Now an explicit Reload without a selection requests fresh season sessions and meetings through the existing OpenF1 gate, resilience pipeline, and cache writer. Initial load and other consumers retain their cache-first behavior. A selected session still reloads only its classification. The picker event owns loading a newly selected default session, avoiding the previous duplicate classification load.
+
+- `PayloadCacheTests.TimetableRefresh_ReplacesCachedAbsenceAndUsesCurrentMeetingMetadata` verifies that ordinary loads reuse the cached absence, explicit reload fetches both calendar endpoints through the real composer/client/SQLite path, and the next ordinary load reuses the successful response. No fallback calls. Telemetry: 356 passed; Visuals: 13 passed; non-MAUI format checks for the two changed projects and `git diff --check` passed.
+- Ailoha evidence: `%TEMP%\f1-ui-review.PAlkJSGL\evidence\results-reload`. Native WinUI toolbar invocation and a native touch on the Pixel 7 clone at 1.3× both changed the settled empty Results screen (`*-before.png`) into the actual Abu Dhabi Race classification with 22 recorded drivers (`*-after.png`) without reopening. The Android request log shows the original `200 []`, one new populated sessions read after Reload, and no new timetable read on a subsequent selected-session Reload. On Windows the first recovered frame was scrolled just below the column headers; scrolling to the top restored them (`windows-after-scroll-top.png`).
+- Both Debug fixture builds and the restored normal builds had 0 warnings and 0 errors; the normal APK was reinstalled. No replay, route, fallback-order, cache TTL or deployment changes. Native TalkBack was open at this checkpoint and was verified below; iOS still needs a compatible host.
+
+## 2026-12-12 — Native TalkBack acceptance
+
+Used the existing empty-location fixture rebuilt from current sources (Android Debug, zero warnings/errors) on the isolated Pixel 7 clone, Android 16, TalkBack 16.0.0. Ailoha opened Timing for failure A, left it to trigger distinct failure B with the same reason, opened B, and reopened B unchanged. The two `/v1/location` responses were intercepted empty arrays; no telemetry rows were generated or live requests made by the fixture.
+
+| Visit | Native TalkBack speech overlay | Android TTS / audio |
+| --- | --- | --- |
+| Failure A | `Timing`, then `no GPS positions for that car in the outline window` | Two synthesis requests; one completed failure-length audio playback. |
+| Failure B | Same title and exact reason, once again | Two synthesis requests; one completed failure-length playback. The recorded reason matches A (0.996 audio-envelope correlation). |
+| Reopen B unchanged | `Timing` only; the failure reason stays visible in the app | One synthesis request; no failure-length playback and no matching phrase in recorded audio. |
+
+- Evidence: `%TEMP%\f1-ui-review.PAlkJSGL\evidence\talkback`, including `timing-talkback.webm` (native emulator recording with audio), `failure-{a,b}-speech.png`, `reopen-title-only.png`, `tts-assertions.log` and `aligned-audio-check.log`. Ailoha trees and screenshots show the same settled reason on all three visits. This is native speech-output evidence, not a human listening or TalkBack gesture-navigation test. The raw continuous WAV collapses timestamp gaps; use `timing-talkback-aligned.wav` for comparisons against the video and device logs.
+- Restored the clone's previous disabled TalkBack setting and turned its speech overlay back off, both checked afterward. Reinstalled the normal Debug APK. No product, provider, or workflow code changed. The previous Windows Ailoha visual result still applies; iOS compile remains blocked on a compatible Xcode/workload host.
+
+## 2026-12-12 — T.8 baseline reconciliation
+
+The approved [Weekend and Season plan](../superpowers/plans/2026-12-06-weekend-season-navigation.md) describes the pre-December baseline. The worktree at `94e6241` plus its local changes already has first-sample readiness, immutable failure notifications and drained shutdown in `SessionRunner`; stale-row clearing in Timing; real matching GPS geometry and replay/atlas captions in Track; and cold-retry recovery in standalone Results. Reuse those behaviors, not the older plan's starting assumptions. The §T.1 status contract is implemented and verified on the local targets; iOS still needs a compatible host and is not evidence for the desktop/mobile handoff.
+
+| Approved task | What still needs work |
+| --- | --- |
+| 1 — replay identity | `SessionRunner` still publishes label, generation, loaded session, failure and snapshot separately. The switch currently resets the store before incrementing generation; Timing's context reads validate only the OpenF1 key, which can repeat. The final store snapshot exists but there is no explicit ended phase or generation-scoped read. Test the first-frame transition, same-key replacement, ended snapshot, failed replacement and shutdown against one coherent read. Keep existing Results/Season readiness semantics as callers move to the new state. |
+| 2 — map | Standalone matching replay already draws its own GPS outline. `CircuitMapViewModel.SelectAsync` has no selection identity guarding later outline, winners or photo completions; a failed selection leaves old credits, and photo loading clears provider art set earlier in the same selection. Test the stale-art cases separately, then add a generation-scoped contextual map without an atlas fetch. |
+| 3 — Weekend handoff | `SessionRow` carries display values, not the source schedule/slot. `AppShell`/`MauiProgram` currently resolve singleton Results/Timing/Track instances. Keep root state separate from pushed instances and make disposal ownership explicit for temporary pages. Existing Archive and Standings already use native Shell pushes. No reselect or replay request on Results entry. |
+| 4 — Season actions | Keep the Jolpica race identity distinct from the OpenF1 key and do not implement this ahead of the Weekend return check. |
+
+Workspace preflight: the current branch has unstaged product and evidence changes from §T.1 and the Ailoha fixes. A clean worktree at HEAD alone is not the verified baseline. Use the existing checkout explicitly, or isolate a copy of the current tracked delta without staging or committing it. No implementation or new native check in this reconciliation.
+
+## 2026-12-13 — PR verification
+
+Re-ran checks before publishing `feature/jolpica-cache-and-fetch-status` against `master`: 356 Telemetry,
+13 Visuals, 17 Jolpica Worker and 13 Blacktop policy tests passed. Windows and Android Release builds each
+reported zero warnings and errors. The four non-MAUI CI format checks and `git diff --check` passed.
+The prior [Ailoha walkthrough](#2026-12-12--ailoha-regression-recheck) and
+[TalkBack evidence](#2026-12-12--native-talkback-acceptance) cover the Debug UI; Appium and iOS were not rerun.
+The Timing probe and screenshots remain local, as does the generated Wrangler cache. No hosted deployment or
+§T.8 implementation in this batch.
 

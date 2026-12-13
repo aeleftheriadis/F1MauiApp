@@ -83,6 +83,21 @@ Still blocked by ADR-009: the transport works, the payload is unverified. The fi
 * **App identity** is still the template default (`com.companyname.f1mauiapp`, data folder "User Name"). Pin the
   real id before anyone else runs the Windows build.
 
+### 7.1 Dependency refresh — planned
+
+- [x] Inventory direct pins, review selected transitives and advisories, and propose upgrades for NuGet and both
+  Worker npm projects. See the [2026-12-12 baseline](research/2026-12-12-dependency-refresh.md).
+- [x] Apply and verify Jolpica's Wrangler 4.173.1 manifest and lock with Node 24 (17/17 tests; scripts disabled during
+  locked install). Blacktop remains on its current lock pending the test-command fix and lifecycle approval review.
+- [ ] Update to the latest compatible stable releases in `Directory.Packages.props` and the Worker manifests, in
+  small batches. Keep related packages aligned (especially SkiaSharp and its MAUI views); document any required
+  prerelease or held version with its reason. Review major-version breaking changes separately. Do not silently
+  upgrade the .NET SDK, MAUI workloads or app target frameworks as part of the package refresh.
+- [ ] Regenerate and review per-host lockfiles, verify locked restores and audit every restored transitive graph.
+  Run test suites, format checks, Windows and Android Release builds, iOS compile on macOS, and both Worker suites.
+  The [Android Release baseline](research/2026-12-12-windows-android-ailoha-review.md#crossgen2-restored-with-sdk-ownership)
+  now passes with SDK-managed Crossgen2. Record unavailable checks; do not treat an unverified platform as passed.
+
 ---
 
 # Requested additions (not implemented yet)

@@ -6,15 +6,31 @@ decisions in `docs/adr.md`, the value-ordered work list in `docs/plan.md` (that 
 items are marked done as they land).
 
 - Recovered the unfinished `agy` session on 2026-12-06. The [§T.1 plan](../superpowers/plans/2026-12-06-fetch-result-nothing-published.md)
-  is approved and partially implemented. See [tasks](tasks.md) and [handoff evidence](findings.md#2026-12-06--agy-handoff).
+  is implemented; the only open acceptance item is the iOS compile. See [tasks](tasks.md) and [handoff evidence](findings.md#2026-12-06--agy-handoff).
 - [Navigation review](../research/2026-12-06-navigation-ux-review.md) and [approved §T.8 plan](../superpowers/plans/2026-12-06-weekend-season-navigation.md).
-  Finish §T.1 before navigation; positive replay and native return are still device gates. No repo adoption of Spec Kit.
+  [Baseline reconciliation](findings.md#2026-12-12--t8-baseline-reconciliation) identifies the replay state work still needed
+  before the Weekend/Season handoff. Real replay markers passed via standalone Results on both targets; native return
+  from a contextual visit is still open. No repo adoption of Spec Kit.
 - [Jolpica alpha cache](../superpowers/plans/2026-12-06-jolpica-alpha-cache.md): approved Worker and opt-in app path
   are in this worktree. [Parallel verification](findings.md#2026-12-06--parallel-jolpica-follow-up) added a local outage
   rehearsal. The [Durable Object gate](findings.md#2026-12-06--refresh-gate-implemented-locally) is now locally verified;
   hosted recovery, staging and device gates are in [tasks](tasks.md). Cron is off and the alpha origin remains unset.
 
-- Plan execution happens directly on `master` in this tree (user's standing choice); commits only on explicit request.
+- Current branch: `feature/jolpica-cache-and-fetch-status` (explicit user request, 2026-12-06). Commit or push only
+  on explicit request.
+- 2026-12-12: [full Windows/Android Ailoha review](../research/2026-12-12-windows-android-ailoha-review.md) found
+  a duplicate-route crash on Android text-size change, stale Timing rows and mixed palettes. The
+  [regression recheck](findings.md#2026-12-12--ailoha-regression-recheck) verified the fixes and real moving
+  replay markers on Windows and Android Debug. The [Android timing-table follow-up](findings.md#2026-12-12--android-timing-table-text)
+  verified the scaled-text fix at 1.0× and 1.3×. The [Track caption follow-up](findings.md#2026-12-12--track-replay-and-atlas-caption)
+  verified replay and atlas labels on both platforms. The [shutdown probe](findings.md#2026-12-12--replay-shutdown)
+  covers disposal with an in-flight replay and a queued switch. [Results selection acceptance](findings.md#2026-12-12--results-selection-acceptance)
+  verified cold and changed selections. [Results Reload recovery](findings.md#2026-12-12--results-reload-recovery)
+  then verified recovery from a cached empty timetable on both platforms. [Native TalkBack](findings.md#2026-12-12--native-talkback-acceptance)
+  verified one spoken reason per new Timing failure and none on unchanged reopen. Android Release passed after
+  an SDK-managed Crossgen2 restore; the iOS compile remains open. The
+  [dependency refresh baseline](../research/2026-12-12-dependency-refresh.md) tracks the applied Jolpica bump and
+  pending Blacktop/NuGet batches.
 - Build gate: `dotnet build src/F1App.App/F1App.App.csproj -f net11.0-windows10.0.19041.0` → 0 warnings/0 errors.
 - Smoke: run the built exe, then read the app log walk (`walk -> ... complete`).
 - `docs/design/pitwall-prototype-4.html` — visual reference (5 tabs: Season, Pit wall, Paddock, Archive, Media).

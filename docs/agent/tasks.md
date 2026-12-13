@@ -2,6 +2,17 @@
 
 Open items from docs/plan.md (source of truth for detail and status):
 
+- [ ] [§7.1 Dependency refresh](../plan.md#71-dependency-refresh--planned) — agent: see the
+      [version matrix and evidence](../research/2026-12-12-dependency-refresh.md).
+  - [x] 2026-12-12: inventoried direct NuGet pins, sampled transitives, and prepared both Worker upgrades.
+  - [x] 2026-12-12: Jolpica Wrangler 4.173.1 manifest/lock; Node 24 locked install and audit (scripts disabled),
+        17/17 tests, local Wrangler/workerd version checks. No Worker deployment.
+  - [ ] Blacktop: fix Node 24 test invocation, then review the new workerd lifecycle approval before the bump.
+  - [x] 2026-12-12: Android Release baseline restored; SDK 11.0.101 downloaded Crossgen2 11.0.1 via NuGet, and
+        the Android build passed with ReadyToRun and zero warnings/errors.
+  - [ ] NuGet: test the native SQLite repair first, then validate the proposed independent batches with
+        platform locks and an all-transitive audit.
+
 - [x] Plan 1: historical session picker — DONE 2026-11-21, tap a Season round card; build 0w/0e, walk clean
 - [x] Plan 2 (core): Archive tab — DONE 2026-11-21. All races since 1950 + all-time win records (ADR-013, race_vault table, live sync verified: 1,147 races / 76 seasons). Still open: worm chart, stint matrix, normalised points.
 - [x] Plan 3 (part): teammate head-to-head in the Paddock dossier — DONE 2026-11-22, 111 tests, live data verified. Open: season radar (must not invent axes), PU/penalty tracker (no open source).
@@ -264,9 +275,38 @@ Open items from docs/plan.md (source of truth for detail and status):
 - [x] [§T.1 implementation](../superpowers/plans/2026-12-06-fetch-result-nothing-published.md) — 2026-12-06.
       331 telemetry, 13 visual and 6 Android Appium tests passed; Windows/Android Release, four format checks and 10
       C# tools passed. No C# 204 references. See [evidence](findings.md#2026-12-06--t1-execution).
-- [ ] §T.1 acceptance still open: targeted empty-selection and no-samples fixture walk, TalkBack and iOS compile.
-      Check Timing's failure announcement first: `HasFailed` notifies before terminal `StatusLine` is set and may not
-      change across two consecutive failures. See the [failure identity note](findings.md#2026-12-06--refresh-gate-implemented-locally).
+- [x] §T.1 Timing failure announcement — managed path verified 2026-12-12 with a fixture against the Windows app
+      assembly. Each distinct terminal attempt returns its visible reason once, including identical retries.
+- [x] §T.1 Ailoha visual acceptance — 2026-12-12: confirmed two settled no-GPS-samples failures and unchanged
+      reopen on Windows Debug and Android Debug (Pixel 7 emulator). See [Timing evidence](findings.md#2026-12-12--timing-announcement-verification).
+- [x] §T.1 Results selection acceptance — 2026-12-12: Windows and Android verified populated → unpublished →
+      HTTP 404 → populated, plus cold no-timetable state. [Ailoha evidence](findings.md#2026-12-12--results-selection-acceptance).
+- [x] §T.1 Results recovery — 2026-12-12: Reload retries an empty timetable even when the previous empty response
+      is cached. Windows and Android: cold absence → native Reload → 22 recorded drivers without reopening.
+      [Verification](findings.md#2026-12-12--results-reload-recovery).
+- [x] §T.1 native TalkBack — 2026-12-12: the Pixel 7 clone spoke the same reason once for each of two failures
+      and only the page title on unchanged reopen. [Recorded speech and assertions](findings.md#2026-12-12--native-talkback-acceptance).
+- [ ] §T.1 iOS compile (agent): run on a host with matching Xcode and .NET for iOS workload; see the
+      [CI compatibility blocker](../deploy/ci.md#ciyml--the-pull-request-gate). Android Release baseline passes.
+- [x] 2026-12-12: [full two-platform Ailoha walkthrough](../research/2026-12-12-windows-android-ailoha-review.md) —
+      14 Windows and 15 Android shell destinations plus three Facts child routes per platform; open gates in report.
+- [x] 2026-12-12: Android now registers global routes once per app. On the Pixel 7 clone, OS text scale 1.0→1.3
+      kept PID 3567; More → Facts → Standings and Back worked at 1.3×. Physical device not checked.
+- [x] 2026-12-12: Results reports the actual outcome; Timing clears stale rows after a populated Race → failed
+      Qualifying switch on both platforms. Local managed probe covers stale rows and identical retries. Usable
+      Yas Marina Race replay moves real GPS markers on both targets. The full §T.8 handoff is separate.
+- [x] 2026-12-12: sampled mixed palettes no longer reproduced through Light/Dark switches on Windows and Android;
+      checked Settings, revisited pages and the Report form. System-theme changes were not part of this regression run.
+- [x] 2026-12-12: sampled Windows picker values, Results status/cells, Android Weekend wrapping, and Android
+      Facts overflow at 1.3× inspected. [Builds and Ailoha evidence](findings.md#2026-12-12--ailoha-regression-recheck).
+- [x] 2026-12-12: Android Timing/Pit wall no longer split the sampled headings, two-digit positions or gap/interval
+      values at 1.3×. Verified at 1.0× and 1.3× on the Pixel 7 emulator, with a Windows smoke check.
+      [Before/after screenshots](findings.md#2026-12-12--android-timing-table-text).
+- [x] 2026-12-12: Track names the recorded session on the replay map and identifies the atlas without replay cars.
+      Windows and Android verified Yas Marina replay → Melbourne atlas → Yas Marina replay.
+      [Ailoha evidence](findings.md#2026-12-12--track-replay-and-atlas-caption).
+- [x] 2026-12-12: `SessionRunner` shutdown cancels and drains its load, tolerates repeated disposal, and declines
+      queued replay requests. [Red/green probe and two-platform startup smoke](findings.md#2026-12-12--replay-shutdown).
 - [x] **§T.8 Navigation UX static review — done 2026-12-06:** all four reviews synthesized into the
       [navigation report](../research/2026-12-06-navigation-ux-review.md): 22 pages, five journeys, ranked findings,
       platform-specific checks. Spec Kit is useful for acceptance scenarios, not audit evidence; no install.
@@ -274,8 +314,8 @@ Open items from docs/plan.md (source of truth for detail and status):
       Weekend → Results → replay → Timing/Track. Then verify Archive, Standings, Pit stops/FIA, and Settings/Report.
       Walk on Android and Windows, with iPhone when available; separate prior evidence from current behavior.
   - [x] Journey 1 baseline — done 2026-12-06: [Android and Windows evidence](../research/2026-12-06-replay-navigation-baseline.md)
-        confirms misleading replay success, missing contextual handoff and stale Track art. Positive replay/markers and
-        return focus still need verification on a known usable session.
+        confirmed misleading replay success, missing contextual handoff and stale Track art. The 2026-12-12 recheck
+        verified real Race replay/markers via Results; it did not cover the planned handoff or return focus.
   - [x] Journey 1 Spec Kit pilot — done 2026-12-06: pinned CLI init and template resolver succeeded in temp; manual
         Specify draft only, no plan/tasks. Separate checklist requires a plan. Borrow acceptance format, no repo adoption.
   - [x] Independent replay review — done 2026-12-06 on retry after provider quota failure. Keep native shells, make
@@ -286,8 +326,13 @@ Open items from docs/plan.md (source of truth for detail and status):
         snapshot; show replaced state on a superseded visit; allow a pinned clock only in an isolated native test build.
   - [x] [Design](../superpowers/specs/2026-12-06-weekend-season-navigation-design.md) approved 2026-12-06 (“go”).
   - [x] [Implementation plan](../superpowers/plans/2026-12-06-weekend-season-navigation.md) approved 2026-12-06 (“yes”).
-  - [ ] Execution: finish and verify §T.1 first, then take replay state, Track, Weekend, and Season in order.
-        Positive replay/markers and native return are open.
+  - [x] Reconciled the shared baseline on 2026-12-12: §T.1 status/Results/Android speech contracts are verified;
+        iOS remains a separate compile gate. [§T.8 baseline reconciliation](findings.md#2026-12-12--t8-baseline-reconciliation).
+  - [ ] Task 1: authoritative generation-bound replay state and coherent Timing reads; preserve shutdown, explicit
+        readiness and TalkBack behavior. Add deterministic runner regressions first.
+  - [ ] Task 2: guard atlas selection against stale artwork/completions, and bind contextual Track to the exact replay.
+  - [ ] Task 3: typed Weekend → Results → replay Timing/Map, including native Back and focus on both platforms.
+  - [ ] Task 4: separate Season race-detail and replay actions; verify the originating year/row and race identity.
   - [x] Journeys 2–5 protocol — done 2026-12-06: four agents prepared the [device checklist](../research/2026-12-06-navigation-device-checklist.md).
   - [ ] Run journeys 2–5 on devices serially after journey 1: Archive, Standings, Pit stops/FIA, Settings/Report.
   - [ ] Journey 3 prerequisite defect: `JolpicaStandingsClient` drops the driver's `SubjectId`; even published rows

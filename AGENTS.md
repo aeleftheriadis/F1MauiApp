@@ -68,6 +68,14 @@ Central package management is on: versions live in `Directory.Packages.props` an
 must stay clean for the three non-MAUI projects; the app project cannot be format-verified on a machine
 without the Android SDK.
 
+## Required UI verification with Ailoha
+
+For every user-visible change, use Ailoha on the running app on **Windows desktop and Android mobile** (device or
+emulator). Navigate to the affected screen, exercise the changed interaction or state, and inspect a screenshot
+on each platform. Record the platform, scenario, and screenshot path or finding. A build or a pass on one platform
+is not a substitute for the other. If Ailoha or a target is unavailable, state what is blocked and leave that
+platform unverified. See [Ailoha setup](docs/agent/context.md#ailoha-dev-only-ui-agent).
+
 ## Screens and what each one rests on
 
 Weekend hub (timetable + phase) · Timing (replay tower) · Track (circuit atlas with live markers only for
