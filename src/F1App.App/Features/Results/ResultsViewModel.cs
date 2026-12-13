@@ -62,6 +62,7 @@ public sealed partial class ResultsViewModel : ObservableObject
 
         Headline = "results";
         Status = "select a session";
+        ReplayStatus = string.Empty;
         SelectedSession = -1;
 
         // Shown until a timetable says otherwise, so the screen before the first load is what it always was.
@@ -81,6 +82,9 @@ public sealed partial class ResultsViewModel : ObservableObject
     public partial string Status { get; set; }
 
     [ObservableProperty]
+    public partial string ReplayStatus { get; set; }
+
+    [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
@@ -92,47 +96,51 @@ public sealed partial class ResultsViewModel : ObservableObject
 
     /// <summary>Loads the weekend once and fills the picker.</summary>
     /// <returns>The index that should be selected by default, or -1.</returns>
-    public async Task<int> EnsureScheduleAsync(CancellationToken cancellationToken)
+    public async Task<int> EnsureScheduleAsync(bool refresh, CancellationToken cancellationToken)
     {
         if (_schedule is not null)
         {
-            return SelectedSession;
+            return DefaultIndex(_schedule);
         }
 
         IsBusy = true;
         Status = "loading the weekend timetable";
 
-        var year = _timeProvider.GetUtcNow().Year;
-        var loaded = await _composer.LoadAsync(year, cancellationToken).ConfigureAwait(true);
-
-        switch (loaded)
+        try
         {
-            case WeekendTimetable timetable:
-                var schedule = timetable.Schedule;
-                _schedule = schedule;
-                Headline = schedule.MeetingName;
-                CanReplay = timetable.TelemetryAvailable;
+            var year = _timeProvider.GetUtcNow().Year;
+            var loaded = await _composer.LoadAsync(year, refresh, cancellationToken).ConfigureAwait(true);
 
-                SessionNames.Clear();
-                foreach (var slot in schedule.Sessions)
-                {
-                    SessionNames.Add($"{slot.Name} · {Dates.DayTime(slot.Start)}");
-                }
+            switch (loaded)
+            {
+                case WeekendTimetable timetable:
+                    var schedule = timetable.Schedule;
+                    _schedule = schedule;
+                    Headline = schedule.MeetingName;
+                    CanReplay = timetable.TelemetryAvailable;
 
-                var where = $"{schedule.Circuit.Name}, {schedule.Circuit.Country}";
-                Status = timetable.TelemetryAvailable ? where : $"{where} · {TimetableNotice.TimingsOnly}";
-                IsBusy = false;
-                return DefaultIndex(schedule);
-            case NothingPublished or HttpFailure or RateLimited:
-                Status = FetchStatus.Describe(loaded, "timetable");
-                CanReplay = false;
-                IsBusy = false;
-                return -1;
-            default:
-                Status = "timetable unavailable";
-                CanReplay = false;
-                IsBusy = false;
-                return -1;
+                    SessionNames.Clear();
+                    foreach (var slot in schedule.Sessions)
+                    {
+                        SessionNames.Add($"{slot.Name} · {Dates.DayTime(slot.Start)}");
+                    }
+
+                    var where = $"{schedule.Circuit.Name}, {schedule.Circuit.Country}";
+                    Status = timetable.TelemetryAvailable ? where : $"{where} · {TimetableNotice.TimingsOnly}";
+                    return DefaultIndex(schedule);
+                case NothingPublished or HttpFailure or RateLimited:
+                    Status = FetchStatus.Describe(loaded, "timetable");
+                    CanReplay = false;
+                    return -1;
+                default:
+                    Status = "timetable unavailable";
+                    CanReplay = false;
+                    return -1;
+            }
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 
@@ -146,6 +154,11 @@ public sealed partial class ResultsViewModel : ObservableObject
 
         var slot = _schedule.Sessions[index];
         var load = ++_selectionLoad;
+        if (_selected != slot)
+        {
+            ReplayStatus = string.Empty;
+        }
+
         _selected = slot;
         Rows.Clear();
         CanReplay = slot.HasTelemetry();
@@ -231,18 +244,23 @@ public sealed partial class ResultsViewModel : ObservableObject
 
         if (slot.SessionKey is not { } sessionKey)
         {
-            Status = $"cannot replay {slot.Name}: {slot.Source} publishes the timetable, not telemetry";
+            ReplayStatus = $"cannot replay {slot.Name}: {slot.Source} publishes the timetable, not telemetry";
             return;
         }
 
-        Status = $"switching replay to {slot.Name}";
-        await _runner
+        ReplayStatus = $"loading {slot.Name} replay";
+        var reason = await _runner
             .SwitchToAsync(
                 new SessionRequest(sessionKey, slot.Name, slot.Start.AddMinutes(10), _schedule.Circuit.Id, _schedule.MeetingName),
                 cancellationToken)
             .ConfigureAwait(true);
 
-        Status = $"replaying {slot.Name}; the Timing and Track screens now follow this session";
+        if (_selected == slot)
+        {
+            ReplayStatus = reason is null
+                ? $"recorded {slot.Name} ready in Timing"
+                : $"could not replay {slot.Name}: {reason}";
+        }
     }
 
     private int DefaultIndex(WeekendSchedule schedule)

@@ -26,13 +26,13 @@ public sealed class ResultsPage : ContentPage
         _picker = new Picker
         {
             Title = "Session",
+            ItemsSource = viewModel.SessionNames,
             TextColor = Themes.Current.TextPrimary,
             TitleColor = Themes.Current.TextSecondary,
             BackgroundColor = Colors.Transparent,
             MinimumHeightRequest = Tokens.MinPickerHeight,
             HorizontalOptions = LayoutOptions.Fill,
         };
-        _picker.SetBinding(Picker.ItemsSourceProperty, nameof(ResultsViewModel.SessionNames));
         _picker.SelectedIndexChanged += async (_, _) =>
         {
             if (_picker.SelectedIndex >= 0)
@@ -51,13 +51,18 @@ public sealed class ResultsPage : ContentPage
 
         replay.Clicked += async (_, _) =>
         {
+            replay.IsEnabled = false;
             try
             {
                 await _viewModel.ReplaySelectedAsync(CancellationToken.None);
             }
             catch (Exception exception)
             {
-                _viewModel.Status = $"could not switch replay: {exception.GetType().Name}";
+                _viewModel.ReplayStatus = $"could not switch replay: {exception.GetType().Name}";
+            }
+            finally
+            {
+                replay.IsEnabled = true;
             }
         };
 
@@ -72,14 +77,15 @@ public sealed class ResultsPage : ContentPage
         Themes.RebuildOnChange(this, BuildContent);
 
         A11y.WatchStatus(_viewModel, nameof(ResultsViewModel.Status), () => _viewModel.Status);
+        A11y.WatchStatus(_viewModel, nameof(ResultsViewModel.ReplayStatus), () => _viewModel.ReplayStatus);
 
-        ToolbarItems.Add(new ToolbarItem("Reload", null, async () =>
-        {
-            if (_picker.SelectedIndex >= 0)
-            {
-                await _viewModel.SelectSessionAsync(_picker.SelectedIndex, CancellationToken.None);
-            }
-        }));
+        ToolbarItems.Add(new ToolbarItem("Reload", null, async () => await LoadAsync(reload: true)));
+    }
+
+    protected override void OnSizeAllocated(double width, double height)
+    {
+        base.OnSizeAllocated(width, height);
+        _width.Observe(width);
     }
 
     protected override void OnAppearing()
@@ -93,16 +99,22 @@ public sealed class ResultsPage : ContentPage
         }
     }
 
-    private async Task LoadAsync()
+    private async Task LoadAsync(bool reload = false)
     {
+        if (_viewModel.IsBusy)
+        {
+            return;
+        }
+
         try
         {
-            var index = await _viewModel.EnsureScheduleAsync(CancellationToken.None);
-
-            if (index >= 0)
+            if (_picker.SelectedIndex >= 0)
             {
-                _picker.SelectedIndex = index;
-                await _viewModel.SelectSessionAsync(index, CancellationToken.None);
+                await _viewModel.SelectSessionAsync(_picker.SelectedIndex, CancellationToken.None);
+            }
+            else
+            {
+                _picker.SelectedIndex = await _viewModel.EnsureScheduleAsync(refresh: reload, CancellationToken.None);
             }
         }
         catch (Exception exception)
@@ -116,7 +128,13 @@ public sealed class ResultsPage : ContentPage
     {
         // Controls created once in the constructor must leave the old tree before the rebuild.
         Surfaces.Detach(_picker, _replayButton);
+        _replayButton.TextColor = Themes.Current.TextPrimary;
+        _replayButton.BackgroundColor = Themes.Current.SurfaceMuted;
 
+        var replayStatus = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
+        replayStatus.LineBreakMode = LineBreakMode.WordWrap;
+        replayStatus.SetBinding(Label.TextProperty, nameof(ResultsViewModel.ReplayStatus));
+        replayStatus.SetBinding(IsVisibleProperty, new Binding(nameof(ResultsViewModel.ReplayStatus), converter: new NotNullOrEmptyConverter()));
 
         var header = new VerticalStackLayout
         {
@@ -134,8 +152,9 @@ public sealed class ResultsPage : ContentPage
                 _replayButton,
                 // The one stateful action in the app: pressing it changes what Timing and Track show, and neither of
                 // those screens is visible from here. Saying so costs one line and removes the guesswork.
-                Surfaces.PageIntro("Replaying a session switches what the other screens show."),
-                Surfaces.StatusBar(_viewModel, nameof(ResultsViewModel.Status), nameof(ResultsViewModel.IsBusy)),
+                Surfaces.PageIntro("Replay loads recorded telemetry for Timing and the matching circuit map."),
+                replayStatus,
+                Surfaces.StatusBar(_viewModel, nameof(ResultsViewModel.Status), nameof(ResultsViewModel.IsBusy), wrap: true),
             },
         };
 
@@ -176,12 +195,12 @@ public sealed class ResultsPage : ContentPage
     /// A 390 pt phone cannot hold ten columns: the last four fell off the right edge and were unreachable, which
     /// is worse than not showing them. Narrow keeps position, driver, best lap, gap and official result - the
     /// columns a classification is read for - and drops the three sector times, the tyre and the pit count.
-    /// Zero means "not present", and both the header and the rows skip it, so the two cannot disagree.
+    /// Zero hides a column; -1 lets the official result use the remaining width on a phone.
     /// </remarks>
     private static double[] ColumnWidths(bool wide) =>
         wide
-            ? [32, 54, 82, 58, 58, 58, 72, 68, 30, 84]
-            : [28, 50, 96, 0, 0, 0, 62, 0, 0, 74];
+            ? [32, 54, 82, 58, 58, 58, 72, 68, 30, 152]
+            : [24, 44, 80, 0, 0, 0, 63, 0, 0, -1];
 
     private static View BuildColumnHeader(bool wide)
     {
@@ -192,7 +211,7 @@ public sealed class ResultsPage : ContentPage
 
         for (var i = 0; i < captions.Length; i++)
         {
-            if (widths[i] <= 0)
+            if (widths[i] == 0)
             {
                 continue;
             }
@@ -219,7 +238,7 @@ public sealed class ResultsPage : ContentPage
         var columns = new List<int>();
         for (var i = 0; i < widths.Length; i++)
         {
-            if (widths[i] > 0)
+            if (widths[i] != 0)
             {
                 columns.Add(i);
             }
@@ -255,18 +274,20 @@ public sealed class ResultsPage : ContentPage
         Place(Cell(nameof(TimingDisplayRow.Gap), Themes.Current.TextSecondary, TextAlignment.Start), 6);
         Place(Cell(nameof(TimingDisplayRow.Tyre), Themes.Current.TextSecondary, TextAlignment.Start), 7);
         Place(Cell(nameof(TimingDisplayRow.Pits), Themes.Current.TextSecondary, TextAlignment.End), 8);
-        Place(Cell(nameof(TimingDisplayRow.Official), Themes.Current.TextSecondary, TextAlignment.End), 9);
+        var official = Cell(nameof(TimingDisplayRow.Official), Themes.Current.TextSecondary, TextAlignment.Start);
+        official.LineBreakMode = LineBreakMode.WordWrap;
+        Place(official, 9);
 
         return grid;
     }
 
     private static Grid Grid(params double[] widths)
     {
-        var grid = new Grid { ColumnSpacing = Tokens.Space1, HeightRequest = 40 };
+        var grid = new Grid { ColumnSpacing = Tokens.Space1, MinimumHeightRequest = 40 };
 
         foreach (var width in widths)
         {
-            grid.ColumnDefinitions.Add(new ColumnDefinition(width));
+            grid.ColumnDefinitions.Add(new ColumnDefinition(width < 0 ? GridLength.Star : new GridLength(width)));
         }
 
         return grid;

@@ -61,10 +61,15 @@ public sealed class OpenF1Client
     /// <summary>Every session published for a season, across all meetings.</summary>
     public Task<FetchResult<ImmutableArray<OpenF1Session>>> GetSeasonSessionsAsync(
         int year,
+        CancellationToken cancellationToken) => GetSeasonSessionsAsync(year, refresh: false, cancellationToken);
+
+    internal Task<FetchResult<ImmutableArray<OpenF1Session>>> GetSeasonSessionsAsync(
+        int year,
+        bool refresh,
         CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(year, 2023);
-        return GetArrayAsync($"sessions?year={year}", OpenF1JsonContext.Default.ListOpenF1Session, cancellationToken);
+        return GetArrayAsync($"sessions?year={year}", OpenF1JsonContext.Default.ListOpenF1Session, cancellationToken, refresh);
     }
 
     /// <summary>Official classification of a session, when the FIA results have been published.</summary>
@@ -123,10 +128,15 @@ public sealed class OpenF1Client
     /// <summary>Every meeting of a season, with the provider's circuit icon and country flag.</summary>
     public Task<FetchResult<ImmutableArray<OpenF1Meeting>>> GetMeetingsAsync(
         int year,
+        CancellationToken cancellationToken) => GetMeetingsAsync(year, refresh: false, cancellationToken);
+
+    internal Task<FetchResult<ImmutableArray<OpenF1Meeting>>> GetMeetingsAsync(
+        int year,
+        bool refresh,
         CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(year, 2023);
-        return GetArrayAsync($"meetings?year={year}", OpenF1JsonContext.Default.ListOpenF1Meeting, cancellationToken);
+        return GetArrayAsync($"meetings?year={year}", OpenF1JsonContext.Default.ListOpenF1Meeting, cancellationToken, refresh);
     }
 
     /// <summary>Recorded GPS positions for a session window, optionally limited to one driver.</summary>
@@ -208,10 +218,11 @@ public sealed class OpenF1Client
     private async Task<FetchResult<ImmutableArray<TDto>>> GetArrayAsync<TDto>(
         string relativeUrl,
         JsonTypeInfo<List<TDto>> typeInfo,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool refresh = false)
     {
         // Cache first: the free tier is thirty requests a minute, and a finished session's payloads cannot change.
-        if (_cache is not null)
+        if (!refresh && _cache is not null)
         {
             var cached = await _cache
                 .ReadAsync(relativeUrl, _timeProvider.GetUtcNow(), SqlitePayloadCache.LifetimeFor(relativeUrl), cancellationToken)

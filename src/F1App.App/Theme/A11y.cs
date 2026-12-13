@@ -38,21 +38,25 @@ public static class A11y
                 return;
             }
 
-            var text = read();
-
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                return;
-            }
-
-            try
-            {
-                SemanticScreenReader.Announce(text);
-            }
-            catch (Exception exception)
-            {
-                Services.Diagnostics.Write("A11Y", exception, "status announcement failed");
-            }
+            Announce(read());
         };
+    }
+
+    /// <summary>Announces a single status without letting platform failures escape.</summary>
+    internal static void Announce(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text) || DeviceInfo.Current.Platform == DevicePlatform.WinUI)
+        {
+            return;
+        }
+
+        try
+        {
+            SemanticScreenReader.Announce(text);
+        }
+        catch (Exception exception)
+        {
+            Services.Diagnostics.Write("A11Y", exception, "status announcement failed");
+        }
     }
 }

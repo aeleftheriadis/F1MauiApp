@@ -22,12 +22,12 @@ public sealed class StrategyPage : ContentPage
         _picker = new Picker
         {
             Title = "Session",
+            ItemsSource = viewModel.SessionNames,
             TextColor = Themes.Current.TextPrimary,
             TitleColor = Themes.Current.TextSecondary,
             BackgroundColor = Colors.Transparent,
             MinimumHeightRequest = Tokens.MinPickerHeight,
         };
-        _picker.SetBinding(Picker.ItemsSourceProperty, nameof(StrategyViewModel.SessionNames));
         _picker.SelectedIndexChanged += async (_, _) =>
         {
             if (_picker.SelectedIndex >= 0)

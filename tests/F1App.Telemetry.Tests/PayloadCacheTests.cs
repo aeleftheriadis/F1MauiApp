@@ -1,5 +1,6 @@
 using System.Net;
 using F1App.Telemetry.Providers;
+using F1App.Telemetry.Weekend;
 
 namespace F1App.Telemetry.Tests;
 
@@ -114,6 +115,53 @@ public sealed class PayloadCacheTests
 
             Assert.Equal(19.0, Assert.Single(samples).AirTemperature);
             Assert.Single(handler.Requests);
+        }
+        finally
+        {
+            TryDelete(path);
+        }
+    }
+
+    [Fact]
+    public async Task TimetableRefresh_ReplacesCachedAbsenceAndUsesCurrentMeetingMetadata()
+    {
+        var path = DbPath();
+        try
+        {
+            var cache = new SqlitePayloadCache(path);
+            var gate = new RequestGate(TimeSpan.FromMilliseconds(1), TimeProvider.System);
+            var openF1 = new StubHttpHandler()
+                .Enqueue(HttpStatusCode.OK, "[]")
+                .Enqueue(HttpStatusCode.OK, """
+                    [{"meeting_key":1280,"session_key":9663,"session_name":"Race","session_type":"Race","year":2026,
+                      "circuit_short_name":"Lusail","date_start":"2026-11-29T16:00:00Z","date_end":"2026-11-29T18:00:00Z"}]
+                    """)
+                .Enqueue(HttpStatusCode.OK, """[{"meeting_key":1280,"meeting_name":"Qatar Grand Prix"}]""");
+            var fallback = new StubHttpHandler();
+            using var openF1Http = new HttpClient(openF1);
+            using var fallbackHttp = new HttpClient(fallback);
+            var composer = new TimetableComposer(
+                new OpenF1WeekendLoader(new OpenF1Client(openF1Http, gate, cache: cache), TimeProvider.System),
+                new BlacktopClient(fallbackHttp, gate, string.Empty),
+                TimeProvider.System);
+            await cache.WriteAsync("meetings?year=2026", "[]", TimeProvider.System.GetUtcNow(), CancellationToken.None);
+
+            var first = await composer.LoadAsync(2026, CancellationToken.None);
+            var cached = await composer.LoadAsync(2026, CancellationToken.None);
+            Assert.Equal("no sessions published for that season", UnionAssert.Nothing(first).Reason);
+            Assert.Equal(UnionAssert.Nothing(first), UnionAssert.Nothing(cached));
+            Assert.Single(openF1.Requests);
+
+            var refreshed = UnionAssert.Success(await composer.LoadAsync(2026, refresh: true, CancellationToken.None));
+            var cachedRefresh = UnionAssert.Success(await composer.LoadAsync(2026, CancellationToken.None));
+
+            Assert.Equal(9663, Assert.Single(refreshed.Schedule.Sessions).SessionKey);
+            Assert.Equal("Qatar Grand Prix", refreshed.Schedule.MeetingName);
+            Assert.Equal(refreshed.Schedule.MeetingName, cachedRefresh.Schedule.MeetingName);
+            Assert.Equal(9663, Assert.Single(cachedRefresh.Schedule.Sessions).SessionKey);
+            Assert.Equal(["/v1/sessions?year=2026", "/v1/sessions?year=2026", "/v1/meetings?year=2026"],
+                openF1.Requests.Select(static uri => uri.PathAndQuery));
+            Assert.Empty(fallback.Requests);
         }
         finally
         {

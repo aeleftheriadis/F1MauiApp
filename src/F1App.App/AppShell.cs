@@ -73,28 +73,7 @@ public sealed partial class AppShell : Shell
 
         _services = services;
 
-        FlyoutBackgroundColor = Themes.Current.Surface;
         ApplyChrome();
-
-        // Every secondary screen is registered wherever it is not a tab, so the same route string works
-        // from the More list on a phone and from the flyout on desktop.
-        foreach (var (route, _, _, page) in Secondary)
-        {
-            Routing.RegisterRoute(route, new ServicesRouteFactory(_services, page));
-        }
-
-        // Pushed from an archive row with the race already chosen, so it takes no route parameters.
-        Routing.RegisterRoute("racedetail", new ServicesRouteFactory(_services, typeof(RaceDetailPage)));
-
-        // Pushed from the Facts screen, which keeps its own list virtualised.
-        Routing.RegisterRoute("standings", new ServicesRouteFactory(_services, typeof(StandingsPage)));
-        Routing.RegisterRoute("pitstops", new ServicesRouteFactory(_services, typeof(PitStopLeadersPage)));
-        Routing.RegisterRoute("regulations", new ServicesRouteFactory(_services, typeof(RegulationsPage)));
-
-        // Pushed from a standings row, with the driver already chosen.
-        Routing.RegisterRoute("driver", new ServicesRouteFactory(_services, typeof(DriverCareerPage)));
-        Routing.RegisterRoute("team", new ServicesRouteFactory(_services, typeof(TeamCareerPage)));
-        Routing.RegisterRoute("circuit", new ServicesRouteFactory(_services, typeof(CircuitRecordPage)));
 
         if (IsPhone)
         {
@@ -106,7 +85,13 @@ public sealed partial class AppShell : Shell
             AddDesktopFlyout();
         }
 
-        Themes.Changed += (_, _) => ApplyChrome();
+        Loaded += (_, _) =>
+        {
+            Themes.Changed -= OnThemeChanged;
+            Themes.Changed += OnThemeChanged;
+            ApplyChrome();
+        };
+        Unloaded += (_, _) => Themes.Changed -= OnThemeChanged;
 
         runner.Start();
 
@@ -120,6 +105,25 @@ public sealed partial class AppShell : Shell
                     : WalkAsync());
         }
     }
+
+    // MAUI's routes are process-wide; Android can recreate a Window and its Shell in the same process.
+    internal static void RegisterRoutes(IServiceProvider services)
+    {
+        foreach (var (route, _, _, page) in Secondary)
+        {
+            Routing.RegisterRoute(route, new ServicesRouteFactory(services, page));
+        }
+
+        Routing.RegisterRoute("racedetail", new ServicesRouteFactory(services, typeof(RaceDetailPage)));
+        Routing.RegisterRoute("standings", new ServicesRouteFactory(services, typeof(StandingsPage)));
+        Routing.RegisterRoute("pitstops", new ServicesRouteFactory(services, typeof(PitStopLeadersPage)));
+        Routing.RegisterRoute("regulations", new ServicesRouteFactory(services, typeof(RegulationsPage)));
+        Routing.RegisterRoute("driver", new ServicesRouteFactory(services, typeof(DriverCareerPage)));
+        Routing.RegisterRoute("team", new ServicesRouteFactory(services, typeof(TeamCareerPage)));
+        Routing.RegisterRoute("circuit", new ServicesRouteFactory(services, typeof(CircuitRecordPage)));
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs args) => ApplyChrome();
 
     /// <summary>Shell shape follows the same switch the pages use, so shell and content never disagree.</summary>
     private static bool IsPhone => Responsive.IsPhone;

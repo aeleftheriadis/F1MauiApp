@@ -103,6 +103,9 @@ public sealed class StandingsPage : ContentPage
     private View BuildContent()
     {
         Surfaces.Detach(_season, _loadCauses);
+        _season.TextColor = _loadCauses.TextColor = Themes.Current.TextPrimary;
+        _season.TitleColor = Themes.Current.TextSecondary;
+        _loadCauses.BackgroundColor = Themes.Current.SurfaceRaised;
 
         var header = new VerticalStackLayout
         {

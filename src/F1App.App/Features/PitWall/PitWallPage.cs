@@ -290,15 +290,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
             VerticalOptions = LayoutOptions.Center,
         };
 
-        var eyebrow = new HorizontalStackLayout
-        {
-            Spacing = 6,
-            Children =
-            {
-                Surfaces.Mono("REPLAY", Tokens.FontCaption, Themes.Current.LiveText, bold: true),
-                BuildStatusPill(),
-            },
-        };
+        var eyebrow = Surfaces.Mono("RECORDED REPLAY", Tokens.FontCaption, Themes.Current.LiveText, bold: true);
 
         var titles = new VerticalStackLayout
         {
@@ -365,29 +357,6 @@ public sealed class PitWallPage : ContentPage, IDisposable
             BackgroundColor = Themes.Current.Background,
             Children = { Surfaces.Mono(label, Tokens.FontCaption, Themes.Current.TextSecondary), value },
         };
-    }
-
-    private View BuildStatusPill()
-    {
-        var pill = new HorizontalStackLayout
-        {
-            Spacing = 4,
-            Children =
-            {
-                new BoxView
-                {
-                    WidthRequest = 6,
-                    HeightRequest = 6,
-                    CornerRadius = 3,
-                    Color = Themes.Current.TeleLime,
-                    VerticalOptions = LayoutOptions.Center,
-                },
-                Surfaces.Mono("LIVE", Tokens.FontCaption, Themes.Current.TeleLime, bold: true),
-            },
-        };
-
-        SemanticProperties.SetDescription(pill, "Replay running");
-        return pill;
     }
 
     // ---------------------------------------------------------- focus banner
@@ -460,6 +429,12 @@ public sealed class PitWallPage : ContentPage, IDisposable
 
     // ----------------------------------------------------------------- tower
 
+    // rail | pos | driver | gap | int | tyre | sectors | speed | gear
+    // Make room for scaled, full-precision times without shrinking the Android font.
+    private static readonly double[] TowerColumnWidths = DeviceInfo.Current.Platform == DevicePlatform.Android
+        ? [3d, 22d, 40d, 74d, 74d, 51d, 41d, 41d, 12d]
+        : [4d, 26d, 54d, 58d, 52d, 44d, 44d, 40d, 20d];
+
     private Grid BuildTower()
     {
         return new Grid
@@ -482,7 +457,9 @@ public sealed class PitWallPage : ContentPage, IDisposable
     private View BuildColumnHeader()
     {
         var grid = Columns(header: true);
-        string[] captions = ["POS", "DRIVER", "GAP", "INT", "TIRE", "SECT", "KM/H", "G"];
+        string[] captions = DeviceInfo.Current.Platform == DevicePlatform.Android
+            ? ["#", "DRV", "GAP", "INT", "TIRE", "SECT", "KM/H", "G"]
+            : ["POS", "DRIVER", "GAP", "INT", "TIRE", "SECT", "KM/H", "G"];
 
         for (var i = 0; i < captions.Length; i++)
         {
@@ -550,12 +527,13 @@ public sealed class PitWallPage : ContentPage, IDisposable
         glyph.HorizontalTextAlignment = TextAlignment.Center;
         glyph.SetBinding(Label.TextProperty, nameof(PitWallRow.Tyre));
 
+        var diameter = DeviceInfo.Current.Platform == DevicePlatform.Android ? 20 : 16;
         var badge = new Border
         {
-            WidthRequest = 16,
-            HeightRequest = 16,
+            WidthRequest = diameter,
+            HeightRequest = diameter,
             StrokeThickness = 1.5,
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 8 },
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = diameter / 2f },
             BackgroundColor = Themes.Current.Background,
             VerticalOptions = LayoutOptions.Center,
             Content = glyph,
@@ -595,16 +573,16 @@ public sealed class PitWallPage : ContentPage, IDisposable
 
     private static Grid Columns(bool header)
     {
+        var android = DeviceInfo.Current.Platform == DevicePlatform.Android;
         var grid = new Grid
         {
-            ColumnSpacing = 4,
-            Padding = new Thickness(Tokens.Space2, header ? 2 : 0),
+            ColumnSpacing = android ? 3 : 4,
+            Padding = new Thickness(android ? 6 : Tokens.Space2, header ? 2 : 0),
             HeightRequest = header ? 24 : 40,
             BackgroundColor = header ? Themes.Current.Surface : Themes.Current.Background,
         };
 
-        // rail | pos | driver | gap | int | tyre | sectors | speed | gear
-        foreach (var width in new[] { 4d, 26d, 54d, 58d, 52d, 44d, 44d, 40d, 20d })
+        foreach (var width in TowerColumnWidths)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition(width));
         }

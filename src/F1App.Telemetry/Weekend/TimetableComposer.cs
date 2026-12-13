@@ -55,9 +55,13 @@ public sealed class TimetableComposer
     /// Returns the running or next meeting of <paramref name="year"/>, from OpenF1 when it answers and from Blacktop
     /// when it does not.
     /// </summary>
-    public async Task<FetchResult<WeekendTimetable>> LoadAsync(int year, CancellationToken cancellationToken)
+    public Task<FetchResult<WeekendTimetable>> LoadAsync(int year, CancellationToken cancellationToken) =>
+        LoadAsync(year, refresh: false, cancellationToken);
+
+    /// <summary>Loads the timetable, optionally skipping cached OpenF1 season data for an explicit retry.</summary>
+    public async Task<FetchResult<WeekendTimetable>> LoadAsync(int year, bool refresh, CancellationToken cancellationToken)
     {
-        var openF1 = await _openF1.LoadAsync(year, cancellationToken).ConfigureAwait(false);
+        var openF1 = await _openF1.LoadAsync(year, refresh, cancellationToken).ConfigureAwait(false);
 
         if (openF1 is WeekendSchedule schedule)
         {

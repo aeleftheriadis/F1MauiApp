@@ -32,11 +32,14 @@ public sealed class OpenF1WeekendLoader
     }
 
     /// <summary>Loads the timetable of the meeting that is running now, or the next one.</summary>
-    public async Task<FetchResult<WeekendSchedule>> LoadAsync(int year, CancellationToken cancellationToken)
+    public Task<FetchResult<WeekendSchedule>> LoadAsync(int year, CancellationToken cancellationToken) =>
+        LoadAsync(year, refresh: false, cancellationToken);
+
+    internal async Task<FetchResult<WeekendSchedule>> LoadAsync(int year, bool refresh, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(year, 2023);
 
-        var rows = await _client.GetSeasonSessionsAsync(year, cancellationToken).ConfigureAwait(false);
+        var rows = await _client.GetSeasonSessionsAsync(year, refresh, cancellationToken).ConfigureAwait(false);
 
         if (rows is not ImmutableArray<OpenF1Session> sessions)
         {
@@ -54,7 +57,7 @@ public sealed class OpenF1WeekendLoader
         // is_cancelled flag beside it (measured 2026-11-28: Bahrain and Saudi Arabia 2026 are both cancelled and
         // both still list a Race). Without this filter the hub offers a race that will not happen. A failed
         // meetings request leaves the set empty, which is the old behaviour rather than a blank hub.
-        var published = await _client.GetMeetingsAsync(year, cancellationToken).ConfigureAwait(false);
+        var published = await _client.GetMeetingsAsync(year, refresh, cancellationToken).ConfigureAwait(false);
         var cancelled = published is ImmutableArray<OpenF1Meeting> announced
             ? announced.Where(static meeting => meeting.IsCancelled == true)
                 .Select(static meeting => meeting.MeetingKey)

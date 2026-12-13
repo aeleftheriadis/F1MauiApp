@@ -192,8 +192,8 @@ public sealed partial class SeasonHubViewModel : ObservableObject
         }
 
         var year = Years[YearIndex];
-        Status = $"switching replay to {round.Name} {year}";
-        await _runner
+        Status = $"loading {round.Name} {year} replay";
+        var reason = await _runner
             .SwitchToAsync(
                 new SessionRequest(
                     round.SessionKey,
@@ -205,7 +205,12 @@ public sealed partial class SeasonHubViewModel : ObservableObject
                 cancellationToken)
             .ConfigureAwait(true);
 
-        Status = $"replaying {round.Name} {year}; the Timing and Track screens now follow this session";
+        if (year == Years[YearIndex])
+        {
+            Status = reason is null
+                ? $"recorded {round.Name} {year} ready in Timing"
+                : $"could not replay {round.Name} {year}: {reason}";
+        }
     }
 
     private void Build(

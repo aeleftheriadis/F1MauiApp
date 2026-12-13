@@ -19,6 +19,8 @@ public sealed record SessionRequest(
     string CircuitId,
     string? MeetingName = null);
 
+internal sealed record ReplayFailure(string SessionLabel, string Reason);
+
 /// <summary>
 /// Loads the selected session from OpenF1 and streams it into the snapshot store.
 /// </summary>
@@ -49,10 +51,15 @@ public sealed class SessionRunner : IAsyncDisposable
     private readonly TimeProvider _timeProvider;
     private readonly IClock _clock;
     private readonly ILogger<SessionRunner> _logger;
+    // Keep the gate valid for queued callers during shutdown; it never creates a native wait handle.
     private readonly SemaphoreSlim _switchLock = new(1, 1);
+    private bool _disposed;
     private CancellationTokenSource? _cancellation;
     private Task? _loop;
     private SessionRequest? _request;
+    private volatile ReplaySession? _loaded;
+    private volatile ReplayFailure? _failure;
+    private long _generation;
 
     public SessionRunner(
         OpenF1ReplayLoader loader,
@@ -93,13 +100,37 @@ public sealed class SessionRunner : IAsyncDisposable
     public int SessionKey { get; private set; }
 
     /// <summary>Samples of the loaded replay window, for charts.</summary>
-    public ReplaySession? Loaded { get; private set; }
+    public ReplaySession? Loaded => _loaded;
+
+    internal long Generation => Interlocked.Read(ref _generation);
 
     /// <summary>Why there is no data, when there is none.</summary>
-    public string? FailureReason { get; private set; }
+    public string? FailureReason => _failure?.Reason;
 
-    /// <summary>Starts the replay of the current session. Safe to call more than once.</summary>
+    internal ReplayFailure? Failure => _failure;
+
+    /// <summary>Starts the initial replay if the runner is idle and not shutting down.</summary>
     public void Start()
+    {
+        if (!_switchLock.Wait(0))
+        {
+            return;
+        }
+
+        try
+        {
+            if (!_disposed)
+            {
+                Start(null);
+            }
+        }
+        finally
+        {
+            _switchLock.Release();
+        }
+    }
+
+    private void Start(TaskCompletionSource<string?>? ready)
     {
         if (_loop is not null)
         {
@@ -107,37 +138,49 @@ public sealed class SessionRunner : IAsyncDisposable
         }
 
         _cancellation = new CancellationTokenSource();
-        _loop = RunAsync(_cancellation.Token);
+        _loop = RunAsync(ready, _cancellation.Token);
     }
 
-    /// <summary>Switches to another session: cancels the current replay, loads, and starts again.</summary>
-    public async Task SwitchToAsync(SessionRequest request, CancellationToken cancellationToken)
+    /// <summary>Replaces the current replay and waits for the first usable sample or terminal failure.</summary>
+    /// <returns>Null on readiness, otherwise the reason this attempt did not become ready.</returns>
+    public async Task<string?> SwitchToAsync(SessionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        var ready = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        long generation;
         await _switchLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (_disposed)
+            {
+                return "replay is shutting down";
+            }
+
             if (_loop is not null)
             {
                 await StopAsync().ConfigureAwait(false);
             }
 
             _request = request;
+            _loaded = null;
             _store.Reset();
             Outline = null;
-            Loaded = null;
-            FailureReason = null;
+            _failure = null;
             SessionLabel = request.Label;
             CircuitId = request.CircuitId;
             MeetingName = request.MeetingName ?? string.Empty;
             SessionKey = request.SessionKey;
-            Start();
+            generation = Interlocked.Increment(ref _generation);
+            Start(ready);
         }
         finally
         {
             _switchLock.Release();
         }
+
+        var reason = await ready.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return generation == Generation ? reason : "a newer replay replaced this request";
     }
 
     /// <inheritdoc />
@@ -146,8 +189,13 @@ public sealed class SessionRunner : IAsyncDisposable
         await _switchLock.WaitAsync().ConfigureAwait(false);
         try
         {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
             await StopAsync().ConfigureAwait(false);
-            _switchLock.Dispose();
         }
         finally
         {
@@ -178,7 +226,7 @@ public sealed class SessionRunner : IAsyncDisposable
         _loop = null;
     }
 
-    private async Task RunAsync(CancellationToken cancellationToken)
+    private async Task RunAsync(TaskCompletionSource<string?>? ready, CancellationToken cancellationToken)
     {
         try
         {
@@ -190,8 +238,8 @@ public sealed class SessionRunner : IAsyncDisposable
 
             if (request is null)
             {
-                FailureReason = "no finished session available to replay";
                 SessionLabel = "no session";
+                Fail("no finished session available to replay");
                 return;
             }
 
@@ -214,14 +262,7 @@ public sealed class SessionRunner : IAsyncDisposable
             switch (loaded)
             {
                 case ReplaySession session:
-                    Outline = session.Outline;
-                    Loaded = session;
                     SessionLabel = session.Label;
-                    CircuitId = request.CircuitId;
-            MeetingName = request.MeetingName ?? string.Empty;
-                    SessionKey = request.SessionKey;
-                    FailureReason = null;
-                    _store.Reset();
 
                     _logger.LogInformation(
                         "Loaded {Label}: {Points} outline points, {Samples} samples.",
@@ -233,7 +274,17 @@ public sealed class SessionRunner : IAsyncDisposable
 
                     await foreach (var frame in source.StreamAsync(cancellationToken).ConfigureAwait(false))
                     {
-                        _store.TryApply(frame);
+                        if (_store.TryApply(frame) && _loaded is null)
+                        {
+                            Outline = session.Outline;
+                            _loaded = session;
+                            ready?.TrySetResult(null);
+                        }
+                    }
+
+                    if (_loaded is null)
+                    {
+                        Fail("no usable telemetry samples in the replay window");
                     }
 
                     _logger.LogInformation(
@@ -245,23 +296,24 @@ public sealed class SessionRunner : IAsyncDisposable
                     break;
 
                 case NothingPublished:
-                    FailureReason = FetchStatus.Describe(loaded, "replay");
+                    Fail(FetchStatus.Describe(loaded, "replay"));
                     break;
 
                 case HttpFailure failure:
-                    FailureReason = OpenF1Access.IsSessionRestriction(failure)
+                    var reason = OpenF1Access.IsSessionRestriction(failure)
                         ? OpenF1Access.RestrictedDuringSession
                         : FetchStatus.Describe(loaded, "replay");
-                    _logger.LogWarning("Session {Key} failed to load: {Reason}", request.SessionKey, FailureReason);
+                    Fail(reason);
+                    _logger.LogWarning("Session {Key} failed to load: {Reason}", request.SessionKey, reason);
                     break;
 
                 case RateLimited:
-                    FailureReason = FetchStatus.Describe(loaded, "replay");
+                    Fail(FetchStatus.Describe(loaded, "replay"));
                     _logger.LogWarning("Session {Key} was rate limited.", request.SessionKey);
                     break;
 
                 case null:
-                    FailureReason = "OpenF1 returned no value";
+                    Fail("OpenF1 returned no value");
                     break;
             }
         }
@@ -271,8 +323,14 @@ public sealed class SessionRunner : IAsyncDisposable
         }
         catch (Exception exception)
         {
-            FailureReason = "session load failed; see logs";
+            Fail("session load failed; see logs");
             _logger.LogError(exception, "Session load failed after {Applied} frames.", _store.AppliedCount);
         }
+        finally
+        {
+            ready?.TrySetResult(FailureReason ?? "replay was cancelled before it became ready");
+        }
     }
+
+    private void Fail(string reason) => _failure = new ReplayFailure(SessionLabel, reason);
 }

@@ -28,7 +28,7 @@ public static class Surfaces
     /// An input inside the app's own surface, instead of the platform's underlined box.
     /// </summary>
     /// <param name="input">The entry, editor or picker.</param>
-    /// <param name="height">Height of the surface; a multi-line editor needs more than a row.</param>
+    /// <param name="height">Minimum height for a picker, or the explicit height of another field.</param>
     /// <remarks>
     /// The underline is removed once, platform-side (see <c>Platforms/Android/FlatFields</c>). Without this wrapper a
     /// flattened field has no edge at all and reads as loose text — which is exactly how the report form looked the
@@ -38,10 +38,17 @@ public static class Surfaces
     {
         ArgumentNullException.ThrowIfNull(input);
 
+        if (input is Picker picker)
+        {
+            picker.TextColor = Themes.Current.TextPrimary;
+            picker.TitleColor = Themes.Current.TextSecondary;
+        }
+
         return new Border
         {
             Content = input,
-            HeightRequest = height,
+            HeightRequest = input is Picker ? -1 : height,
+            MinimumHeightRequest = height,
             BackgroundColor = Themes.Current.Surface,
             Stroke = Themes.Current.Border,
             StrokeThickness = 1,
@@ -197,6 +204,10 @@ public static class Surfaces
             if (view?.Parent is Layout parent)
             {
                 parent.Remove(view);
+            }
+            else if (view?.Parent is Border border && ReferenceEquals(border.Content, view))
+            {
+                border.Content = null;
             }
         }
     }
