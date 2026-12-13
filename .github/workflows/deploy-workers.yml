@@ -1,0 +1,51 @@
+---
+name: Deploy Cloudflare Worker
+
+'on':
+  workflow_dispatch:
+    inputs:
+      worker:
+        description: Production Worker to deploy
+        type: choice
+        required: true
+        options:
+          - blacktop-proxy
+          - f1app-jolpica-cache
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: >-
+      github.ref == 'refs/heads/master' &&
+      (inputs.worker == 'blacktop-proxy' ||
+      inputs.worker == 'f1app-jolpica-cache')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.worker }}
+    concurrency:
+      group: deploy-worker-${{ inputs.worker }}
+      cancel-in-progress: false
+    env:
+      WORKER: ${{ inputs.worker }}
+      WORKER_DIR: >-
+        ${{ inputs.worker == 'blacktop-proxy' && 'tools/blacktop-proxy'
+        || 'tools/jolpica-cache' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: '24'
+      - name: Install locked Wrangler and test
+        run: |
+          npm --prefix "$WORKER_DIR" ci
+          npm --prefix "$WORKER_DIR" test
+          node --test tools/cloudflare/deploy-worker.test.mjs
+      - name: Verify and promote Worker version
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node tools/cloudflare/deploy-worker.mjs "$WORKER"

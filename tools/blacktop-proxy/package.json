@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Personal Cloudflare Worker in front of api.ocblacktop.com: holds the key, caches to the free plan's budget.",
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test test/policy.test.js",
     "dev": "wrangler dev --local",
     "deploy": "wrangler deploy"
   },
