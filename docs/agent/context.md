@@ -23,11 +23,11 @@ items are marked done as they land).
   returned 401. The owner's key passed the gate and reached a cache miss. Verify the first scheduled fill and
   authorized 200 before removing the rehearsal Worker. See the [operator runbook](../deploy/jolpica-cache.md#private-alpha-access).
 
-- Current branch: `feature/worker-ci-deploy`, from `master` after PR #22 merged. The [Worker CI design](../superpowers/specs/2026-12-13-worker-ci-deployment-design.md)
-  is implemented locally: separate Blacktop PR checks and a master-only dispatch that verifies bindings before
-  promotion. The owner reports [GitHub environment setup](../deploy/ci.md#deploy-workersyml--on-demand-cloudflare-deploys)
-  is done. Landing the branch and separately approving the first hosted dispatch are still open. Commit or push only
-  on explicit request.
+- [Worker CI PR #23](https://github.com/aeleftheriadis/F1MauiApp/pull/23) merged to `master`; its first hosted
+  deployment requires separate approval. The [encrypted private-alpha plan](../superpowers/plans/2026-12-13-encrypted-private-alpha-ci.md)
+  is on `feature/jolpica-worker-observability`. Its GitHub Actions build is gated on a fresh production calendar:
+  the 17:33 UTC probe on 2026-12-13 accepted the key, but calendar and standings both returned 404 cache miss.
+  See the [CI enrollment runbook](../deploy/jolpica-cache.md#4-build-and-download-the-encrypted-private-alpha).
 - 2026-12-12: [full Windows/Android Ailoha review](../research/2026-12-12-windows-android-ailoha-review.md) found
   a duplicate-route crash on Android text-size change, stale Timing rows and mixed palettes. The
   [regression recheck](findings.md#2026-12-12--ailoha-regression-recheck) verified the fixes and real moving

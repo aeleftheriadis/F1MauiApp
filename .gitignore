@@ -14,6 +14,8 @@ obj/
 .agents/
 .claude/
 .codegraph/
+.superpowers/debug/
+.wrangler/
 
 # Build/IDE state
 *.csproj.user
@@ -28,6 +30,8 @@ appsettings.*.local.json
 secrets.json
 *.dev.vars
 .localtoken
+*.agekey
+jolpica-enrollment.txt
 
 # Implicit project that dotnet run creates beside a file-based C# check script.
 tools/packages.lock.json

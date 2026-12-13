@@ -219,9 +219,10 @@ Open items from docs/plan.md (source of truth for detail and status):
       to the existing namespace and verified every route returned 200. No cron or app activation in this step.
 - [x] **Enable Jolpica cron — 2026-12-13:** [registered `0 * * * *` UTC](findings.md#2026-12-13--hourly-jolpica-cron-enabled)
       on the existing Worker with no version change.
-- [ ] **Confirm the first scheduled Jolpica fill — agent:** the live calendar still showed the 08:39 UTC manual seed
-      at 09:53 UTC on 2026-12-13. Inspect Cloudflare Cron Events read-only and establish why no new calendar was
-      observed. Private pending-claim recovery remains unverified.
+- [ ] **Step 2 — Confirm the first scheduled Jolpica fill:** the 16:00 UTC tick on 2026-12-13 logged three fetch
+      failures. At 17:33 UTC, anonymous calendar returned 401; enrolled calendar and standings returned 404 cache
+      miss. Get the exception names from Cloudflare Logs or a scoped live tail; do not dispatch the build before a
+      fresh scheduled calendar returns 200. See [production evidence](findings.md#2026-12-13--jolpica-production-refresh-and-observability).
 - [x] **Jolpica private-alpha access — local implementation, 2026-12-13:** added a fail-closed read gate and
       per-installation key in platform SecureStorage. [Unit, local Worker and Ailoha evidence](findings.md#2026-12-13--jolpica-private-alpha-access-local-implementation).
 - [x] **Private-alpha HTTPS enrollment rehearsal — 2026-12-13:** verified authorized, revoked, missing and cleared
@@ -245,8 +246,21 @@ Open items from docs/plan.md (source of truth for detail and status):
       lockfile Wrangler dry runs passed. See the [implementation plan](../superpowers/plans/2026-12-13-worker-ci-deploy.md).
 - [x] **Worker CI environment setup — 2026-12-13:** owner reports the GitHub environment setup is done. No hosted
       run has validated the credentials yet. See [CI setup](../deploy/ci.md#deploy-workersyml--on-demand-cloudflare-deploys).
-- [ ] **Worker CI activation (owner):** review and land `feature/worker-ci-deploy`, then approve the first hosted
-      dispatch from `master`. Worker runtime secrets stay in Cloudflare.
+- [x] **Worker CI PR — 2026-12-13:** pushed `fc4c361` and opened [PR #23](https://github.com/aeleftheriadis/F1MauiApp/pull/23)
+      against `master`. Local Worker tests and workflow lint passed; hosted checks were pending at handoff.
+- [ ] **Worker CI activation (owner):** PR #23 merged to `master`; separately approve the first hosted dispatch.
+      Worker runtime secrets stay in Cloudflare.
+- [x] **Jolpica Workers Logs configuration — 2026-12-13:** captured the dashboard setting in `wrangler.live.toml`;
+      locked Wrangler dry run passed. GitHub has not deployed this checkout.
+- [x] **Encrypted private-alpha implementation — 2026-12-13:** added a manual GitHub Actions workflow, tested
+      preflight, and documented ciphertext-only packaging and the separately encrypted device key. The public
+      release workflow and installed APK are unchanged. See the [CI plan](../superpowers/plans/2026-12-13-encrypted-private-alpha-ci.md).
+- [ ] **Step 3 — Private app packages:** after Step 2 and PR merge, configure the GitHub `private-alpha`
+      environment and `PRIVATE_ALPHA_AGE_RECIPIENT` variable; dispatch on `master`. No local MAUI builds.
+- [ ] **Step 4 — Enroll and verify:** check the hosted packages on Windows and Android separately. Do not remove
+      the installed APK; use a separate emulator if the signature differs. Record Ailoha evidence or the blocker.
+- [ ] **Step 5 — Record the hosted build and enrollment:** link the actual run and platform evidence. The
+      [runbook](../deploy/jolpica-cache.md#4-build-and-download-the-encrypted-private-alpha) is ready, not execution evidence.
 - [ ] §G.1 broader staging and activation: the HTTPS enrollment rehearsal covered Standings on both clients and all
       three routes at HTTP level. Still verify Season and Archive → Race on both clients, stale-age/TalkBack,
       the other staged outage cases, private Release candidates, and hosted upstream reachability and quota before

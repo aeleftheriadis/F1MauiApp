@@ -102,6 +102,39 @@ one key by removing its digest and promoting the updated allowlist. An empty all
 Roll back only to a reviewed authenticated version with the current allowlist, or disable HTTP ingress. Do not restore
 anonymous reads, re-enable old keys, or stop cron merely to change access.
 
+### 4. Build and download the encrypted private alpha
+
+The public repository's **Encrypted private alpha** workflow is manual on `master`. It uploads only encrypted
+Actions artifacts, not a release. The normal public alpha is unchanged. Before dispatch:
+
+1. Generate a dedicated X25519 `age` identity with `age-keygen -o <private-path>/private-alpha.agekey`. Store the
+   identity outside the repository and GitHub. Set the Actions **repository variable** `PRIVATE_ALPHA_AGE_RECIPIENT`
+   to its public `age1…` recipient (`age-keygen -y <private-path>/private-alpha.agekey`).
+2. Create the Actions environment **`private-alpha`**, restrict deployment branches to `master`, and require an
+   approval if the repository permits it. Put one dedicated raw device key in the **environment secret**
+   `JOLPICA_ALPHA_KEY`. The key must already be enrolled on the live Worker; never use a deploy credential or the
+   digest allowlist. Keep separate keys for any other devices.
+3. Verify anonymous `401` and enrolled `200` with a fresh scheduled `fetchedAt` using the probe above. In **Actions →
+   Encrypted private alpha → Run workflow**, select `master`. The preflight makes the same requests, requires a
+   snapshot no more than 90 minutes old, and encrypts the key before either build starts. The key is not available
+   to the publish jobs or embedded in either package.
+4. From the successful run's **Artifacts** section, download and extract the three outer artifact archives. They
+   must contain only `F1App-private.apk.age`, `F1App-private-win-x64.zip.age`, and `jolpica-enrollment.txt.age`,
+   respectively. GitHub retains the ciphertext for seven days. Decrypt on the recipient's machine with `age -d -i
+   <private-path>/private-alpha.agekey -o <destination> <input.age>`. Keep the decrypted key outside the repo, logs,
+   screenshots and clipboard history.
+5. Enroll via **Settings → Jolpica private alpha → Save key** and check Standings against the Worker on Windows and
+   Android. Use the key from the encrypted artifact on its assigned device and a separately enrolled key on the
+   other device. Verify Android on a separate emulator; leave the installed APK and its settings untouched.
+   If you later opt to upgrade in place, check the package ID, signing certificate, and Android version code first.
+   The workflow uses the runner's debug signer. Record the Actions run, authenticated snapshot, and observations
+   on both platforms.
+   The Release packages do not ship Ailoha; use an approved Debug verification path on each platform or report
+   the Ailoha check as unavailable.
+
+If a recipient or device key is compromised, remove its digest in Cloudflare and rotate the recipient before
+another dispatch. Artifact expiration does not revoke a downloaded device key.
+
 ## Pending refresh recovery
 
 Repeated `Jolpica refresh blocked: pending claim` warnings on later ticks signal a refresh whose outcome cannot be confirmed. A warning during an overlapping run can also mean the first run is still active. Check for a preceding scheduled exception and `Jolpica refresh throttled until <UTC timestamp>` in the affected environment. KV reads are independent of the gate and continue until the snapshots reach their normal expiry.

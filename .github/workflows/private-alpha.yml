@@ -1,0 +1,140 @@
+name: Encrypted private alpha
+
+'on':
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: private-alpha
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  AGE_RECIPIENT: ${{ vars.PRIVATE_ALPHA_AGE_RECIPIENT }}
+
+jobs:
+  preflight:
+    if: >-
+      github.repository == 'aeleftheriadis/F1MauiApp' &&
+      github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: private-alpha
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: '24'
+      - name: Test the Worker preflight
+        run: node --test tools/private-alpha/check-worker.test.mjs
+      - name: Install verified age binary
+        shell: pwsh
+        run: ./tools/private-alpha/install-age.ps1
+      - name: Verify the scheduled snapshot and encrypt the device key
+        shell: bash
+        env:
+          JOLPICA_ALPHA_KEY: ${{ secrets.JOLPICA_ALPHA_KEY }}
+        run: |
+          [[ "$AGE_RECIPIENT" =~ ^age1[0-9a-z]+$ ]]
+          node tools/private-alpha/check-worker.mjs
+          mkdir -p out/encrypted
+          printf '%s' "$JOLPICA_ALPHA_KEY" |
+            age -r "$AGE_RECIPIENT" -o out/encrypted/jolpica-enrollment.txt.age
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+      - name: Test telemetry
+        run: >-
+          dotnet test tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj
+          -c Release
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: private-alpha-enrollment
+          path: out/encrypted/jolpica-enrollment.txt.age
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  packages:
+    needs: preflight
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        include:
+          - platform: android
+            runner: ubuntu-latest
+            encrypted: F1App-private.apk.age
+          - platform: windows
+            runner: windows-latest
+            encrypted: F1App-private-win-x64.zip.age
+    env:
+      JolpicaCacheOrigin: https://f1app-jolpica-cache.f1mauiapp.workers.dev/
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3  # v4
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install workloads
+        run: dotnet workload restore src/F1App.App/F1App.App.csproj
+      - name: Install verified age binary
+        shell: pwsh
+        run: ./tools/private-alpha/install-age.ps1
+      - name: Publish and encrypt the signed APK
+        if: matrix.platform == 'android'
+        shell: bash
+        run: |
+          dotnet publish src/F1App.App/F1App.App.csproj \
+            -f net11.0-android -c Release \
+            -p:ApplicationDisplayVersion="0.1.0-private.$GITHUB_RUN_NUMBER" \
+            -p:ApplicationVersion="$GITHUB_RUN_NUMBER" \
+            -p:AndroidPackageFormats=apk \
+            -p:PublishDir="$GITHUB_WORKSPACE/out/android/"
+          shopt -s globstar nullglob nocaseglob
+          apks=(out/android/**/*-Signed.apk)
+          if [[ ${#apks[@]} != 1 ]]; then
+            echo 'Expected exactly one signed APK.' >&2
+            exit 1
+          fi
+          mkdir -p out/encrypted
+          age -r "$AGE_RECIPIENT" \
+            -o out/encrypted/F1App-private.apk.age "${apks[0]}"
+      - name: Publish and encrypt the Windows ZIP
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $version = "0.1.0-private.$env:GITHUB_RUN_NUMBER"
+          dotnet publish src/F1App.App/F1App.App.csproj `
+            -f net11.0-windows10.0.19041.0 -c Release `
+            "-p:ApplicationDisplayVersion=$version" `
+            "-p:ApplicationVersion=$env:GITHUB_RUN_NUMBER" `
+            -p:WindowsPackageType=None `
+            "-p:PublishDir=$env:GITHUB_WORKSPACE/out/windows/"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $zip = 'F1App-private-win-x64.zip'
+          Compress-Archive -Path out/windows/* -DestinationPath "out/$zip"
+          New-Item -ItemType Directory -Path out/encrypted | Out-Null
+          age -r $env:AGE_RECIPIENT -o "out/encrypted/$zip.age" "out/$zip"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: private-alpha-${{ matrix.platform }}
+          path: out/encrypted/${{ matrix.encrypted }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

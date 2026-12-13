@@ -1293,5 +1293,39 @@ reformatting the unchanged `ci.yml`. Jolpica's 20 tests and 17 deployment fixtur
 (Jolpica); both `versions upload --dry-run` calls passed against the checked-in production configs. The deploy adapter
 checks runtime binding names/types and production KV/DO identity before promotion. The owner reported adding two
 runtime secrets to GitHub; none of the workflows reference them. Provider keys remain outside the app. No hosted
-dispatch, GitHub environment or secret change, release, commit, or push was performed.
+dispatch, GitHub environment or secret change, release, commit, or push was performed in that implementation step.
+
+## 2026-12-13 — Android settings after reinstall
+
+The checked-in Android manifest sets `allowBackup="true"` without custom backup rules. Ordinary MAUI preferences
+(such as the Blacktop gateway URL and app toggles) may return if [Android Auto Backup](https://developer.android.com/guide/topics/data/autobackup)
+restores an eligible backup. The Blacktop token and Jolpica enrollment key use [MAUI SecureStorage](https://learn.microsoft.com/dotnet/maui/platform-integration/storage/secure-storage?view=net-maui-10.0);
+restored encrypted values cannot be relied on after uninstall, so keep the original credentials available for
+re-entry. An in-place update with the same package ID and signing key avoids uninstalling. This is based on the
+source and platform docs, not an uninstall test on the user's device.
+
+## 2026-12-13 — Jolpica production refresh and observability
+
+After the owner corrected the Cloudflare allowlist, the canonical Worker returned anonymous `401` and enrolled
+`404 cache miss`; the new production KV still held no current-season keys. The 16:00 UTC cron tail reported a
+successful invocation and three upstream fetch failures from the refresh handler. Direct Jolpica from this
+machine returned `200` and passed the calendar validator. The upstream exception types were not captured; the
+stored-logs API returned `403` with the available Wrangler session. Step 2 still requires an enrolled `200` with a
+fresh scheduled `fetchedAt`.
+
+The owner enabled Workers Logs in the dashboard. Read-only script settings confirmed persisted invocation logs
+at 100% and tracing disabled. `tools/jolpica-cache/wrangler.live.toml` now captures those log settings. On Node
+24.22.3, the lockfile's Wrangler 4.173.1 parsed the configuration and the CI version-upload dry run passed. An
+upload payload check showed that observability is absent from version metadata; the same Wrangler's `versions
+ deploy` syncs `config.observability` separately as non-versioned settings. No live promotion from this change.
+The owner requested GitHub Actions for private packages, not local builds. `F1MauiApp` is public, so its workflow
+logs and artifact metadata are not private. The separate workflow uploads only `age` ciphertext and never publishes
+an alpha release. Its preflight receives one dedicated environment secret and exports a separate encrypted file;
+neither publish job receives the key. Node 24.22.3 tests, actionlint 1.7.12 and an age 1.4.0 fixture round trip passed
+locally. No real app package or enrollment-key artifact was built or uploaded.
+
+At 17:33 UTC, the live calendar rejected anonymous access with `401`; enrolled calendar and standings both returned
+`404 cache miss`. The key reached the authorized read path; no fresh scheduled data can be verified. The GitHub
+repository's environment list had no `private-alpha` entry, and its repository variables had no age recipient.
+Steps 2–5 remain open in order. No live deploy, manual refresh, GitHub workflow dispatch, or device change.
 
