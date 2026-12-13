@@ -1275,4 +1275,23 @@ Worker tests with `Uint8Array.toHex is not a function` on Node 24.22.3. The pre-
 so the result was accurate for that runtime but missed CI compatibility. Reproduced all four failures locally on
 Node 24.24.0, then replaced `.toHex()` with portable lowercase, zero-padded hex encoding of the same SHA-256
 bytes. All 20 Worker tests passed on the exact CI version (24.22.3) and on 26.15.0. No workflow change or live redeploy.
+GitHub reran the Worker suite successfully at `1ef071d`; PR #22 merged as `3463ad8`.
+
+## 2026-12-13 — Worker CI branch and baseline
+
+Created `feature/worker-ci-deploy` from merged `master` in the current checkout at the owner's request, leaving
+unrelated local Blacktop config, lockfile, and scratch changes untouched. On Node 24.22.3, the Jolpica npm suite
+passed 20/20. Blacktop's npm script `node --test test/` failed with `MODULE_NOT_FOUND` before running assertions;
+`node --test tools/blacktop-proxy/test/policy.test.js` passed all 13. The existing suite is viable without a bump.
+Wrangler's `versions upload` help confirms `--dry-run`, `--keep-vars`, and additive secrets behavior. The revised
+[design](../superpowers/specs/2026-12-13-worker-ci-deployment-design.md) uses upload, binding inspection and version
+promotion to preserve triggers. No workflow, runtime config, app, or hosted resource was changed in this step.
+
+**Implementation:** Blacktop's npm script now discovers 13 tests on Node 24.22.3; its standalone PR workflow avoids
+reformatting the unchanged `ci.yml`. Jolpica's 20 tests and 17 deployment fixtures pass on that runtime. Actionlint
+1.7.12 passed on all three workflow files. Clean scratch installs resolved Wrangler 4.171.0 (Blacktop) and 4.173.1
+(Jolpica); both `versions upload --dry-run` calls passed against the checked-in production configs. The deploy adapter
+checks runtime binding names/types and production KV/DO identity before promotion. The owner reported adding two
+runtime secrets to GitHub; none of the workflows reference them. Provider keys remain outside the app. No hosted
+dispatch, GitHub environment or secret change, release, commit, or push was performed.
 

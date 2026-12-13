@@ -1,14 +1,15 @@
 # CI and alpha releases
 
-Two workflows, both in `.github/workflows/`.
+The workflows live in `.github/workflows/`. Pull-request checks, app releases, and Cloudflare Worker deployment are separate.
 
 ## Triggers
 
-`master` is the default branch. Two workflows, two triggers, and no commit is gated twice:
+`master` is the default branch:
 
 | Event | Workflow | What runs |
 | --- | --- | --- |
-| A pull request targeting `master` | `ci.yml` | build · the full test suite · format · live checks compile. Nothing is published |
+| A pull request targeting `master` | `ci.yml`, `blacktop-tests.yml` | Build, format, live-check compilation, and both Worker suites. No deployment credentials. |
+| Manual run from `master` | `deploy-workers.yml` | Test and deploy one selected Cloudflare Worker. Does not publish the app. |
 | A push to `master` | `release-alpha.yml` | the same tests, then Android + Windows builds, then a prerelease |
 | A `v*` tag, or a manual run | `release-alpha.yml` | as above, but the version is the tag's own name |
 
@@ -54,6 +55,30 @@ gate needs either a pinned workload band whose Xcode requirement the image satis
 than the app ships with), or a runner image with Xcode 27.2.
 
 The app project still cannot be format-verified on a machine without the Android SDK, per `AGENTS.md`.
+
+## `deploy-workers.yml` — on-demand Cloudflare deploys
+
+1. In the Cloudflare dashboard, select the account that owns the Worker. From **Account Home**, press
+   **Ctrl/Cmd + K** and choose [Copy account ID](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)
+   for `CLOUDFLARE_ACCOUNT_ID`. This is not a Zone ID.
+2. In [Cloudflare Account API tokens](https://dash.cloudflare.com/?to=/:account/api-tokens), select **Create Token**
+   and use the [Edit Cloudflare Workers template](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/#api-token).
+   Review the permissions, scope the token to the intended account, and copy the generated `CLOUDFLARE_API_TOKEN`
+   when shown; Cloudflare only shows it once.
+3. In GitHub **Settings → Environments**, create `blacktop-proxy` and `f1app-jolpica-cache`. On both, restrict
+   deployment branches to `master`; use reviewer approval if your GitHub plan supports it. Add both values under
+   **Environment secrets** in each environment. Do not put the token in repository-level secrets or in the app.
+4. Leave `BLACKTOP_KEY`, `PROXY_TOKEN`, and `JOLPICA_ALPHA_KEY_DIGESTS` as Cloudflare Worker secrets. This workflow
+   does not use GitHub copies of those values. If you already added them to GitHub and no other workflow consumes
+   them, remove the GitHub copies; do not remove or rotate the Cloudflare secrets as part of CI setup.
+5. Once the workflow is on `master`, go to **Actions → Deploy Cloudflare Worker → Run workflow** on `master`
+   and select one Worker. It installs the locked Wrangler version, tests the selected Worker, checks live and
+   candidate bindings, and promotes only the inspected version. It doesn't reconcile routes, cron, or previews.
+   Do not rotate secrets or deploy manually while a CI rollout is in progress.
+6. Check the run's smoke result: Blacktop `/health` is 200 and an anonymous timetable request is 401; Jolpica's
+   anonymous calendar request is 401. This doesn't prove authenticated upstream access or a fresh Jolpica fill.
+   If promotion succeeds but the smoke fails, investigate before retrying. Do not automatically roll back to the
+   old anonymous Jolpica version or to a version with a revoked allowlist; see the [Jolpica runbook](jolpica-cache.md#rollback).
 
 ## `release-alpha.yml` — an alpha prerelease
 

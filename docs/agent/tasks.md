@@ -232,17 +232,21 @@ Open items from docs/plan.md (source of truth for detail and status):
 - [x] **Protected production deploy — 2026-12-13:** created the approved replacement production KV and deployed
       the guarded Worker at 100% on `f1app-jolpica-cache`; anonymous and wrong-key GETs returned 401.
 - [x] **Node 24 Worker test compatibility — 2026-12-13:** replaced `Uint8Array.toHex()` in the Worker. All 20
-      tests pass locally on CI's Node 24.22.3 and on Node 26.15.0. Verify the replacement GitHub Actions run on PR #22.
+      tests passed locally on Node 24.22.3 and 26.15.0. The replacement GitHub Actions Worker check passed and
+      PR #22 merged to `master`.
 - [ ] **Private-alpha post-deploy verification:** owner's key returned 404 with the empty production KV, confirming
       it passed the guard on the calendar route. Confirm a fresh hosted fill and valid-key 200 before retiring the
       disabled rehearsal Worker; investigate direct standings HTTP 403 before enrolling testers. See
       [the runbook](../deploy/jolpica-cache.md#3-verify-and-enroll).
 - [ ] **Worker app attestation after Google Play distribution:** implement for both Workers when a real Play-signed
       candidate can prove app identity; no Windows/other-store exception. See the [access design](../superpowers/specs/2026-12-13-worker-access-design.md).
-- [ ] **Worker CI (agent + owner):** owner selected on-demand deployment and one name per Worker on 2026-12-13.
-      The requested end state is Jolpica scheduled refresh on and connected in the alpha app. Review the
-      [proposed design](../superpowers/specs/2026-12-13-worker-ci-deployment-design.md) after local deployment and
-      before wiring GitHub Actions.
+- [x] **Worker CI implementation — 2026-12-13:** added the Blacktop PR check and manual version-only deploy
+      workflow on `feature/worker-ci-deploy`. Both Worker suites, 17 deployment fixtures, workflow lint and
+      lockfile Wrangler dry runs passed. See the [implementation plan](../superpowers/plans/2026-12-13-worker-ci-deploy.md).
+- [x] **Worker CI environment setup — 2026-12-13:** owner reports the GitHub environment setup is done. No hosted
+      run has validated the credentials yet. See [CI setup](../deploy/ci.md#deploy-workersyml--on-demand-cloudflare-deploys).
+- [ ] **Worker CI activation (owner):** review and land `feature/worker-ci-deploy`, then approve the first hosted
+      dispatch from `master`. Worker runtime secrets stay in Cloudflare.
 - [ ] §G.1 broader staging and activation: the HTTPS enrollment rehearsal covered Standings on both clients and all
       three routes at HTTP level. Still verify Season and Archive → Race on both clients, stale-age/TalkBack,
       the other staged outage cases, private Release candidates, and hosted upstream reachability and quota before
