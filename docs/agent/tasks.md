@@ -231,6 +231,8 @@ Open items from docs/plan.md (source of truth for detail and status):
       `tools/jolpica-cache/wrangler.live.toml`; checked active bindings and the live trigger diff without deploying.
 - [x] **Protected production deploy — 2026-12-13:** created the approved replacement production KV and deployed
       the guarded Worker at 100% on `f1app-jolpica-cache`; anonymous and wrong-key GETs returned 401.
+- [x] **Node 24 Worker test compatibility — 2026-12-13:** replaced `Uint8Array.toHex()` in the Worker. All 20
+      tests pass locally on CI's Node 24.22.3 and on Node 26.15.0. Verify the replacement GitHub Actions run on PR #22.
 - [ ] **Private-alpha post-deploy verification:** owner's key returned 404 with the empty production KV, confirming
       it passed the guard on the calendar route. Confirm a fresh hosted fill and valid-key 200 before retiring the
       disabled rehearsal Worker; investigate direct standings HTTP 403 before enrolling testers. See

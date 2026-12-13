@@ -133,7 +133,9 @@ export default {
     const key = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
     if (!key) return unauthorized();
     const digest = await crypto.subtle.digest('SHA-256', encoder.encode(key));
-    if (!digests.includes(new Uint8Array(digest).toHex())) return unauthorized();
+    let hex = '';
+    for (const byte of new Uint8Array(digest)) hex += byte.toString(16).padStart(2, '0');
+    if (!digests.includes(hex)) return unauthorized();
     return readSnapshot(request, env.JOLPICA_CACHE, new Date());
   },
   scheduled(_controller, env, ctx) {

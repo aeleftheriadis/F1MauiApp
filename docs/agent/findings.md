@@ -1268,3 +1268,11 @@ The owner then reported `404` using the enrollment key on the calendar route. Th
 so this result is consistent with accepted authorization and a cache miss. The replacement production KV still listed
 zero keys at 10:56 UTC, before the next hourly tick at 11:00 UTC. No manual refresh or staging removal was performed.
 
+## 2026-12-13 — Jolpica Worker CI runtime compatibility
+
+PR #22 [CI run 49101946436](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/49101946436) failed four
+Worker tests with `Uint8Array.toHex is not a function` on Node 24.22.3. The pre-push suite ran on Node 26.15.0,
+so the result was accurate for that runtime but missed CI compatibility. Reproduced all four failures locally on
+Node 24.24.0, then replaced `.toHex()` with portable lowercase, zero-padded hex encoding of the same SHA-256
+bytes. All 20 Worker tests passed on the exact CI version (24.22.3) and on 26.15.0. No workflow change or live redeploy.
+
