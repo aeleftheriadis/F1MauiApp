@@ -1,0 +1,55 @@
+---
+name: Jolpica hosted-runner reachability probe
+
+'on':
+  push:
+    branches: [probe/jolpica-actions-egress-2026-12-14]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: '24'
+      - name: Check one anonymous Jolpica calendar response
+        run: |
+          node --input-type=module <<'JS'
+          import { calendarRounds, maxBodyBytes, origin, userAgent } from './tools/jolpica-cache/src/policy.js';
+
+          const now = new Date();
+          const season = String(now.getUTCFullYear());
+          const response = await fetch(new URL(`${season}.json`, origin), {
+            headers: { 'user-agent': userAgent },
+            redirect: 'manual',
+            signal: AbortSignal.timeout(8_000),
+          });
+          console.log(`Jolpica HTTP ${response.status}`);
+          if (response.status !== 200 || !response.body) {
+            await response.body?.cancel();
+            throw new Error('Expected HTTP 200 with a calendar body; no retry attempted.');
+          }
+
+          let length = 0;
+          const chunks = [];
+          for await (const chunk of response.body) {
+            length += chunk.byteLength;
+            if (length > maxBodyBytes) throw new Error('Calendar response exceeds the Worker limit.');
+            chunks.push(chunk);
+          }
+          let data;
+          try {
+            data = JSON.parse(Buffer.concat(chunks, length).toString('utf8'))?.MRData;
+          } catch {
+            throw new Error('Calendar response was not valid JSON.');
+          }
+          if (calendarRounds(data, season, now) === null) throw new Error('Calendar validation failed.');
+          console.log('Calendar validation passed.');
+          JS
