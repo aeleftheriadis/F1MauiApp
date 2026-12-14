@@ -45,7 +45,7 @@ function upstream(replies) {
     calls,
     async fetch(url, options) {
       assert.equal(new URL(url).origin, 'https://api.jolpi.ca');
-      assert.equal(options.redirect, 'error');
+      assert.equal(options.redirect, 'manual');
       const path = new URL(url).pathname.replace('/ergast/f1/', '');
       calls.push(path);
       assert.ok(replies.has(path), `unexpected upstream URL ${path}`);
@@ -173,6 +173,42 @@ test('HTTP reads never fetch upstream or trigger refresh', async (t) => {
   assert.equal(api.calls.at(-1), '2024/4/results.json');
   assert.deepEqual(kv.records.get(result), retained);
  });
+
+test('refresh ignores redirects and still publishes a valid calendar', async () => {
+  const kv = memory();
+  const target = new URL('https://redirect.test/unexpected');
+  const api = upstream(new Map([
+    ['2024.json', raceBody([race(4, '2024-12-11')])],
+    ['2024/driverStandings.json', new Response(table('DriverStandings'), {
+      status: 302, headers: { Location: target.href },
+    })],
+    ['2024/constructorStandings.json', table('ConstructorStandings')],
+  ]));
+  await refreshSnapshots(kv, api.fetch, now, noWait);
+  assert.deepEqual(api.calls, ['2024.json', '2024/driverStandings.json', '2024/constructorStandings.json']);
+  assert.equal((await serve(kv, calendar)).status, 200);
+  assert.equal((await serve(kv, standings)).status, 404);
+});
+
+test('refresh reports why the calendar was not cached without logging provider data', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  for (const [response, expected] of [
+    [new Response('private response body', { status: 403 }), ['Jolpica refresh upstream HTTP status', '2024.json?limit=30', 403]],
+    [new Response('not json'), ['Jolpica refresh upstream body unreadable', '2024.json?limit=30']],
+    [new Response(raceBody([])), ['Jolpica refresh calendar payload invalid']],
+  ]) {
+    const kv = memory();
+    const api = upstream(new Map([
+      ['2024.json', response],
+      ['2024/driverStandings.json', table('DriverStandings')],
+      ['2024/constructorStandings.json', table('ConstructorStandings')],
+    ]));
+    await refreshSnapshots(kv, api.fetch, now, noWait);
+    assert.equal((await serve(kv, calendar)).status, 404);
+    assert.deepEqual(warn.mock.calls.map(call => call.arguments), [expected]);
+    warn.mock.resetCalls();
+  }
+});
 
 test('calendarRefreshRejectsMissingOrMismatchedTableSeason', async () => {
   for (const season of [null, '2023']) {

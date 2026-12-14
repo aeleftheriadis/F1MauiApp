@@ -1,0 +1,46 @@
+---
+name: Jolpica writer rehearsal
+
+'on':
+  push:
+    branches: [probe/jolpica-writer-rehearsal-2026-12-14]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jolpica-writer-rehearsal-2026-12-14
+  cancel-in-progress: false
+
+jobs:
+  rehearse:
+    if: github.ref == 'refs/heads/probe/jolpica-writer-rehearsal-2026-12-14' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: jolpica-writer-rehearsal
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: '24'
+      - name: Test writer and collector offline
+        run: npm --prefix tools/jolpica-cache test
+      - name: Fetch and write one staging batch
+        env:
+          JOLPICA_REHEARSAL_WRITER_KEY: ${{ secrets.JOLPICA_REHEARSAL_WRITER_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          import { collectSnapshots } from './tools/jolpica-cache/src/external-collector.js';
+          try {
+            const key = process.env.JOLPICA_REHEARSAL_WRITER_KEY;
+            if (!/^[A-Za-z0-9_-]{43}$/.test(key ?? '')) throw new Error('Invalid staging credential');
+            const outcome = await collectSnapshots('https://f1app-jolpica-writer-rehearsal.f1mauiapp.workers.dev', key);
+            console.log(`Staging collector result: ${outcome}`);
+            if (outcome !== 'published') process.exitCode = 1;
+          } catch {
+            console.error('Staging collector failed; do not retry an uncertain settlement');
+            process.exitCode = 1;
+          }
+          JS
