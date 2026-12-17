@@ -1,0 +1,18 @@
+# Local and dry-run only. Deliberately has no production namespace or public route.
+name = "f1app-jolpica-writer"
+main = "src/writer-worker.js"
+compatibility_date = "2026-12-06"
+workers_dev = false
+preview_urls = false
+
+[[kv_namespaces]]
+binding = "JOLPICA_CACHE"
+id = "00000000000000000000000000000000"
+
+[[durable_objects.bindings]]
+name = "JOLPICA_WRITER_GATE"
+class_name = "ExternalWriterGate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ExternalWriterGate"]
