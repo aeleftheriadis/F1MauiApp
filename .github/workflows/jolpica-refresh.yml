@@ -1,0 +1,34 @@
+---
+name: Refresh Jolpica cache
+
+'on':
+  schedule:
+    - cron: '17 2,8,14,20 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    if: >-
+      github.ref == 'refs/heads/master' && github.run_attempt == 1 &&
+      vars.JOLPICA_ACTIONS_REFRESH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: jolpica-refresh
+    concurrency:
+      group: jolpica-production-refresh
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: '24'
+      - name: Fetch and publish one Jolpica batch
+        env:
+          JOLPICA_WRITER_ORIGIN: >-
+            https://f1app-jolpica-writer.f1mauiapp.workers.dev
+          JOLPICA_WRITER_KEY: ${{ secrets.JOLPICA_WRITER_KEY }}
+        run: node tools/jolpica-cache/src/external-collector.js
