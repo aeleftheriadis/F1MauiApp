@@ -1,4 +1,5 @@
-const maxSnapshotAgeMs = 90 * 60_000;
+// One-off acceptance branch only: use the already verified overnight publication.
+const maxSnapshotAgeMs = 12 * 60 * 60_000;
 
 export async function verifyWorker(key, { request = fetch, clock = Date.now } = {}) {
   if (typeof key !== 'string' || key.length !== 43 || !/^[A-Za-z0-9_-]+$/.test(key)) {

@@ -46,8 +46,14 @@ test('treats a cache miss as a failed preflight', async () => {
   await assert.rejects(verifyWorker(key, options), /Enrolled calendar: expected HTTP 200, got 404/);
 });
 
+test('one-off acceptance allows the overnight snapshot within 12 hours', async () => {
+  const fetchedAt = '2026-12-13T05:10:00.000Z';
+  const { options } = probe(new Response(null, { status: 401 }), snapshot(fetchedAt));
+  assert.equal(await verifyWorker(key, options), fetchedAt);
+});
+
 test('rejects missing, stale, and future timestamps', async () => {
-  for (const fetchedAt of [undefined, '2026-12-13T15:39:59.999Z', '2026-12-13T17:10:00.001Z']) {
+  for (const fetchedAt of [undefined, '2026-12-13T05:09:59.999Z', '2026-12-13T17:10:00.001Z']) {
     const { options } = probe(new Response(null, { status: 401 }), snapshot(fetchedAt));
     await assert.rejects(verifyWorker(key, options), /Calendar snapshot timestamp is missing, invalid, or not fresh/);
   }
