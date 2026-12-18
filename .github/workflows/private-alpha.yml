@@ -1,7 +1,9 @@
 name: Encrypted private alpha
 
 'on':
-  workflow_dispatch:
+  push:
+    branches:
+      - acceptance/private-alpha-2026-12-18
 
 permissions:
   contents: read
@@ -20,10 +22,10 @@ jobs:
   preflight:
     if: >-
       github.repository == 'aeleftheriadis/F1MauiApp' &&
-      github.ref == 'refs/heads/master'
+      github.ref == 'refs/heads/acceptance/private-alpha-2026-12-18'
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    environment: private-alpha
+    environment: private-alpha-acceptance
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
