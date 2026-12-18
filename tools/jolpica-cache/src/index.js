@@ -69,7 +69,8 @@ export async function refreshSnapshots(kv, fetchUpstream, now, wait = (ms) => ne
     try {
       response = await fetchUpstream(`${origin}${path}`, {
         headers: { 'User-Agent': userAgent, Accept: 'application/json' },
-        redirect: 'error', signal: AbortSignal.timeout(5000),
+        // Older Workers compatibility dates reject `error` before sending the request.
+        redirect: 'manual', signal: AbortSignal.timeout(5000),
       });
     } catch (error) {
       console.warn('Jolpica refresh request failed', path, error.name);
@@ -83,15 +84,18 @@ export async function refreshSnapshots(kv, fetchUpstream, now, wait = (ms) => ne
       return null;
     }
     if (!response.ok) {
+      console.warn('Jolpica refresh upstream HTTP status', path, response.status);
       await response.body?.cancel();
       return null;
     }
     try {
       const body = await readBody(response);
-      return body === null ? null : { body, data: JSON.parse(body)?.MRData };
+      if (body !== null) return { body, data: JSON.parse(body)?.MRData };
     } catch {
-      return null;
+      // Do not log the provider's body or the JSON parser error, which may quote it.
     }
+    console.warn('Jolpica refresh upstream body unreadable', path);
+    return null;
   }
 
   const put = (key, snapshot) => kv.put(`${season}/${key}`, JSON.stringify({ fetchedAt: clock().toISOString(), ...snapshot }), {
@@ -101,6 +105,7 @@ export async function refreshSnapshots(kv, fetchUpstream, now, wait = (ms) => ne
   const calendar = await read(`${season}.json?limit=30`);
   const rounds = calendarRounds(calendar?.data, season, now);
   if (rounds) await put('calendar', { bodies: [calendar.body], rounds });
+  else if (calendar) console.warn('Jolpica refresh calendar payload invalid');
 
   const drivers = await read(`${season}/driverStandings.json?limit=100`);
   const constructors = await read(`${season}/constructorStandings.json?limit=100`);

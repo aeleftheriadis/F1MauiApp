@@ -219,10 +219,9 @@ Open items from docs/plan.md (source of truth for detail and status):
       to the existing namespace and verified every route returned 200. No cron or app activation in this step.
 - [x] **Enable Jolpica cron — 2026-12-13:** [registered `0 * * * *` UTC](findings.md#2026-12-13--hourly-jolpica-cron-enabled)
       on the existing Worker with no version change.
-- [ ] **Step 2 — Confirm the first scheduled Jolpica fill:** the 16:00 UTC tick on 2026-12-13 logged three fetch
-      failures. At 17:33 UTC, anonymous calendar returned 401; enrolled calendar and standings returned 404 cache
-      miss. Get the exception names from Cloudflare Logs or a scoped live tail; do not dispatch the build before a
-      fresh scheduled calendar returns 200. See [production evidence](findings.md#2026-12-13--jolpica-production-refresh-and-observability).
+- [x] **Step 2 — First scheduled Jolpica fill verified 2026-12-18:** the old Cloudflare cron did not populate
+      the cache. After the approved writer cutover, [Actions run 50185143173](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/50185143173)
+      published a batch. The live reader returned anonymous `401` and enrolled `200`.
 - [x] **Jolpica private-alpha access — local implementation, 2026-12-13:** added a fail-closed read gate and
       per-installation key in platform SecureStorage. [Unit, local Worker and Ailoha evidence](findings.md#2026-12-13--jolpica-private-alpha-access-local-implementation).
 - [x] **Private-alpha HTTPS enrollment rehearsal — 2026-12-13:** verified authorized, revoked, missing and cleared
@@ -235,10 +234,8 @@ Open items from docs/plan.md (source of truth for detail and status):
 - [x] **Node 24 Worker test compatibility — 2026-12-13:** replaced `Uint8Array.toHex()` in the Worker. All 20
       tests passed locally on Node 24.22.3 and 26.15.0. The replacement GitHub Actions Worker check passed and
       PR #22 merged to `master`.
-- [ ] **Private-alpha post-deploy verification:** owner's key returned 404 with the empty production KV, confirming
-      it passed the guard on the calendar route. Confirm a fresh hosted fill and valid-key 200 before retiring the
-      disabled rehearsal Worker; investigate direct standings HTTP 403 before enrolling testers. See
-      [the runbook](../deploy/jolpica-cache.md#3-verify-and-enroll).
+- [ ] **Jolpica deployment config drift:** `master` still lists the obsolete reader cron. Reconcile against
+      live settings separately before any approved reader deployment. Staged direct fallback `403` remains open.
 - [ ] **Worker app attestation after Google Play distribution:** implement for both Workers when a real Play-signed
       candidate can prove app identity; no Windows/other-store exception. See the [access design](../superpowers/specs/2026-12-13-worker-access-design.md).
 - [x] **Worker CI implementation — 2026-12-13:** added the Blacktop PR check and manual version-only deploy
@@ -255,12 +252,12 @@ Open items from docs/plan.md (source of truth for detail and status):
 - [x] **Encrypted private-alpha implementation — 2026-12-13:** added a manual GitHub Actions workflow, tested
       preflight, and documented ciphertext-only packaging and the separately encrypted device key. The public
       release workflow and installed APK are unchanged. See the [CI plan](../superpowers/plans/2026-12-13-encrypted-private-alpha-ci.md).
-- [ ] **Step 3 — Private app packages:** after Step 2 and PR merge, configure the GitHub `private-alpha`
-      environment and `PRIVATE_ALPHA_AGE_RECIPIENT` variable; dispatch on `master`. No local MAUI builds.
-- [ ] **Step 4 — Enroll and verify:** check the hosted packages on Windows and Android separately. Do not remove
-      the installed APK; use a separate emulator if the signature differs. Record Ailoha evidence or the blocker.
-- [ ] **Step 5 — Record the hosted build and enrollment:** link the actual run and platform evidence. The
-      [runbook](../deploy/jolpica-cache.md#4-build-and-download-the-encrypted-private-alpha) is ready, not execution evidence.
+- [x] **Steps 3–5 — Private-alpha acceptance, 2026-12-18:** the hosted run uploaded only ciphertext. Both
+      Release apps enrolled and displayed the Jolpica snapshot. Native verification and the Ailoha limitation are
+      recorded in the [runbook](../deploy/jolpica-cache.md#acceptance-record).
+- [ ] **Normal private-alpha dispatch (owner):** review [PR #24](https://github.com/aeleftheriadis/F1MauiApp/pull/24),
+      configure the `master`-restricted `private-alpha` environment, then dispatch separately after merge. Keep the
+      90-minute freshness gate; the one-off acceptance environment is not the normal one.
 - [ ] §G.1 broader staging and activation: the HTTPS enrollment rehearsal covered Standings on both clients and all
       three routes at HTTP level. Still verify Season and Archive → Race on both clients, stale-age/TalkBack,
       the other staged outage cases, private Release candidates, and hosted upstream reachability and quota before

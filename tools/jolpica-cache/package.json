@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/worker.test.js test/outage-rehearsal.test.mjs",
+    "test": "node --test test/worker.test.js test/outage-rehearsal.test.mjs test/external-writer.test.js",
     "dev": "wrangler dev --local --test-scheduled"
   },
   "devDependencies": {

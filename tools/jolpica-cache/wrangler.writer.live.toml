@@ -1,0 +1,21 @@
+# Separate production writer. Deploy only as part of the reviewed Actions cutover.
+name = "f1app-jolpica-writer"
+main = "src/writer-worker.js"
+compatibility_date = "2026-12-06"
+workers_dev = true
+preview_urls = false
+
+[triggers]
+crons = []
+
+[[kv_namespaces]]
+binding = "JOLPICA_CACHE"
+id = "eef150f806434773a47cc53fe93fb824"
+
+[[durable_objects.bindings]]
+name = "JOLPICA_WRITER_GATE"
+class_name = "ExternalWriterGate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ExternalWriterGate"]

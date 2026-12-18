@@ -1,11 +1,10 @@
 # Jolpica cache pilot runbook
 
-**Status (2026-12-13):** `f1app-jolpica-cache` is deployed to Cloudflare with its dedicated KV and Durable Object.
-[Five real snapshots were seeded once](../agent/findings.md#2026-12-13--real-jolpica-snapshots-served-from-cloudflare)
-from a local refresh into the former namespace. The protected deployment uses a new, empty production KV namespace.
-The [hourly trigger](../agent/findings.md#2026-12-13--hourly-jolpica-cron-enabled) is registered (`0 * * * *`, UTC);
-the first hosted fill is not yet verified. The app is not connected. Snapshots expire 72 hours from fetch. Blacktop
-is separate. This pilot never serves OpenF1 or Formula 1 artwork.
+**Status (2026-12-18):** `f1app-jolpica-cache` is the protected Cloudflare reader. GitHub Actions publishes to its
+production KV through a separate writer every six hours (`17 2,8,14,20 * * *`, UTC); the reader's Cloudflare cron
+is off. The [first hosted fill](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/50185143173) and
+[private Release enrollment](#acceptance-record) passed. Public builds remain unconnected. Snapshots expire 72
+hours from fetch. Blacktop is separate. This pilot never serves OpenF1 or Formula 1 artwork.
 
 ## Staging checks before activation
 
@@ -24,13 +23,13 @@ is separate. This pilot never serves OpenF1 or Formula 1 artwork.
 
 ## Private-alpha access
 
-The live Worker requires an enrollment key for HTTP reads. Anonymous and wrong-key requests returned `401` on the
-protected deployment. The owner still needs to verify the valid key and the first hosted scheduled fill. Enrollment
-mitigates anonymous abuse; it does not prove app identity. Use a Release private build and
-keep `JOLPICA_CACHE_ORIGIN` unset for public builds. See the [Play attestation design](../superpowers/specs/2026-12-13-worker-access-design.md).
-The [HTTPS enrollment rehearsal](../agent/findings.md#2026-12-13--private-alpha-https-enrollment-rehearsal) verified
-Standings on both Debug clients. Before enrolling testers, verify live authorization and a hosted scheduled fill, and
-investigate the direct fallback's 403. The staging cache was seeded from a recording, not from cron.
+The live Worker requires an enrollment key for HTTP reads. Anonymous and wrong-key requests return `401`;
+accepted keys can read published snapshots. Enrollment mitigates anonymous abuse; it does not prove app identity.
+Use a Release private build and keep `JOLPICA_CACHE_ORIGIN` unset for public builds. See the
+[Play attestation design](../superpowers/specs/2026-12-13-worker-access-design.md). The earlier
+[HTTPS enrollment rehearsal](../agent/findings.md#2026-12-13--private-alpha-https-enrollment-rehearsal) verified
+Standings on both Debug clients. Direct fallback returned `403` in that rehearsal; snapshot acceptance does not
+verify direct fallback availability.
 
 ### 1. Issue one key per device
 
@@ -60,11 +59,19 @@ Do not use a Cloudflare deploy credential, `BLACKTOP_KEY`, or `PROXY_TOKEN` in p
 
 ### 2. Dry-run the live config, then deploy after approval
 
-From the repo root, use [the live config](../../tools/jolpica-cache/wrangler.live.toml). It preserves the existing
-`f1app-jolpica-cache` name, current production KV binding, SQLite Durable Object, `workers.dev` route, and hourly UTC
-cron. Preview URLs stay disabled. Use the replacement KV ID in that file: Cloudflare rejected the old ID with
-`10041`. A dry run alone does not check whether Cloudflare accepts a KV ID. Do not bind the rehearsal fixture namespace
-or deploy the local-only `wrangler.toml` to the live Worker.
+For a digest-only update to the existing protected reader, confirm the complete current allowlist and explicit
+approval first. Append the new digest in memory and pipe the complete JSON array to `wrangler versions secret put
+JOLPICA_ALPHA_KEY_DIGESTS`. Confirm the latest uploaded version is also the active one before patching it. Compare
+candidate and active module bytes, runtime settings and bindings, then dry-run and promote the candidate using
+`wrangler versions deploy`. The ETag can change on a secret-only update; it is not a code-only checksum. Recheck
+that anonymous requests are denied, existing keys still work and the new key is accepted. Do not deploy from the
+worktree just to update the allowlist. Update the operator's private allowlist record before the next change.
+
+**Do not deploy the checked-in reader config as-is:** it still lists the retired hourly cron, which is off in
+production. Reconcile [the live config](../../tools/jolpica-cache/wrangler.live.toml) with the live KV binding,
+SQLite Durable Object, `workers.dev` route, empty cron, and disabled preview URLs in a separately reviewed change
+before a code rollout. A dry run alone does not prove Cloudflare accepts a KV ID. Do not use the local-only
+`wrangler.toml` or the rehearsal fixture namespace in production.
 
 ```powershell
 $wrangler = './tools/jolpica-cache/node_modules/wrangler/bin/wrangler.js'
@@ -104,8 +111,9 @@ anonymous reads, re-enable old keys, or stop cron merely to change access.
 
 ### 4. Build and download the encrypted private alpha
 
-The public repository's **Encrypted private alpha** workflow is manual on `master`. It uploads only encrypted
-Actions artifacts, not a release. The normal public alpha is unchanged. Before dispatch:
+The intended **Encrypted private alpha** workflow is manual on `master` once merged. It uploads only encrypted
+Actions artifacts, not a release. This repository is public; do not treat run metadata or downloads as confidential.
+The normal public alpha is unchanged. Before dispatch:
 
 1. Generate a dedicated X25519 `age` identity with `age-keygen -o <private-path>/private-alpha.agekey`. Store the
    identity outside the repository and GitHub. Set the Actions **repository variable** `PRIVATE_ALPHA_AGE_RECIPIENT`
@@ -116,7 +124,8 @@ Actions artifacts, not a release. The normal public alpha is unchanged. Before d
    digest allowlist. Keep separate keys for any other devices.
 3. Verify anonymous `401` and enrolled `200` with a fresh scheduled `fetchedAt` using the probe above. In **Actions →
    Encrypted private alpha → Run workflow**, select `master`. The preflight makes the same requests, requires a
-   snapshot no more than 90 minutes old, and encrypts the key before either build starts. The key is not available
+   snapshot no more than 90 minutes old, and encrypts the key before either build starts. Start the build shortly
+   after a successful scheduled run; the refresh interval is longer than the preflight freshness window. The key is not available
    to the publish jobs or embedded in either package.
 4. From the successful run's **Artifacts** section, download and extract the three outer artifact archives. They
    must contain only `F1App-private.apk.age`, `F1App-private-win-x64.zip.age`, and `jolpica-enrollment.txt.age`,
@@ -134,6 +143,21 @@ Actions artifacts, not a release. The normal public alpha is unchanged. Before d
 
 If a recipient or device key is compromised, remove its digest in Cloudflare and rotate the recipient before
 another dispatch. Artifact expiration does not revoke a downloaded device key.
+
+### Acceptance record
+
+- **Build:** [run 50237431386](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/50237431386) passed on
+  the branch-restricted acceptance environment at `556a122`. Downloaded three age-encrypted artifacts only:
+  Android APK, Windows ZIP and the assigned Windows enrollment key. Decrypted locally; no plaintext upload.
+  The one-off 12-hour freshness allowance was not carried into the normal 90-minute preflight.
+- **Windows:** Media → Settings → Jolpica private alpha → Save key; People → Facts → More options → Standings.
+  Reopened after the allowlist update and verified 25 drivers and 11 teams with the Jolpica snapshot label.
+- **Android:** installed on an isolated API 36 emulator. More → Settings → Jolpica private alpha → Save key;
+  More → Facts → More options → Standings. Used a separate Android key from the operator's Windows DPAPI store
+  and verified the same 25 drivers and 11 teams. The owner's Android installation was not changed.
+- **Worker and evidence:** anonymous `401`; both keys `200` on the same 2026 snapshot fetched at
+  `2026-12-18T08:23:05.038Z`. The only version change was the approved digest addition. Release does not include
+  Ailoha; see the [native UI checks and screenshot names](../agent/findings.md#2026-12-18--private-alpha-release-acceptance).
 
 ## Pending refresh recovery
 

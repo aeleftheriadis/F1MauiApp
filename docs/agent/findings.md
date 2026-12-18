@@ -1314,7 +1314,8 @@ stored-logs API returned `403` with the available Wrangler session. Step 2 still
 fresh scheduled `fetchedAt`.
 
 The owner enabled Workers Logs in the dashboard. Read-only script settings confirmed persisted invocation logs
-at 100% and tracing disabled. `tools/jolpica-cache/wrangler.live.toml` now captures those log settings. On Node
+at 100% and tracing disabled. The local deployment config captured those log settings; the private build PR leaves
+reader config unchanged. On Node
 24.22.3, the lockfile's Wrangler 4.173.1 parsed the configuration and the CI version-upload dry run passed. An
 upload payload check showed that observability is absent from version metadata; the same Wrangler's `versions
  deploy` syncs `config.observability` separately as non-versioned settings. No live promotion from this change.
@@ -1327,5 +1328,20 @@ locally. No real app package or enrollment-key artifact was built or uploaded.
 At 17:33 UTC, the live calendar rejected anonymous access with `401`; enrolled calendar and standings both returned
 `404 cache miss`. The key reached the authorized read path; no fresh scheduled data can be verified. The GitHub
 repository's environment list had no `private-alpha` entry, and its repository variables had no age recipient.
-Steps 2–5 remain open in order. No live deploy, manual refresh, GitHub workflow dispatch, or device change.
+At that checkpoint, Steps 2–5 remained open. No live deploy, manual refresh, GitHub dispatch, or device change.
+
+## 2026-12-18 — Private alpha Release acceptance
+
+The [scheduled Actions fill](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/50185143173) was observed on
+the protected reader. The [branch-scoped build](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/50237431386)
+passed with an acceptance-only freshness exception. Downloaded three ciphertext files and decrypted locally.
+
+The approved allowlist update retained the Windows digest and added the Android digest. Cloudflare module hashes
+and runtime settings matched across versions; triggers were unchanged. The live Standings endpoint returned `401`
+anonymously and `200` for both device keys with `fetchedAt` `2026-12-18T08:23:05.038Z`.
+
+Native Android UI Automator and Windows UI Automation showed 25 drivers and 11 teams. The acceptance operator
+inspected `android-standings.png` and `windows-standings-recheck.png` from the local run folder. Release does not
+include Ailoha. Android was an isolated API 36 emulator; the existing installation was not changed. Reinstall,
+TalkBack and the other app screens were not exercised in this acceptance.
 

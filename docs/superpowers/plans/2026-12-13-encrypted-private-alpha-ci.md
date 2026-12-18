@@ -16,11 +16,18 @@
 - [x] Add `.github/workflows/private-alpha.yml` and the checksum-verified `age` installer. Run the syntax check and a real `age` round trip with disposable inputs. Assert that only exact `.age` paths are uploaded and `dotnet publish` jobs do not receive the enrollment secret.
 - [x] Document configuration, decryption, enrollment, and rollback in `docs/deploy/jolpica-cache.md`. Ignore repo-local scratch and decoded private-alpha credential names; leave unrelated tracked edits alone.
 
-Submit the reviewed implementation as a PR to `master` without dispatching the workflow before Step 2.
+[PR #24](https://github.com/aeleftheriadis/F1MauiApp/pull/24) targets `master`. Keep the final workflow manual,
+restricted to `master`, and gated on a calendar no older than 90 minutes. Do not merge the acceptance branch.
 
 ## Operational acceptance (in order)
 
-- [ ] Step 2: confirm anonymous `401` and enrolled `200` with a fresh scheduled `fetchedAt` on the canonical Worker. The protected preflight repeats the check with the device key without logging it. **Blocked:** 17:33 UTC on 2026-12-13, authorized calendar and standings were both `404 cache miss`.
-- [ ] Step 3: after merge and environment setup, dispatch the private workflow. Verify the three downloadable files are ciphertext. No local MAUI builds.
-- [ ] Step 4: decrypt privately, exercise Android and Windows enrollment and Standings, and keep the owner's Android install intact if the signer differs. Record Ailoha evidence or state what is blocked.
-- [ ] Step 5: record the hosted run ID, verification evidence, and enrollment outcome without keys. A written runbook alone is not device or hosted verification.
+- [x] Step 2 (2026-12-18): [scheduled Actions refresh](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/50185143173)
+  produced the first verified batch. Anonymous `401` and enrolled `200` confirmed on the live reader.
+- [x] Step 3: [run 50237431386](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/50237431386) passed on the
+  branch-restricted acceptance environment at `556a122`. Downloaded three expected `.age` files: Android APK,
+  Windows ZIP and the separately encrypted Windows enrollment key. Only the acceptance branch used a 12-hour
+  freshness allowance; the final workflow retains 90 minutes. No local MAUI builds.
+- [x] Step 4: Windows and an isolated Android API 36 emulator used separate keys and showed the same 2026 Standings
+  snapshot: 25 drivers and 11 teams. The installed APK was not touched. Ailoha is unavailable in Release.
+- [x] Step 5: [runbook](../../deploy/jolpica-cache.md#acceptance-record) records the hosted run, native UI evidence,
+  and enrollment outcome without credentials.
