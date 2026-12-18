@@ -89,7 +89,7 @@ jobs:
         if: matrix.platform == 'android'
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
       - name: Install workloads
         run: dotnet workload restore src/F1App.App/F1App.App.csproj
       - name: Install verified age binary
