@@ -6,8 +6,15 @@ compatibility_date = "2026-12-06"
 workers_dev = true
 preview_urls = false
 
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+# GitHub Actions owns the schedule after the writer cutover.
 [triggers]
-crons = ["0 * * * *"]
+crons = []
 
 [[kv_namespaces]]
 binding = "JOLPICA_CACHE"
