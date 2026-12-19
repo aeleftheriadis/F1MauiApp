@@ -53,6 +53,7 @@ public sealed class TrackRenderer : IDisposable
     /// <param name="palette">Colours to draw with.</param>
     /// <param name="placeholder">Message to show when there is no outline, or <see langword="null"/> for none.</param>
     /// <param name="drawText">Whether to draw glyphs; tests pass <see langword="false"/> for a portable golden.</param>
+    /// <param name="uiScale">Display density for marker and label sizing; 1 for offscreen renders.</param>
     public void Draw(
         SKCanvas canvas,
         int width,
@@ -62,11 +63,15 @@ public sealed class TrackRenderer : IDisposable
         bool drawMarkers,
         ChartPalette palette,
         string? placeholder,
-        bool drawText = true)
+        bool drawText = true,
+        float uiScale = 1f)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(palette);
 
+        var density = Math.Max(1f, uiScale);
+        _captionFont.Size = 11f * density;
+        _markerFont.Size = 9f * density;
         canvas.Clear(palette.Background);
 
         if (outline is null || outline.Points.IsEmpty)
@@ -101,12 +106,17 @@ public sealed class TrackRenderer : IDisposable
         // Start/finish: the first recorded sample, not a guess at where a line would look right.
         var start = outline.Points[0];
         _fill.Color = palette.Live;
-        canvas.DrawCircle(offsetX + (start.X * scale), offsetY + (start.Y * scale), 5f, _fill);
+        canvas.DrawCircle(offsetX + (start.X * scale), offsetY + (start.Y * scale), 5f * density, _fill);
 
         if (!drawMarkers)
         {
             return;
         }
+
+        Span<float> placedX = stackalloc float[32];
+        Span<float> placedY = stackalloc float[32];
+        ReadOnlySpan<float> candidateOffsets = [0f, -12f, 12f, -24f];
+        var placed = 0;
 
         foreach (var marker in markers)
         {
@@ -114,25 +124,65 @@ public sealed class TrackRenderer : IDisposable
             var y = offsetY + (marker.Y * scale);
 
             _fill.Color = marker.Braking ? palette.Live : marker.Colour;
-            canvas.DrawCircle(x, y, MarkerRadius, _fill);
+            canvas.DrawCircle(x, y, MarkerRadius * density, _fill);
 
             _fill.Color = palette.Background;
-            canvas.DrawCircle(x, y, MarkerInnerRadius, _fill);
+            canvas.DrawCircle(x, y, MarkerInnerRadius * density, _fill);
 
             if (!drawText)
             {
                 continue;
             }
 
+            // Keep a dense pack legible: nudge a colliding code vertically instead of overprinting a neighbour.
+            var labelY = y;
+            foreach (var candidate in candidateOffsets)
+            {
+                var attempt = y + (candidate * density);
+                if (!Overlaps(x, attempt, placedX, placedY, placed, density))
+                {
+                    labelY = attempt;
+                    break;
+                }
+            }
+
+            if (placed < placedX.Length)
+            {
+                placedX[placed] = x;
+                placedY[placed] = labelY;
+                placed++;
+            }
+
+            // shortcut: collision checks only the first 32 placed markers; F1 grids are <=20, revisit for larger fields.
             _fill.Color = marker.DrsActive ? palette.SectorPersonal : palette.TextPrimary;
             canvas.DrawText(
                 marker.Code,
                 x,
-                y + 3f,
+                labelY + (3f * density),
                 SKTextAlign.Center,
                 _markerFont,
                 _fill);
         }
+    }
+
+    private static bool Overlaps(
+        float x,
+        float y,
+        ReadOnlySpan<float> placedX,
+        ReadOnlySpan<float> placedY,
+        int placed,
+        float density)
+    {
+        for (var index = 0; index < placed; index++)
+        {
+            if (Math.Abs(placedX[index] - x) < (18f * density)
+                && Math.Abs(placedY[index] - y) < (11f * density))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Releases the drawing resources.</summary>

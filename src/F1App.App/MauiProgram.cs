@@ -172,7 +172,13 @@ public static class MauiProgram
             sp.GetService<SqliteFactsCache>(),
             TimeProvider.System));
         builder.Services.AddSingleton<ChampionsService>();
-        builder.Services.AddSingleton<RaceVaultService>();
+        builder.Services.AddSingleton(sp => new RaceVaultService(
+            sp.GetRequiredService<JolpicaRaceVaultClient>(),
+            sp.GetRequiredService<SqliteFactsCache>(),
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ILogger<RaceVaultService>>(),
+            sp.GetService<JolpicaSeasonPolesClient>(),
+            RaceArchiveSeed.LoadBundled()));
         builder.Services.AddSingleton<TeammateDuelService>();
 
         builder.Services.AddSingleton(sp => new SqliteRaceCalendarStore(
@@ -196,6 +202,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<OpenF1SessionTimingLoader>();
         builder.Services.AddSingleton<DefaultSessionResolver>();
         builder.Services.AddSingleton<SessionRunner>();
+        builder.Services.AddSingleton<RaceSelectionService>();
+        builder.Services.AddTransient<RacePickerPage>();
         builder.Services.AddSingleton(sp => new OpenF1WeekendLoader(
             sp.GetRequiredService<OpenF1Client>(),
             sp.GetRequiredService<TimeProvider>()));
@@ -223,10 +231,10 @@ public static class MauiProgram
             sp.GetRequiredService<TimeProvider>()));
 
         builder.Services.AddSingleton<AppSettings>();
-        builder.Services.AddSingleton<TimingTowerViewModel>();
-        builder.Services.AddSingleton<TimingTowerPage>();
-        builder.Services.AddSingleton<CircuitMapViewModel>();
-        builder.Services.AddSingleton<TrackMapPage>();
+        builder.Services.AddTransient<TimingTowerViewModel>();
+        builder.Services.AddTransient<TimingTowerPage>();
+        builder.Services.AddTransient<CircuitMapViewModel>();
+        builder.Services.AddTransient<TrackMapPage>();
         builder.Services.AddSingleton<WeekendViewModel>();
         builder.Services.AddSingleton<WeekendPage>();
         builder.Services.AddSingleton<NewsViewModel>();
@@ -234,8 +242,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<SettingsViewModel>();
         builder.Services.AddSingleton<SettingsPage>();
         builder.Services.AddSingleton<ReportIssuePage>();
-        builder.Services.AddSingleton<ResultsViewModel>();
-        builder.Services.AddSingleton<ResultsPage>();
+        builder.Services.AddTransient<ResultsViewModel>();
+        builder.Services.AddTransient<ResultsPage>();
         builder.Services.AddSingleton<FactsViewModel>();
         builder.Services.AddSingleton<FactsPage>();
         builder.Services.AddSingleton<StrategyViewModel>();
@@ -247,6 +255,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<SeasonHubViewModel>();
         builder.Services.AddSingleton<SeasonHubPage>();
         builder.Services.AddSingleton<ArchiveViewModel>();
+        builder.Services.AddSingleton<ArchiveRaceDetailResolver>();
         builder.Services.AddSingleton<ArchivePage>();
         builder.Services.AddSingleton(sp => new JolpicaRaceDetailClient(
             sp.GetRequiredService<HttpClient>(),
@@ -254,6 +263,10 @@ public static class MauiProgram
             sp.GetRequiredService<SqlitePayloadCache>(),
             sp.GetRequiredService<TimeProvider>(),
             sp.GetService<JolpicaSnapshotClient>()));
+        builder.Services.AddSingleton(sp => new OpenF1RaceDetailSource(
+            sp.GetService<SqlitePayloadCache>(),
+            sp.GetRequiredService<TimeProvider>()));
+        builder.Services.AddSingleton(_ => RaceArchiveDetails.LoadBundled() ?? RaceArchiveDetails.Empty);
         builder.Services.AddTransient<RaceDetailViewModel>();
         builder.Services.AddTransient<RaceDetailPage>();
         builder.Services.AddTransient<StandingsViewModel>();
@@ -285,8 +298,8 @@ public static class MauiProgram
             commonsGate,
             sp.GetRequiredService<TimeProvider>()));
         builder.Services.AddSingleton(_ => new SqliteMediaCache(databasePath));
-        builder.Services.AddTransient<PaddockViewModel>();
-        builder.Services.AddTransient<PaddockPage>();
+        builder.Services.AddSingleton<PaddockViewModel>();
+        builder.Services.AddSingleton<PaddockPage>();
 
 
 

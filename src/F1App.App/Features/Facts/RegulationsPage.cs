@@ -64,13 +64,16 @@ public sealed class RegulationsPage : ContentPage
 
     private View BuildContent()
     {
+        var headline = Surfaces.Text("REGULATIONS", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true);
+        SemanticProperties.SetHeadingLevel(headline, SemanticHeadingLevel.Level1);
+
         var header = new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3, Tokens.Space4, Tokens.Space2),
             Spacing = Tokens.Space1,
             Children =
             {
-                Surfaces.Text("REGULATIONS", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true),
+                headline,
                 Surfaces.PageIntro(
                     "Every Formula One regulation document the FIA library publishes, newest season first. Each row is "
                     + "the FIA's own title and publication date and opens the PDF at fia.com; the app shows no "

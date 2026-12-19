@@ -7,7 +7,14 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" />
+    <!-- Native SQLite floor: fixes the 3.53.4 CVEs while keeping the managed provider on 11.0.1. -->
+    <PackageReference Include="SQLite" />
     <PackageReference Include="Polly.Core" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Facts/Data/f1db-archive.json.gz" LogicalName="F1App.Facts.F1DbArchive" />
+    <EmbeddedResource Include="Facts/Data/f1db-archive-detail.json.gz" LogicalName="F1App.Facts.F1DbArchiveDetail" />
   </ItemGroup>
 
   <ItemGroup>

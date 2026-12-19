@@ -8,25 +8,61 @@ items are marked done as they land).
 - Recovered the unfinished `agy` session on 2026-12-06. The [§T.1 plan](../superpowers/plans/2026-12-06-fetch-result-nothing-published.md)
   is implemented; the only open acceptance item is the iOS compile. See [tasks](tasks.md) and [handoff evidence](findings.md#2026-12-06--agy-handoff).
 - [Navigation review](../research/2026-12-06-navigation-ux-review.md) and [approved §T.8 plan](../superpowers/plans/2026-12-06-weekend-season-navigation.md).
-  [Baseline reconciliation](findings.md#2026-12-12--t8-baseline-reconciliation) identifies the replay state work still needed
-  before the Weekend/Season handoff. Real replay markers passed via standalone Results on both targets; native return
-  from a contextual visit is still open. No repo adoption of Spec Kit.
+  [Replay-state acceptance](findings.md#2026-12-19--t8-replay-state-and-timing-acceptance) verified ended and failed
+  replacement in standalone Timing on Windows and Android; Pit wall still needs separately tracked generation
+  gating for its classification. The atlas and typed Weekend/Season handoffs are next in [tasks](tasks.md).
+  No repo adoption of Spec Kit.
+- [Critical UX and race context](../plan.md#t9-critical-ux-and-race-context) is the owner’s current priority.
+  [Baseline and screenshots](findings.md#2026-12-19--critical-ux-baseline) cover Pit Wall, Paddock, Season and
+  Weekend. The shared race-selection contract must be settled before multiple screens implement it independently.
 - [Jolpica alpha cache](../superpowers/plans/2026-12-06-jolpica-alpha-cache.md): approved Worker and opt-in app path
   are in this worktree. [Parallel verification](findings.md#2026-12-06--parallel-jolpica-follow-up) added a local outage
   rehearsal. The [Durable Object gate](findings.md#2026-12-06--refresh-gate-implemented-locally) is now locally verified;
-  the retired hourly Cloudflare cron was superseded by the [six-hour GitHub Actions refresh](../deploy/jolpica-cache.md).
-  The first hosted fill is verified. Public builds remain unconnected. The owner requires
+  [Hourly cron is registered](findings.md#2026-12-13--hourly-jolpica-cron-enabled), but the first scheduled fill and
+  hosted recovery remain unverified. The alpha origin remains unset. The owner requires
   [proof of app identity for both Workers](findings.md#2026-12-13--app-identity-is-required), not a client API key.
   [Private HTTPS enrollment rehearsal](findings.md#2026-12-13--private-alpha-https-enrollment-rehearsal): Windows and
   Android Standings loaded with an accepted key; fallback was attempted but direct Jolpica returned 403. Staging is
-  disabled. The canonical Worker now serves the protected reader; later scheduled snapshots returned `200` for
-  accepted keys and `401` anonymously. See the [operator runbook](../deploy/jolpica-cache.md#private-alpha-access).
+  disabled. The canonical Worker now serves the protected version at 100%; live anonymous and wrong-key requests
+  returned 401. The owner's key passed the gate and reached a cache miss. Verify the first scheduled fill and
+  authorized 200 before removing the rehearsal Worker. See the [operator runbook](../deploy/jolpica-cache.md#private-alpha-access).
 
 - [Worker CI PR #23](https://github.com/aeleftheriadis/F1MauiApp/pull/23) merged to `master`; its first hosted
   deployment requires separate approval. The [encrypted private-alpha plan](../superpowers/plans/2026-12-13-encrypted-private-alpha-ci.md)
-  records the successful [Windows and Android Release acceptance](../deploy/jolpica-cache.md#acceptance-record).
-  [PR #24](https://github.com/aeleftheriadis/F1MauiApp/pull/24) proposes a manual `master`-only workflow; a normal
-  dispatch still needs the protected environment and a fresh production calendar.
+  is on `feature/jolpica-worker-observability`. Its GitHub Actions build is gated on a fresh production calendar:
+  the 17:33 UTC probe on 2026-12-13 accepted the key, but calendar and standings both returned 404 cache miss.
+  See the [CI enrollment runbook](../deploy/jolpica-cache.md#4-build-and-download-the-encrypted-private-alpha).
+  The [external refresh writer](../superpowers/plans/2026-12-14-jolpica-actions-writer.md) passed a
+  [one-off hosted staging rehearsal](../superpowers/plans/2026-12-14-jolpica-actions-hosted-rehearsal.md).
+  Staging ingress is disabled. On 2026-12-17 [PR #25](https://github.com/aeleftheriadis/F1MauiApp/pull/25) merged;
+  the separate production writer is deployed, the old Cloudflare cron is off, and the six-hour Actions schedule
+  is enabled. The [first observed run](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/50185143173) published
+  successfully; its snapshot was already stale for the build at the 05:48 UTC check on 2026-12-18. See the
+  [cutover plan](../superpowers/plans/2026-12-17-jolpica-actions-cutover.md) for the enable receipt. The
+  [encrypted build and per-device enrollment](../deploy/jolpica-cache.md#acceptance-record) passed on Windows Release
+  and an isolated Android Release emulator. [UI evidence](findings.md#2026-12-18--private-alpha-release-acceptance)
+  records the digest-only update and the Release Ailoha limitation. The final workflow merged to `master`
+  in [PR #24](https://github.com/aeleftheriadis/F1MauiApp/pull/24) at `78b00d9`. The normal `private-alpha`
+  environment allows only `master` and contains `JOLPICA_ALPHA_KEY`. Confirm the live digest before dispatch.
+  The [live reader config review](findings.md#2026-12-18--jolpica-live-config-drift-review)
+  verified that the empty cron matches production. [PR #26](https://github.com/aeleftheriadis/F1MauiApp/pull/26)
+  landed the config on `master` at `4e2e689`.
+- [Archive history source evaluation](../research/2026-12-18-archive-history-sources.md): Jolpica's delayed dump
+  was also challenged. The owner approved bundling a small F1DB seed. See the [design](../superpowers/specs/2026-12-18-offline-archive-index-design.md)
+  and [implementation plan](../superpowers/plans/2026-12-18-offline-archive-index.md). The local implementation
+  passed [offline Archive acceptance](findings.md#2026-12-19--offline-archive-acceptance) on Windows and Android
+  emulator. The owner's phone still needs an updated private-alpha build; production was not changed.
+- [Jolpica 403 handling](../research/2026-12-19-jolpica-403-handling.md) (2026-12-19): direct Jolpica remains
+  `403 cf-mitigated: challenge`; a Worker cannot bypass it. Worker 403 backoff, clear client status, the Pit wall
+  generation fix, and the owner-approved **F1DB offline detail bundle** (classification/qualifying/pit stops for
+  1,161 races) are in the worktree. Weekend labels its timetable source/timings-only state. §T.8 Task 3/4 core flows
+  (Weekend→contextual Results→Timing/Map; Season detail/replay split) are implemented with Android/Windows Ailoha
+  evidence and residual replaced-state/Back/TalkBack follow-ups. Selected-race resolution now uses the same
+  OpenF1 → Blacktop composer fallback as the initial Weekend load. Public Worker access and aggregate adoption remain
+  decisions. See [F1DB detail findings](findings.md#2026-12-19--f1db-offline-detail-and-weekend-source-label).
+- [Personal Blacktop gateway](../deploy/blacktop-proxy.md#verify-and-configure-the-existing-gateway): hosted
+  deployment, anonymous rejection, authenticated timetable and aggregate HTTP checks verified; on-device fallback
+  remains open because OpenF1 currently supplies the timetable.
 - 2026-12-12: [full Windows/Android Ailoha review](../research/2026-12-12-windows-android-ailoha-review.md) found
   a duplicate-route crash on Android text-size change, stale Timing rows and mixed palettes. The
   [regression recheck](findings.md#2026-12-12--ailoha-regression-recheck) verified the fixes and real moving

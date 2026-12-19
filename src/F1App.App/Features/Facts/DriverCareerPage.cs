@@ -113,16 +113,19 @@ public sealed class DriverCareerPage : ContentPage
         // that re-parented it without this would leave the old tree holding it.
         Surfaces.Detach(_results, _loadResults);
 
+        var headline = Bind(
+            Surfaces.Text("driver", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true),
+            Label.TextProperty,
+            nameof(DriverCareerViewModel.Headline));
+        SemanticProperties.SetHeadingLevel(headline, SemanticHeadingLevel.Level1);
+
         var header = new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3, Tokens.Space4, Tokens.Space2),
             Spacing = 2,
             Children =
             {
-                Bind(
-                    Surfaces.Text("driver", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true),
-                    Label.TextProperty,
-                    nameof(DriverCareerViewModel.Headline)),
+                headline,
                 Bind(
                     Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
                     Label.TextProperty,

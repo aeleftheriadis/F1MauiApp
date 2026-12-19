@@ -5,7 +5,6 @@ using F1App.Domain;
 using F1App.Services;
 using F1App.Telemetry.Providers;
 using F1App.Telemetry.Timing;
-using F1App.Telemetry.Weekend;
 using F1App.Theme;
 
 namespace F1App.Features.Results;
@@ -32,7 +31,7 @@ public sealed record TimingDisplayRow(
 /// <summary>Picks a session from the current weekend and shows its published timing table.</summary>
 public sealed partial class ResultsViewModel : ObservableObject
 {
-    private readonly TimetableComposer _composer;
+    private readonly RaceSelectionService _selection;
     private readonly OpenF1SessionTimingLoader _timingLoader;
     private readonly SessionRunner _runner;
     private readonly OpenF1Client _client;
@@ -40,28 +39,33 @@ public sealed partial class ResultsViewModel : ObservableObject
     private WeekendSchedule? _schedule;
     private SessionSlot? _selected;
     private long _selectionLoad;
+    private long _appliedRevision;
+    private bool _isContextual;
+    private WeekendSchedule? _contextSchedule;
+    private SessionSlot? _contextSlot;
 
     public ResultsViewModel(
-        TimetableComposer composer,
+        RaceSelectionService selection,
         OpenF1SessionTimingLoader timingLoader,
         SessionRunner runner,
         OpenF1Client client,
         TimeProvider timeProvider)
     {
-        ArgumentNullException.ThrowIfNull(composer);
+        ArgumentNullException.ThrowIfNull(selection);
         ArgumentNullException.ThrowIfNull(timingLoader);
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
-        _composer = composer;
+        _selection = selection;
         _timingLoader = timingLoader;
         _runner = runner;
         _client = client;
         _timeProvider = timeProvider;
+        _selection.Changed += OnSelectionChanged;
 
         Headline = "results";
-        Status = "select a session";
+        Status = "select a race";
         ReplayStatus = string.Empty;
         SelectedSession = -1;
 
@@ -94,54 +98,118 @@ public sealed partial class ResultsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool CanReplay { get; set; }
 
-    /// <summary>Loads the weekend once and fills the picker.</summary>
+    /// <summary>True when this page was pushed for one fixed Weekend session.</summary>
+    public bool IsContextual => _isContextual;
+
+    /// <summary>The accepted replay generation owned by this contextual visit, or zero.</summary>
+    [ObservableProperty]
+    public partial long ReplayGeneration { get; set; }
+
+    /// <summary>True when Timing/Map links can open the owned drawable generation.</summary>
+    [ObservableProperty]
+    public partial bool HasReplayLinks { get; set; }
+
+    /// <summary>Fixes this visit to one Weekend schedule/slot without touching the shared selection.</summary>
+    public void SetSessionContext(WeekendSchedule schedule, SessionSlot slot)
+    {
+        ArgumentNullException.ThrowIfNull(schedule);
+        ArgumentNullException.ThrowIfNull(slot);
+
+        _isContextual = true;
+        _contextSchedule = schedule;
+        _contextSlot = slot;
+        _selectionLoad++;
+        _appliedRevision = long.MinValue;
+        _schedule = schedule;
+        _selected = slot;
+        Rows.Clear();
+        SessionNames.Clear();
+        ReplayStatus = string.Empty;
+        ReplayGeneration = 0;
+        HasReplayLinks = false;
+        SelectedSession = -1;
+        CanReplay = slot.HasTelemetry();
+        Headline = $"{schedule.MeetingName} · {slot.Name}";
+        Status = $"{schedule.Circuit.Name}, {schedule.Circuit.Country}";
+        IsBusy = false;
+    }
+
+    /// <summary>Loads the fixed contextual slot exactly once per explicit visit.</summary>
+    public Task LoadContextAsync(WeekendSchedule schedule, SessionSlot slot, CancellationToken cancellationToken)
+    {
+        SetSessionContext(schedule, slot);
+        return LoadSessionAsync(slot, cancellationToken);
+    }
+
+    /// <summary>Loads the selected race's timetable once and fills the picker.</summary>
     /// <returns>The index that should be selected by default, or -1.</returns>
     public async Task<int> EnsureScheduleAsync(bool refresh, CancellationToken cancellationToken)
     {
-        if (_schedule is not null)
+        await _selection.EnsureInitializedAsync(cancellationToken).ConfigureAwait(true);
+        if (refresh && _selection.Current is { } current)
         {
-            return DefaultIndex(_schedule);
+            await _selection.SelectAsync(current.Race, cancellationToken, refresh: true).ConfigureAwait(true);
         }
 
-        IsBusy = true;
-        Status = "loading the weekend timetable";
+        ApplySelection();
 
-        try
+        if (_schedule is null)
         {
-            var year = _timeProvider.GetUtcNow().Year;
-            var loaded = await _composer.LoadAsync(year, refresh, cancellationToken).ConfigureAwait(true);
-
-            switch (loaded)
-            {
-                case WeekendTimetable timetable:
-                    var schedule = timetable.Schedule;
-                    _schedule = schedule;
-                    Headline = schedule.MeetingName;
-                    CanReplay = timetable.TelemetryAvailable;
-
-                    SessionNames.Clear();
-                    foreach (var slot in schedule.Sessions)
-                    {
-                        SessionNames.Add($"{slot.Name} · {Dates.DayTime(slot.Start)}");
-                    }
-
-                    var where = $"{schedule.Circuit.Name}, {schedule.Circuit.Country}";
-                    Status = timetable.TelemetryAvailable ? where : $"{where} · {TimetableNotice.TimingsOnly}";
-                    return DefaultIndex(schedule);
-                case NothingPublished or HttpFailure or RateLimited:
-                    Status = FetchStatus.Describe(loaded, "timetable");
-                    CanReplay = false;
-                    return -1;
-                default:
-                    Status = "timetable unavailable";
-                    CanReplay = false;
-                    return -1;
-            }
+            return -1;
         }
-        finally
+
+        return DefaultIndex(_schedule);
+    }
+
+    private void OnSelectionChanged(object? sender, EventArgs args)
+    {
+        if (_isContextual)
         {
-            IsBusy = false;
+            return;
         }
+
+        ApplySelection();
+    }
+
+    private void ApplySelection()
+    {
+        if (_isContextual)
+        {
+            return;
+        }
+
+        var snapshot = _selection.Current;
+        if (snapshot is null || snapshot.Revision == _appliedRevision)
+        {
+            return;
+        }
+
+        _appliedRevision = snapshot.Revision;
+        _selectionLoad++;
+        _selected = null;
+        _schedule = snapshot.Schedule;
+        Rows.Clear();
+        SessionNames.Clear();
+        ReplayStatus = string.Empty;
+        SelectedSession = -1;
+        IsBusy = snapshot.IsResolvingSchedule;
+
+        if (_schedule is null)
+        {
+            Headline = snapshot.Title;
+            Status = snapshot.Problem ?? "loading timetable for this race";
+            CanReplay = false;
+            return;
+        }
+
+        Headline = snapshot.Title;
+        CanReplay = _schedule.Sessions.Any(static slot => slot.HasTelemetry());
+        foreach (var slot in _schedule.Sessions)
+        {
+            SessionNames.Add($"{slot.Name} · {Dates.DayTime(slot.Start)}");
+        }
+
+        Status = $"{_schedule.Circuit.Name}, {_schedule.Circuit.Country}";
     }
 
     /// <summary>Loads the timing table for the session at <paramref name="index"/>.</summary>
@@ -152,7 +220,11 @@ public sealed partial class ResultsViewModel : ObservableObject
             return;
         }
 
-        var slot = _schedule.Sessions[index];
+        await LoadSessionAsync(_schedule.Sessions[index], cancellationToken).ConfigureAwait(true);
+    }
+
+    private async Task LoadSessionAsync(SessionSlot slot, CancellationToken cancellationToken)
+    {
         var load = ++_selectionLoad;
         if (_selected != slot)
         {
@@ -223,7 +295,7 @@ public sealed partial class ResultsViewModel : ObservableObject
                 Rows.Add(ToRow(entry, best1, best2, best3, official, grid, passes));
             }
 
-            Status = $"{timing.Entries.Length} drivers · {timing.Start.ToLocalTime():ddd dd MMM HH:mm} · {officialStatus}";
+            Status = $"{timing.Entries.Length} drivers · {timing.Start.ToLocalTime().ToString("ddd dd MMM HH:mm", Dates.Culture)} · {officialStatus}";
         }
         finally
         {
@@ -249,14 +321,26 @@ public sealed partial class ResultsViewModel : ObservableObject
         }
 
         ReplayStatus = $"loading {slot.Name} replay";
+        ReplayGeneration = 0;
+        HasReplayLinks = false;
         var reason = await _runner
             .SwitchToAsync(
-                new SessionRequest(sessionKey, slot.Name, slot.Start.AddMinutes(10), _schedule.Circuit.Id, _schedule.MeetingName),
+                new SessionRequest(
+                    sessionKey,
+                    slot.Name,
+                    slot.Start.AddMinutes(10),
+                    _schedule.Circuit.Id,
+                    _schedule.MeetingName,
+                    _selection.Current?.Race.Date ?? DateOnly.FromDateTime(slot.Start.UtcDateTime),
+                    _schedule.CircuitImage),
                 cancellationToken)
             .ConfigureAwait(true);
 
         if (_selected == slot)
         {
+            var state = _runner.State;
+            ReplayGeneration = reason is null && state.IsDrawable ? state.Generation : 0;
+            HasReplayLinks = ReplayGeneration != 0;
             ReplayStatus = reason is null
                 ? $"recorded {slot.Name} ready in Timing"
                 : $"could not replay {slot.Name}: {reason}";

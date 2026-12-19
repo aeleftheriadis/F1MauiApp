@@ -343,7 +343,7 @@ public sealed class ChampionshipSwingTests
 
         // 5th to 3rd is a two-place gain, not three.
         Assert.Equal("2", swing.PositionsMoved?.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        Assert.Equal("title P3 · 410 pts · +18 this race · 2 places gained", swing.Describe());
+        Assert.Equal("Championship rank: 3rd · 410 pts · +18 this race · 2 places gained", swing.Describe());
     }
 
     [Fact]
@@ -351,7 +351,7 @@ public sealed class ChampionshipSwingTests
     {
         var swing = new ChampionshipSwing(PositionStart: 2, PositionNow: 4, PointsStart: 300, PointsNow: 302);
 
-        Assert.Equal("title P4 · 302 pts · +2 this race · 2 places lost", swing.Describe());
+        Assert.Equal("Championship rank: 4th · 302 pts · +2 this race · 2 places lost", swing.Describe());
     }
 
     [Fact]
@@ -365,6 +365,6 @@ public sealed class ChampionshipSwingTests
     {
         var swing = new ChampionshipSwing(PositionStart: 1, PositionNow: 1, PointsStart: 400, PointsNow: 400);
 
-        Assert.Equal("title P1 · 400 pts", swing.Describe());
+        Assert.Equal("Championship rank: 1st · 400 pts", swing.Describe());
     }
 }

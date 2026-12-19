@@ -11,6 +11,8 @@
 **Spec:** [Worker access: private alpha and Play attestation](../specs/2026-12-13-worker-access-design.md).
 
 **Handoff:** Local implementation, Windows/Android rehearsal and protected production deploy are recorded in the
+
+> **Status (2026-12-19): implemented and deployed.** Hosted scheduled fill and authorized HTTP 200 were verified; Play attestation remains deferred. Checkboxes below are historical.
 [task ledger](../../agent/tasks.md). Hosted scheduled fill and authorized HTTP 200 remain open; the production KV was
 replaced with owner approval after Cloudflare rejected the old binding.
 

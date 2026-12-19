@@ -1,4 +1,3 @@
-using NUnit.Framework;
 using OpenQA.Selenium.Appium;
 using OpenQA.Selenium.Appium.Android;
 
@@ -15,36 +14,50 @@ namespace F1App.UITests.Android;
 /// </para>
 /// <para>
 /// **Android locator facts, all measured:** a bottom tab is found by its accessible name
-/// (<c>MobileBy.AccessibilityId("More")</c>); a MAUI <c>AutomationId</c> surfaces as the **resource-id**, fully qualified
+/// (<c>MobileBy.AccessibilityId("More")</c>); a MAUI `AutomationId` surfaces as the **resource-id**, fully qualified
 /// (<c>com.companyname.f1mauiapp:id/report.title</c>), *not* as an accessibility id; and a `Grid` carrying a
 /// `TapGestureRecognizer` reports `clickable="false"` yet still responds to `Click()` once the tap handler is not throwing
 /// (it was: see `Feedback`).
 /// </para>
 /// </remarks>
-[TestFixture]
-public sealed class SmokeTests
+[Collection(AppiumCollection.Name)]
+public sealed class SmokeTests : IDisposable
 {
     private const string Id = AppiumSession.AppPackage + ":id/";
 
-    [Test]
+    public void Dispose()
+    {
+        // xUnit owns ordering; leave the shared session on the tab the next test expects.
+        for (var attempt = 0; attempt < 3 && Require().FindElements(MobileBy.AccessibilityId("Navigate up")).Any(); attempt++)
+        {
+            Require().FindElement(MobileBy.AccessibilityId("Navigate up")).Click();
+            Thread.Sleep(TimeSpan.FromMilliseconds(500));
+        }
+
+        Require().FindElement(MobileBy.AccessibilityId("Season")).Click();
+    }
+
+    [Fact]
     public void TheAppStartsOnTheSeasonHub()
     {
         // "2026 season" is the hub's own subtitle: page content, not shell chrome.
-        Assert.That(Require().FindElement(MobileBy.XPath("//*[@text='2026 season']")).Displayed, Is.True);
+        Assert.True(
+            Require().FindElement(MobileBy.XPath("//*[@text='2026 season']")).Displayed,
+            "the season hub did not show its current-season subtitle");
     }
 
-    [Test]
+    [Fact]
     public void TheMoreListExposesEveryDestination()
     {
         OpenMore();
 
         foreach (var route in new[] { "weekend", "results", "strategy", "track", "compare", "timing", "facts", "news", "settings", "report" })
         {
-            Assert.That(Find(Id + "more." + route).Displayed, Is.True, $"missing row for '{route}'");
+            Assert.True(Find(Id + "more." + route).Displayed, $"missing row for '{route}'");
         }
     }
 
-    [Test]
+    [Fact]
     public void TheReportFormTakesATitleAndOffersTheTwoActions()
     {
         OpenMore();
@@ -53,17 +66,17 @@ public sealed class SmokeTests
         var title = Find(Id + "report.title");
         title.SendKeys("smoke test title");
 
-        Assert.That(title.Text, Does.Contain("smoke test"));
-        Assert.That(Find(Id + "report.open").Displayed, Is.True);
-        Assert.That(Find(Id + "report.copy").Displayed, Is.True);
-        Assert.That(Find(Id + "report.kind.Enhancement").Displayed, Is.True);
+        Assert.Contains("smoke test", title.Text);
+        Assert.True(Find(Id + "report.open").Displayed, "the open action is missing");
+        Assert.True(Find(Id + "report.copy").Displayed, "the copy action is missing");
+        Assert.True(Find(Id + "report.kind.Enhancement").Displayed, "the enhancement choice is missing");
     }
 
     /// <summary>Taps the More bottom tab and waits for its list to be on screen.</summary>
     private static void OpenMore()
     {
         Require().FindElement(MobileBy.AccessibilityId("More")).Click();
-        Assert.That(Find(Id + "more.report").Displayed, Is.True, "the More list did not open");
+        Assert.True(Find(Id + "more.report").Displayed, "the More list did not open");
     }
 
     private static AppiumElement Find(string id) => Require().FindElement(MobileBy.Id(id));

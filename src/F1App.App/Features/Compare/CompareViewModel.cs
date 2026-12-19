@@ -10,11 +10,14 @@ namespace F1App.Features.Compare;
 public sealed partial class CompareViewModel : ObservableObject
 {
     private readonly SessionRunner _runner;
+    private readonly RaceSelectionService _selection;
 
-    public CompareViewModel(SessionRunner runner)
+    public CompareViewModel(SessionRunner runner, RaceSelectionService selection)
     {
         ArgumentNullException.ThrowIfNull(runner);
+        ArgumentNullException.ThrowIfNull(selection);
         _runner = runner;
+        _selection = selection;
 
         Headline = string.Empty;
         Status = "waiting for a replay";
@@ -47,12 +50,24 @@ public sealed partial class CompareViewModel : ObservableObject
     /// <returns><see langword="true"/> when the list changed and the pickers need reselecting.</returns>
     public bool RefreshDriverList()
     {
-        var session = _runner.Loaded;
+        var state = _runner.State;
+        var session = state.Session;
 
-        if (session is null || session.Samples.IsEmpty)
+        if (session is null || session.Samples.IsEmpty || !_selection.IsReplayForSelection(state.Request))
         {
-            Status = _runner.FailureReason ?? "no replay loaded yet";
-            return false;
+            var hadDrivers = Drivers.Count > 0;
+            var reason = _selection.Current?.Problem ?? "No replay is selected for this race. Open Results or Season to replay a session.";
+            if (hadDrivers)
+            {
+                Drivers.Clear();
+                Left = null;
+                Right = null;
+                EmptyReason = reason;
+            }
+
+            Headline = _selection.Current?.Title ?? "compare";
+            Status = reason;
+            return hadDrivers;
         }
 
         var numbers = session.Samples
@@ -77,7 +92,7 @@ public sealed partial class CompareViewModel : ObservableObject
             Drivers.Add(label);
         }
 
-        Headline = session.Label;
+        Headline = _selection.Current?.Title ?? session.Label;
         Status = $"{numbers.Length} cars · {session.Samples.Length} samples · {session.From.ToLocalTime():HH:mm:ss}";
 
         return true;
@@ -86,10 +101,13 @@ public sealed partial class CompareViewModel : ObservableObject
     /// <summary>Builds the two traces for the current picks.</summary>
     public void Build()
     {
-        var session = _runner.Loaded;
+        var state = _runner.State;
+        var session = state.Session;
 
-        if (session is null)
+        if (session is null || !_selection.IsReplayForSelection(state.Request))
         {
+            Left = null;
+            Right = null;
             return;
         }
 

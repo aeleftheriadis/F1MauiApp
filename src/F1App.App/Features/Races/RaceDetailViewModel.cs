@@ -21,26 +21,33 @@ public sealed record RaceDetailRow(string Lead, string Name, string Detail, stri
 public sealed partial class RaceDetailViewModel : ObservableObject
 {
     private readonly JolpicaRaceDetailClient _client;
+    private readonly OpenF1RaceDetailSource _openF1;
     private readonly LapChartService _chartService;
     private readonly RaceConditionsClient _conditions;
+    private readonly RaceArchiveDetails _archiveDetails;
     private readonly TimeProvider _timeProvider;
     private long _detailLoad;
 
     public RaceDetailViewModel(
         JolpicaRaceDetailClient client,
+        OpenF1RaceDetailSource openF1,
         LapChartService chartService,
         RaceConditionsClient conditions,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        RaceArchiveDetails? archiveDetails = null)
     {
         ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(openF1);
         ArgumentNullException.ThrowIfNull(chartService);
         ArgumentNullException.ThrowIfNull(conditions);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _client = client;
+        _openF1 = openF1;
         _chartService = chartService;
         _conditions = conditions;
         _timeProvider = timeProvider;
+        _archiveDetails = archiveDetails ?? RaceArchiveDetails.Empty;
         Headline = "race";
         Subhead = string.Empty;
         Status = "loading";
@@ -69,6 +76,10 @@ public sealed partial class RaceDetailViewModel : ObservableObject
     [ObservableProperty]
     public partial DateOnly RaceDate { get; set; }
 
+    private DateOnly? _expectedDate;
+    private string? _raceName;
+    private string? _circuitName;
+
     /// <summary>The pit-stop board: quickest stop first, unmeasured stops last.</summary>
     [ObservableProperty]
     public partial string PitStopNote { get; set; }
@@ -96,17 +107,28 @@ public sealed partial class RaceDetailViewModel : ObservableObject
     [ObservableProperty]
     public partial string ChartStatus { get; set; }
 
+    /// <summary>True when the visible detail came from the bundled F1DB asset rather than a provider.</summary>
+    public bool IsBundledDetail { get; private set; }
+
     /// <summary>True when there is a chart to draw.</summary>
     public bool HasChart => Chart is { IsEmpty: false };
 
     partial void OnChartChanged(LapChartData? value) => OnPropertyChanged(nameof(HasChart));
 
     /// <summary>Sets which race to show; the page calls this before loading.</summary>
-    public void Select(int season, int round)
+    public void Select(
+        int season,
+        int round,
+        DateOnly? expectedDate = null,
+        string? raceName = null,
+        string? circuitName = null)
     {
         ++_detailLoad;
         Season = season;
         Round = round;
+        _expectedDate = expectedDate;
+        _raceName = raceName;
+        _circuitName = circuitName;
     }
 
     /// <summary>Loads the race once. Safe to call again after a failure.</summary>
@@ -129,25 +151,71 @@ public sealed partial class RaceDetailViewModel : ObservableObject
         Subhead = string.Empty;
         PitStopNote = string.Empty;
         Weather = string.Empty;
+        IsBundledDetail = false;
         IsBusy = true;
         Status = string.Create(CultureInfo.InvariantCulture, $"loading {season} round {round}");
 
         try
         {
             DateTimeOffset? fetchedAt = null;
-            var loaded = await _client.GetAsync(season, round, at => fetchedAt = at, cancellationToken).ConfigureAwait(true);
-            if (load != _detailLoad)
+            RaceDetail? local = null;
+            RaceDetail? bundled;
+            if (_archiveDetails.Find(season, _expectedDate, round) is { } offline)
             {
-                return;
+                bundled = offline;
+            }
+            else
+            {
+                bundled = null;
+                local = _expectedDate is { } expected && _raceName is { Length: > 0 } raceName
+                    ? await _openF1.TryCachedAsync(
+                        season,
+                        round,
+                        expected,
+                        raceName,
+                        _circuitName ?? string.Empty,
+                        cancellationToken).ConfigureAwait(true)
+                    : null;
+                if (load != _detailLoad)
+                {
+                    return;
+                }
             }
 
-            if (loaded is not RaceDetail detail)
+            RaceDetail detail;
+            if (bundled is not null)
             {
-                Status = loaded is NothingPublished or HttpFailure or RateLimited
-                    ? FetchStatus.Describe(loaded, "race") : "race unavailable";
-                return;
+                detail = bundled;
+            }
+            else if (local is not null)
+            {
+                detail = local;
+            }
+            else
+            {
+                var loaded = await _client.GetAsync(season, round, at => fetchedAt = at, cancellationToken).ConfigureAwait(true);
+                if (load != _detailLoad)
+                {
+                    return;
+                }
+
+                if (loaded is not RaceDetail remote)
+                {
+                    Status = loaded is NothingPublished or HttpFailure or RateLimited
+                        ? FetchStatus.Describe(loaded, "race") : "race unavailable";
+                    return;
+                }
+
+                if (_expectedDate is { } expectedDate && remote.Date != expectedDate)
+                {
+                    Status = "race detail did not match the selected event";
+                    return;
+                }
+
+                detail = remote;
             }
 
+            IsBundledDetail = detail.Source.StartsWith("F1DB", StringComparison.Ordinal);
             Headline = detail.RaceName;
             RaceDate = detail.Date;
             Subhead = string.Create(CultureInfo.InvariantCulture,
@@ -160,7 +228,17 @@ public sealed partial class RaceDetailViewModel : ObservableObject
             var qualifying = detail.QualifyingUnavailable ? "qualifying unavailable" : Describe(detail.Qualifying.Length, "qualifying");
             var stops = detail.PitStopsUnavailable ? "pit stops unavailable" : Describe(detail.PitStops.Length, "pit stops");
             Status = string.Create(CultureInfo.InvariantCulture, $"{detail.Classification.Length} classified · {qualifying} · {stops}")
-                + FetchStatus.DescribeJolpicaAge(fetchedAt, _timeProvider.GetUtcNow());
+                + (detail.Source == "Jolpica"
+                    ? FetchStatus.DescribeJolpicaAge(fetchedAt, _timeProvider.GetUtcNow())
+                    : $" · {detail.Source}");
+
+            if (detail.Source != "Jolpica")
+            {
+                Weather = detail.Source.StartsWith("F1DB", StringComparison.Ordinal)
+                    ? "weather is not part of the bundled F1DB detail"
+                    : "weather is not part of the cached OpenF1 classification";
+                return;
+            }
 
             Weather = "reading conditions";
             var conditions = await _conditions.GetAsync(season, detail.Date, cancellationToken).ConfigureAwait(true);

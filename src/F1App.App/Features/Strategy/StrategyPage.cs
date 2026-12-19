@@ -7,7 +7,7 @@ public sealed class StrategyPage : ContentPage
 {
     private readonly StrategyViewModel _viewModel;
     private readonly Picker _picker;
-    private bool _loaded;
+    private bool _suppressPicker;
 
     public StrategyPage(StrategyViewModel viewModel)
     {
@@ -30,7 +30,7 @@ public sealed class StrategyPage : ContentPage
         };
         _picker.SelectedIndexChanged += async (_, _) =>
         {
-            if (_picker.SelectedIndex >= 0)
+            if (!_suppressPicker && _picker.SelectedIndex >= 0)
             {
                 await _viewModel.SelectAsync(_picker.SelectedIndex, CancellationToken.None);
             }
@@ -46,18 +46,21 @@ public sealed class StrategyPage : ContentPage
         // Controls created once in the constructor must leave the old tree before the rebuild.
         Surfaces.Detach(_picker);
 
+        var headline = Bind(new Label
+        {
+            FontSize = Tokens.FontTitle,
+            FontAttributes = FontAttributes.Bold,
+            TextColor = Themes.Current.TextPrimary,
+        }, Label.TextProperty, nameof(StrategyViewModel.Headline));
+        SemanticProperties.SetHeadingLevel(headline, SemanticHeadingLevel.Level1);
+
         var header = new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3),
             Spacing = Tokens.Space2,
             Children =
             {
-                Bind(new Label
-                {
-                    FontSize = Tokens.FontTitle,
-                    FontAttributes = FontAttributes.Bold,
-                    TextColor = Themes.Current.TextPrimary,
-                }, Label.TextProperty, nameof(StrategyViewModel.Headline)),
+                headline,
                 Surfaces.PageIntro(
                     "One strip per stint per driver, coloured by tyre compound."),
                 Surfaces.Field(_picker, Tokens.MinTouchTarget),
@@ -92,13 +95,6 @@ public sealed class StrategyPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
-
-        if (_loaded)
-        {
-            return;
-        }
-
-        _loaded = true;
         _ = LoadAsync();
     }
     /// <summary>
@@ -125,10 +121,17 @@ public sealed class StrategyPage : ContentPage
         try
         {
             var index = await _viewModel.EnsureScheduleAsync(CancellationToken.None);
-
+            _suppressPicker = true;
+            _picker.SelectedIndex = -1;
             if (index >= 0)
             {
                 _picker.SelectedIndex = index;
+            }
+
+            _suppressPicker = false;
+
+            if (index >= 0)
+            {
                 await _viewModel.SelectAsync(index, CancellationToken.None);
             }
         }

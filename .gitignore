@@ -32,6 +32,7 @@ secrets.json
 .localtoken
 *.agekey
 jolpica-enrollment.txt
+/.private-alpha/
 
 # Implicit project that dotnet run creates beside a file-based C# check script.
 tools/packages.lock.json

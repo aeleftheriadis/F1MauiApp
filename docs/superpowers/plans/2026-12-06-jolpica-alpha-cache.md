@@ -12,6 +12,8 @@
 
 **Status (2026-12-06):** Local implementation complete; mixed local/staging verification steps below stay open until hosted approval. See [measurements and remaining gates](../../deploy/jolpica-cache.md).
 
+> **Status update (2026-12-19):** implementation is complete and the production reader, private-alpha enrollment and GitHub Actions refresh are active. Unchecked rollout boxes were superseded by the private-alpha/production cutover; the public `JOLPICA_CACHE_ORIGIN` remains unset. See `docs/agent/tasks.md`.
+
 ## Global constraints
 
 - Start implementation after §T.1. All alpha users are eligible only after a staged verification and separate rollout approval. An unset endpoint preserves direct-only behavior.

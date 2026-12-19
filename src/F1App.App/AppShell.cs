@@ -65,6 +65,8 @@ public sealed partial class AppShell : Shell
     ];
 
     private readonly IServiceProvider _services;
+    private readonly SessionRunner _runner;
+    private readonly RaceSelectionService _selection;
 
     public AppShell(IServiceProvider services, SessionRunner runner)
     {
@@ -72,6 +74,8 @@ public sealed partial class AppShell : Shell
         ArgumentNullException.ThrowIfNull(runner);
 
         _services = services;
+        _runner = runner;
+        _selection = services.GetRequiredService<RaceSelectionService>();
 
         ApplyChrome();
 
@@ -90,10 +94,12 @@ public sealed partial class AppShell : Shell
             Themes.Changed -= OnThemeChanged;
             Themes.Changed += OnThemeChanged;
             ApplyChrome();
+            AttachRaceToolbar();
         };
         Unloaded += (_, _) => Themes.Changed -= OnThemeChanged;
+        Navigated += (_, _) => AttachRaceToolbar();
 
-        runner.Start();
+        _ = StartAsync();
 
         // F1APP_SMOKE=1 walks every destination once, logging any page that throws.
         if (Environment.GetEnvironmentVariable("F1APP_SMOKE") == "1")
@@ -121,9 +127,56 @@ public sealed partial class AppShell : Shell
         Routing.RegisterRoute("driver", new ServicesRouteFactory(services, typeof(DriverCareerPage)));
         Routing.RegisterRoute("team", new ServicesRouteFactory(services, typeof(TeamCareerPage)));
         Routing.RegisterRoute("circuit", new ServicesRouteFactory(services, typeof(CircuitRecordPage)));
+        Routing.RegisterRoute("race", new ServicesRouteFactory(services, typeof(RacePickerPage)));
     }
 
-    private void OnThemeChanged(object? sender, EventArgs args) => ApplyChrome();
+    private void AttachRaceToolbar()
+    {
+        if (CurrentPage is not { } page || page is RacePickerPage
+            || page.ToolbarItems.Any(static item => item.Text == "Change race"))
+        {
+            return;
+        }
+
+        var picker = new ToolbarItem("Change race", null, async () => await GoToAsync("race"))
+        {
+            AutomationId = "ChangeRace",
+        };
+        page.ToolbarItems.Insert(0, picker);
+        page.Loaded += (_, _) => AttachRaceToolbar();
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs args)
+    {
+        ApplyChrome();
+
+        // The native toolbar keeps its old foreground after a palette swap until the item is recreated.
+        if (CurrentPage is { } page)
+        {
+            var picker = page.ToolbarItems.FirstOrDefault(static item => item.Text == "Change race");
+            if (picker is not null)
+            {
+                page.ToolbarItems.Remove(picker);
+                page.ToolbarItems.Insert(0, picker);
+            }
+        }
+    }
+
+    private async Task StartAsync()
+    {
+        try
+        {
+            await _selection.EnsureInitializedAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            Diagnostics.Write("PAGE", exception, "race selection start");
+        }
+        finally
+        {
+            _runner.Start();
+        }
+    }
 
     /// <summary>Shell shape follows the same switch the pages use, so shell and content never disagree.</summary>
     private static bool IsPhone => Responsive.IsPhone;

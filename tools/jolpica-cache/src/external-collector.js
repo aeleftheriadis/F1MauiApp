@@ -31,6 +31,9 @@ export async function collectSnapshots(writerOrigin, key, { fetchWriter = fetch,
   }, now, wait);
   const complete = Boolean(snapshots.calendar && snapshots.standings);
   const payload = { claim, snapshots: complete ? snapshots : null };
+  if (notBefore && retryAfter === null) {
+    retryAfter = String(Math.max(1, Math.ceil((notBefore - +now) / 1000)));
+  }
   const result = await post('settle', notBefore ? { claim, retryAfter } : payload);
   if (result.status !== 204) throw new Error('Writer did not accept settlement');
   if (notBefore) return 'throttled';

@@ -10,6 +10,8 @@
 
 **Spec:** [Approved Weekend and Season design](../specs/2026-12-06-weekend-season-navigation-design.md). Evidence: [baseline and pilot](../../research/2026-12-06-replay-navigation-baseline.md).
 
+> **Status (2026-12-19): Tasks 1–4 core flows implemented.** Contextual Weekend → Results → replay-link smoke added on Android (suite 7/7) and Windows (suite 4/4). Still-valid follow-ups: forced replaced-state, TalkBack/focus restoration and return-scroll evidence; Android clean-state Season calendar evidence; two-race replay walkthrough; tick/frame benchmark. Checkboxes below are historical and not maintained.
+
 ## Global constraints
 
 - Before editing shared app files, finish and verify §T.1 or have the user choose a separately isolated baseline and integration order. The current §T.1 slice is partial, and both plans touch `SessionRunner`, Results, Season, Weekend and Track. Default is sequential after §T.1. Do not copy its unfinished changes, change its absence contract, or ship a half-migrated tree.
@@ -29,6 +31,11 @@
 
 ### Task 1: Make replay readiness and snapshot identity authoritative
 
+**2026-12-19 checkpoint:** generation state, Timing and Pit wall badge implemented; the existing readiness/error
+contract remains `SwitchToAsync`, and `RequestReplayAsync` accepts a generation. The [acceptance record](../../agent/findings.md#2026-12-19--t8-replay-state-and-timing-acceptance)
+includes 377 Release tests, both Debug builds and Ailoha Timing/Compare checks. Native speech rerun remains open;
+Pit wall's existing classification lifetime is tracked separately.
+
 **Files:** `src/F1App.App/Services/SessionRunner.cs`, `src/F1App.App/Services/ReplayState.cs` (new), `src/F1App.App/Features/TimingTower/{TimingTowerViewModel,TimingTowerPage}.cs`, `src/F1App.App/Features/PitWall/PitWallPage.cs` (replay badge only); tests `tests/F1App.Telemetry.Tests/SessionRunnerTests.cs` (new), `F1App.Telemetry.Tests.csproj` for test-only source links.
 
 **Interfaces:** `SessionRunner.State : ReplayState`; immutable `ReplayState` carries `Generation : long`, `Request : SessionRequest?`, `Phase : ReplayPhase`, `Session : ReplaySession?`, `Status : string`. `ReplayPhase` values: `Idle`, `Loading`, `Ready`, `Ended`, `Unavailable`. `SwitchToAsync(SessionRequest request, CancellationToken cancellationToken) : Task<long>` returns the accepted generation, not load success; existing await-only statements remain valid. `TryReadReplay(long? expectedGeneration, Span<TelemetryFrame> frames, out ReplayState state, out int count) : bool` returns true only for a coherent drawable current generation. `null` follows the current replay for standalone readers, not for pushed screens.
@@ -41,6 +48,11 @@
 
 ### Task 2: Render matching maps and settle atlas failures
 
+**2026-12-19 checkpoint:** standalone selection and generation-bound map implemented. [Ailoha evidence](../../agent/findings.md#2026-12-19--t8-track-atlas-selection)
+shows both platforms clearing the old illustration when Jeddah returns 404, and a controlled delayed outline
+on Windows. Late-photo completion and tick measurement are not verified; the contextual map is not yet exposed
+by a user action.
+
 **Files:** `src/F1App.App/Features/TrackMap/CircuitMapViewModel.cs`, `TrackMapPage.cs`; `src/F1App.Visuals/` renderer unchanged unless verification demonstrates a renderer defect; `tests/F1App.UITests.Android/InteractionTests.cs` and `tests/F1App.UITests.Windows/` for visible UI checks.
 
 **Interfaces:** `TrackMapPage.SetReplayContext(long expectedGeneration) : void` sets one immutable contextual mode before display. Uses Task 1's `SessionRunner.TryReadReplay`. Keep `CircuitMapViewModel.SelectAsync(int index, CancellationToken cancellationToken) : Task` for standalone atlas selection.
@@ -51,6 +63,10 @@
 - [ ] **GREEN:** Recheck the failed selection and delayed completion. Build Android/Windows and verify that the standalone atlas still works independently with no replay; Task 3 completes user-driven contextual entry. Compare existing `SnapshotStoreBenchmarks` and `TrackRenderBenchmarks` before/after; measure replay render ticks and allocations for any new hot per-frame check rather than claiming none by inspection.
 
 ### Task 3: Push Weekend Results, then replay Timing or Map
+
+**2026-12-19 checkpoint:** contextual Weekend row action, fixed contextual Results, transient Results/Timing/Map
+registrations, replay generation links and generation-bound Timing implemented; Android Ailoha verified the push/replay/
+Timing/Map flow. Forced replaced-state, TalkBack/focus restoration and a native UI regression test remain follow-up.
 
 **Files:** `src/F1App.App/Features/Weekend/{WeekendViewModel,WeekendPage}.cs`, `src/F1App.App/Features/Results/{ResultsViewModel,ResultsPage}.cs`, `src/F1App.App/Features/TimingTower/{TimingTowerViewModel,TimingTowerPage}.cs`, `src/F1App.App/MauiProgram.cs`; existing Android/Windows UI tests and `docs/deploy/ui-tests.md`.
 
@@ -63,6 +79,10 @@
 - [ ] **GREEN:** Run the new native flows, the existing independent Results→Timing smoke, and verify one classification read (excluding its distinct established optional enrichments) with zero replay reads on entry. Test unpublished classification with usable replay, keyless/no request, unavailable replay, ended, replaced, and Back from both destinations. Use the final verification gate below for the real recorded path. Do not pass an absent dataset as green.
 
 ### Task 4: Split Season's race details and replay actions
+
+**2026-12-19 checkpoint:** Season rows carry `RaceWeekend`; separate `Open race details`/`Replay race` actions, row
+identity and future-detail guard implemented; Windows Ailoha verified Australian GP Race Detail. Back/focus/scroll and
+Android evidence remain follow-up (Android clean calendar was 403-blocked).
 
 **Files:** `src/F1App.App/Features/Season/{SeasonHubViewModel,SeasonHubPage}.cs`, reuse `src/F1App.App/Features/Races/RaceDetailPage.cs` without changing its `Select(int season, int round)` contract; `tests/F1App.UITests.Android/InteractionTests.cs`, Windows UI tests and device notes.
 

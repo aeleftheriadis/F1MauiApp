@@ -16,12 +16,18 @@ public sealed class ReplayTelemetrySource : ILiveTelemetrySource
     private readonly ReplaySession _session;
     private readonly double _speedFactor;
     private readonly TimeProvider _timeProvider;
+    private readonly ReplayPauseGate? _pause;
 
     /// <summary>Creates a source over a loaded session window.</summary>
     /// <param name="session">Recorded window to play.</param>
     /// <param name="speedFactor">Playback rate; 2 plays a thirty-second window in fifteen seconds.</param>
     /// <param name="timeProvider">Clock used for pacing, so tests can substitute one.</param>
-    public ReplayTelemetrySource(ReplaySession session, double speedFactor, TimeProvider timeProvider)
+    /// <param name="pause">Optional gate that freezes the remaining playing delay.</param>
+    public ReplayTelemetrySource(
+        ReplaySession session,
+        double speedFactor,
+        TimeProvider timeProvider,
+        ReplayPauseGate? pause = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -35,6 +41,7 @@ public sealed class ReplayTelemetrySource : ILiveTelemetrySource
         _session = session;
         _speedFactor = speedFactor;
         _timeProvider = timeProvider;
+        _pause = pause;
     }
 
     /// <inheritdoc />
@@ -42,21 +49,31 @@ public sealed class ReplayTelemetrySource : ILiveTelemetrySource
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var samples = _session.Samples;
-        var origin = samples[0].Time;
-        var wallStart = _timeProvider.GetUtcNow();
         long sequence = 0;
 
         for (var i = 0; i < samples.Length; i++)
         {
-            var sample = samples[i];
-            var due = wallStart + (sample.Time - origin) / _speedFactor;
-            var wait = due - _timeProvider.GetUtcNow();
-
-            if (wait > TimeSpan.Zero)
+            if (i > 0)
             {
-                await Task.Delay(wait, _timeProvider, cancellationToken).ConfigureAwait(false);
+                var delta = (samples[i].Time - samples[i - 1].Time) / _speedFactor;
+                if (delta > TimeSpan.Zero)
+                {
+                    if (_pause is null)
+                    {
+                        await Task.Delay(delta, _timeProvider, cancellationToken).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        await _pause.DelayPlayingAsync(delta, _timeProvider, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+            }
+            else if (_pause is not null)
+            {
+                await _pause.WaitWhilePausedAsync(cancellationToken).ConfigureAwait(false);
             }
 
+            var sample = samples[i];
             yield return new TelemetryFrame(
                 DriverNumber: sample.DriverNumber,
                 Sequence: ++sequence,

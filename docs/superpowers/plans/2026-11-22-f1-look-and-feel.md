@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-22-f1-look-and-feel-design.md`
 
+> **Status (2026-12-19): historical execution plan.** Most steps landed 2026-11-22/28 (see `docs/plan.md`); Archive per-row thumbnails were deliberately left out by the SDD ruling. Unchecked boxes are historical unless restated in `docs/agent/tasks.md`.
+
 ## Global Constraints
 
 - Open, keyless sources only. `media.formula1.com` requires no key (verified 2026-11-22).

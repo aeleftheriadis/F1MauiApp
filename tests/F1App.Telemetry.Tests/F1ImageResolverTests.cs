@@ -37,6 +37,36 @@ public sealed class F1ImageResolverTests
     }
 
     [Fact]
+    public async Task ResolveAsync_CircuitCatalogueMiss_FallsBackToTheProviderTrackIcon()
+    {
+        // The circuit hero chain is catalogue card first, OpenF1 track icon second: a race missing from
+        // the F1 media catalogue must still draw the icon the meetings payload already carried.
+        var card = F1MediaCatalog.CircuitCardForMeeting("Abu Dhabi Grand Prix")!;
+        var trackIcon = new Uri("https://media.formula1.com/image/upload/track/abu-dhabi.png");
+        var handler = new MappedHandler()
+            .Map(card, HttpStatusCode.NotFound)
+            .Map(trackIcon, HttpStatusCode.OK);
+        var resolver = new F1ImageResolver(new HttpClient(handler), new ImageMemoryCache(4));
+
+        Assert.Equal(trackIcon, await resolver.ResolveAsync([card, trackIcon], CancellationToken.None));
+        Assert.Equal(2, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_CircuitCatalogueHit_DoesNotRequestTheProviderTrackIcon()
+    {
+        var card = F1MediaCatalog.CircuitCardForMeeting("Abu Dhabi Grand Prix")!;
+        var trackIcon = new Uri("https://media.formula1.com/image/upload/track/abu-dhabi.png");
+        var handler = new MappedHandler()
+            .Map(card, HttpStatusCode.OK)
+            .Map(trackIcon, HttpStatusCode.OK);
+        var resolver = new F1ImageResolver(new HttpClient(handler), new ImageMemoryCache(4));
+
+        Assert.Equal(card, await resolver.ResolveAsync([card, trackIcon], CancellationToken.None));
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
     public async Task ResolveAsync_EverythingFails_ReturnsNull()
     {
         var cutout = F1MediaCatalog.DriverCutout("ANT")!;

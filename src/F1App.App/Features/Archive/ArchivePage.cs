@@ -1,5 +1,6 @@
 using System.Globalization;
 using F1App.Services;
+using F1App.Telemetry.Facts;
 using F1App.Theme;
 
 namespace F1App.Features.Archive;
@@ -13,17 +14,24 @@ namespace F1App.Features.Archive;
 public sealed class ArchivePage : ContentPage
 {
     private readonly ArchiveViewModel _viewModel;
+    private readonly ArchiveRaceDetailResolver _detailResolver;
     private readonly IServiceProvider _services;
+    private readonly RaceArchiveDetails? _offlineDetails;
     private bool _loaded;
+    private bool _openingRace;
     private readonly WidthSwitch _width;
 
-    public ArchivePage(ArchiveViewModel viewModel, IServiceProvider services)
+    public ArchivePage(ArchiveViewModel viewModel, ArchiveRaceDetailResolver detailResolver, IServiceProvider services,
+        RaceArchiveDetails? offlineDetails = null)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
+        ArgumentNullException.ThrowIfNull(detailResolver);
         ArgumentNullException.ThrowIfNull(services);
 
         _viewModel = viewModel;
+        _detailResolver = detailResolver;
         _services = services;
+        _offlineDetails = offlineDetails;
         BindingContext = viewModel;
         _width = new WidthSwitch(Responsive.IsWideAt(Width), () => Content = BuildContent());
         Title = "Archive";
@@ -73,6 +81,7 @@ public sealed class ArchivePage : ContentPage
     {
         var search = new Entry
         {
+            AutomationId = "archive.search",
             Placeholder = "Search GP, circuit, country, winner…",
             PlaceholderColor = Themes.Current.TextSecondary,
             TextColor = Themes.Current.TextPrimary,
@@ -115,7 +124,7 @@ public sealed class ArchivePage : ContentPage
                 Children =
                 {
                     Surfaces.PageIntro(
-                        "Every race since 1950; a race opens its own classification."),
+                        "Race winners since 1950. Full results depend on Jolpica availability."),
                     onThisDay,
                 },
             },
@@ -180,8 +189,8 @@ public sealed class ArchivePage : ContentPage
                     new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Auto),
-                    new RowDefinition(GridLength.Star),
                     new RowDefinition(GridLength.Auto),
+                    new RowDefinition(GridLength.Star),
                 },
                 ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
                 ColumnSpacing = Tokens.Space2,
@@ -202,12 +211,11 @@ public sealed class ArchivePage : ContentPage
             Grid.SetColumnSpan(syncPanel, 2);
             wideLayout.Add(coveragePanel, 0, 2);
             Grid.SetColumnSpan(coveragePanel, 2);
-            wideLayout.Add(split, 0, 3);
-            Grid.SetColumnSpan(split, 2);
-
             var wideStatus = RestingStatus();
-            wideLayout.Add(wideStatus, 0, 4);
+            wideLayout.Add(wideStatus, 0, 3);
             Grid.SetColumnSpan(wideStatus, 2);
+            wideLayout.Add(split, 0, 4);
+            Grid.SetColumnSpan(split, 2);
             return wideLayout;
         }
 
@@ -219,8 +227,8 @@ public sealed class ArchivePage : ContentPage
                 new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Auto),
-                new RowDefinition(GridLength.Star),
                 new RowDefinition(GridLength.Auto),
+                new RowDefinition(GridLength.Star),
             },
             ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
             BackgroundColor = Themes.Current.Background,
@@ -236,12 +244,11 @@ public sealed class ArchivePage : ContentPage
         Grid.SetColumnSpan(syncPanel, 2);
         layout.Add(coveragePanel, 0, 3);
         Grid.SetColumnSpan(coveragePanel, 2);
-        layout.Add(refresh, 0, 4);
-        Grid.SetColumnSpan(refresh, 2);
-
         var status = RestingStatus();
-        layout.Add(status, 0, 5);
+        layout.Add(status, 0, 4);
         Grid.SetColumnSpan(status, 2);
+        layout.Add(refresh, 0, 5);
+        Grid.SetColumnSpan(refresh, 2);
 
         return layout;
     }
@@ -343,7 +350,8 @@ public sealed class ArchivePage : ContentPage
     /// <summary>The archive download's own progress, shown while it runs and gone afterwards.</summary>
     private View SyncPanel()
     {
-        var title = Surfaces.Text("Downloading the archive", Tokens.FontBody, Themes.Current.TextPrimary, bold: true);
+        var title = Surfaces.Text(string.Empty, Tokens.FontBody, Themes.Current.TextPrimary, bold: true);
+        title.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.SyncTitle));
 
         var bar = new ProgressBar
         {
@@ -378,13 +386,40 @@ public sealed class ArchivePage : ContentPage
         var status = Surfaces.StatusBar(
             _viewModel,
             nameof(ArchiveViewModel.Status),
-            nameof(ArchiveViewModel.IsBusy));
+            nameof(ArchiveViewModel.IsBusy),
+            wrap: true);
 
         status.SetBinding(
             VisualElement.IsVisibleProperty,
             new Binding(nameof(ArchiveViewModel.IsSyncing), converter: new InverseBoolConverter()));
 
-        return status;
+        var credit = new Button
+        {
+            AutomationId = "archive.seed-credit",
+            BackgroundColor = Colors.Transparent,
+            TextColor = Themes.Current.TextSecondary,
+            FontSize = Tokens.FontCaption,
+            LineBreakMode = LineBreakMode.WordWrap,
+            MinimumHeightRequest = Tokens.MinTouchTarget,
+            HorizontalOptions = LayoutOptions.Start,
+        };
+        credit.SetBinding(Button.TextProperty, static (ArchiveViewModel vm) => vm.SeedCredit);
+        credit.SetBinding(VisualElement.IsVisibleProperty,
+            new Binding(nameof(ArchiveViewModel.SeedCredit), converter: new NotNullOrEmptyConverter()));
+        SemanticProperties.SetHint(credit, "Opens the Creative Commons license");
+        credit.Clicked += async (_, _) =>
+        {
+            try
+            {
+                await Launcher.OpenAsync("https://creativecommons.org/licenses/by/4.0/");
+            }
+            catch (Exception exception)
+            {
+                Diagnostics.Write("PAGE", exception, "archive attribution link");
+            }
+        };
+
+        return new VerticalStackLayout { Children = { credit, status } };
     }
 
     /// <summary>The two views: the races vault and the record book.</summary>
@@ -484,33 +519,58 @@ public sealed class ArchivePage : ContentPage
         card.HeightRequest = 64;
         card.SetBinding(SemanticProperties.DescriptionProperty, nameof(ArchiveRaceRow.AccessibleText));
 
-        // Tapping a race opens it in full: classification, qualifying and pit stops, fetched on demand.
         var tap = new TapGestureRecognizer();
         tap.Tapped += async (sender, _) =>
         {
-            if (sender is not BindableObject { BindingContext: ArchiveRaceRow race })
+            if (sender is BindableObject { BindingContext: ArchiveRaceRow race })
             {
-                return;
-            }
-
-            try
-            {
-                if (_services.GetService(typeof(Races.RaceDetailPage)) is not Races.RaceDetailPage page)
-                {
-                    return;
-                }
-
-                page.Select(race.SeasonNumber, race.RoundNumber);
-                await Shell.Current.Navigation.PushAsync(page);
-            }
-            catch (Exception exception)
-            {
-                Diagnostics.Write("PAGE", exception, "archive -> race detail");
+                await OpenRaceAsync(race);
             }
         };
 
         card.GestureRecognizers.Add(tap);
         return card;
+    }
+
+    private async Task OpenRaceAsync(ArchiveRaceRow race)
+    {
+        if (_openingRace)
+        {
+            return;
+        }
+
+        _openingRace = true;
+        try
+        {
+            var bundled = _offlineDetails?.Covers(race.SeasonNumber, race.RaceDate) == true;
+            var round = bundled && race.RoundNumber > 0
+                ? race.RoundNumber
+                : race.RoundNumber > 0
+                    ? race.RoundNumber
+                    : await _detailResolver.ResolveRoundAsync(race.SeasonNumber, race.RaceDate, CancellationToken.None);
+
+            if (round is null)
+            {
+                _viewModel.Status = "Jolpica race detail could not be verified.";
+                return;
+            }
+
+            if (Shell.Current.CurrentPage == this
+                && _services.GetService(typeof(Races.RaceDetailPage)) is Races.RaceDetailPage page)
+            {
+                page.Select(race.SeasonNumber, round.Value, race.RaceDate, race.RaceName, race.Circuit);
+                await Shell.Current.Navigation.PushAsync(page);
+            }
+        }
+        catch (Exception exception)
+        {
+            _viewModel.Status = "Race detail could not be opened.";
+            Diagnostics.Write("PAGE", exception, "archive -> race detail");
+        }
+        finally
+        {
+            _openingRace = false;
+        }
     }
 
     private View BuildRecordRow()

@@ -48,7 +48,7 @@ F1APP_EXE="C:/projects/F1MauiApp/src/F1App.App/bin/Debug/net11.0-windows10.0.190
 | --- | --- |
 | `TheAppStartsAndShowsAWindow` | a window exists with a title (`F1 Telemetry`) |
 | `TheNavigationPaneOpensAndListsItsGroups` | the flyout opens and exposes `Live`, `Championship`, `Circuit`, `People`, `Media` |
-| `ATapInThePaneReachesAPageWhoseContentIsExposed` | tapping `Pit wall` lands on a page whose timing grid exposes its `CARS` column header |
+| `ATapInThePaneReachesAPageWhoseContentIsExposed` | tapping `Pit wall` lands on a page whose timing grid exposes its `DRIVER` column header |
 
 ## What the automation tree actually looks like (measured, not assumed)
 
@@ -151,7 +151,7 @@ a 153 MB APK with none is the signature of the broken case.
 | A page control | `MobileBy.Id("com.companyname.f1mauiapp:id/report.title")` | a MAUI `AutomationId` surfaces as the **resource-id**, fully qualified — *not* as an accessibility id |
 | A `More` row | `MobileBy.Id("…:id/more.report")` | the row `Grid` reports `clickable="false"` yet still responds to `Click()` |
 | A MAUI `Picker` | `MobileBy.ClassName("android.widget.EditText")` | its text is the selected item, its `hint` is the `Title`; the list it opens is `android:id/text1` rows |
-| The timing tower's session | `MobileBy.AccessibilityId("Data source: a recorded session loaded from OpenF1")` | the `SemanticProperties.Description` of the badge; its `.Text` is the session label |
+| The timing tower's session | `MobileBy.Id("com.companyname.f1mauiapp:id/timing.session")` | the badge `AutomationId`; its `.Text` is the session label |
 | A pushed page's back arrow | `MobileBy.AccessibilityId("Navigate up")` | **on a pushed page the tab bar is drawn but swallows taps** — pop first, then switch tabs |
 
 **uiautomator waits for the window to be idle, and two screens never are.** The timing tower rewrites its status
@@ -348,7 +348,7 @@ strip's per-block descriptions double-announce against its row description.
 
 ## §E pit-stop board on the device, 2026-11-29
 
-`96-facts-toolbar.jpg` — Facts now carries Standings, Pit stops and Refresh; three toolbar items still fit at 360 dp.
+`96-facts-toolbar.jpg` — Facts moved Standings / Pit stops / Regulations into the toolbar overflow and kept Refresh as the primary action (updated 2026-12-19).
 `97-pit-loading.jpg` — a cold board reading "race 19 of 23", with no empty card beside it (a card saying "nothing to
 rank" while the season is still being read is a claim about data that has not arrived).
 `98-pit-leaders.jpg` — 2026: "quickest 20 of 901 timed stops over 23 races", Dutch Grand Prix 12.1 s first, Azerbaijan's

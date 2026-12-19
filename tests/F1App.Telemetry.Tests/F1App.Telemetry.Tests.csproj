@@ -20,6 +20,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\F1App.Telemetry\F1App.Telemetry.csproj" />
+    <!-- The replay coordinator and resolver are MAUI-free; test them without a platform workload. -->
+    <Compile Include="..\..\src\F1App.App\Services\DefaultSessionResolver.cs" Link="App\DefaultSessionResolver.cs" />
+    <Compile Include="..\..\src\F1App.App\Services\ReplayState.cs" Link="App\ReplayState.cs" />
+    <Compile Include="..\..\src\F1App.App\Services\SessionRunner.cs" Link="App\SessionRunner.cs" />
   </ItemGroup>
 
   <ItemGroup>

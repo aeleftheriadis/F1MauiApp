@@ -98,7 +98,7 @@ public sealed class ReportIssuePage : ContentPage
             AutomationId = "report.open",
             Text = "Open on GitHub",
             BackgroundColor = Themes.Current.Live,
-            TextColor = Themes.Current.Background,
+            TextColor = Colors.White,
             HeightRequest = Tokens.MinTouchTarget,
             HorizontalOptions = LayoutOptions.Fill,
         };
@@ -187,9 +187,9 @@ public sealed class ReportIssuePage : ContentPage
     private void ApplyKind()
     {
         _bug.BackgroundColor = _kind == IssueKind.Bug ? Themes.Current.Live : Themes.Current.SurfaceMuted;
-        _bug.TextColor = _kind == IssueKind.Bug ? Themes.Current.Background : Themes.Current.TextPrimary;
+        _bug.TextColor = _kind == IssueKind.Bug ? Colors.White : Themes.Current.TextPrimary;
         _enhancement.BackgroundColor = _kind == IssueKind.Enhancement ? Themes.Current.Live : Themes.Current.SurfaceMuted;
-        _enhancement.TextColor = _kind == IssueKind.Enhancement ? Themes.Current.Background : Themes.Current.TextPrimary;
+        _enhancement.TextColor = _kind == IssueKind.Enhancement ? Colors.White : Themes.Current.TextPrimary;
         UpdatePreview();
     }
 

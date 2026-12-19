@@ -114,18 +114,21 @@ public sealed class ComparePage : ContentPage, IDisposable
         // Controls created once in the constructor must leave the old tree before the rebuild.
         Surfaces.Detach(_left, _right, _canvas);
 
+        var headline = Bind(new Label
+        {
+            FontSize = Tokens.FontTitle,
+            FontAttributes = FontAttributes.Bold,
+            TextColor = Themes.Current.TextPrimary,
+        }, Label.TextProperty, nameof(CompareViewModel.Headline));
+        SemanticProperties.SetHeadingLevel(headline, SemanticHeadingLevel.Level1);
+
         var header = new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3),
             Spacing = Tokens.Space2,
             Children =
             {
-                Bind(new Label
-                {
-                    FontSize = Tokens.FontTitle,
-                    FontAttributes = FontAttributes.Bold,
-                    TextColor = Themes.Current.TextPrimary,
-                }, Label.TextProperty, nameof(CompareViewModel.Headline)),
+                headline,
                 Surfaces.PageIntro(
                     "Two drivers' speed traces over the replay window, by time."),
                 Surfaces.Field(_left, Tokens.MinTouchTarget),

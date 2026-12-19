@@ -1,0 +1,46 @@
+---
+name: Generate offline Archive seed
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.13'
+      - name: Test seed generator
+        run: python -B -m unittest discover -s tools/archive-seed
+      - name: Generate the pinned candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          pin=tools/archive-seed/f1db-release.json
+          version=$(jq -er '.version' "$pin")
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          base=https://github.com/f1db/f1db/releases/download
+          archive="$RUNNER_TEMP/f1db.tgz"
+          curl --fail --silent --show-error --location \
+            --proto '=https' --proto-redir '=https' \
+            --max-time 40 --max-filesize 12582912 --output "$archive" \
+            "$base/$version/f1db-json-splitted.tgz"
+          python -B tools/archive-seed/generate.py --archive "$archive" \
+            --output "$RUNNER_TEMP/f1db-archive.json.gz" \
+            --detail-output "$RUNNER_TEMP/f1db-archive-detail.json.gz"
+      - uses: >-
+          actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: offline-archive-seed
+          path: |
+            ${{ runner.temp }}/f1db-archive.json.gz
+            ${{ runner.temp }}/f1db-archive-detail.json.gz
+          if-no-files-found: error

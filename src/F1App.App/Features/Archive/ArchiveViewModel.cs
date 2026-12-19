@@ -19,6 +19,8 @@ public sealed record ArchiveRaceRow(
     string Winner,
     string Detail,
     string AccessibleText,
+    DateOnly RaceDate,
+    bool IsSeeded,
     string? FlagUrl = null);
 
 /// <summary>One line of the record book. Section titles carry <see cref="IsSection"/>.</summary>
@@ -29,9 +31,8 @@ public sealed record RecordRow(string Rank, string Name, string Numbers, string 
 /// computed from the same cached rows.
 /// </summary>
 /// <remarks>
-/// Opening the screen reads SQLite and renders instantly, even before the one-off sync: past seasons are
-/// history the moment they are written. When seasons are missing the sync runs in the background and the
-/// status line reports its progress, so the first open is the only one that ever waits on the network.
+/// Opening the screen renders the bundled index and any newer SQLite rows before checking for updates.
+/// If the index is unavailable, the existing SQLite-only path still works.
 /// </remarks>
 public sealed partial class ArchiveViewModel : ObservableObject
 {
@@ -103,6 +104,12 @@ public sealed partial class ArchiveViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string Status { get; set; }
+
+    [ObservableProperty]
+    public partial string SeedCredit { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string SyncTitle { get; set; } = "Downloading the archive";
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
@@ -274,6 +281,10 @@ public sealed partial class ArchiveViewModel : ObservableObject
     private void Render(RaceVaultSnapshot snapshot)
     {
         _all = snapshot.Races;
+        SeedCredit = snapshot.SeedThrough is { } through
+            ? $"F1DB {snapshot.SeedVersion} · CC BY 4.0\nAdapted race index · through {Dates.Day(through)}"
+            : string.Empty;
+        SyncTitle = snapshot.SeedVersion is null ? "Downloading the archive" : "Checking for newer races";
         RebuildDecades();
         Filter();
 
@@ -325,7 +336,7 @@ public sealed partial class ArchiveViewModel : ObservableObject
         Status = snapshot.Problem
             ?? string.Create(
                 CultureInfo.InvariantCulture,
-                $"{snapshot.Records.Races} races · {snapshot.Records.Seasons} seasons · source Jolpica");
+                $"{snapshot.Records.Races} races · {snapshot.Records.Seasons} seasons");
 
         var today = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
         var anniversaries = RaceVaultService.OnThisDay(snapshot.Races, today);
@@ -334,7 +345,7 @@ public sealed partial class ArchiveViewModel : ObservableObject
             ? string.Empty
             : string.Create(
                 CultureInfo.InvariantCulture,
-                $"ON THIS DAY · {anniversaries[0].Season} {anniversaries[0].RaceName} — {anniversaries[0].Winner}");
+                $"ON THIS DAY · {anniversaries[0].Season} {anniversaries[0].RaceName} — {WinnerNames(anniversaries[0])}");
     }
 
     private void RebuildDecades()
@@ -375,16 +386,21 @@ public sealed partial class ArchiveViewModel : ObservableObject
                 && !race.CircuitName.Contains(search, StringComparison.OrdinalIgnoreCase)
                 && !race.Country.Contains(search, StringComparison.OrdinalIgnoreCase)
                 && !race.Winner.Contains(search, StringComparison.OrdinalIgnoreCase)
-                && !race.Constructor.Contains(search, StringComparison.OrdinalIgnoreCase))
+                && !race.Constructor.Contains(search, StringComparison.OrdinalIgnoreCase)
+                && !race.CoWinners.Any(winner => winner.Driver.Contains(search, StringComparison.OrdinalIgnoreCase)
+                    || winner.Constructor.Contains(search, StringComparison.OrdinalIgnoreCase)))
             {
                 continue;
             }
 
             var date = Dates.Day(race.Date);
-
+            var winners = WinnerNames(race);
+            var constructors = race.CoWinners.IsEmpty ? race.Constructor
+                : string.Join(" / ", race.CoWinners.Select(static winner => winner.Constructor).Prepend(race.Constructor)
+                    .Distinct(StringComparer.Ordinal));
             var detail = string.IsNullOrWhiteSpace(race.WinningTime)
-                ? string.Create(CultureInfo.InvariantCulture, $"{race.Constructor} · {race.Laps} laps")
-                : string.Create(CultureInfo.InvariantCulture, $"{race.Constructor} · {race.WinningTime}");
+                ? string.Create(CultureInfo.InvariantCulture, $"{constructors} · {race.Laps} laps")
+                : string.Create(CultureInfo.InvariantCulture, $"{constructors} · {race.WinningTime}");
 
             Races.Add(new ArchiveRaceRow(
                 race.Season,
@@ -394,9 +410,11 @@ public sealed partial class ArchiveViewModel : ObservableObject
                 race.RaceName,
                 string.Create(CultureInfo.InvariantCulture, $"{race.CircuitName} · {race.Country}"),
                 date,
-                race.Winner,
+                winners,
                 detail,
-                $"{race.Season} {race.RaceName} at {race.CircuitName}: won by {race.Winner} for {race.Constructor}",
+                $"{race.Season} {race.RaceName} at {race.CircuitName}: won by {winners} for {constructors}",
+                race.Date,
+                race.IsSeeded,
                 // Null when the media host serves no flag for that country: nothing is drawn rather than a placeholder.
                 F1App.Telemetry.Media.CountryFlags.For(race.Country)?.ToString()));
         }
@@ -407,6 +425,9 @@ public sealed partial class ArchiveViewModel : ObservableObject
             ? string.Create(CultureInfo.InvariantCulture, $"{Races.Count} races")
             : $"{Races.Count} of {_all.Count} races";
     }
+
+    private static string WinnerNames(ArchivedRace race) => race.CoWinners.IsEmpty ? race.Winner
+        : string.Join(" / ", race.CoWinners.Select(static winner => winner.Driver).Prepend(race.Winner));
 
     private static void AddPoles(
         ObservableCollection<RecordRow> rows,

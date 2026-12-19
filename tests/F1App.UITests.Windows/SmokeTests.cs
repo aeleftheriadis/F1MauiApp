@@ -1,4 +1,3 @@
-using NUnit.Framework;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
 using OpenQA.Selenium.Appium.Windows;
@@ -25,37 +24,99 @@ namespace F1App.UITests.Windows;
 /// lands on a page. Deeper flyout items stay manual; see <c>docs/deploy/ui-tests.md</c>.
 /// </para>
 /// </remarks>
-[TestFixture]
+[Collection(AppiumCollection.Name)]
 public sealed class SmokeTests
 {
     private static readonly string[] Groups = ["Live", "Championship", "Circuit", "People", "Media"];
 
-    [Test]
+    [Fact]
     public void TheAppStartsAndShowsAWindow()
     {
-        Assert.That(Require().Title, Is.Not.Null.And.Not.Empty);
+        Assert.False(string.IsNullOrEmpty(Require().Title), "the app window has no title");
     }
 
-    [Test]
+    [Fact]
     public void TheNavigationPaneOpensAndListsItsGroups()
     {
         OpenNavigation();
 
         foreach (var group in Groups)
         {
-            Assert.That(FindByName(group).Displayed, Is.True, $"'{group}' missing from the pane");
+            Assert.True(FindByName(group).Displayed, $"'{group}' missing from the pane");
         }
     }
 
-    [Test]
+    [Fact]
     public void ATapInThePaneReachesAPageWhoseContentIsExposed()
     {
         OpenNavigation();
         FindByName("Pit wall").Click();
 
-        // "CARS" is a column header in the pit-wall timing grid: page content, not shell chrome.
-        Assert.That(FindByName("CARS").Displayed, Is.True);
+        // "DRIVER" is a column header in the pit-wall timing grid: page content, not shell chrome.
+        Assert.True(FindByName("DRIVER").Displayed, "the pit-wall timing grid did not expose its DRIVER header");
     }
+
+    [Fact]
+    public void WeekendSessionOpensContextualResultsAndReplayLinks()
+    {
+        OpenNavigation();
+        FindByName("Championship").Click();
+
+        var action = AwaitByName("View session results");
+        Assert.True(action is not null, "the weekend timetable did not expose a session results action");
+        action!.Click();
+
+        Assert.True(AwaitByName("Replay this session") is not null, "the contextual results page did not open");
+        Assert.True(FindOrNull("results.replay.timing") is null, "the replay timing link appeared before a replay was accepted");
+
+        // Let the pushed page settle before invoking its button; WinCore can swallow a click during transition.
+        Thread.Sleep(TimeSpan.FromSeconds(2));
+        FindByName("Replay this session").Click();
+        Assert.True(AwaitAny(30, "results.replay.timing", "View replay timing") is not null,
+            "the accepted replay did not expose a timing link");
+    }
+
+    private static AppiumElement? AwaitByName(string name)
+    {
+        var deadline = DateTime.UtcNow.AddMinutes(2);
+
+        while (DateTime.UtcNow < deadline)
+        {
+            if (FindOrNull(name) is { } found)
+            {
+                return found;
+            }
+
+            Thread.Sleep(TimeSpan.FromMilliseconds(500));
+        }
+
+        return null;
+    }
+
+    private static AppiumElement? AwaitAny(int seconds, params string[] names)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(seconds);
+
+        while (DateTime.UtcNow < deadline)
+        {
+            foreach (var name in names)
+            {
+                if (FindOrNull(name) is { } found)
+                {
+                    return found;
+                }
+            }
+
+            Thread.Sleep(TimeSpan.FromMilliseconds(500));
+        }
+
+        return null;
+    }
+
+    private static AppiumElement? FindOrNull(string name) =>
+        Require().FindElements(MobileBy.Name(name))
+            .Concat(Require().FindElements(MobileBy.AccessibilityId(name)))
+            .FirstOrDefault(static element => element.Displayed);
 
     /// <summary>Opens the collapsed flyout; tolerant of a layout that keeps it open.</summary>
     private static void OpenNavigation()

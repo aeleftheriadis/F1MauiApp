@@ -10,6 +10,8 @@
 
 **Spec:** [GitHub Actions deployment for both Cloudflare Workers](../specs/2026-12-13-worker-ci-deployment-design.md).
 
+> **Status (2026-12-19): implemented and active.** First hosted deploys were verified 2026-12-18; checkboxes below are historical.
+
 ## Global Constraints
 
 - `feature/worker-ci-deploy`, based on merged PR #22. Preserve unrelated local files. No commit/push without a separate explicit request.

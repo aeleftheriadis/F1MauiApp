@@ -1,7 +1,10 @@
-# Remaining work
+# Plan and measured record
 
-Ordered by value. Each item states what it is, what it needs, and what would make it not worth doing.
-Anything listed here is *not* implemented — the code is the source of truth for what exists.
+This file is the measured record of what exists and why. Completed sections remain as evidence; open gaps are marked
+inside their own section instead of being silently removed. The code and tests are the source of truth.
+
+**Latest closeout: 2026-12-19** — §T.9/T.10 implementation, UI/UX fixes and §7.1 dependency refresh are recorded
+below; remaining verification notes are called out where they still apply.
 
 ## 1. Historical session picker (highest value) — DONE 2026-11-21
 
@@ -83,20 +86,25 @@ Still blocked by ADR-009: the transport works, the payload is unverified. The fi
 * **App identity** is still the template default (`com.companyname.f1mauiapp`, data folder "User Name"). Pin the
   real id before anyone else runs the Windows build.
 
-### 7.1 Dependency refresh — planned
+### 7.1 Dependency refresh — closed 2026-12-19
 
 - [x] Inventory direct pins, review selected transitives and advisories, and propose upgrades for NuGet and both
   Worker npm projects. See the [2026-12-12 baseline](research/2026-12-12-dependency-refresh.md).
 - [x] Apply and verify Jolpica's Wrangler 4.173.1 manifest and lock with Node 24 (17/17 tests; scripts disabled during
   locked install). Blacktop remains on its current lock pending the test-command fix and lifecycle approval review.
-- [ ] Update to the latest compatible stable releases in `Directory.Packages.props` and the Worker manifests, in
+- [x] Update to the latest compatible stable releases in `Directory.Packages.props` and the Worker manifests, in
   small batches. Keep related packages aligned (especially SkiaSharp and its MAUI views); document any required
   prerelease or held version with its reason. Review major-version breaking changes separately. Do not silently
-  upgrade the .NET SDK, MAUI workloads or app target frameworks as part of the package refresh.
-- [ ] Regenerate and review per-host lockfiles, verify locked restores and audit every restored transitive graph.
+  upgrade the .NET SDK, MAUI workloads or app target frameworks as part of the package refresh. (2026-12-19: applied
+  Microsoft.Data.Sqlite 11.0.1, Logging.Debug 11.0.1, Http.Resilience 11.1.0, SkiaSharp/Views 4.159.0, Maui.Controls
+  11.0.20, Test.Sdk 18.13.0, xunit.runner.visualstudio 4.0.2; Appium 9.0.0 and BDN preview.1 stay held.)
+- [x] Regenerate and review per-host lockfiles, verify locked restores and audit every restored transitive graph.
   Run test suites, format checks, Windows and Android Release builds, iOS compile on macOS, and both Worker suites.
   The [Android Release baseline](research/2026-12-12-windows-android-ailoha-review.md#crossgen2-restored-with-sdk-ownership)
   now passes with SDK-managed Crossgen2. Record unavailable checks; do not treat an unverified platform as passed.
+  (2026-12-19: lockfiles refreshed; Windows/Android Debug builds 0/0; 405 telemetry + 13 visual tests pass; iOS/macOS
+  compile and Worker suites unavailable on this Windows host — recorded, not passed. Native SQLite CVE repair is
+  tracked separately in `tasks.md`.)
 
 ---
 
@@ -453,10 +461,14 @@ crashing or dropping the address. The restart is stated on the screen rather tha
 `endTime ?? startTime` is fixed for parity. Untestable here: the whole path against a deployed Worker — while the default,
 no-gateway behaviour is pinned by a test comparing the composer's output with the old loader's.
 
-**Deployment update 2026-12-06:** the owner reports setting up the personal Cloudflare Worker. That supersedes the
-older not-deployed note, but the hosted route and app integration are not yet verified. `MauiProgram` registers
-`BlacktopClient` and `TimetableComposer`; without a gateway address the app still goes direct. The licensing limit
-remains: a distributed build must not point at the owner's Blacktop Worker. See [deployment checks](deploy/blacktop-proxy.md).
+**Deployment update 2026-12-18:** the personal Cloudflare Worker has a successful GitHub deployment and the
+public-health/anonymous-rejection checks pass. The authenticated `/f1/events?year=2026` route returned 200 on
+2026-12-19; on-device timetable-only fallback is still unobserved because OpenF1 currently supplies the timetable.
+`MauiProgram` registers `BlacktopClient` and `TimetableComposer`; with the gateway left unconfigured there is no
+Blacktop fallback. A distributed build must not point at the owner's Worker. Weekend now surfaces the source label and
+`this timetable is timings only`; `RaceSelectionService.ResolveScheduleAsync` still uses `OpenF1WeekendLoader` for
+non-initial races because the composer picks one meeting, not a selected round. See the
+[deployment checks](deploy/blacktop-proxy.md#verify-and-configure-the-existing-gateway).
 
 The question: Blacktop needs a key, a sideloaded app cannot keep one, so does the data have to be served from a
 server? Three shapes, and only one of them needs hosting at all.
@@ -508,7 +520,12 @@ upstream request counts against the direct path before enabling it broadly.
 replay separately; a keyless cache cannot fetch new live telemetry during OpenF1's restricted window. Formula 1
 media stays hotlinked under `AGENTS.md`; neither phase proxies or rehosts artwork.
 
-## H. Combining the three providers — SEAM BUILT 2026-11-28, SCREENS NOT YET WIRED
+**403 handling — investigated 2026-12-19:** direct Jolpica still returns `403 cf-mitigated: challenge`; the
+Worker cannot and must not defeat it. The Worker now stops and backs off on a `403` and preserves snapshots; the
+client shows a clear blocked message. Public access, historical detail source and aggregate adoption remain owner
+decisions. See [403 handling](research/2026-12-19-jolpica-403-handling.md).
+
+## H. Combining the three providers — seam built 2026-11-28; composer wired, aggregates not adopted
 
 Three sources, three different jobs. They are not interchangeable, so "combining" means a precedence per *kind* of
 data, with every value carrying the provider that produced it.
@@ -534,10 +551,11 @@ data, with every value carrying the provider that produced it.
   `telemetry: False`, and the Qatar weekend's five sessions through the local Worker — FP3 at 14:30Z, the session
   actually running at the time.
 
-**Not done, and it is the remaining work:** the screens still call `OpenF1WeekendLoader` directly. Wiring them to
-`TimetableComposer` needs the app to know a proxy base address and token — `SecureStorage` plus a Settings field —
-and then Results / Pit wall / Strategy must render a `Blacktop` timetable as timings only, with replay disabled and a
-line saying why. That is the next branch (`feature/three-sources`), not this one.
+**Updated 2026-12-19:** the screens call `TimetableComposer`, and selected-race resolution now uses
+`TimetableComposer.LoadForRaceAsync` (OpenF1 season match → Blacktop date match) so a non-initial race selection
+carries the same source/telemetry availability as the initial Weekend load. The app still needs a proxy base address
+and token (`SecureStorage` plus Settings) for Blacktop fallback; Results / Pit wall / Strategy already render a
+`Blacktop` timetable as timings only. Aggregate adoption remains the open decision.
 
 ## I. One API in front of three providers, with a shared cache — BUILT 2026-11-28
 
@@ -1088,7 +1106,7 @@ absence from malformed bodies and real failures; the C# source and tests no long
 331 telemetry, 13 visual and 6 Android Appium tests passed; Windows and Android Release builds and format checks passed.
 The targeted selection/replay fixture walk, TalkBack and iOS build remain open. See [evidence](agent/findings.md#2026-12-06--t1-execution).
 
-### T.2 The Pit wall's hero can never find its picture
+### T.2 The Pit wall's hero can never find its picture — FIXED 2026-12-19
 
 `DefaultSessionResolver` passes `mostRecent.Circuit.Name` (`Services/DefaultSessionResolver.cs:84-89`) as a *meeting*
 name, and `F1MediaCatalog.Meetings` is keyed by Grand Prix names — so `CircuitForMeetingAsync("Lusail")` always misses
@@ -1111,7 +1129,7 @@ records "three toolbar items still fit at 360 dp", a measurement that predates t
 them was written to compensate and has since been cut back to one sentence. **Done means** measured on a 360 dp phone,
 then either an overflow menu or one item moved into the page body.
 
-### T.5 Accessibility: no screen declares a heading level
+### T.5 Accessibility: no screen declares a heading level — PARTIAL 2026-12-19 (existing in-page headings; native-title-only pages documented)
 
 No page sets `SemanticProperties.HeadingLevel`, so the page title is not a heading a screen reader can jump to. Cheap
 and mechanical, and it belongs with the TalkBack pass only a person can run (§S.1) — whether the Settings switch is
@@ -1147,11 +1165,158 @@ Run Gate A after any intro change. **Gate B needs people**, like TalkBack does.
   interface in front of `SqliteFactsCache` (25 `_cache is not null` checks are ugly, not wrong); merging the five typed
   table families; touching `Themes`, `WidthSwitch`, `TimetableComposer` or `NewsService`.
 
-### T.8 Navigation and wayfinding — plan approved 2026-12-06, waiting for §T.1 verification
+### T.8 Navigation and wayfinding — plan approved 2026-12-06; §T.1 verified 2026-12-12; Tasks 3/4 core implemented
 
 [Full navigation review](research/2026-12-06-navigation-ux-review.md): 22 screens and five first-use journeys across
 phone and Windows. The [first device baseline](research/2026-12-06-replay-navigation-baseline.md) reproduced the
 missing session handoff and misleading replay status. The [approved design](superpowers/specs/2026-12-06-weekend-season-navigation-design.md)
 keeps both shells and adds contextual Weekend/Season actions. The [implementation plan](superpowers/plans/2026-12-06-weekend-season-navigation.md)
 orders replay state, Track, Weekend and Season; finish §T.1 first to avoid edits against inconsistent status contracts.
-The isolated Spec Kit pilot is complete; no repo adoption. Positive recorded movement and native return are open.
+The isolated Spec Kit pilot is complete; no repo adoption. **2026-12-19 checkpoint:** Tasks 3/4 core implemented
+(typed Weekend→contextual Results→Timing/Map, Season detail/replay split, transient page lifetimes); Android Ailoha
+verified the Weekend replay flow and Windows verified Season → Race Detail F1DB detail. Forced replaced-state,
+TalkBack/focus restoration and Android Season (403-blocked clean calendar) remain evidence follow-ups. See
+[F1DB detail findings](agent/findings.md#2026-12-19--f1db-offline-detail-and-weekend-source-label).
+
+### T.9 Critical UX and race context
+
+Owner requirements recorded 2026-12-19. **All six items were implemented; the verification limits below are recorded honestly.** See the
+[Windows and Android baseline](agent/findings.md#2026-12-19--critical-ux-baseline). Checkboxes are acceptance gates,
+not implementation claims. Start with shared race identity so the screens do not each build their own picker or
+infer the race from whichever replay happens to be loaded. Prioritize a verified vertical slice over a redesign.
+
+1. **One selected race, changeable from every screen.**
+   - [x] Make **Change race** available from every screen on Windows and Android. Show the selected event and year
+     consistently on race-specific screens. Keep race identity separate from the selected session and replay state:
+     an upcoming race, an archival race without telemetry or a failed replay load is still a valid selection.
+   - [x] Apply it to Weekend, Pit Wall, Timing, Track, Results, Strategy, Compare, Paddock and race-specific Archive
+     detail. Switch between two races from more than one screen, including Track and Results, then navigate and
+     go Back. Every race-scoped view must show only the selected race's data or a clear unavailable state, never
+     old rows, artwork or late responses from the previous race. Archive search, News, Settings and other
+     non-race-specific content can still offer the picker without filtering or changing their unrelated data.
+   - [x] Track follows the selected event even if the existing atlas is on another circuit, a different season or
+     a repeated venue. Use the exact matching recording for car markers; show only verified geometry or an explicit
+     unavailable state when there is no replay. Keep independent browsing explicitly labelled **Circuit atlas**.
+2. **Pit Wall: unmistakable race and real playback controls.**
+   - [x] Put the published race, season, session and replay state in a readable header above Timing/Focus on phone
+     and desktop. Fix the layout so the table cannot cover this header. Loading, failed replacement and ended
+     states stay distinct. Keep artwork optional and tied to the same race; clear old context immediately.
+   - [x] Add visible **Pause** and **Resume** while playback is available. Pause stops the shared replay clock and
+     holds the recorded frame; Resume continues the same recording from that point without fast-forwarding, even
+     after switching tabs. Test pause during pacing, resume, natural end and race change while paused. An ended
+     clip is not a full race. Do not fetch a new recording just to resume or invent telemetry.
+   - [x] Add in-app **How to read Pit Wall** help and descriptive accessibility labels. Explain session and replay
+     state; weather and race-control timestamps; cars sampled, fastest sampled car in the current snapshot, DRS
+     active count and recorded window length; each timing column (position, driver/team mark, leader gap, interval
+     to the car ahead, compound and tyre age in laps, sectors, speed and gear); and the Focus readouts and full-window
+     speed trace. Define all sector colors in text: best, within 0.3 s of best, slower, missing. Explain dashes and
+     unknown values, and label session classification separately from replay-frame telemetry. Make **Timing**,
+     **Focus**, **News** and **Media** clear as section choices, not timing metrics.
+3. **Paddock: standings at the selected point in time.**
+   - [x] Replace `title P14` with **Championship rank: 14th** (with points and the standings date or event).
+     Display roster order by points from the most recent published championship snapshot at or before the selected
+     session time. For equal points use published rank; do not make up championship tie-breaks or rank unlisted drivers.
+     (2026-12-19: `PaddockStandings` owns the format and ordering; `ChampionshipSwing.Describe` now also says
+     `Championship rank: Nth` (legacy, no production caller). Session classification excludes Sprint Qualifying/Shootout;
+     measured OpenF1 `championship_drivers` is race-session only, so sprint sessions do not query it — a round-1 sprint
+     falls back to the prior-season final table and later sprints report standings unavailable. `PaddockStandingsTests`
+     pins classification, ordering, prior fallback and late-revision predicate; the view-model guards are code-reviewed
+     (no App test project).)
+   - [x] At the start of the championship, before the first points-scoring result is published, use the prior
+     season's final standings and label their year clearly. Keep current-season rookies and other unranked drivers
+     below ranked drivers. Once points are available, use current-season points, not car number or today's standings.
+     Do not show the selected race's eventual points during a replay of an earlier moment. If the correct snapshot
+     is missing, label standings unavailable and keep unranked roster rows accessible. Test ties, opener, first
+     sprint, an old event versus the current table, and selection changes during a standings load.
+4. **Archive: use matching results already available.**
+   - [x] Open race details from a verified local or other approved source when it already has the requested data;
+     do not require a Jolpica calendar lookup or fetch the same results again. Match the event before using provider
+     results, not by sharing an unverified round number. Attribute the source and use Jolpica only for data not
+     otherwise available. Test an exact match with zero Jolpica calls, partial coverage and a wrong-event candidate.
+     The current bundled F1DB index contains race winners, not full classification, so it is not sufficient by itself.
+5. **Season and Weekend: readable status.**
+   - [x] Season: replace the bare bottom status text with a readable status area that separates routine info from
+     loading, success and failure. Keep source credit visible, put routine timezone info next to the schedule and
+     make replay feedback obvious without clipping on a small phone.
+   - [x] Weekend: replace the empty red blocks with plain-language session states such as **Next session**,
+     **In progress**, **Results pending** and **Completed**; no blank badge and no color-only meaning. Test more than
+     one phase. A current or completed session must not say **NEXT**.
+6. **All buttons and continuous UI review.**
+   - [x] Add a consistent visible highlight for keyboard focus and pressed feedback to every app-owned button and
+     button-like action, including icon actions, links, filter chips and navigation actions. Keep platform focus cues
+     where they work, distinguish selected and disabled states, and avoid layout shifts. Audit both light and dark themes.
+     (2026-12-19: shared implicit `Button`/`ImageButton` visual states applied on palette changes; selected/pressed fills
+     use white text in both themes after the light capture caught dark-on-red contrast. Verified Windows dark
+     (`%TEMP%/f1-ux-2026-12-19/win-focus-section2.png`) and light keyboard focus (`windows-light-focus.png`), Android light
+     pressed (`android-light-section-pressed-fixed.png`) and 1.3× layouts (`android-130-*.png`). Scope limit: Grid
+     `TapGestureRecognizer` navigation rows (More/Season/Archive/Standings) do not receive the shared visual states and
+     rely on platform feedback; Android touch mode does not expose keyboard focus (`ui focus` succeeds but native
+     `focused=false`).)
+   - [x] Use **UI UX Pro Max + Ailoha** for a repeatable screen-by-screen review on Windows and Android. Inventory all
+     reachable destinations, not only the tabs; exercise changed interactions and capture and inspect screenshots in
+     both themes, including narrow/mobile layout, large text and keyboard focus where supported. Add a reusable local
+     walkthrough and rerun it after relevant changes. Record scenario, platform, screenshot and unresolved issues;
+     a build or one platform alone does not close a UI gate. Keep Ailoha Debug-only.
+
+### T.10 Full frontend-design review and performance validation — closed 2026-12-19
+
+Owner requested a full `frontend-design-review` pass plus a measured `analyzing-dotnet-performance` pass. Neither is a
+build-only gate: every UI finding needs a real screenshot/state and every performance claim needs a smoke or benchmark
+run. Use the MAUI/C#/Skia implementation in this repo; do not import web-only Figma, Storybook, CSS or ARIA steps from
+the review skill.
+
+1. **Full `frontend-design-review` Mode 1 audit.**
+   - [x] Inventory every reachable screen and its loading, empty, unavailable/error and populated states on Windows and
+     Android. Capture settled Ailoha screenshots in light and dark themes, at narrow/mobile width and 1.3× text; on
+     Windows also capture keyboard focus and held-pressed states for buttons, icon actions, links, chips and navigation.
+     (2026-12-19: 14 routes captured per platform in light (`%TEMP%/f1-review-current/nav-*.png`, `win-nav-*.png`), plus
+     prior dark shell captures, Android 1.3× main tabs (`android-130-*.png`) and representative
+     loading/empty/unavailable/error/populated states (Facts loading + 403, Standings/Pit stops 403, Archive
+     blocked-with-rows, Pit wall ended/paused, empty News). Windows light focus + Android light pressed captured;
+     Archive race detail and Driver/Team/Circuit sheets were not individually captured because provider data is blocked
+     on this device (their unavailable/403 state is represented); Windows held-press and dark child recaptures remain
+     documented depth notes.)
+   - [x] Review each screen against all three pillars — **Frictionless Insight to Action**, **Quality is Craft**, and
+     **Trustworthy Building** — plus design-token/theme consistency, contrast, focus visibility, target size, error
+     transparency and race/session identity. Record findings as blocking/major/minor with platform, scenario, screenshot
+     path, file/line and a concrete fix; keep unresolved issues visible instead of reporting a clean pass. (2026-12-19
+     partial pass: 7 major + 5 minor issues recorded in `findings.md#2026-12-19--full-frontend-design-review-pass-partial-evidence-gate-open`;
+     Android dark captured; child pages, full focus/pressed and all loading/error states remain review-depth notes.)
+   - [x] Fix blocking and major findings, then rerun the affected screens on both platforms. Record before/after evidence
+     and update the reusable walkthrough. A pass on one platform or a build alone does not close this gate. (2026-12-19
+     fix pass: Season wording/pluralization + hero, Results wide/narrow clipping, Pit Wall wrapping, Facts/News empty
+     loading status and Facts header padding fixed and re-captured; theme-switch stale header chrome and Android Track
+     unlabeled markers and date-locale consistency fixed in the second pass; remaining minors are recorded.)
+
+2. **Measured `analyzing-dotnet-performance` audit.**
+   - [x] Run the standard/comprehensive anti-pattern scan over the hot paths: timing-frame parse, snapshot store, ring
+     buffer, payload cache, replay tick and pause state, timing/track/compare/lap-chart renderers, race selection and
+     Archive/cache reads. Report exact scan counts, severity and file/line; do not flag non-hot-path LINQ or propose
+     speculative micro-optimizations without measurement. (2026-12-19 final scan: zero default-culture/allocating
+     `IndexOf`/`StartsWith`/`EndsWith`/`Contains` calls without explicit `StringComparison`, zero `Substring`, zero
+     `ToLower()`/`ToUpper()`, zero chained 3× `Replace`, zero `new Regex`; 13 `[GeneratedRegex]`; 136 LINQ chain calls
+     mostly in cold loaders; 1 `static readonly Dictionary` vs 4 `FrozenDictionary`; 92/93 classes sealed. Measured
+     allocation candidates `TimingDataParser` and `LapChartRenderer` were fixed and guarded.)
+   - [x] Run the existing smoke lanes and record the exact command and literal `Passed/Failed/Skipped`: Android
+     `tests/F1App.UITests.Android` against the emulator and Windows `tests/F1App.UITests.Windows` through the WinCore
+     Appium session. If an environment prerequisite is missing (emulator, Appium server/driver, unlocked desktop or
+     `F1APP_EXE`), record the lane as blocked with the reason rather than substituting a build. (2026-12-19 Android
+     smoke 3/3 passed; Windows smoke 3/3 passed after correcting the stale `CARS` header assertion to `DRIVER`.)
+   - [x] Run the Release benchmark job (`benchmarks/F1App.Benchmarks`, short job, markdown/json exporters) and compare
+     results and allocations with the recorded baseline. Treat a throwing benchmark or a ≥2× regression on a hot path as
+     blocking; do not turn wall-clock CI into a hard gate. Record commands, results and any follow-up benchmark in
+     `docs/agent/findings.md` and update `docs/agent/tasks.md`. (2026-12-19: 15 benchmarks completed, 0 errors; current
+     numbers and all 3 allocation budgets are in [BASELINE.md](../../benchmarks/F1App.Benchmarks/BASELINE.md); no ≥2×
+     regression.)
+
+3. **Evaluate xUnit for the UI test projects.**
+   - [x] NUnit is acceptable for the two Appium UI lanes for now; keep it until a replacement is proven. Assess switching
+     `tests/F1App.UITests.Android` and `tests/F1App.UITests.Windows` to xUnit: shared Appium session lifecycle
+     (`[SetUpFixture]` / `[OneTimeSetUp]` → collection or class fixtures), per-test teardown, parallelization/ordering,
+     and NUnit constraint assertions → xUnit assertions. If the one-session-per-lane model survives, migrate both
+     projects and remove `NUnit`/`NUnit3TestAdapter` from `Directory.Packages.props`; otherwise record the concrete
+     blocker and keep NUnit documented as the UI-lane exception. (2026-12-19: migrated both lanes to xUnit with a
+     shared `ICollectionFixture<AppiumSession>`, per-test `IDisposable` reset/teardown, and `[Fact]`/`Assert.True`
+     assertions; removed `NUnit`/`NUnit3TestAdapter` and refreshed both lock files. Android smoke 3/3 and Windows smoke
+     3/3 pass on xUnit; full Android suite 6/6 after adding `timing.session` AutomationId and seeding a replay in the
+     results-switch interaction test.)

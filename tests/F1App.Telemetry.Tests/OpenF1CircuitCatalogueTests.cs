@@ -15,11 +15,11 @@ public sealed class OpenF1CircuitCatalogueTests
         ]
         """;
 
-    private static (OpenF1CircuitCatalogue Catalogue, StubHttpHandler Handler) Create()
+    private static (OpenF1CircuitCatalogue Catalogue, StubHttpHandler Handler) Create(string meetings = "[]")
     {
         // The catalogue asks for the season's meetings too (icons, flags, circuit type); empty is a
         // legitimate answer and keeps every existing test focused on the sessions it maps.
-        var handler = new StubHttpHandler().Map("meetings?year=", HttpStatusCode.OK, "[]");
+        var handler = new StubHttpHandler().Map("meetings?year=", HttpStatusCode.OK, meetings);
         var client = new OpenF1Client(
             new HttpClient(handler),
             new RequestGate(TimeSpan.FromMilliseconds(1), TimeProvider.System));
@@ -68,6 +68,23 @@ public sealed class OpenF1CircuitCatalogueTests
         Assert.Equal(1300, entries[0].MeetingKey);
         Assert.True(entries[0].HasRaceSession);
         Assert.Equal(9005, entries[0].RaceSessionKey);
+    }
+
+    [Fact]
+    public async Task LoadSeasonAsync_CarriesTheProviderCircuitImageFromMeetings()
+    {
+        const string Meetings = """
+            [
+              {"meeting_key":1300,"meeting_name":"Bahrain Grand Prix","circuit_image":"https://media.formula1.com/image/upload/track/bahrain.png"}
+            ]
+            """;
+
+        var (catalogue, handler) = Create(Meetings);
+        handler.Enqueue(HttpStatusCode.OK, SeasonSessions);
+
+        var entries = UnionAssert.Success(await catalogue.LoadSeasonAsync(2026, CancellationToken.None));
+
+        Assert.Equal("https://media.formula1.com/image/upload/track/bahrain.png", entries[0].CircuitImage);
     }
 
     [Fact]

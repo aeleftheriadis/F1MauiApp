@@ -21,6 +21,12 @@ public sealed class TimetableComposerTests
           "date_start":"2026-11-28T14:30:00+00:00","date_end":"2026-11-28T15:30:00+00:00"}]
         """;
 
+    private const string OpenF1RaceSessions = """
+        [{"session_key":9664,"meeting_key":1280,"session_name":"Race","session_type":"Race","year":2026,
+          "circuit_short_name":"Lusail","country_name":"Qatar","location":"Lusail International Circuit",
+          "date_start":"2026-11-29T16:00:00+00:00","date_end":"2026-11-29T18:00:00+00:00"}]
+        """;
+
     private const string BlacktopEvents = """
         {"data":[
           {"id":"e-qatar","name":"Qatar Grand Prix","dateStart":"2026-11-27","dateEnd":"2026-11-29",
@@ -57,6 +63,56 @@ public sealed class TimetableComposerTests
         Assert.True(timetable.TelemetryAvailable);
         Assert.Equal(9663, timetable.Schedule.Sessions[0].SessionKey);
         Assert.All(timetable.Schedule.Sessions, static slot => Assert.Equal("OpenF1", slot.Source));
+    }
+
+    [Fact]
+    public async Task LoadForRaceAsync_OpenF1Season_ReturnsTheSelectedRoundWithReplayableKeys()
+    {
+        var composer = Composer(OpenF1RaceSessions, HttpStatusCode.OK, BlacktopEvents, hasKey: false);
+
+        var timetable = UnionAssert.Success(await composer.LoadForRaceAsync(
+            2026,
+            new DateOnly(2026, 11, 29),
+            meetingKey: 1280,
+            CancellationToken.None));
+
+        Assert.Equal("OpenF1", timetable.Source);
+        Assert.True(timetable.TelemetryAvailable);
+        Assert.Equal(1280, timetable.Schedule.MeetingKey);
+        Assert.Equal(9664, Assert.Single(timetable.Schedule.Sessions).SessionKey);
+    }
+
+    [Fact]
+    public async Task LoadForRaceAsync_OpenF1Refuses_ReturnsTheMatchingBlacktopRoundWithoutTelemetry()
+    {
+        var composer = Composer(OpenF1RaceSessions, HttpStatusCode.Unauthorized, BlacktopEvents, hasKey: true);
+
+        var timetable = UnionAssert.Success(await composer.LoadForRaceAsync(
+            2026,
+            new DateOnly(2026, 11, 29),
+            meetingKey: null,
+            CancellationToken.None));
+
+        Assert.Equal("Blacktop", timetable.Source);
+        Assert.False(timetable.TelemetryAvailable);
+        Assert.Equal("Qatar Grand Prix", timetable.Schedule.MeetingName);
+        Assert.Equal(3, timetable.Schedule.Sessions.Length);
+        Assert.All(timetable.Schedule.Sessions, static slot => Assert.Null(slot.SessionKey));
+        Assert.All(timetable.Schedule.Sessions, static slot => Assert.Equal("Blacktop", slot.Source));
+    }
+
+    [Fact]
+    public async Task LoadForRaceAsync_NoRoundMatchesTheSelectedDate_ReportsNothingPublished()
+    {
+        var composer = Composer(OpenF1RaceSessions, HttpStatusCode.Unauthorized, BlacktopEvents, hasKey: true);
+
+        var result = await composer.LoadForRaceAsync(
+            2026,
+            new DateOnly(2026, 12, 6),
+            meetingKey: null,
+            CancellationToken.None);
+
+        Assert.Equal("no timetable is published for that race", UnionAssert.Nothing(result).Reason);
     }
 
     [Fact]

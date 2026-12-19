@@ -42,7 +42,7 @@ public class LapChartRenderBenchmarks
 
     [Benchmark]
     public void TwentyCarsSixtyLaps() =>
-        _renderer.Draw(_surface.Canvas, 320, 200, _chart, Palette);
+        _renderer.Draw(_surface.Canvas, 320, 200, _chart, Palette, drawText: false);
 
     [Benchmark]
     public void WithText() =>

@@ -1,3 +1,5 @@
+using F1App.Domain;
+using F1App.Services;
 using F1App.Theme;
 
 namespace F1App.Features.Results;
@@ -6,17 +8,24 @@ namespace F1App.Features.Results;
 public sealed class ResultsPage : ContentPage
 {
     private readonly ResultsViewModel _viewModel;
+    private readonly IServiceProvider _services;
     private readonly Picker _picker;
     private readonly Button _replayButton;
-    private bool _loaded;
+    private readonly Button _timingButton;
+    private readonly Button _mapButton;
+    private WeekendSchedule? _contextSchedule;
+    private SessionSlot? _contextSlot;
+    private bool _contextLoaded;
 
     private readonly WidthSwitch _width;
 
-    public ResultsPage(ResultsViewModel viewModel)
+    public ResultsPage(ResultsViewModel viewModel, IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
+        ArgumentNullException.ThrowIfNull(services);
 
         _viewModel = viewModel;
+        _services = services;
         BindingContext = viewModel;
         Title = "Results";
         _width = new WidthSwitch(Responsive.IsWideAt(Width), () => Content = BuildContent());
@@ -68,6 +77,28 @@ public sealed class ResultsPage : ContentPage
 
         _replayButton = replay;
 
+        _timingButton = new Button
+        {
+            Text = "View replay timing",
+            AutomationId = "results.replay.timing",
+            BackgroundColor = Themes.Current.SurfaceMuted,
+            TextColor = Themes.Current.TextPrimary,
+            HeightRequest = Tokens.MinTouchTarget,
+        };
+        _timingButton.SetBinding(IsVisibleProperty, nameof(ResultsViewModel.HasReplayLinks));
+        _timingButton.Clicked += async (_, _) => await OpenReplayAsync(timing: true);
+
+        _mapButton = new Button
+        {
+            Text = "View replay map",
+            AutomationId = "results.replay.map",
+            BackgroundColor = Themes.Current.SurfaceMuted,
+            TextColor = Themes.Current.TextPrimary,
+            HeightRequest = Tokens.MinTouchTarget,
+        };
+        _mapButton.SetBinding(IsVisibleProperty, nameof(ResultsViewModel.HasReplayLinks));
+        _mapButton.Clicked += async (_, _) => await OpenReplayAsync(timing: false);
+
         // No button at all rather than a dead one: a disabled Button keeps its colours on both platforms, so the only
         // unambiguous "this cannot be replayed" is its absence plus the sentence the status line carries.
         replay.SetBinding(IsVisibleProperty, nameof(ResultsViewModel.CanReplay));
@@ -82,6 +113,20 @@ public sealed class ResultsPage : ContentPage
         ToolbarItems.Add(new ToolbarItem("Reload", null, async () => await LoadAsync(reload: true)));
     }
 
+    /// <summary>Fixes this pushed visit to one Weekend session; the shared picker is not touched.</summary>
+    public void SetSessionContext(WeekendSchedule schedule, SessionSlot slot)
+    {
+        ArgumentNullException.ThrowIfNull(schedule);
+        ArgumentNullException.ThrowIfNull(slot);
+
+        _contextSchedule = schedule;
+        _contextSlot = slot;
+        _contextLoaded = false;
+        _viewModel.SetSessionContext(schedule, slot);
+        Title = slot.Name;
+        Content = BuildContent();
+    }
+
     protected override void OnSizeAllocated(double width, double height)
     {
         base.OnSizeAllocated(width, height);
@@ -91,11 +136,72 @@ public sealed class ResultsPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
-
-        if (!_loaded)
+        if (_viewModel.IsContextual)
         {
-            _loaded = true;
+            if (!_contextLoaded)
+            {
+                _contextLoaded = true;
+                _ = LoadContextAsync();
+            }
+
+            return;
+        }
+
+        if (_picker.SelectedIndex < 0)
+        {
             _ = LoadAsync();
+        }
+    }
+
+    private async Task LoadContextAsync()
+    {
+        if (_contextSchedule is not { } schedule || _contextSlot is not { } slot || _viewModel.IsBusy)
+        {
+            return;
+        }
+
+        try
+        {
+            await _viewModel.LoadContextAsync(schedule, slot, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            _viewModel.Status = $"could not load session results: {exception.GetType().Name}";
+            F1App.Services.Diagnostics.Write("PAGE", exception, "results context");
+        }
+    }
+
+    private async Task OpenReplayAsync(bool timing)
+    {
+        try
+        {
+            if (_viewModel.ReplayGeneration is not > 0)
+            {
+                return;
+            }
+
+            if (Shell.Current.CurrentPage != this)
+            {
+                return;
+            }
+
+            if (timing
+                && _services.GetService(typeof(TimingTower.TimingTowerPage)) is TimingTower.TimingTowerPage timingPage)
+            {
+                timingPage.SetReplayContext(_viewModel.ReplayGeneration);
+                await Shell.Current.Navigation.PushAsync(timingPage);
+            }
+            else if (!timing
+                && _services.GetService(typeof(TrackMap.TrackMapPage)) is TrackMap.TrackMapPage mapPage)
+            {
+                mapPage.SetReplayContext(_viewModel.ReplayGeneration);
+                await Shell.Current.Navigation.PushAsync(mapPage);
+            }
+        }
+        catch (Exception exception)
+        {
+            _viewModel.ReplayStatus = $"could not open replay view: {exception.GetType().Name}";
+            Diagnostics.Write("PAGE", exception, "results -> replay view");
         }
     }
 
@@ -106,15 +212,19 @@ public sealed class ResultsPage : ContentPage
             return;
         }
 
+        if (_viewModel.IsContextual)
+        {
+            await LoadContextAsync();
+            return;
+        }
+
         try
         {
-            if (_picker.SelectedIndex >= 0)
+            var index = await _viewModel.EnsureScheduleAsync(refresh: reload, CancellationToken.None);
+            _picker.SelectedIndex = -1;
+            if (index >= 0)
             {
-                await _viewModel.SelectSessionAsync(_picker.SelectedIndex, CancellationToken.None);
-            }
-            else
-            {
-                _picker.SelectedIndex = await _viewModel.EnsureScheduleAsync(refresh: reload, CancellationToken.None);
+                _picker.SelectedIndex = index;
             }
         }
         catch (Exception exception)
@@ -127,9 +237,14 @@ public sealed class ResultsPage : ContentPage
     private View BuildContent()
     {
         // Controls created once in the constructor must leave the old tree before the rebuild.
-        Surfaces.Detach(_picker, _replayButton);
+        Surfaces.Detach(_picker, _replayButton, _timingButton, _mapButton);
         _replayButton.TextColor = Themes.Current.TextPrimary;
         _replayButton.BackgroundColor = Themes.Current.SurfaceMuted;
+        _timingButton.TextColor = Themes.Current.TextPrimary;
+        _timingButton.BackgroundColor = Themes.Current.SurfaceMuted;
+        _mapButton.TextColor = Themes.Current.TextPrimary;
+        _mapButton.BackgroundColor = Themes.Current.SurfaceMuted;
+        _picker.IsVisible = !_viewModel.IsContextual;
 
         var replayStatus = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
         replayStatus.LineBreakMode = LineBreakMode.WordWrap;
@@ -150,6 +265,8 @@ public sealed class ResultsPage : ContentPage
                 }, Label.TextProperty, nameof(ResultsViewModel.Headline)),
                 Surfaces.Field(_picker, Tokens.MinTouchTarget),
                 _replayButton,
+                _timingButton,
+                _mapButton,
                 // The one stateful action in the app: pressing it changes what Timing and Track show, and neither of
                 // those screens is visible from here. Saying so costs one line and removes the guesswork.
                 Surfaces.PageIntro("Replay loads recorded telemetry for Timing and the matching circuit map."),
@@ -199,8 +316,8 @@ public sealed class ResultsPage : ContentPage
     /// </remarks>
     private static double[] ColumnWidths(bool wide) =>
         wide
-            ? [32, 54, 82, 58, 58, 58, 72, 68, 30, 152]
-            : [24, 44, 80, 0, 0, 0, 63, 0, 0, -1];
+            ? [32, 54, 82, 58, 58, 58, 72, 68, 30, -1]
+            : [24, 44, 78, 0, 0, 0, 74, 0, 0, -1];
 
     private static View BuildColumnHeader(bool wide)
     {

@@ -5,7 +5,7 @@ namespace F1App.Features.TimingTower;
 /// <summary>The recorded timing tower: virtualized rows updated in place.</summary>
 public sealed class TimingTowerPage : ContentPage
 {
-    // Android's scaled monospace needs more room for two-digit positions and the DRIVER caption.
+    // Android's scaled monospace needs more room for two-digit car numbers and the DRIVER caption.
     private static readonly double[] ColumnWidths = DeviceInfo.Current.Platform == DevicePlatform.Android
         ? [35d, 62d, 46d, 40d, 30d, 43d, 34d]
         : [30d, 54d, 54d, 46d, 28d, 40d, 28d];
@@ -37,9 +37,14 @@ public sealed class TimingTowerPage : ContentPage
             {
                 A11y.Announce(reason);
             }
-
-            _viewModel.EnsureContext();
         };
+    }
+
+    /// <summary>Limits this pushed visit to one accepted replay generation.</summary>
+    public void SetReplayContext(long expectedGeneration)
+    {
+        _viewModel.SetReplayContext(expectedGeneration);
+        Title = "Replay timing";
     }
 
     protected override void OnAppearing()
@@ -56,6 +61,15 @@ public sealed class TimingTowerPage : ContentPage
 
     private View BuildContent()
     {
+        var headline = new Label
+        {
+            FontSize = Tokens.FontTitle,
+            FontAttributes = FontAttributes.Bold,
+            TextColor = Themes.Current.TextPrimary,
+            Text = "Recorded timing",
+        };
+        SemanticProperties.SetHeadingLevel(headline, SemanticHeadingLevel.Level1);
+
         var header = new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3),
@@ -63,15 +77,9 @@ public sealed class TimingTowerPage : ContentPage
             Children =
             {
                 BuildSourceBadge(),
-                new Label
-                {
-                    FontSize = Tokens.FontTitle,
-                    FontAttributes = FontAttributes.Bold,
-                    TextColor = Themes.Current.TextPrimary,
-                    Text = "Recorded timing",
-                },
+                headline,
                 Surfaces.PageIntro(
-                    "Every driver and column for the replayed session."),
+                    "Numbers identify cars, not race positions."),
             },
         };
         header.Children.Add(Bind(new Label
@@ -130,6 +138,7 @@ public sealed class TimingTowerPage : ContentPage
     {
         var badge = Bind(new Label
         {
+            AutomationId = "timing.session",
             FontSize = Tokens.FontCaption,
             FontAttributes = FontAttributes.Bold,
             TextColor = Themes.Current.TextPrimary,
@@ -198,17 +207,17 @@ public sealed class TimingTowerPage : ContentPage
         };
         teamRule.SetBinding(BoxView.ColorProperty, nameof(TimingRow.TeamColor));
 
-        var position = Cell(Themes.Current.TextSecondary, TextAlignment.End);
-        position.SetBinding(Label.TextProperty, nameof(TimingRow.Position));
+        var number = Cell(Themes.Current.TextSecondary, TextAlignment.End);
+        number.SetBinding(Label.TextProperty, nameof(TimingRow.DriverNumber));
 
-        // The rule and the number shared one 30 dp cell, so a two-digit position started on the rule.
-        var positionCell = new Grid
+        // Leave the two-digit car number enough space beside the team rule.
+        var numberCell = new Grid
         {
             ColumnDefinitions = [new ColumnDefinition(3d), new ColumnDefinition(GridLength.Star)],
             ColumnSpacing = Tokens.Space1,
         };
-        positionCell.Add(teamRule, 0);
-        positionCell.Add(position, 1);
+        numberCell.Add(teamRule, 0);
+        numberCell.Add(number, 1);
 
         var code = Cell(Themes.Current.TextPrimary, TextAlignment.Start, bold: true);
         code.SetBinding(Label.TextProperty, nameof(TimingRow.Code));
@@ -230,7 +239,7 @@ public sealed class TimingTowerPage : ContentPage
         var brake = Cell(Themes.Current.LiveText, TextAlignment.Start, size: Tokens.FontCaption);
         brake.SetBinding(Label.TextProperty, nameof(TimingRow.Brake));
 
-        grid.Add(positionCell, 0);
+        grid.Add(numberCell, 0);
         grid.Add(code, 1);
         grid.Add(speed, 2);
         grid.Add(gear, 3);

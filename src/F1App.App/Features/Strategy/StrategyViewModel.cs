@@ -4,7 +4,6 @@ using F1App.Domain;
 using F1App.Services;
 using F1App.Telemetry.Providers;
 using F1App.Telemetry.Strategy;
-using F1App.Telemetry.Weekend;
 using F1App.Theme;
 
 namespace F1App.Features.Strategy;
@@ -26,24 +25,26 @@ public sealed partial class StrategyViewModel : ObservableObject
     /// </remarks>
     private double _stripWidth = 320d;
 
-    private readonly TimetableComposer _composer;
+    private readonly RaceSelectionService _selection;
     private readonly OpenF1StrategyLoader _strategyLoader;
     private readonly TimeProvider _timeProvider;
     private WeekendSchedule? _schedule;
     private long _selectionLoad;
+    private long _appliedRevision;
 
-    public StrategyViewModel(TimetableComposer composer, OpenF1StrategyLoader strategyLoader, TimeProvider timeProvider)
+    public StrategyViewModel(RaceSelectionService selection, OpenF1StrategyLoader strategyLoader, TimeProvider timeProvider)
     {
-        ArgumentNullException.ThrowIfNull(composer);
+        ArgumentNullException.ThrowIfNull(selection);
         ArgumentNullException.ThrowIfNull(strategyLoader);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
-        _composer = composer;
+        _selection = selection;
         _strategyLoader = strategyLoader;
         _timeProvider = timeProvider;
+        _selection.Changed += (_, _) => ApplySelection();
 
         Headline = "strategy";
-        Status = "select a session";
+        Status = "select a race";
     }
 
     /// <summary>Session labels for the picker.</summary>
@@ -61,42 +62,49 @@ public sealed partial class StrategyViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
-    /// <summary>Loads the weekend once and returns the index to select.</summary>
+    /// <summary>Loads the selected race's timetable and returns the index to select.</summary>
     public async Task<int> EnsureScheduleAsync(CancellationToken cancellationToken)
     {
-        if (_schedule is not null)
+        await _selection.EnsureInitializedAsync(cancellationToken).ConfigureAwait(true);
+        ApplySelection();
+
+        if (_schedule is null)
         {
-            return 0;
+            return -1;
         }
 
-        Status = "loading the weekend timetable";
-        var year = _timeProvider.GetUtcNow().Year;
-        var loaded = await _composer.LoadAsync(year, cancellationToken).ConfigureAwait(true);
+        return 0;
+    }
 
-        switch (loaded)
+    private void ApplySelection()
+    {
+        var snapshot = _selection.Current;
+        if (snapshot is null || snapshot.Revision == _appliedRevision)
         {
-            case WeekendTimetable timetable:
-                _schedule = timetable.Schedule;
-                Headline = _schedule.MeetingName;
-                SessionNames.Clear();
-
-                foreach (var slot in _schedule.Sessions)
-                {
-                    SessionNames.Add(slot.Name);
-                }
-
-                // A stint board needs telemetry: say so before the picker is used, not after an empty screen.
-                Status = timetable.TelemetryAvailable
-                    ? "pick a session"
-                    : $"pick a session · {TimetableNotice.TimingsOnly}";
-                return 0;
-            case NothingPublished or HttpFailure or RateLimited:
-                Status = FetchStatus.Describe(loaded, "timetable");
-                return -1;
-            default:
-                Status = "timetable unavailable";
-                return -1;
+            return;
         }
+
+        _appliedRevision = snapshot.Revision;
+        _selectionLoad++;
+        _schedule = snapshot.Schedule;
+        SessionNames.Clear();
+        Rows.Clear();
+        IsBusy = snapshot.IsResolvingSchedule;
+
+        if (_schedule is null)
+        {
+            Headline = snapshot.Title;
+            Status = snapshot.Problem ?? "loading timetable for this race";
+            return;
+        }
+
+        Headline = snapshot.Title;
+        foreach (var slot in _schedule.Sessions)
+        {
+            SessionNames.Add(slot.Name);
+        }
+
+        Status = "pick a session";
     }
 
     /// <summary>Loads the strategy of the session at <paramref name="index"/>.</summary>

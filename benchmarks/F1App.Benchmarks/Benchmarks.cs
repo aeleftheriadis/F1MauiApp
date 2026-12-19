@@ -6,6 +6,7 @@ using F1App.Telemetry;
 using F1App.Telemetry.Diagnostics;
 using F1App.Telemetry.LiveFeed;
 using F1App.Telemetry.Providers;
+using F1App.Telemetry.Replay;
 using Microsoft.Data.Sqlite;
 
 namespace F1App.Benchmarks;
@@ -231,5 +232,20 @@ public class PayloadCacheBenchmarks
         cache.WriteAsync(key, """[{"session_key":9472}]""", now, CancellationToken.None).GetAwaiter().GetResult();
         return cache.ReadAsync(key, now.AddMinutes(1), TimeSpan.FromHours(1), CancellationToken.None)
             .GetAwaiter().GetResult();
+    }
+}
+
+/// <summary>The shared pause gate's state transitions: one pair per UI toggle, not a per-frame path.</summary>
+[MemoryDiagnoser]
+public class ReplayPauseGateBenchmarks
+{
+    private readonly ReplayPauseGate _gate = new();
+
+    [Benchmark]
+    public bool PauseThenResume()
+    {
+        _gate.Pause();
+        _gate.Resume();
+        return _gate.IsPaused;
     }
 }

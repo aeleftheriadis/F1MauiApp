@@ -1,0 +1,233 @@
+# TODOs
+
+Nightmanager implementation queue.
+
+## Status Tags
+
+- `[bug]` — eligible urgent defect; may omit spec and then uses `specs/TEMPLATE.md ## Testing Plan`.
+- `[ready]` — eligible only with a non-draft linked spec.
+- `[draft]` — not eligible until human-promoted.
+- `[blocked]` — not eligible until reason resolved.
+- `[in-progress]` — currently being worked.
+- `[done]` — complete; include commit hash, and PR URL only if PR creation succeeds.
+
+## Queue
+
+- [draft] Archive worm chart
+
+  - Spec: `specs/draft-archive-worm-chart.md`
+  - Scope: OpenF1 position-series read, grouping and accessible Archive chart.
+  - Acceptance: Real samples only; 2023+ coverage label; unavailable states; focused tests and both builds.
+  - Notes: Converted from `docs/plan.md` §2 and `docs/agent/tasks.md`.
+
+- [blocked] Decide Archive stint matrix
+
+  - Spec: `specs/draft-archive-stint-matrix.md`
+  - Scope: Decide whether Strategy's existing stint strips make an Archive matrix duplicate work.
+  - Acceptance: Record the owner decision; only build the matrix if approved.
+  - Notes: Blocked on product/design decision; see `docs/plan.md` §2.
+
+- [draft] Normalised points toggle
+
+  - Spec: `specs/draft-normalised-points-toggle.md`
+  - Scope: Re-score cached historical classifications under a documented current-points rule.
+  - Acceptance: Pure tested scoring; coverage labels; no silent backfill; official data unchanged.
+  - Notes: Converted from `docs/plan.md` §2/§C; confirm points/fastest-lap rule before promotion.
+
+- [blocked] Decide Paddock season radar axes
+
+  - Spec: `specs/draft-paddock-season-radar.md`
+  - Scope: Agree at least three honest axes from existing data, or defer the screen.
+  - Acceptance: No invented axes; unavailable data is omitted; accessible representation.
+  - Notes: Blocked on axis/product approval; see `docs/plan.md` §3.
+
+- [draft] Session notifications
+
+  - Spec: `specs/draft-session-notifications.md`
+  - Scope: Opt-in local reminders 15 minutes before published sessions, with platform permissions.
+  - Acceptance: Real times only; denied/revoked permission safe; stale/cancelled reminders removed.
+  - Notes: Converted from `docs/plan.md` §5; confirm Windows support scope before promotion.
+
+- [draft] What-if championship calculator
+
+  - Spec: `specs/draft-what-if-championship-calculator.md`
+  - Scope: Simulate remaining-round finishing positions over cached standings.
+  - Acceptance: Clearly labelled simulated view; pure tested arithmetic; reset; no network or writes.
+  - Notes: Converted from `docs/plan.md` §5; confirm position-assignment interaction.
+
+- [blocked] Live timing capture and parser decision
+
+  - Spec: `specs/draft-live-timing-capture.md`
+  - Scope: Capture a real live-session frame fixture; promote `TimingDataParser` or retire it.
+  - Acceptance: Real capture or documented retirement; opt-in default off; no invented frames.
+  - Notes: Blocked until a live session is available; see `docs/plan.md` §6 and `docs/agent/tasks.md`.
+
+- [draft] Windows UI interaction coverage
+
+  - Spec: `specs/draft-windows-ui-interaction-coverage.md`
+  - Scope: Add WinCore Windows tests for Results replay selection and Archive search/segment interactions.
+  - Acceptance: Deterministic selectors; no live-provider dependency where avoidable; Android stays green.
+  - Notes: Converted from `docs/agent/tasks.md` UI-lane gap.
+
+- [draft] Track late-photo cancellation
+
+  - Spec: `specs/draft-track-late-photo-cancellation.md`
+  - Scope: Prove and enforce stale photo/credit completion cannot restore old Track art.
+  - Acceptance: Controlled late-photo evidence; generation guards consistent; atlas/replay remain independent.
+  - Notes: Converted from `docs/plan.md` §T.8 Task 2 and `docs/agent/tasks.md`.
+
+- [draft] Replay tick benchmark
+
+  - Spec: `specs/draft-replay-tick-benchmark.md`
+  - Scope: Measure the actual MAUI replay tick/frame cost and record a reproducible baseline.
+  - Acceptance: Named path, command/environment, time/allocation evidence; no wall-clock CI gate.
+  - Notes: Converted from `docs/plan.md` §T.8 Task 2 and `docs/agent/tasks.md`.
+
+- [draft] Navigation residual evidence
+
+  - Spec: `specs/draft-navigation-residual-evidence.md`
+  - Scope: Close T.8 remaining evidence: forced replaced state, Back/focus/scroll, Android clean Season, future-row guard, two-race walkthrough.
+  - Acceptance: Separate Windows/Android evidence; fix defects found; add tests where seams allow.
+  - Notes: Converted from `docs/plan.md` §T.8 and `docs/agent/tasks.md`; human TalkBack gates remain separate.
+
+- [draft] Self-explanatory Gate A audit
+
+  - Spec: `specs/draft-self-explanatory-gate-a.md`
+  - Scope: Run the mechanical 15-destination Gate A comprehension audit and fix failing intro/source copy.
+  - Acceptance: Per-destination pass/fail with platform and screenshot/evidence; both platforms where available.
+  - Notes: Converted from `docs/plan.md` §T.6; Gate B remains human-only.
+
+- [draft] Document OpenF1/Jolpica round-number seam
+
+  - Spec: `specs/draft-round-number-seam.md`
+  - Scope: Add a seam note/guard so provider round numbers are never passed across without date verification.
+  - Acceptance: Comment plus regression guard; no behavior change to verified calendar matching.
+  - Notes: Converted from `docs/plan.md` §T.7.
+
+## Blocked decisions and external acceptance
+
+- [blocked] Decide replay-only screen navigation when replay cannot load
+
+  - Spec: —
+  - Scope: Product decision: remove replay-only screens from navigation or keep them with explicit empty states.
+  - Acceptance: Record the owner decision; apply only after approval.
+  - Notes: Source `docs/plan.md` §D. Blocked on owner decision.
+
+- [blocked] Decide Jolpica-backed Results fallback
+
+  - Spec: —
+  - Scope: Decide whether Results should fall back to Jolpica classification when OpenF1 is restricted.
+  - Acceptance: Record the product decision; do not duplicate Archive race detail unless approved.
+  - Notes: Source `docs/plan.md` §F and `docs/agent/tasks.md`. Blocked on owner decision.
+
+- [blocked] Decide Worker aggregate adoption
+
+  - Spec: —
+  - Scope: Decide whether Weekend/Results/Calendar/Standings should consume the Worker `/v1/*` aggregates.
+  - Acceptance: Record architecture decision including stale handling and duplicated meeting-selection rules.
+  - Notes: Source `docs/plan.md` §H/§I and `docs/agent/tasks.md`. Blocked on architecture decision.
+
+- [blocked] Decide public Worker access and 403 policy
+
+  - Spec: —
+  - Scope: Owner decision on public Worker access and direct Jolpica `403` behavior.
+  - Acceptance: Record the decision; preserve anonymous/private boundaries and no credential leakage.
+  - Notes: Source `docs/research/2026-12-19-jolpica-403-handling.md` and `docs/agent/tasks.md`. Blocked on owner decision.
+
+- [blocked] Worker app attestation (Play Integrity)
+
+  - Spec: —
+  - Scope: Plan server-verified app identity after a real Play-signed candidate exists.
+  - Acceptance: Real Play candidate and verifier evidence; no Windows/other-store exception invented.
+  - Notes: Source `docs/superpowers/specs/2026-12-13-worker-access-design.md` and `docs/agent/tasks.md`. Blocked on Play distribution candidate.
+
+- [blocked] Approve Jolpica refresh operator recovery procedure
+
+  - Spec: —
+  - Scope: Review and approve the Durable Object pending-claim recovery procedure in the runbook.
+  - Acceptance: Owner-approved runbook; no automatic expiry or public reset.
+  - Notes: Source `docs/deploy/jolpica-cache.md#pending-refresh-recovery` and `docs/agent/tasks.md`. Blocked on owner approval.
+
+- [blocked] Verify owner-provided GitHub Actions secrets and variables
+
+  - Spec: —
+  - Scope: Verify `JOLPICA_ALPHA_KEY`, `PRIVATE_ALPHA_AGE_RECIPIENT`, `JOLPICA_WRITER_KEY`/`JOLPICA_ACTIONS_REFRESH_ENABLED` and deployment environment secrets.
+  - Acceptance: Values stay in the approved stores; no values printed or written to the repo.
+  - Notes: Source `docs/agent/tasks.md`; several are recorded as already set. Blocked on owner/hosted access.
+
+- [blocked] Broader hosted Worker verification follow-ups
+
+  - Spec: —
+  - Scope: Owner/external checks for staged outage cases, stale-age/TalkBack behavior, private Release candidates and hosted upstream reachability/quota.
+  - Acceptance: Record actual hosted evidence or explicit unavailable reason; do not claim local checks as hosted.
+  - Notes: Source `docs/agent/tasks.md` and `docs/deploy/jolpica-cache.md`. Blocked on hosted/environment access.
+
+- [blocked] Physical Android private-alpha acceptance
+
+  - Spec: —
+  - Scope: Owner physical-phone install of the private-alpha APK and Archive retest.
+  - Acceptance: Owner-confirmed device evidence; emulator/Ailoha evidence remains separate.
+  - Notes: Source `docs/agent/tasks.md`. Blocked on external physical device.
+
+- [blocked] Human accessibility, comprehension and feel checks
+
+  - Spec: —
+  - Scope: TalkBack/Narrator order and announcements, Gate B five-person comprehension, Plan A spinner/pull/haptic feel.
+  - Acceptance: Human-observed evidence; no automated screenshot claimed as speech/comprehension proof.
+  - Notes: Source `docs/plan.md` §T.6/T.8 and `docs/agent/tasks.md`. Blocked on human/device sessions.
+
+- [blocked] Journeys 2–5 and Journey 3 native device run
+
+  - Spec: —
+  - Scope: Serial device verification of the remaining navigation journeys, including published Standings/career rows.
+  - Acceptance: Windows/Android evidence per journey; prior evidence kept separate from current behavior.
+  - Notes: Source `docs/agent/tasks.md` and `docs/research/2026-12-06-navigation-device-checklist.md`. Blocked on device/human run.
+
+- [blocked] Native Android crash-frame observation
+
+  - Spec: —
+  - Scope: Observe a native crash/tombstone on a device and verify Sentry field scrubbing against the real payload.
+  - Acceptance: Device evidence or explicit unavailable reason; follow `docs/plan.md` §S.2 commands.
+  - Notes: Blocked on device crash capture.
+
+- [blocked] iOS compile and UI automation
+
+  - Spec: —
+  - Scope: Compile the iOS app and exercise the iOS UI lane when macOS/Xcode tooling is available.
+  - Acceptance: Real iOS build/UI evidence; report as blocked on this host, never as passed.
+  - Notes: Source `docs/agent/tasks.md`; requires macOS/Xcode.
+
+- [blocked] Pin production app identity
+
+  - Spec: —
+  - Scope: Decide and apply the real application ID/name (currently `com.companyname.f1mauiapp`, data folder `User Name`).
+  - Acceptance: Owner-approved identity and migration/install plan; no silent data loss.
+  - Notes: Source `docs/plan.md` §7. Blocked on owner decision/migration approval.
+
+- [blocked] Remove unused OpenSans fonts
+
+  - Spec: —
+  - Scope: Potentially remove unused `Resources/Fonts/OpenSans-*.ttf` and related references.
+  - Acceptance: Explicit deletion approval first; build and format checks after removal.
+  - Notes: Source `docs/plan.md` §7; repository rules require explicit approval for deletions.
+
+- [blocked] Optional full classification backfill
+
+  - Spec: —
+  - Scope: Run the optional 1950→ classification pass (~48 minutes upstream) to fill records coverage.
+  - Acceptance: Resumable evidence and no fabricated seasons; owner may choose not to spend upstream quota.
+  - Notes: Source `docs/plan.md` §J and `docs/agent/tasks.md`. Blocked/optional data operation.
+
+- [blocked] Data-gap closures with no citable source
+
+  - Spec: —
+  - Scope: Paddock PU/penalty tracker (no open source) and circuit corner/DRS metadata (requires hand curation).
+  - Acceptance: Only add a screen if a citable open source or approved curated dataset exists; otherwise record the drop.
+  - Notes: Source `docs/plan.md` §3/§4 and `docs/research/2026-11-29-dossier-fields.md`. Blocked on source/curation decision.
+
+- [blocked] Ailoha CLI `ui tree`/`ui query` defect
+
+  - Spec: —
+  - Scope: Recheck the external Ailoha CLI defect (`[]` results) after an update; use the documented HTTP tree workaround meanwhile.
+  - Acceptance: Current CLI evidence; no app workaround that hides the limitation.
+  - Notes: Source `docs/agent/tasks.md`; external tool defect, not an app blocker.

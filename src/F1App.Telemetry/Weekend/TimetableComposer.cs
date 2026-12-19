@@ -94,8 +94,57 @@ public sealed class TimetableComposer
             return new NothingPublished($"no published round of {year} has a session schedule");
         }
 
-        var meeting = chosen;
+        return BuildBlacktopTimetable(chosen);
+    }
 
+    /// <summary>
+    /// Loads the timetable for one selected race, using the same OpenF1 → Blacktop precedence as the current
+    /// weekend. A season load is used here because a race the user picked can be any round, not only the running
+    /// or next meeting.
+    /// </summary>
+    public async Task<FetchResult<WeekendTimetable>> LoadForRaceAsync(
+        int year,
+        DateOnly raceDate,
+        int? meetingKey,
+        CancellationToken cancellationToken)
+    {
+        if (year < 2023)
+        {
+            return new NothingPublished("no timetable is published for that season");
+        }
+
+        var openF1 = await _openF1.LoadSeasonAsync(year, cancellationToken).ConfigureAwait(false);
+
+        if (openF1 is ImmutableArray<WeekendSchedule> schedules)
+        {
+            var matches = schedules.Where(schedule => Matches(schedule, raceDate, meetingKey)).ToArray();
+            if (matches.Length == 1)
+            {
+                return new WeekendTimetable(matches[0], "OpenF1", TelemetryAvailable: true);
+            }
+        }
+
+        if (!_blacktop.HasKey)
+        {
+            return openF1 is ImmutableArray<WeekendSchedule>
+                ? new NothingPublished("no timetable is published for that race")
+                : Providers.FetchResultForwarding.ForwardNonValue<ImmutableArray<WeekendSchedule>, WeekendTimetable>(openF1);
+        }
+
+        var events = await _blacktop.GetFormulaOneEventsAsync(year, cancellationToken).ConfigureAwait(false);
+        if (events is not ImmutableArray<Providers.BlacktopEvent> rounds)
+        {
+            return Providers.FetchResultForwarding.ForwardNonValue<ImmutableArray<Providers.BlacktopEvent>, WeekendTimetable>(events);
+        }
+
+        var chosen = PickRace(rounds, raceDate);
+        return chosen is null
+            ? new NothingPublished("no timetable is published for that race")
+            : BuildBlacktopTimetable(chosen);
+    }
+
+    private static FetchResult<WeekendTimetable> BuildBlacktopTimetable(Providers.BlacktopEvent meeting)
+    {
         // A slot needs the window the provider published, and SessionSlot.End is not nullable: a session Blacktop
         // left without an endTime would otherwise be built as Start == End, and WeekendPhaseCalculator reads that as
         // finished the moment it starts. So the rule is: no window, no timetable. The names go into the reason rather
@@ -130,6 +179,41 @@ public sealed class TimetableComposer
                 sessions),
             "Blacktop",
             TelemetryAvailable: false);
+    }
+
+    /// <summary>
+    /// Picks the round matching a selected race date. The race session's own date wins; the event's published
+    /// range is only a fallback when a provider omitted session-level dates.
+    /// </summary>
+    public static Providers.BlacktopEvent? PickRace(
+        ImmutableArray<Providers.BlacktopEvent> rounds,
+        DateOnly raceDate)
+    {
+        var schedulable = rounds.Where(static round => round.Sessions.Length > 0).ToImmutableArray();
+        if (schedulable.IsEmpty)
+        {
+            return null;
+        }
+
+        var exact = schedulable.FirstOrDefault(round => round.Sessions.Any(session =>
+            session.Type.Contains("Race", StringComparison.OrdinalIgnoreCase)
+            && session.StartsAt is { } start
+            && DateOnly.FromDateTime(start.UtcDateTime) == raceDate));
+
+        return exact ?? schedulable.FirstOrDefault(round => round.StartsOn <= raceDate && raceDate <= round.EndsOn);
+    }
+
+    private static bool Matches(WeekendSchedule schedule, DateOnly raceDate, int? meetingKey)
+    {
+        if (meetingKey is { } key && key != schedule.MeetingKey)
+        {
+            return false;
+        }
+
+        var raceSlot = schedule.Sessions.LastOrDefault(static slot =>
+            slot.Type.Contains("Race", StringComparison.OrdinalIgnoreCase));
+
+        return raceSlot is not null && DateOnly.FromDateTime(raceSlot.Start.UtcDateTime) == raceDate;
     }
 
     /// <summary>

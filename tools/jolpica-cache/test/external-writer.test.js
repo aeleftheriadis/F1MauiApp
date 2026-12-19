@@ -170,6 +170,20 @@ test('expired claims and requests above the aggregate byte cap fail closed', asy
   assert.equal(target.values.size, 0);
 });
 
+test('403 stops the collector, releases its claim and backs off before retrying', async () => {
+  const target = fixture();
+  const provider = upstream([new Response('challenge', { status: 403, headers: { 'cf-mitigated': 'challenge' } })]);
+  assert.equal(await runCollector(target, provider), 'throttled');
+  assert.equal(provider.calls.length, 1);
+  assert.equal(target.values.size, 0);
+  target.shift(3_600_000 - 1);
+  const blocked = upstream();
+  assert.equal(await runCollector(target, blocked), 'blocked');
+  assert.equal(blocked.calls.length, 0);
+  target.shift(1);
+  await target.claim();
+});
+
 test('an incomplete non-throttled batch publishes nothing and releases its claim', async () => {
   const target = fixture();
   const provider = upstream([undefined, new Response(null, { status: 503 })]);

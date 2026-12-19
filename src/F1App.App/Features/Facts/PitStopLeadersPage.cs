@@ -87,13 +87,16 @@ public sealed class PitStopLeadersPage : ContentPage
     {
         Surfaces.Detach(_season);
 
+        var headline = Surfaces.Text("PIT STOPS", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true);
+        SemanticProperties.SetHeadingLevel(headline, SemanticHeadingLevel.Level1);
+
         var header = new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3, Tokens.Space4, Tokens.Space2),
             Spacing = Tokens.Space1,
             Children =
             {
-                Surfaces.Text("PIT STOPS", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true),
+                headline,
                 Surfaces.PageIntro(
                     "The quickest pit-lane stops of a season, ranked across races."),
                 Surfaces.Mono(_viewModel.Headline, Tokens.FontCaption, Themes.Current.TextSecondary),

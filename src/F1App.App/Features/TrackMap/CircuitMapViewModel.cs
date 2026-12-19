@@ -9,6 +9,7 @@ using F1App.Telemetry.Facts;
 using F1App.Telemetry.Providers;
 using F1App.Telemetry.Media;
 using F1App.Telemetry.Replay;
+using F1App.Theme;
 
 namespace F1App.Features.TrackMap;
 
@@ -22,19 +23,18 @@ public sealed partial class CircuitMapViewModel : ObservableObject
     private readonly OpenF1TrackOutlineLoader _outlines;
     private readonly JolpicaCircuitWinners _winners;
     private readonly JolpicaClient _calendar;
-    private readonly SessionRunner _runner;
     private readonly WikimediaImageClient _commons;
     private readonly F1Images _images;
     private readonly SqliteMediaCache _media;
     private readonly TimeProvider _timeProvider;
     private ImmutableArray<CircuitEntry> _entries = [];
+    private long _selectionGeneration;
 
     public CircuitMapViewModel(
         OpenF1CircuitCatalogue catalogue,
         OpenF1TrackOutlineLoader outlines,
         JolpicaCircuitWinners winners,
         JolpicaClient calendar,
-        SessionRunner runner,
         WikimediaImageClient commons,
         F1Images images,
         SqliteMediaCache media,
@@ -44,7 +44,6 @@ public sealed partial class CircuitMapViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(outlines);
         ArgumentNullException.ThrowIfNull(winners);
         ArgumentNullException.ThrowIfNull(calendar);
-        ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(images);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
@@ -52,7 +51,6 @@ public sealed partial class CircuitMapViewModel : ObservableObject
         _outlines = outlines;
         _winners = winners;
         _calendar = calendar;
-        _runner = runner;
         _commons = commons;
         _images = images;
         _media = media;
@@ -116,27 +114,15 @@ public sealed partial class CircuitMapViewModel : ObservableObject
     [ObservableProperty]
     public partial string Winners { get; set; }
 
-    /// <summary>The usable replay for the selected circuit, never an atlas outline with overlaid replay data.</summary>
-    internal ReplaySession? ReplayForSelection
-    {
-        get
-        {
-            var replay = _runner.Loaded;
-            return replay is not null && _runner.FailureReason is null &&
-                SelectedIndex >= 0 && SelectedIndex < _entries.Length &&
-                _entries[SelectedIndex].Circuit.Id == _runner.CircuitId
-                ? replay
-                : null;
-        }
-    }
+    internal string? SelectedCircuitId => SelectedIndex >= 0 && SelectedIndex < _entries.Length
+        ? _entries[SelectedIndex].Circuit.Id
+        : null;
 
-    internal long ReplayGeneration => _runner.Generation;
-
-    internal int ReplayCircuitIndex()
+    internal int FindCircuitIndex(string? circuitId)
     {
         for (var index = 0; index < _entries.Length; index++)
         {
-            if (_entries[index].Circuit.Id == _runner.CircuitId)
+            if (_entries[index].Circuit.Id == circuitId)
             {
                 return index;
             }
@@ -145,10 +131,91 @@ public sealed partial class CircuitMapViewModel : ObservableObject
         return -1;
     }
 
+    /// <summary>Loads the geometry for the shared selected race, independently of the atlas list.</summary>
+    public async Task LoadSelectedRaceAsync(RaceSelectionSnapshot snapshot, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var generation = ++_selectionGeneration;
+        SelectedIndex = -1;
+        Outline = null;
+        Facts = string.Empty;
+        Winners = string.Empty;
+        PhotoSource = null;
+        PhotoCaption = string.Empty;
+        TrackIconUrl = null;
+        CountryFlagUrl = null;
+        ImageCredit = string.Empty;
+        Headline = snapshot.Title;
+
+        if (snapshot.Schedule is not { } schedule)
+        {
+            IsBusy = snapshot.IsResolvingSchedule;
+            Status = snapshot.Problem ?? (snapshot.IsResolvingSchedule ? "loading timetable for this race" : "no circuit geometry for this race");
+            return;
+        }
+
+        var raceSlot = schedule.Sessions.LastOrDefault(static slot =>
+            slot.Type.Contains("Race", StringComparison.OrdinalIgnoreCase)) ?? schedule.Sessions[^1];
+        if (raceSlot.SessionKey is not { } sessionKey)
+        {
+            IsBusy = false;
+            Status = "This race timetable publishes no telemetry-backed circuit geometry.";
+            return;
+        }
+
+        IsBusy = true;
+        Status = "loading circuit geometry for the selected race";
+        try
+        {
+            foreach (var driver in OutlineDrivers)
+            {
+                var loaded = await _outlines
+                    .LoadAsync(sessionKey, raceSlot.Start.AddMinutes(10), driver, cancellationToken)
+                    .ConfigureAwait(true);
+                if (generation != _selectionGeneration)
+                {
+                    return;
+                }
+
+                switch (loaded)
+                {
+                    case TrackOutline outline:
+                        Outline = outline;
+                        Facts = $"{schedule.Circuit.Name}, {schedule.Circuit.Country} · {outline.LapLengthMeters / 1000d:F2} km measured"
+                            + $" · {outline.Points.Length} GPS points · race {raceSlot.Start.ToLocalTime().ToString("ddd dd MMM HH:mm", Dates.Culture)}";
+                        Status = string.Empty;
+                        IsBusy = false;
+                        return;
+                    case NothingPublished:
+                        continue;
+                    case RateLimited limited:
+                        Status = $"rate limited; retry in {limited.RetryAfterSeconds}s";
+                        IsBusy = false;
+                        return;
+                    case HttpFailure failure:
+                        Status = $"circuit unavailable: {failure.StatusCode}: {failure.Reason}";
+                        IsBusy = false;
+                        return;
+                }
+            }
+
+            Status = "no car completed a lap in the selected race's recording window";
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            if (generation == _selectionGeneration)
+            {
+                Status = "circuit selection cancelled";
+                IsBusy = false;
+            }
+        }
+    }
+
     /// <summary>Loads the season list and notes whether the next season is published yet.</summary>
     /// <returns>The index to select by default.</returns>
     public async Task<int> LoadSeasonAsync(CancellationToken cancellationToken)
     {
+        var generation = _selectionGeneration;
         IsBusy = true;
         var year = _timeProvider.GetUtcNow().Year;
 
@@ -167,10 +234,13 @@ public sealed partial class CircuitMapViewModel : ObservableObject
 
                 Headline = string.Create(CultureInfo.InvariantCulture, $"{year} season · {entries.Length} circuits");
                 await NoteCalendarAgreementAsync(year, entries, cancellationToken).ConfigureAwait(true);
-                Status = "pick a circuit";
-                IsBusy = false;
+                if (generation == _selectionGeneration)
+                {
+                    Status = "pick a circuit";
+                    IsBusy = false;
+                }
 
-                await NoteNextSeasonAsync(year + 1, cancellationToken).ConfigureAwait(true);
+                await NoteNextSeasonAsync(year + 1, generation, cancellationToken).ConfigureAwait(true);
                 return 0;
 
             case NothingPublished or HttpFailure or RateLimited:
@@ -193,19 +263,62 @@ public sealed partial class CircuitMapViewModel : ObservableObject
             return;
         }
 
+        var generation = ++_selectionGeneration;
         SelectedIndex = index;
         var entry = _entries[index];
         IsBusy = true;
         Outline = null;
         Facts = string.Empty;
+        Winners = string.Empty;
+        PhotoSource = null;
+        PhotoCaption = string.Empty;
+        TrackIconUrl = null;
+        CountryFlagUrl = null;
+        ImageCredit = string.Empty;
         Status = $"tracing {entry.Circuit.ShortName} from its recorded lap";
 
+        try
+        {
+            await LoadSelectionAsync(entry, generation, cancellationToken).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            if (generation == _selectionGeneration && Outline is null)
+            {
+                Status = "circuit selection cancelled";
+            }
+        }
+        catch (Exception exception)
+        {
+            if (generation == _selectionGeneration && Outline is null)
+            {
+                Status = $"could not load circuit: {exception.GetType().Name}";
+            }
+
+            Diagnostics.Write("PAGE", exception, "track selection");
+        }
+        finally
+        {
+            if (generation == _selectionGeneration)
+            {
+                IsBusy = false;
+            }
+        }
+    }
+
+    private async Task LoadSelectionAsync(CircuitEntry entry, long generation, CancellationToken cancellationToken)
+    {
         foreach (var driver in OutlineDrivers)
         {
             var loaded = await _outlines
                 .LoadAsync(entry.RaceSessionKey, entry.RaceStart.AddMinutes(10), driver, cancellationToken)
                 .ConfigureAwait(true);
+            if (generation != _selectionGeneration)
+            {
+                return;
+            }
 
+            cancellationToken.ThrowIfCancellationRequested();
             switch (loaded)
             {
                 case TrackOutline outline:
@@ -216,7 +329,7 @@ public sealed partial class CircuitMapViewModel : ObservableObject
                         $" · {outline.LapLengthMeters / 1000d:F2} km measured" +
                         $" · {outline.Points.Length} GPS points" +
                         $" · {entry.SessionCount} sessions" +
-                        $" · race {entry.RaceStart.ToLocalTime():ddd dd MMM HH:mm}";
+                        $" · race {entry.RaceStart.ToLocalTime().ToString("ddd dd MMM HH:mm", Dates.Culture)}";
 
                     TrackIconUrl = entry.CircuitImage;
                     CountryFlagUrl = entry.CountryFlag;
@@ -228,13 +341,16 @@ public sealed partial class CircuitMapViewModel : ObservableObject
                     Status = string.Empty;
                     IsBusy = false;
 
-                    await LoadWinnersAsync(entry, cancellationToken).ConfigureAwait(true);
-                    await LoadPhotoAsync(entry, cancellationToken).ConfigureAwait(true);
+                    await LoadWinnersAsync(entry, generation, cancellationToken).ConfigureAwait(true);
+                    if (generation == _selectionGeneration)
+                    {
+                        await LoadPhotoAsync(entry, generation, cancellationToken).ConfigureAwait(true);
+                    }
+
                     return;
 
                 case RateLimited limited:
                     Status = $"rate limited; retry in {limited.RetryAfterSeconds}s";
-                    IsBusy = false;
                     return;
 
                 case NothingPublished:
@@ -243,18 +359,15 @@ public sealed partial class CircuitMapViewModel : ObservableObject
 
                 case HttpFailure failure:
                     Status = $"circuit unavailable: {failure.StatusCode}: {failure.Reason}";
-                    IsBusy = false;
                     return;
 
                 default:
                     Status = "unexpected provider result";
-                    IsBusy = false;
                     return;
             }
         }
 
         Status = "no car completed a lap in that window, so there is no map to draw";
-        IsBusy = false;
     }
 
     private async Task NoteCalendarAgreementAsync(
@@ -286,21 +399,19 @@ public sealed partial class CircuitMapViewModel : ObservableObject
     /// layouts for the venues it has no photograph of and they rank first; the cache key carries that filter so
     /// a diagram stored by an earlier build is not served again.
     /// </remarks>
-    private async Task LoadPhotoAsync(CircuitEntry entry, CancellationToken cancellationToken)
+    private async Task LoadPhotoAsync(CircuitEntry entry, long generation, CancellationToken cancellationToken)
     {
-        PhotoSource = null;
-        PhotoCaption = string.Empty;
-        TrackIconUrl = null;
-        CountryFlagUrl = null;
-        ImageCredit = string.Empty;
-
         var subject = $"circuit-aerial:{entry.Circuit.Name}";
 
         var cached = await _media.ReadAsync(subject, cancellationToken).ConfigureAwait(true);
+        if (generation != _selectionGeneration)
+        {
+            return;
+        }
 
         if (cached is not null)
         {
-            await ApplyPhotoAsync(cached, cancellationToken).ConfigureAwait(true);
+            await ApplyPhotoAsync(cached, generation, cancellationToken).ConfigureAwait(true);
             return;
         }
 
@@ -313,7 +424,11 @@ public sealed partial class CircuitMapViewModel : ObservableObject
             case OpenImage image:
                 await _media.WriteAsync(subject, image, _timeProvider.GetUtcNow(), cancellationToken)
                     .ConfigureAwait(true);
-                await ApplyPhotoAsync(image, cancellationToken).ConfigureAwait(true);
+                if (generation == _selectionGeneration)
+                {
+                    await ApplyPhotoAsync(image, generation, cancellationToken).ConfigureAwait(true);
+                }
+
                 break;
 
             case NothingPublished:
@@ -327,29 +442,32 @@ public sealed partial class CircuitMapViewModel : ObservableObject
         }
     }
 
-    private async Task ApplyPhotoAsync(OpenImage image, CancellationToken cancellationToken)
+    private async Task ApplyPhotoAsync(OpenImage image, long generation, CancellationToken cancellationToken)
     {
         if (image == SqliteMediaCache.Empty || string.IsNullOrEmpty(image.PreviewUrl))
         {
-            PhotoSource = null;
-            PhotoCaption = string.Empty;
             return;
         }
 
-        PhotoSource = await _images.RemoteAsync(new Uri(image.PreviewUrl), cancellationToken).ConfigureAwait(true);
+        var photo = await _images.RemoteAsync(new Uri(image.PreviewUrl), cancellationToken).ConfigureAwait(true);
+        if (generation != _selectionGeneration || photo is null)
+        {
+            return;
+        }
+
         PhotoCaption = string.Create(
             CultureInfo.InvariantCulture,
             $"Commons: {image.Title} · {image.Artist} · {image.Licence}");
+        PhotoSource = photo;
     }
 
-    private async Task LoadWinnersAsync(CircuitEntry entry, CancellationToken cancellationToken)
+    private async Task LoadWinnersAsync(CircuitEntry entry, long generation, CancellationToken cancellationToken)
     {
-        Winners = string.Empty;
         var loaded = await _winners
             .GetForRaceDateAsync(entry.RaceStart.Year, entry.RaceStart, cancellationToken)
             .ConfigureAwait(true);
 
-        if (loaded is not CircuitWinners history || history.Winners.IsEmpty)
+        if (generation != _selectionGeneration || loaded is not CircuitWinners history || history.Winners.IsEmpty)
         {
             return;
         }
@@ -360,9 +478,13 @@ public sealed partial class CircuitMapViewModel : ObservableObject
         Winners = $"winners here: {string.Join(" · ", top)}";
     }
 
-    private async Task<bool> NoteNextSeasonAsync(int year, CancellationToken cancellationToken)
+    private async Task NoteNextSeasonAsync(int year, long generation, CancellationToken cancellationToken)
     {
         var next = await _catalogue.LoadSeasonAsync(year, cancellationToken).ConfigureAwait(true);
+        if (generation != _selectionGeneration)
+        {
+            return;
+        }
 
         switch (next)
         {
@@ -370,21 +492,21 @@ public sealed partial class CircuitMapViewModel : ObservableObject
                 Status = string.Create(
                     CultureInfo.InvariantCulture,
                     $"{year} calendar published: {entries.Length} circuits");
-                return true;
+                break;
 
             case ImmutableArray<CircuitEntry> or NothingPublished:
                 Status = string.Create(CultureInfo.InvariantCulture, $"{year} calendar not announced yet");
-                return false;
+                break;
 
             case HttpFailure or RateLimited:
                 Status = next is HttpFailure failure && OpenF1Access.IsSessionRestriction(failure)
                     ? OpenF1Access.RestrictedDuringSession
                     : FetchStatus.Describe(next, $"{year} calendar");
-                return false;
+                break;
 
             default:
                 Status = $"{year} calendar unavailable";
-                return false;
+                break;
         }
     }
 }

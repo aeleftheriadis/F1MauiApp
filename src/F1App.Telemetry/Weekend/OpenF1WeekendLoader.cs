@@ -35,7 +35,31 @@ public sealed class OpenF1WeekendLoader
     public Task<FetchResult<WeekendSchedule>> LoadAsync(int year, CancellationToken cancellationToken) =>
         LoadAsync(year, refresh: false, cancellationToken);
 
+    /// <summary>Loads every published meeting of a season, in running order.</summary>
+    public Task<FetchResult<ImmutableArray<WeekendSchedule>>> LoadSeasonAsync(
+        int year,
+        CancellationToken cancellationToken) =>
+        LoadSeasonAsync(year, refresh: false, cancellationToken);
+
     internal async Task<FetchResult<WeekendSchedule>> LoadAsync(int year, bool refresh, CancellationToken cancellationToken)
+    {
+        var meetings = await LoadSeasonAsync(year, refresh, cancellationToken).ConfigureAwait(false);
+
+        if (meetings is not ImmutableArray<WeekendSchedule> published || published.IsEmpty)
+        {
+            return FetchResultForwarding.ForwardNonValue<ImmutableArray<WeekendSchedule>, WeekendSchedule>(meetings);
+        }
+
+        var now = _timeProvider.GetUtcNow();
+        return published.FirstOrDefault(meeting => meeting.Sessions[0].Start <= now && meeting.Sessions[^1].End >= now)
+               ?? published.FirstOrDefault(meeting => meeting.Sessions[0].Start > now)
+               ?? published[^1];
+    }
+
+    internal async Task<FetchResult<ImmutableArray<WeekendSchedule>>> LoadSeasonAsync(
+        int year,
+        bool refresh,
+        CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(year, 2023);
 
@@ -43,15 +67,13 @@ public sealed class OpenF1WeekendLoader
 
         if (rows is not ImmutableArray<OpenF1Session> sessions)
         {
-            return FetchResultForwarding.ForwardNonValue<ImmutableArray<OpenF1Session>, WeekendSchedule>(rows);
+            return FetchResultForwarding.ForwardNonValue<ImmutableArray<OpenF1Session>, ImmutableArray<WeekendSchedule>>(rows);
         }
 
         if (sessions.IsEmpty)
         {
             return new NothingPublished("no sessions published for that season");
         }
-
-        var now = _timeProvider.GetUtcNow();
 
         // OpenF1 keeps a cancelled round in the calendar with all five of its sessions still published and an
         // is_cancelled flag beside it (measured 2026-11-28: Bahrain and Saudi Arabia 2026 are both cancelled and
@@ -77,47 +99,51 @@ public sealed class OpenF1WeekendLoader
             return new NothingPublished("no meeting in that season has a published timetable");
         }
 
-        var meeting = meetings.FirstOrDefault(group => group[0].DateStart <= now && group[^1].DateEnd >= now)
-                      ?? meetings.FirstOrDefault(group => group[0].DateStart > now)
-                      ?? meetings[^1];
+        var result = ImmutableArray.CreateBuilder<WeekendSchedule>(meetings.Length);
 
-        var head = meeting[0];
-        var shortName = head.CircuitShortName ?? head.Location ?? "Unknown circuit";
-
-        var circuit = Circuit.FromProvider(shortName, head.Location, head.CountryName);
-
-        // The sessions payload carries a meeting key but not its name, so the meetings list is joined in.
-        // It is one request per season and already cached, and "Qatar Grand Prix" is what the screens and the
-        // F1 media catalogue key on - "Lusail 2026" is a circuit and a year, not a race.
-        var name = head.MeetingKey.ToString(CultureInfo.InvariantCulture);
-
-        if (published is ImmutableArray<OpenF1Meeting> known)
+        foreach (var meeting in meetings)
         {
-            var match = known.FirstOrDefault(entry => entry.MeetingKey == head.MeetingKey);
+            var head = meeting[0];
+            var shortName = head.CircuitShortName ?? head.Location ?? "Unknown circuit";
+            var circuit = Circuit.FromProvider(shortName, head.Location, head.CountryName);
 
-            if (!string.IsNullOrWhiteSpace(match?.MeetingName))
+            // The sessions payload carries a meeting key but not its name, so the meetings list is joined in.
+            // It is one request per season and already cached, and "Qatar Grand Prix" is what the screens and the
+            // F1 media catalogue key on - "Lusail 2026" is a circuit and a year, not a race.
+            var name = head.MeetingKey.ToString(CultureInfo.InvariantCulture);
+            string? circuitImage = null;
+            if (published is ImmutableArray<OpenF1Meeting> known)
             {
-                name = match.MeetingName;
+                var match = known.FirstOrDefault(entry => entry.MeetingKey == head.MeetingKey);
+                if (!string.IsNullOrWhiteSpace(match?.MeetingName))
+                {
+                    name = match.MeetingName;
+                }
+
+                circuitImage = match?.CircuitImage;
             }
+
+            var slots = meeting
+                .Select(static session => new SessionSlot(
+                    session.SessionKey,
+                    session.SessionName ?? session.SessionType ?? "Session",
+                    session.SessionType ?? session.SessionName ?? "Session",
+                    session.DateStart!.Value,
+                    session.DateEnd!.Value,
+                    Source: "OpenF1"))
+                .ToImmutableArray();
+
+            result.Add(new WeekendSchedule(
+                head.MeetingKey,
+                string.IsNullOrWhiteSpace(name)
+                    ? string.Create(CultureInfo.InvariantCulture, $"{circuit.ShortName} {head.Year}")
+                    : name,
+                circuit,
+                slots,
+                circuitImage));
         }
 
-        var slots = meeting
-            .Select(static session => new SessionSlot(
-                session.SessionKey,
-                session.SessionName ?? session.SessionType ?? "Session",
-                session.SessionType ?? session.SessionName ?? "Session",
-                session.DateStart!.Value,
-                session.DateEnd!.Value,
-                Source: "OpenF1"))
-            .ToImmutableArray();
-
-        return new WeekendSchedule(
-            head.MeetingKey,
-            string.IsNullOrWhiteSpace(name)
-                ? string.Create(CultureInfo.InvariantCulture, $"{circuit.ShortName} {head.Year}")
-                : name,
-            circuit,
-            slots);
+        return result.ToImmutable();
     }
 
 }

@@ -80,6 +80,18 @@ public sealed class TrackAndCompareRenderTests
     }
 
     [Fact]
+    public void CoincidentMarkersDrawBothLabelsWhenTextIsOn()
+    {
+        var first = new TrackMarker(0.5f, 0.5f, "VER", new SKColor(0x00, 0x90, 0xD0), Braking: false, DrsActive: false);
+        var second = first with { Code = "NOR" };
+
+        using var one = RenderTrack(Outline(), [first], drawMarkers: true, drawText: true);
+        using var two = RenderTrack(Outline(), [first, second], drawMarkers: true, drawText: true);
+
+        Assert.NotEqual(Encode(one), Encode(two));
+    }
+
+    [Fact]
     public void ATrackMatchingItsGoldenIsUnchanged()
     {
         var markers = new[]
@@ -154,7 +166,7 @@ public sealed class TrackAndCompareRenderTests
         return new SpeedTrace(number.ToString(System.Globalization.CultureInfo.InvariantCulture), seconds, speeds);
     }
 
-    private static SKBitmap RenderTrack(TrackOutline? outline, TrackMarker[] markers, bool drawMarkers)
+    private static SKBitmap RenderTrack(TrackOutline? outline, TrackMarker[] markers, bool drawMarkers, bool drawText = false)
     {
         var info = new SKImageInfo(Width, Height);
         using var surface = SKSurface.Create(info);
@@ -169,7 +181,7 @@ public sealed class TrackAndCompareRenderTests
             drawMarkers,
             Palette,
             placeholder: "no circuit selected",
-            drawText: false);
+            drawText: drawText);
 
         return Snapshot(surface, info);
     }

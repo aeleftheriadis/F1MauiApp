@@ -10,6 +10,56 @@ public sealed class PayloadCacheTests
         Path.Combine(Path.GetTempPath(), $"f1app-payloads-{Guid.NewGuid():N}.db");
 
     [Fact]
+    public async Task RaceDetail_ExactCachedRaceOpensWithoutAnyProviderRequest()
+    {
+        var path = DbPath();
+        try
+        {
+            var cache = new SqlitePayloadCache(path);
+            const string baseUrl = "https://api.jolpi.ca/ergast/f1/2024/1/";
+            var now = new DateTimeOffset(2026, 12, 19, 12, 0, 0, TimeSpan.Zero);
+            await cache.WriteAsync(baseUrl + "results.json", Classification, now, CancellationToken.None);
+            await cache.WriteAsync(baseUrl + "qualifying.json", """{"MRData":{"RaceTable":{"Races":[{"QualifyingResults":[]}]}}}""", now, CancellationToken.None);
+            await cache.WriteAsync(baseUrl + "pitstops.json", """{"MRData":{"RaceTable":{"Races":[{"PitStops":[]}]}}}""", now, CancellationToken.None);
+            var handler = new ThrowingHandler();
+            var client = new F1App.Telemetry.Facts.JolpicaRaceDetailClient(
+                new HttpClient(handler),
+                RequestGate.ForRequestsPerMinute(600, TimeProvider.System),
+                cache,
+                new FixedNow(now));
+
+            var detail = UnionAssert.Success(await client.GetAsync(2024, 1, CancellationToken.None));
+
+            Assert.Equal("Bahrain Grand Prix", detail.RaceName);
+            Assert.Equal(new DateOnly(2024, 3, 2), detail.Date);
+            Assert.Equal("Max Verstappen", Assert.Single(detail.Classification).DriverName);
+            Assert.Equal(0, handler.Requests);
+        }
+        finally
+        {
+            TryDelete(path);
+        }
+    }
+
+    private const string Classification = """{"MRData":{"RaceTable":{"Races":[{"season":"2024","round":"1","raceName":"Bahrain Grand Prix","date":"2024-03-02","Circuit":{"circuitId":"bahrain","circuitName":"Bahrain International Circuit"},"Results":[{"position":"1","positionText":"1","points":"25","laps":"57","grid":"1","status":"Finished","Driver":{"driverId":"max_verstappen","code":"VER","givenName":"Max","familyName":"Verstappen"},"Constructor":{"constructorId":"red_bull","name":"Red Bull"}}]}]}}}""";
+
+    private sealed class FixedNow(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    private sealed class ThrowingHandler : HttpMessageHandler
+    {
+        public int Requests { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests++;
+            return Task.FromException<HttpResponseMessage>(new HttpRequestException("unexpected provider request"));
+        }
+    }
+
+    [Fact]
     public async Task ReadAsync_ReturnsTheBodyWithinItsLifetimeAndNullAfter()
     {
         var path = DbPath();

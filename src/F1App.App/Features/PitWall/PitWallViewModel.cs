@@ -97,6 +97,7 @@ public sealed partial class PitWallViewModel : ObservableObject
     private const double SectorGreenThresholdSeconds = 0.3;
 
     private readonly SessionRunner _runner;
+    private readonly RaceSelectionService _selection;
     private readonly OpenF1SessionTimingLoader _timing;
     private readonly OpenF1Client _client;
     private readonly TelemetrySnapshotStore _store;
@@ -104,10 +105,14 @@ public sealed partial class PitWallViewModel : ObservableObject
     private readonly IClock _clock;
     private readonly TelemetryFrame[] _frames = new TelemetryFrame[TelemetrySnapshotStore.MaxDriverNumber];
     private SessionTiming? _timingData;
+    private int _loadedSessionKey;
+    private long _loadedGeneration;
+    private int _loadSerial;
 
-    public PitWallViewModel(SessionRunner runner, OpenF1SessionTimingLoader timing, OpenF1Client client, TelemetrySnapshotStore store, SessionContextService context, IClock clock)
+    public PitWallViewModel(SessionRunner runner, RaceSelectionService selection, OpenF1SessionTimingLoader timing, OpenF1Client client, TelemetrySnapshotStore store, SessionContextService context, IClock clock)
     {
         ArgumentNullException.ThrowIfNull(runner);
+        ArgumentNullException.ThrowIfNull(selection);
         ArgumentNullException.ThrowIfNull(timing);
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(store);
@@ -115,14 +120,18 @@ public sealed partial class PitWallViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(clock);
 
         _runner = runner;
+        _selection = selection;
         _timing = timing;
         _client = client;
         _store = store;
         _context = context;
         _clock = clock;
+        _selection.Changed += (_, _) => OnRaceChanged();
 
         Headline = "pit wall";
         Subhead = "waiting for the replay";
+        SelectedRace = "no race selected";
+        SessionState = "no replay";
         Status = "no session loaded";
         FocusDriver = "—";
         FocusDetail = string.Empty;
@@ -140,13 +149,26 @@ public sealed partial class PitWallViewModel : ObservableObject
     public ObservableCollection<PitWallRow> Rows { get; } = [];
 
     /// <summary>The race's published name, for the header's circuit card. Empty when the replay carries none.</summary>
-    public string MeetingName => _runner.MeetingName;
+    public string MeetingName => _selection.IsReplayForSelection(_runner.State.Request)
+        ? _runner.MeetingName
+        : _selection.Current?.Race.Name ?? string.Empty;
+
+    /// <summary>Provider track-layout icon URL for the meeting, from the replay or selected timetable.</summary>
+    public string? MeetingCircuitImage => _selection.IsReplayForSelection(_runner.State.Request)
+        ? _runner.CircuitImage
+        : _selection.Current?.Schedule?.CircuitImage;
 
     [ObservableProperty]
     public partial string Headline { get; set; }
 
     [ObservableProperty]
     public partial string Subhead { get; set; }
+
+    [ObservableProperty]
+    public partial string SelectedRace { get; set; }
+
+    [ObservableProperty]
+    public partial string SessionState { get; set; }
 
     [ObservableProperty]
     public partial string Status { get; set; }
@@ -205,23 +227,45 @@ public sealed partial class PitWallViewModel : ObservableObject
     /// <summary>Loads the classification for the session the runner is replaying.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
-        if (IsLoaded || _runner.SessionKey == 0)
+        var runner = _runner.State;
+        var selected = _selection.Current;
+        var key = runner.Request?.SessionKey ?? 0;
+        if (!string.IsNullOrWhiteSpace(selected?.Race.Label))
+        {
+            SelectedRace = selected.Title;
+        }
+
+        if (key == 0 || !_selection.IsReplayForSelection(runner.Request))
+        {
+            _loadSerial++;
+            ClearLoadedState();
+            Headline = "No session selected";
+            Subhead = "no replay for selected race";
+            SessionState = runner.Phase == ReplayPhase.Unavailable ? runner.Status : "choose a session to replay";
+            Status = selected?.Problem ?? "This race has no replay selected. Open Results or Season to replay a session.";
+            return;
+        }
+
+        var generation = runner.Generation;
+        if (IsLoaded && _loadedGeneration == generation && _loadedSessionKey == key && _timingData is not null)
         {
             return;
         }
 
+        var serial = ++_loadSerial;
+        ClearLoadedState();
+        _loadedGeneration = generation;
         IsBusy = true;
-        Headline = _runner.SessionLabel;
+        Headline = runner.Label;
         Status = "loading classification";
 
-        var sessionKey = _runner.SessionKey;
+        var sessionKey = key;
         var loaded = await _timing
-            .LoadAsync(sessionKey, _runner.SessionLabel, _clock.UtcNow, cancellationToken)
+            .LoadAsync(sessionKey, runner.Label, _clock.UtcNow, cancellationToken)
             .ConfigureAwait(true);
 
-        if (sessionKey != _runner.SessionKey)
+        if (serial != _loadSerial || generation != _runner.State.Generation || sessionKey != _runner.SessionKey)
         {
-            IsBusy = false;
             return;
         }
 
@@ -229,19 +273,24 @@ public sealed partial class PitWallViewModel : ObservableObject
         {
             case SessionTiming timing:
                 _timingData = timing;
+                _loadedSessionKey = sessionKey;
                 BuildRows(timing);
                 IsLoaded = true;
                 Status = $"{timing.Entries.Length} cars · classification from OpenF1 · speeds from the recorded replay";
                 break;
 
             case NothingPublished or HttpFailure:
+                _loadedSessionKey = 0;
                 Status = loaded is HttpFailure failure && OpenF1Access.IsSessionRestriction(failure)
                     ? OpenF1Access.RestrictedDuringSession
                     : FetchStatus.Describe(loaded, "classification");
-                if (_runner.Loaded?.SessionKey == sessionKey && BuildRowsFromStore() > 0)
+                if (_runner.State.Generation == generation
+                    && _runner.Loaded?.SessionKey == sessionKey
+                    && BuildRowsFromStore(generation) > 0)
                 {
                     Status += " · showing recorded samples only";
                     IsLoaded = true;
+                    _loadedSessionKey = sessionKey;
                 }
 
                 break;
@@ -251,11 +300,70 @@ public sealed partial class PitWallViewModel : ObservableObject
                 break;
         }
 
-        IsBusy = false;
-        Subhead = _runner.SessionLabel;
+        if (serial == _loadSerial)
+        {
+            IsBusy = false;
+        }
 
-        await LoadContextAsync(cancellationToken).ConfigureAwait(true);
+        Subhead = runner.Label;
+        SessionState = ReplayLabel(_runner.State.Phase);
+
+        await LoadContextAsync(generation, sessionKey, cancellationToken).ConfigureAwait(true);
     }
+
+    private void ClearLoadedState()
+    {
+        Rows.Clear();
+        _timingData = null;
+        IsLoaded = false;
+        _loadedSessionKey = 0;
+        _loadedGeneration = 0;
+        Conditions = string.Empty;
+        RaceControl = string.Empty;
+        Cars = Fastest = DrsOpen = Window = "—";
+        FocusDriver = "—";
+        FocusDetail = string.Empty;
+        FocusColor = Colors.Transparent;
+        FocusDriverNumber = 0;
+        LiveSpeed = LiveGear = LiveDrs = LiveThrottle = "—";
+    }
+
+    private void OnRaceChanged()
+    {
+        var snapshot = _selection.Current;
+        _loadSerial++;
+        ClearLoadedState();
+        IsBusy = false;
+        SelectedRace = snapshot?.Title ?? "no race selected";
+        Headline = "No session selected";
+        Subhead = "no replay selected";
+        SessionState = snapshot?.IsResolvingSchedule == true ? "resolving timetable" : "no replay";
+        Status = snapshot?.Problem ?? "choose a session to replay";
+    }
+
+    /// <summary>Refreshes the visible replay state independent of the classification load.</summary>
+    public void RefreshReplayState()
+    {
+        var state = _runner.State;
+        SessionState = ReplayLabel(state.Phase);
+        if (!_selection.IsReplayForSelection(state.Request))
+        {
+            Subhead = "no replay for selected race";
+        }
+        else
+        {
+            Subhead = state.Label;
+        }
+    }
+
+    private static string ReplayLabel(ReplayPhase phase) => phase switch
+    {
+        ReplayPhase.Ready => "Recorded replay",
+        ReplayPhase.Paused => "Replay paused",
+        ReplayPhase.Ended => "Replay ended",
+        ReplayPhase.Unavailable => "Replay unavailable",
+        _ => "Loading replay",
+    };
 
     /// <summary>
     /// Reads the session's conditions and race-control messages.
@@ -265,11 +373,16 @@ public sealed partial class PitWallViewModel : ObservableObject
     /// explains a slow sector, a safety car explains a compressed gap - not a transcript. The ordering and the
     /// formatting live in <see cref="SessionContextService"/>, which the Timing tower uses too.
     /// </remarks>
-    private async Task LoadContextAsync(CancellationToken cancellationToken)
+    private async Task LoadContextAsync(long generation, int sessionKey, CancellationToken cancellationToken)
     {
         var context = await _context
-            .GetAsync(_runner.SessionKey, maxMessages: 4, cancellationToken)
+            .GetAsync(sessionKey, maxMessages: 4, cancellationToken)
             .ConfigureAwait(true);
+
+        if (_runner.State.Generation != generation || _runner.SessionKey != sessionKey)
+        {
+            return;
+        }
 
         Conditions = context.Conditions;
         RaceControl = context.RaceControl;
@@ -278,10 +391,23 @@ public sealed partial class PitWallViewModel : ObservableObject
     /// <summary>Refreshes the live columns. Called from the page tick.</summary>
     public void Tick()
     {
-        var count = _store.ReadInto(_frames);
-
-        if (count == 0)
+        var state = _runner.State;
+        if (!_selection.IsReplayForSelection(state.Request))
         {
+            ClearLoadedState();
+            return;
+        }
+
+        if (_loadedGeneration == 0 || _loadedGeneration != state.Generation)
+        {
+            _loadSerial++;
+            ClearLoadedState();
+            return;
+        }
+
+        if (!_runner.TryReadReplay(_loadedGeneration, _frames, out var replayState, out var count) || count == 0)
+        {
+            ClearLiveReadouts();
             return;
         }
 
@@ -305,7 +431,7 @@ public sealed partial class PitWallViewModel : ObservableObject
         Cars = count.ToString(CultureInfo.InvariantCulture);
         Fastest = string.Create(CultureInfo.InvariantCulture, $"{fastest} kph");
         DrsOpen = drsOpen.ToString(CultureInfo.InvariantCulture);
-        Window = _runner.Loaded is { } session
+        Window = replayState.Session is { } session
             ? string.Create(CultureInfo.InvariantCulture, $"{(session.To - session.From).TotalSeconds:F0}s")
             : "—";
 
@@ -316,9 +442,20 @@ public sealed partial class PitWallViewModel : ObservableObject
                 row.Speed = live.Speed.ToString(CultureInfo.InvariantCulture);
                 row.Gear = live.Gear.ToString(CultureInfo.InvariantCulture);
             }
+            else
+            {
+                row.Speed = "—";
+                row.Gear = "—";
+            }
         }
 
         UpdateFocus(speedByDriver);
+    }
+
+    private void ClearLiveReadouts()
+    {
+        Cars = Fastest = DrsOpen = Window = "—";
+        LiveSpeed = LiveGear = LiveDrs = LiveThrottle = "—";
     }
 
     private void BuildRows(SessionTiming timing)
@@ -361,15 +498,18 @@ public sealed partial class PitWallViewModel : ObservableObject
         }
     }
 
-    private int BuildRowsFromStore()
+    private int BuildRowsFromStore(long generation)
     {
         Rows.Clear();
-        var count = _store.ReadInto(_frames);
+        if (!_runner.TryReadReplay(generation, _frames, out var replayState, out var count))
+        {
+            return 0;
+        }
 
         for (var i = 0; i < count; i++)
         {
             ref readonly var frame = ref _frames[i];
-            var identity = _runner.Loaded?.DriverFor(frame.DriverNumber);
+            var identity = replayState.Session?.DriverFor(frame.DriverNumber);
 
             Rows.Add(new PitWallRow(
                 driverNumber: frame.DriverNumber,
@@ -409,6 +549,10 @@ public sealed partial class PitWallViewModel : ObservableObject
             LiveSpeed = sample.Speed.ToString(CultureInfo.InvariantCulture);
             LiveGear = sample.Gear.ToString(CultureInfo.InvariantCulture);
             LiveDrs = sample.Drs;
+        }
+        else
+        {
+            LiveSpeed = LiveGear = LiveDrs = "—";
         }
     }
 

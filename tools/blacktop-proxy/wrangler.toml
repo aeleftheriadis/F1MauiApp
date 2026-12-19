@@ -9,3 +9,7 @@ compatibility_date = "2026-11-28"
 [[kv_namespaces]]
 binding = "BLACKTOP_CACHE"
 id = "eb7edb9e4b9143498f7529d242be614b"
+
+[observability.logs]
+enabled = false
+invocation_logs = true
