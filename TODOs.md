@@ -70,11 +70,13 @@ Nightmanager implementation queue.
   - Acceptance: Real capture or documented retirement; opt-in default off; no invented frames.
   - Notes: Blocked until a live session is available; see `docs/plan.md` §6 and `docs/agent/tasks.md`.
 
-- [ready] Windows UI interaction coverage
+- [blocked] Windows UI interaction coverage
 
   - Spec: `specs/ready-windows-ui-interaction-coverage.md`
   - Scope: Add WinCore Windows tests for Results replay selection and Archive search/segment interactions.
   - Acceptance: Deterministic selectors; no live-provider dependency where avoidable; Android stays green.
+  - Blocked: On the current Android APK, 6 tests passed and the contextual replay test failed waiting for the Timing
+    link. Diagnose that flow on a known-good recorded session before treating the Android gate as green.
   - Notes: Converted from `docs/agent/tasks.md` UI-lane gap.
 
 - [ready] Track late-photo cancellation

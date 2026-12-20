@@ -2356,3 +2356,21 @@ had the same history. `chore/nightmanager-consolidated` points at that tip, pres
 `21ca7c9` and `6826949` without a merge commit. `feature/nightmanager-tasks` was already squash-merged as PR #30
 (`3e3fe29`, tree identical to `b984792`), so its changes were not merged again. `master` and source refs were kept;
 the pending calculator block was carried over uncommitted. No push or branch deletion.
+
+## 2026-12-20 — Nightmanager Windows interaction: Android gate blocked
+
+On `ready-windows-ui-interaction-coverage` from `master` at `03d654b`, Appium 4.0.2 was listening with WinCore
+and UiAutomator2 installed. The current Android Release APK (`org.f1telemetry.companion`) was installed on the
+`emulator-5554` test AVD. The test fixture now targets that package instead of the legacy package; the launcher
+activity was verified unchanged.
+
+- Ran `dotnet test tests/F1App.UITests.Android/F1App.UITests.Android.csproj --no-restore` with
+  `F1APP_UDID=emulator-5554`. First run: 0 passed, 7 failed, 0 skipped; exit 1. A screenshot showed Android's
+  **System UI isn't responding** dialog over the app. A prior test host briefly locked a build output.
+- Dismissed the dialog, confirmed the app regained focus, and reran the same command. Retry: 6 passed, 1 failed,
+  0 skipped; exit 1. `WeekendSessionOpensContextualResultsAndReplayLinks` could not find the Timing link after
+  requesting replay. The first screenshot also shows the Season calendar unavailable with HTTP 403; it does not
+  establish why the retry failed. Logs and screenshot: `%TEMP%/f1-nightmanager-ui-9epfbsy3/`.
+- The branch records the fixture correction and blocker, not a completed batch. No Windows coverage was added,
+  and the Windows build, suite and format checks were not run in this attempt. First determine why the current replay
+  flow does not expose a Timing link; prefer a verified cached or recorded session over a live-provider dependency.

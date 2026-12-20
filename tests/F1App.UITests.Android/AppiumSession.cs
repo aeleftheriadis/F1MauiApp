@@ -33,7 +33,7 @@ public sealed class AppiumCollection : ICollectionFixture<AppiumSession>
 public sealed class AppiumSession : IDisposable
 {
     /// <summary>Package name of the Android build.</summary>
-    public const string AppPackage = "com.companyname.f1mauiapp";
+    public const string AppPackage = "org.f1telemetry.companion";
 
     /// <summary>Launcher activity, as resolved on the emulator.</summary>
     public const string AppActivity = "crc6423ba25389b48a36e.MainActivity";
