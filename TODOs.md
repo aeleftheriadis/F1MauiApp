@@ -105,12 +105,13 @@ Nightmanager implementation queue.
   - Acceptance: Per-destination pass/fail with platform and screenshot/evidence; both platforms where available.
   - Notes: Converted from `docs/plan.md` §T.6; Gate B remains human-only.
 
-- [ready] Document OpenF1/Jolpica round-number seam
+- [done] Document OpenF1/Jolpica round-number seam
 
   - Spec: `specs/ready-round-number-seam.md`
   - Scope: Add a seam note/guard so provider round numbers are never passed across without date verification.
   - Acceptance: Comment plus regression guard; no behavior change to verified calendar matching.
-  - Notes: Converted from `docs/plan.md` §T.7.
+  - Verified: 435 Telemetry tests passed, including `Reconcile_MatchesOnDateNotOnNameOrMeetingKey`.
+    Windows and Android Release builds and both format checks passed. See `docs/plan.md` §T.7.
 
 ## Blocked decisions and external acceptance
 
