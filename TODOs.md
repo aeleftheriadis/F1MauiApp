@@ -45,12 +45,14 @@ Nightmanager implementation queue.
   - Acceptance: No invented axes; unavailable data is omitted; accessible representation.
   - Notes: Blocked on axis/product approval; see `docs/plan.md` §3.
 
-- [ready] Session notifications
+- [blocked] Session notifications
 
   - Spec: `specs/ready-session-notifications.md`
   - Scope: Opt-in local reminders 15 minutes before published sessions, with platform permissions.
   - Acceptance: Real times only; denied/revoked permission safe; stale/cancelled reminders removed.
-  - Notes: Converted from `docs/plan.md` §5; confirm Windows support scope before promotion.
+  - Blocked: Confirm the scope of Windows notifications (or explicitly document them as unsupported). Add Android
+    device permission checks and Windows/Android Ailoha steps with screenshot evidence to the Testing Plan.
+  - Notes: Converted from `docs/plan.md` §5.
 
 - [ready] What-if championship calculator
 
