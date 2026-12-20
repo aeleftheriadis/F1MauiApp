@@ -4,6 +4,13 @@
 (T.9 Paddock sprint/selection-load tests, T.9 light/large-text/Android focus-press evidence, T.10 full child-screen/
 state inventory). All three were closed on 2026-12-19; remaining `[~]` items below are external/human/optional, deliberately deferred decisions, or evidence follow-ups on the now-implemented §T.8 Task 3/4 core flows. See [findings](findings.md#2026-12-19--f1db-offline-detail-and-weekend-source-label).
 
+## Nightmanager readiness (2026-12-20)
+
+- [x] Audited all six remaining `[ready]` items and consolidated the eight batch refs on
+  `chore/nightmanager-consolidated`. See [verdicts and evidence](findings.md#2026-12-20--nightmanager-readiness-and-branch-consolidation).
+- [ ] Owner: review the pending queue/notes and begin from a clean checkout before the next cycle. Select the
+  round-number seam for an unattended run, or start and verify both device targets before a UI batch.
+
 ## GitHub Actions secrets to add later (owner-provided, 2026-12-19)
 
 The owner can copy the locally available user-secret values into GitHub when a hosted keyed run is wanted. Never

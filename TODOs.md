@@ -54,12 +54,14 @@ Nightmanager implementation queue.
     device permission checks and Windows/Android Ailoha steps with screenshot evidence to the Testing Plan.
   - Notes: Converted from `docs/plan.md` §5.
 
-- [ready] What-if championship calculator
+- [blocked] What-if championship calculator
 
   - Spec: `specs/ready-what-if-championship-calculator.md`
   - Scope: Simulate remaining-round finishing positions over cached standings.
   - Acceptance: Clearly labelled simulated view; pure tested arithmetic; reset; no network or writes.
-  - Notes: Converted from `docs/plan.md` §5; confirm position-assignment interaction.
+  - Blocked: The linked spec exists but still says `Status: draft`. Confirm position entry, scoring and sprint treatment,
+    and add Windows/Android Ailoha steps with screenshot evidence to the Testing Plan before promotion.
+  - Notes: Converted from `docs/plan.md` §5.
 
 - [blocked] Live timing capture and parser decision
 
