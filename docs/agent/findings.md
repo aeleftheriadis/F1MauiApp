@@ -2325,3 +2325,34 @@ updates. The four repository secrets were set and verified with `gh secret list`
 `versionName='0.1.0-test.123'`, minSdk 24, ABIs `arm64-v8a`/`x86_64`, signed by the supplied certificate. One-time
 migration: uninstall old `com.companyname.f1mauiapp`/runner-debug installs before installing a build with the new
 package and key.
+
+## 2026-12-20 — Nightmanager readiness and branch consolidation
+
+Audited all six `[ready]` entries in [the consolidated queue](../../TODOs.md), plus the four that are still `[ready]`
+on `master` but already have block reasons in the consolidated working copy. This was a readiness review, not a
+Nightmanager cycle: no ticket implementation, benchmarks, builds, tests or UI evidence were run.
+
+| TODO (active spec) | Verdict | What Nightmanager needs |
+| --- | --- | --- |
+| [Windows UI interaction coverage](../../specs/ready-windows-ui-interaction-coverage.md) | Environment-gated | The test-only spec already authorizes both Appium suites. Start Appium with WinCore/UiAutomator2, use an unlocked Windows desktop and boot/install the Android app. Reuse Android selectors where WinCore exposes them; prove replay with cached/recorded data where possible or document the actual limitation. |
+| [Track late-photo cancellation](../../specs/ready-track-late-photo-cancellation.md) | Runnable as evidence-only; UI fix is conditional | `CircuitMapViewModel.LoadPhotoAsync` already has generation checks. First exercise a controlled late completion through a deterministic seam with the listed suites. If a user-visible fix is needed, the spec mentions Ailoha evidence but its Testing Plan does not authorize concrete two-platform steps. Do not equate late-outline evidence with late-photo proof. |
+| [Replay tick benchmark](../../specs/ready-replay-tick-benchmark.md) | Conditional | The listed BenchmarkDotNet run can measure a separable part of the real tick. The benchmark project references Telemetry/Visuals, not the MAUI head, and `PitWallPage` invokes `PitWallViewModel.Tick` on an `IDispatcherTimer`. If a real portion cannot be measured headlessly, explicitly add the runtime trace/capture command and procedure to the Testing Plan; do not relabel an existing renderer benchmark as a full UI tick. |
+| [Navigation residual evidence](../../specs/ready-navigation-residual-evidence.md) | Not ready for autonomous closeout | The builds/Appium suites are listed, but the remaining forced replacement, future-row zero-request, focus/scroll and two-race captures need a concrete procedure authorized by the plan. Boot both targets and keep native speech/human checks separate. |
+| [Self-explanatory Gate A audit](../../specs/ready-self-explanatory-gate-a.md) | Environment-gated | The Testing Plan explicitly invokes the [Ailoha walkthrough](../deploy/ui-review-walkthrough.md). Run it on available targets and record each destination with evidence or an explicit block. Gate B remains human-only. |
+| [Document OpenF1/Jolpica round-number seam](../../specs/ready-round-number-seam.md) | Ready; best unattended candidate | Existing `ArchiveRaceDetailResolverTests` already cover unique date matching, missing dates and ambiguity; `CalendarReconcilerTests` show a date join despite differing circuit names. Check what is already satisfied, then add only the missing explicit provider-round documentation/regression. No UI change is requested. |
+
+Other entries still tagged `[ready]` on `master`: **Archive worm chart** (choose placement and authorize two-platform
+Ailoha in the plan); **Normalised points toggle** (approve scoring, sprint and fastest-lap rules; authorize Ailoha);
+**Session notifications** (decide Windows support; authorize Android permission and two-platform Ailoha checks);
+**What-if championship calculator** (spec restored but still draft in the consolidated history; decide position entry
+and scoring/sprints, then authorize Ailoha). Retain those block reasons; no spec was promoted or rewritten.
+
+Prerequisite inspection: Appium and Ailoha executables were present, but `adb devices -l` listed no devices and
+`127.0.0.1:4723/status` was not reachable. The `pixel_7_-_api_36_0` AVD exists. An unlocked desktop was not verified;
+no emulator, Appium server or app was started.
+
+Integration: all eight local `ready-*` batch refs are already ancestors of `6826949`; the corresponding published refs
+had the same history. `chore/nightmanager-consolidated` points at that tip, preserving commits `d3541fc`, `b3ed41d`,
+`21ca7c9` and `6826949` without a merge commit. `feature/nightmanager-tasks` was already squash-merged as PR #30
+(`3e3fe29`, tree identical to `b984792`), so its changes were not merged again. `master` and source refs were kept;
+the pending calculator block was carried over uncommitted. No push or branch deletion.

@@ -1152,10 +1152,11 @@ Run Gate A after any intro change. **Gate B needs people**, like TalkBack does.
 
 ### T.7 Smaller items, recorded not scheduled
 
-- **Two numbering schemes across one seam.** OpenF1 calls Qatar round 23; Jolpica calls it 22 (measured 2026-11-30).
-  Nothing in the app crosses the two today — Archive races carry Jolpica rounds, the race detail is only reachable from
-  Archive, and `CalendarMatch` takes Jolpica's number — so this is **latent, not live**. It is a trap for the first
-  caller that passes a timetable slot's round to a Jolpica client, and it deserves a comment at the seam.
+- **Two numbering schemes across one seam — documented and covered by regression tests.** OpenF1 calls Qatar round 23;
+  Jolpica calls it 22 (measured 2026-11-30). Never pass a raw OpenF1 round to a Jolpica client. `CalendarMatch` keeps
+  the OpenF1 meeting key (not a round) and supplies Jolpica's round only on a UTC race-date match within the season;
+  otherwise it reports no match and round 0. `CalendarReconcilerTests` covers both a wrong-date candidate whose
+  round equals the meeting key and an unmatched meeting. Archive race-detail resolution and timetable loading are unchanged.
 - **The Debug APK cannot run.** A plain `adb install` of the Debug build dies with *"Failed to load
   System.Private.CoreLib.dll"* — fast deployment keeps the assemblies out of the APK. Two reproduction attempts were
   wasted on it on 2026-11-30 before switching to Release. **Test on Release, or use `dotnet build -t:Run`.**

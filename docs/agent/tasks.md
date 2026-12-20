@@ -4,6 +4,15 @@
 (T.9 Paddock sprint/selection-load tests, T.9 light/large-text/Android focus-press evidence, T.10 full child-screen/
 state inventory). All three were closed on 2026-12-19; remaining `[~]` items below are external/human/optional, deliberately deferred decisions, or evidence follow-ups on the now-implemented §T.8 Task 3/4 core flows. See [findings](findings.md#2026-12-19--f1db-offline-detail-and-weekend-source-label).
 
+## Nightmanager readiness (2026-12-20)
+
+- [x] Audited all six remaining `[ready]` items and consolidated the eight batch refs on
+  `chore/nightmanager-consolidated`. See [verdicts and evidence](findings.md#2026-12-20--nightmanager-readiness-and-branch-consolidation).
+- [x] 2026-12-20: Published the consolidated readiness notes at `886ba1b` and completed the round-number seam
+  batch on `ready-round-number-seam`. All 435 Telemetry tests, both Release builds and both format checks passed.
+  The existing date join is unchanged; see [§T.7](../plan.md#t7-smaller-items-recorded-not-scheduled).
+- [ ] Owner: start and verify both device targets before the next UI batch.
+
 ## GitHub Actions secrets to add later (owner-provided, 2026-12-19)
 
 The owner can copy the locally available user-secret values into GitHub when a hosted keyed run is wanted. Never

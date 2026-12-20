@@ -13,11 +13,13 @@ Nightmanager implementation queue.
 
 ## Queue
 
-- [ready] Archive worm chart
+- [blocked] Archive worm chart
 
   - Spec: `specs/ready-archive-worm-chart.md`
   - Scope: OpenF1 position-series read, grouping and accessible Archive chart.
   - Acceptance: Real samples only; 2023+ coverage label; unavailable states; focused tests and both builds.
+  - Blocked: The spec must choose Race Detail or a shared Archive/Facts surface and add explicit Windows and
+    Android Ailoha verification steps and screenshot evidence requirements to its Testing Plan.
   - Notes: Converted from `docs/plan.md` §2 and `docs/agent/tasks.md`.
 
 - [blocked] Decide Archive stint matrix
@@ -27,11 +29,13 @@ Nightmanager implementation queue.
   - Acceptance: Record the owner decision; only build the matrix if approved.
   - Notes: Blocked on product/design decision; see `docs/plan.md` §2.
 
-- [ready] Normalised points toggle
+- [blocked] Normalised points toggle
 
   - Spec: `specs/ready-normalised-points-toggle.md`
   - Scope: Re-score cached historical classifications under a documented current-points rule.
   - Acceptance: Pure tested scoring; coverage labels; no silent backfill; official data unchanged.
+  - Blocked: The spec must name the approved scoring rule, including sprint and fastest-lap points, and list Windows
+    and Android Ailoha verification steps and screenshot evidence in its Testing Plan.
   - Notes: Converted from `docs/plan.md` §2/§C; confirm points/fastest-lap rule before promotion.
 
 - [blocked] Decide Paddock season radar axes
@@ -41,19 +45,23 @@ Nightmanager implementation queue.
   - Acceptance: No invented axes; unavailable data is omitted; accessible representation.
   - Notes: Blocked on axis/product approval; see `docs/plan.md` §3.
 
-- [ready] Session notifications
+- [blocked] Session notifications
 
   - Spec: `specs/ready-session-notifications.md`
   - Scope: Opt-in local reminders 15 minutes before published sessions, with platform permissions.
   - Acceptance: Real times only; denied/revoked permission safe; stale/cancelled reminders removed.
-  - Notes: Converted from `docs/plan.md` §5; confirm Windows support scope before promotion.
+  - Blocked: Confirm the scope of Windows notifications (or explicitly document them as unsupported). Add Android
+    device permission checks and Windows/Android Ailoha steps with screenshot evidence to the Testing Plan.
+  - Notes: Converted from `docs/plan.md` §5.
 
-- [ready] What-if championship calculator
+- [blocked] What-if championship calculator
 
   - Spec: `specs/ready-what-if-championship-calculator.md`
   - Scope: Simulate remaining-round finishing positions over cached standings.
   - Acceptance: Clearly labelled simulated view; pure tested arithmetic; reset; no network or writes.
-  - Notes: Converted from `docs/plan.md` §5; confirm position-assignment interaction.
+  - Blocked: The linked spec exists but still says `Status: draft`. Confirm position entry, scoring and sprint treatment,
+    and add Windows/Android Ailoha steps with screenshot evidence to the Testing Plan before promotion.
+  - Notes: Converted from `docs/plan.md` §5.
 
 - [blocked] Live timing capture and parser decision
 
@@ -97,12 +105,13 @@ Nightmanager implementation queue.
   - Acceptance: Per-destination pass/fail with platform and screenshot/evidence; both platforms where available.
   - Notes: Converted from `docs/plan.md` §T.6; Gate B remains human-only.
 
-- [ready] Document OpenF1/Jolpica round-number seam
+- [done] Document OpenF1/Jolpica round-number seam
 
   - Spec: `specs/ready-round-number-seam.md`
   - Scope: Add a seam note/guard so provider round numbers are never passed across without date verification.
   - Acceptance: Comment plus regression guard; no behavior change to verified calendar matching.
-  - Notes: Converted from `docs/plan.md` §T.7.
+  - Verified: 435 Telemetry tests passed, including `Reconcile_MatchesOnDateNotOnNameOrMeetingKey`.
+    Windows and Android Release builds and both format checks passed. See `docs/plan.md` §T.7.
 
 ## Blocked decisions and external acceptance
 
