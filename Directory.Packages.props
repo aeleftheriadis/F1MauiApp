@@ -47,7 +47,7 @@
 
   <ItemGroup Label="UI tests">
     <!-- Appium automates the two real-device lanes; both use xUnit like the rest of the test projects. -->
-    <PackageVersion Include="Appium.WebDriver" Version="9.0.0" />
+    <PackageVersion Include="Appium.WebDriver" Version="9.1.0" />
   </ItemGroup>
 
   <ItemGroup Label="Test">
