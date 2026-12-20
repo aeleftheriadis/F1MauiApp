@@ -32,7 +32,7 @@ jobs:
     name: Jolpica Worker tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -42,7 +42,7 @@ jobs:
     name: build · test · format
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # global.json pins 11.0.100 with rollForward latestFeature; 11 is a preview line, so the quality flag is required
       # for setup-dotnet to consider it.
@@ -92,7 +92,7 @@ jobs:
     name: visuals · goldens
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -111,7 +111,7 @@ jobs:
     name: android app compiles
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -139,7 +139,7 @@ jobs:
     name: windows app compiles
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -175,7 +175,7 @@ jobs:
     name: benchmarks run (not a gate)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -204,7 +204,7 @@ jobs:
     name: live checks still compile
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v4
         with:
