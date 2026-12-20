@@ -1,6 +1,6 @@
 # Spec: Document the OpenF1/Jolpica round-number seam
 
-Status: draft
+Status: ready
 Owner: human
 Created: 2026-12-19
 

@@ -13,9 +13,9 @@ Nightmanager implementation queue.
 
 ## Queue
 
-- [draft] Archive worm chart
+- [ready] Archive worm chart
 
-  - Spec: `specs/draft-archive-worm-chart.md`
+  - Spec: `specs/ready-archive-worm-chart.md`
   - Scope: OpenF1 position-series read, grouping and accessible Archive chart.
   - Acceptance: Real samples only; 2023+ coverage label; unavailable states; focused tests and both builds.
   - Notes: Converted from `docs/plan.md` §2 and `docs/agent/tasks.md`.
@@ -27,9 +27,9 @@ Nightmanager implementation queue.
   - Acceptance: Record the owner decision; only build the matrix if approved.
   - Notes: Blocked on product/design decision; see `docs/plan.md` §2.
 
-- [draft] Normalised points toggle
+- [ready] Normalised points toggle
 
-  - Spec: `specs/draft-normalised-points-toggle.md`
+  - Spec: `specs/ready-normalised-points-toggle.md`
   - Scope: Re-score cached historical classifications under a documented current-points rule.
   - Acceptance: Pure tested scoring; coverage labels; no silent backfill; official data unchanged.
   - Notes: Converted from `docs/plan.md` §2/§C; confirm points/fastest-lap rule before promotion.
@@ -41,16 +41,16 @@ Nightmanager implementation queue.
   - Acceptance: No invented axes; unavailable data is omitted; accessible representation.
   - Notes: Blocked on axis/product approval; see `docs/plan.md` §3.
 
-- [draft] Session notifications
+- [ready] Session notifications
 
-  - Spec: `specs/draft-session-notifications.md`
+  - Spec: `specs/ready-session-notifications.md`
   - Scope: Opt-in local reminders 15 minutes before published sessions, with platform permissions.
   - Acceptance: Real times only; denied/revoked permission safe; stale/cancelled reminders removed.
   - Notes: Converted from `docs/plan.md` §5; confirm Windows support scope before promotion.
 
-- [draft] What-if championship calculator
+- [ready] What-if championship calculator
 
-  - Spec: `specs/draft-what-if-championship-calculator.md`
+  - Spec: `specs/ready-what-if-championship-calculator.md`
   - Scope: Simulate remaining-round finishing positions over cached standings.
   - Acceptance: Clearly labelled simulated view; pure tested arithmetic; reset; no network or writes.
   - Notes: Converted from `docs/plan.md` §5; confirm position-assignment interaction.
@@ -62,44 +62,44 @@ Nightmanager implementation queue.
   - Acceptance: Real capture or documented retirement; opt-in default off; no invented frames.
   - Notes: Blocked until a live session is available; see `docs/plan.md` §6 and `docs/agent/tasks.md`.
 
-- [draft] Windows UI interaction coverage
+- [ready] Windows UI interaction coverage
 
-  - Spec: `specs/draft-windows-ui-interaction-coverage.md`
+  - Spec: `specs/ready-windows-ui-interaction-coverage.md`
   - Scope: Add WinCore Windows tests for Results replay selection and Archive search/segment interactions.
   - Acceptance: Deterministic selectors; no live-provider dependency where avoidable; Android stays green.
   - Notes: Converted from `docs/agent/tasks.md` UI-lane gap.
 
-- [draft] Track late-photo cancellation
+- [ready] Track late-photo cancellation
 
-  - Spec: `specs/draft-track-late-photo-cancellation.md`
+  - Spec: `specs/ready-track-late-photo-cancellation.md`
   - Scope: Prove and enforce stale photo/credit completion cannot restore old Track art.
   - Acceptance: Controlled late-photo evidence; generation guards consistent; atlas/replay remain independent.
   - Notes: Converted from `docs/plan.md` §T.8 Task 2 and `docs/agent/tasks.md`.
 
-- [draft] Replay tick benchmark
+- [ready] Replay tick benchmark
 
-  - Spec: `specs/draft-replay-tick-benchmark.md`
+  - Spec: `specs/ready-replay-tick-benchmark.md`
   - Scope: Measure the actual MAUI replay tick/frame cost and record a reproducible baseline.
   - Acceptance: Named path, command/environment, time/allocation evidence; no wall-clock CI gate.
   - Notes: Converted from `docs/plan.md` §T.8 Task 2 and `docs/agent/tasks.md`.
 
-- [draft] Navigation residual evidence
+- [ready] Navigation residual evidence
 
-  - Spec: `specs/draft-navigation-residual-evidence.md`
+  - Spec: `specs/ready-navigation-residual-evidence.md`
   - Scope: Close T.8 remaining evidence: forced replaced state, Back/focus/scroll, Android clean Season, future-row guard, two-race walkthrough.
   - Acceptance: Separate Windows/Android evidence; fix defects found; add tests where seams allow.
   - Notes: Converted from `docs/plan.md` §T.8 and `docs/agent/tasks.md`; human TalkBack gates remain separate.
 
-- [draft] Self-explanatory Gate A audit
+- [ready] Self-explanatory Gate A audit
 
-  - Spec: `specs/draft-self-explanatory-gate-a.md`
+  - Spec: `specs/ready-self-explanatory-gate-a.md`
   - Scope: Run the mechanical 15-destination Gate A comprehension audit and fix failing intro/source copy.
   - Acceptance: Per-destination pass/fail with platform and screenshot/evidence; both platforms where available.
   - Notes: Converted from `docs/plan.md` §T.6; Gate B remains human-only.
 
-- [draft] Document OpenF1/Jolpica round-number seam
+- [ready] Document OpenF1/Jolpica round-number seam
 
-  - Spec: `specs/draft-round-number-seam.md`
+  - Spec: `specs/ready-round-number-seam.md`
   - Scope: Add a seam note/guard so provider round numbers are never passed across without date verification.
   - Acceptance: Comment plus regression guard; no behavior change to verified calendar matching.
   - Notes: Converted from `docs/plan.md` §T.7.

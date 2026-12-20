@@ -1,6 +1,6 @@
 # Spec: Session notifications
 
-Status: draft
+Status: ready
 Owner: human
 Created: 2026-12-19
 
