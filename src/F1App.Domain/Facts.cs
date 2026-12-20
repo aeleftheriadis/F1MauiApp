@@ -17,6 +17,9 @@ public sealed record CircuitWinner(string DriverName, int Wins, int LastSeason);
 /// <summary>Winners at one circuit, most successful first.</summary>
 public sealed record CircuitWinners(string CircuitName, int Races, ImmutableArray<CircuitWinner> Winners);
 
+/// <summary>A driver and constructor credited with a shared race victory.</summary>
+public sealed record ArchiveWinner(string Driver, string Constructor);
+
 /// <summary>One world-championship race in the archive, with its winner.</summary>
 public sealed record ArchivedRace(
     int Season,
@@ -29,7 +32,14 @@ public sealed record ArchivedRace(
     string Winner,
     string Constructor,
     int Laps,
-    string WinningTime);
+    string WinningTime)
+{
+    /// <summary>Additional drivers credited with the same victory.</summary>
+    public ImmutableArray<ArchiveWinner> CoWinners { get; init; } = [];
+
+    /// <summary>True when this identity is from F1DB, not Jolpica.</summary>
+    public bool IsSeeded { get; init; }
+}
 
 /// <summary>All-time wins for one driver or constructor, and when they happened.</summary>
 public sealed record WinRecord(string Name, int Wins, int FirstSeason, int LastSeason);
@@ -243,8 +253,8 @@ public readonly record struct ChampionshipSwing(
         PositionNow is { } now && PositionStart is { } before ? before - now : null;
 
     /// <summary>
-    /// "title P1 · 402 pts · +25 this race · 1 place gained" - each clause appears only when the provider
-    /// published the two figures it compares.
+    /// "Championship rank: 1st · 402 pts · +25 this race · 1 place gained" - each clause appears only when
+    /// the provider published the two figures it compares.
     /// </summary>
     public string Describe()
     {
@@ -257,9 +267,7 @@ public readonly record struct ChampionshipSwing(
 
         if (PositionNow is { } position)
         {
-            parts.Add(string.Create(
-                System.Globalization.CultureInfo.InvariantCulture,
-                $"title P{position}"));
+            parts.Add($"Championship rank: {PaddockStandings.Ordinal(position)}");
         }
 
         if (PointsNow is { } points)
@@ -349,4 +357,7 @@ public sealed record RaceDetail(
 
     /// <summary>True when pit stops could not be read, rather than being confirmed absent.</summary>
     public bool PitStopsUnavailable { get; init; }
+
+    /// <summary>Who supplied this detail, shown so a cached or local source is not mistaken for Jolpica.</summary>
+    public string Source { get; init; } = "Jolpica";
 }

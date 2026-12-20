@@ -1,4 +1,4 @@
-const maxSnapshotAgeMs = 90 * 60_000;
+const maxSnapshotAgeMs = 72 * 60 * 60_000;
 
 export async function verifyWorker(key, { request = fetch, clock = Date.now } = {}) {
   if (typeof key !== 'string' || key.length !== 43 || !/^[A-Za-z0-9_-]+$/.test(key)) {

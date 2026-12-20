@@ -17,7 +17,7 @@ public sealed class OpenF1WeekendLoaderTests
     private const string Meetings = """
         [
           {"meeting_key":1282,"meeting_name":"Bahrain Grand Prix","circuit_short_name":"Sakhir","is_cancelled":true},
-          {"meeting_key":1300,"meeting_name":"Miami Grand Prix","circuit_short_name":"Miami","is_cancelled":false}
+          {"meeting_key":1300,"meeting_name":"Miami Grand Prix","circuit_short_name":"Miami","circuit_image":"https://media.formula1.com/image/upload/track/miami.png","is_cancelled":false}
         ]
         """;
 
@@ -44,6 +44,7 @@ public sealed class OpenF1WeekendLoaderTests
 
         Assert.Equal(1300, schedule.MeetingKey);
         Assert.Equal("Miami Grand Prix", schedule.MeetingName);
+        Assert.Equal("https://media.formula1.com/image/upload/track/miami.png", schedule.CircuitImage);
     }
 
     [Fact]
@@ -59,6 +60,7 @@ public sealed class OpenF1WeekendLoaderTests
             await Create(handler, new DateTimeOffset(2026, 4, 11, 12, 0, 0, TimeSpan.Zero)).LoadAsync(2026, CancellationToken.None));
 
         Assert.Equal(1282, schedule.MeetingKey);
+        Assert.Null(schedule.CircuitImage);
     }
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider

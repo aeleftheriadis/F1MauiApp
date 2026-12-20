@@ -346,6 +346,25 @@ public sealed class RaceVaultServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SyncAsync_ForbiddenStopsScanningAndKeepsCachedRaces()
+    {
+        var time = new FixedTime(1958);
+        var handler = new StubHttpHandler().Map("/results/1.json", HttpStatusCode.Forbidden, "blocked");
+        var cache = new SqliteFactsCache(_path);
+        var cachedRace = new ArchivedRace(1950, 1, "British Grand Prix", "silverstone", "Silverstone", "UK",
+            new DateOnly(1950, 5, 13), "Nino Farina", "Alfa Romeo", 70, "2:13:23.6");
+        await cache.WriteRacesAsync(1950, [cachedRace], time.GetUtcNow(), CancellationToken.None);
+        using var service = new RaceVaultService(Client(handler), cache, time, NullLogger<RaceVaultService>.Instance);
+
+        var problem = await service.SyncAsync(null, CancellationToken.None);
+
+        Assert.InRange(handler.Requests.Count, 1, 4);
+        Assert.Equal("Jolpica blocked the archive download (HTTP 403). Try again later.", problem);
+        Assert.Equal(cachedRace, Assert.Single((await service.LoadAsync(CancellationToken.None)).Races));
+        Assert.True(await service.NeedsSyncAsync(CancellationToken.None));
+    }
+
+    [Fact]
     public void ComputeRecords_RanksDriversAndConstructorsByWins()
     {
         var races = ImmutableArray.Create(

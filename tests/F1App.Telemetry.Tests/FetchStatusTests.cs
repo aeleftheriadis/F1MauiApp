@@ -18,6 +18,7 @@ public sealed class FetchStatusTests
     [InlineData(404, "Not Found", "standings not found")]
     [InlineData(503, "Service Unavailable", "standings unavailable: Service Unavailable")]
     [InlineData(401, "Unauthorized", "standings unavailable: Unauthorized")]
+    [InlineData(403, "Forbidden", "standings unavailable: provider blocked the request (HTTP 403)")]
     public void Describe_HttpFailure_UsesProviderNeutralWording(int code, string reason, string expected) =>
         Assert.Equal(expected, FetchStatus.Describe<string>(new HttpFailure(code, reason), "standings"));
 
@@ -34,6 +35,11 @@ public sealed class FetchStatusTests
         Assert.Equal("calendar unavailable: Service Unavailable", FetchStatus.Describe<string>(
             new HttpFailure(503, "Service Unavailable"), "calendar"));
     }
+
+    [Fact]
+    public void Describe_403WithSpecificReason_KeepsProviderWording() =>
+        Assert.Equal("standings unavailable: no Blacktop key configured: this source is opt-in and the app ships none",
+            FetchStatus.Describe<string>(new HttpFailure(403, "no Blacktop key configured: this source is opt-in and the app ships none"), "standings"));
 
     [Fact]
     public void Describe_ValueOrDefault_RejectsUseAsATerminalStatus()

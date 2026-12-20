@@ -26,8 +26,23 @@ public sealed record SeasonRound(
     string CircuitId,
     DateTimeOffset RaceStart)
 {
+    /// <summary>Round number in the season, used to identify the selected race.</summary>
+    public int RoundNumber { get; init; }
+
+    /// <summary>Provider track-layout icon URL from the replay catalogue, when one was loaded.</summary>
+    public string? CircuitImage { get; init; }
+
     /// <summary>True when this round has published telemetry to replay.</summary>
     public bool CanReplay => SessionKey != 0;
+
+    /// <summary>The originating calendar round, carried so actions never read the picker index.</summary>
+    public RaceWeekend? Race { get; init; }
+
+    /// <summary>Stable per-row automation ids for the two native actions.</summary>
+    public string DetailsAutomationId => $"season.details.{Round}";
+
+    /// <summary>Stable per-row automation id for the replay action.</summary>
+    public string ReplayAutomationId => $"season.replay.{Round}";
 }
 
 /// <summary>
@@ -42,6 +57,7 @@ public sealed partial class SeasonHubViewModel : ObservableObject
     private readonly SqliteRaceCalendarStore _calendar;
     private readonly OpenF1CircuitCatalogue _catalogue;
     private readonly SessionRunner _runner;
+    private readonly RaceSelectionService _selection;
     private readonly TimeProvider _timeProvider;
     private long _calendarLoad;
 
@@ -49,16 +65,19 @@ public sealed partial class SeasonHubViewModel : ObservableObject
         SqliteRaceCalendarStore calendar,
         OpenF1CircuitCatalogue catalogue,
         SessionRunner runner,
+        RaceSelectionService selection,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(calendar);
         ArgumentNullException.ThrowIfNull(catalogue);
         ArgumentNullException.ThrowIfNull(runner);
+        ArgumentNullException.ThrowIfNull(selection);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _calendar = calendar;
         _catalogue = catalogue;
         _runner = runner;
+        _selection = selection;
         _timeProvider = timeProvider;
 
         var year = timeProvider.GetUtcNow().Year;
@@ -68,7 +87,9 @@ public sealed partial class SeasonHubViewModel : ObservableObject
         YearIndex = Years.IndexOf(year);
         Headline = "season";
         Subhead = "loading calendar";
+        HeroLabel = SeasonSummary.FocusLabel(hasNextRace: false);
         HeroTitle = "—";
+        HeroCircuitImage = null;
         HeroDetail = string.Empty;
         HeroCountdown = string.Empty;
         Status = string.Empty;
@@ -90,7 +111,13 @@ public sealed partial class SeasonHubViewModel : ObservableObject
     public partial string Subhead { get; set; }
 
     [ObservableProperty]
+    public partial string HeroLabel { get; set; }
+
+    [ObservableProperty]
     public partial string HeroTitle { get; set; }
+
+    [ObservableProperty]
+    public partial string? HeroCircuitImage { get; set; }
 
     [ObservableProperty]
     public partial string HeroDetail { get; set; }
@@ -120,6 +147,7 @@ public sealed partial class SeasonHubViewModel : ObservableObject
         Status = "loading calendar";
         Rounds.Clear();
         HeroTitle = "—";
+        HeroCircuitImage = null;
         HeroDetail = string.Empty;
         HeroCountdown = string.Empty;
 
@@ -191,27 +219,53 @@ public sealed partial class SeasonHubViewModel : ObservableObject
             return;
         }
 
-        var year = Years[YearIndex];
-        Status = $"loading {round.Name} {year} replay";
+        var origin = round.Race;
+        var season = origin?.Season ?? Years[YearIndex];
+        var roundNumber = origin?.Round ?? round.RoundNumber;
+        var raceStart = origin?.RaceStart ?? round.RaceStart;
+        Status = $"loading {round.Name} {season} replay";
+
+        await _selection.SelectAsync(
+            new RaceReference(
+                season,
+                roundNumber,
+                round.Name,
+                round.CircuitId,
+                round.Circuit,
+                string.Empty,
+                DateOnly.FromDateTime(raceStart.UtcDateTime),
+                null),
+            cancellationToken).ConfigureAwait(true);
+
+        if (!IsCurrentRace(season, roundNumber))
+        {
+            return;
+        }
+
         var reason = await _runner
             .SwitchToAsync(
                 new SessionRequest(
                     round.SessionKey,
-                    $"{round.Name} {year} · Race",
+                    $"{round.Name} {season} · Race",
                     // Ten minutes in, the same offset Results uses: past the start and into running order.
-                    round.RaceStart.AddMinutes(10),
+                    raceStart.AddMinutes(10),
                     round.CircuitId,
-                    round.Name),
+                    round.Name,
+                    DateOnly.FromDateTime(raceStart.UtcDateTime),
+                    round.CircuitImage),
                 cancellationToken)
             .ConfigureAwait(true);
 
-        if (year == Years[YearIndex])
+        if (IsCurrentRace(season, roundNumber))
         {
             Status = reason is null
-                ? $"recorded {round.Name} {year} ready in Timing"
-                : $"could not replay {round.Name} {year}: {reason}";
+                ? $"recorded {round.Name} {season} ready in Timing"
+                : $"could not replay {round.Name} {season}: {reason}";
         }
     }
+
+    private bool IsCurrentRace(int season, int round) =>
+        _selection.Current?.Race is { } current && current.Season == season && current.Round == round;
 
     private void Build(
         System.Collections.Immutable.ImmutableArray<RaceWeekend> races,
@@ -238,6 +292,7 @@ public sealed partial class SeasonHubViewModel : ObservableObject
         {
             var isNext = next is not null && race.Round == next.Round;
             var isDone = race.RaceStart <= now;
+            byDate.TryGetValue(DateOnly.FromDateTime(race.RaceStart.UtcDateTime), out var session);
 
             Rounds.Add(new SeasonRound(
                 Round: string.Create(CultureInfo.InvariantCulture, $"R{race.Round:00}"),
@@ -247,21 +302,26 @@ public sealed partial class SeasonHubViewModel : ObservableObject
                 State: isNext ? "NEXT" : isDone ? "DONE" : $"IN {(int)(race.RaceStart - now).TotalDays}d",
                 IsNext: isNext,
                 IsDone: isDone,
-                SessionKey: byDate.TryGetValue(DateOnly.FromDateTime(race.RaceStart.UtcDateTime), out var session)
-                    ? session.RaceSessionKey
-                    : 0,
+                SessionKey: session?.RaceSessionKey ?? 0,
                 CircuitId: race.Circuit.Id,
-                RaceStart: race.RaceStart));
+                RaceStart: race.RaceStart)
+            {
+                RoundNumber = race.Round,
+                CircuitImage = session?.CircuitImage,
+                Race = race,
+            });
         }
 
         Subhead = string.Create(
             CultureInfo.InvariantCulture,
-            $"{races.Length} rounds · {circuit} circuits · {completed} completed");
+            $"{SeasonSummary.Count(races.Length, "round")} · {SeasonSummary.Count(circuit, "circuit")} · {completed} completed");
 
         if (next is null)
         {
-            HeroTitle = "season complete";
-            HeroDetail = Rounds.Count > 0 ? Rounds[^1].Name : string.Empty;
+            HeroLabel = SeasonSummary.FocusLabel(hasNextRace: false);
+            HeroTitle = Rounds.Count > 0 ? Rounds[^1].Name : "season complete";
+            HeroCircuitImage = Rounds.Count > 0 ? Rounds[^1].CircuitImage : null;
+            HeroDetail = Rounds.Count > 0 ? Rounds[^1].Circuit : string.Empty;
             HeroCountdown = string.Empty;
             Status = "no further rounds scheduled" + snapshotNote;
             return;
@@ -269,15 +329,17 @@ public sealed partial class SeasonHubViewModel : ObservableObject
 
         var until = next.RaceStart - now;
 
+        HeroLabel = SeasonSummary.FocusLabel(hasNextRace: true);
         HeroTitle = next.Name;
-        HeroDetail = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{next.Circuit.ShortName}, {next.Circuit.Country} · {next.RaceStart.ToLocalTime():ddd dd MMM HH:mm} local");
+        HeroCircuitImage = byDate.TryGetValue(DateOnly.FromDateTime(next.RaceStart.UtcDateTime), out var nextSession)
+            ? nextSession.CircuitImage
+            : null;
+        HeroDetail = $"{next.Circuit.ShortName}, {next.Circuit.Country} · {next.RaceStart.ToLocalTime().ToString("ddd dd MMM HH:mm", Dates.Culture)} local";
 
         HeroCountdown = until.TotalDays >= 1
             ? string.Create(CultureInfo.InvariantCulture, $"T-{(int)until.TotalDays}d {until.Hours}h")
             : string.Create(CultureInfo.InvariantCulture, $"T-{until.Hours}h {until.Minutes}m");
 
-        Status = "times shown in your timezone" + snapshotNote;
+        Status = snapshotNote?.TrimStart(' ', '·') ?? string.Empty;
     }
 }

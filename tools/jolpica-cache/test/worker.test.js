@@ -210,6 +210,17 @@ test('refresh reports why the calendar was not cached without logging provider d
   }
 });
 
+test('forbiddenUpstreamStopsRefreshAndReturnsBackoff', async () => {
+  const kv = memory();
+  const api = upstream(new Map([
+    ['2024.json', new Response('private response body', { status: 403, headers: { 'cf-mitigated': 'challenge' } })],
+  ]));
+  const notBefore = await refreshSnapshots(kv, api.fetch, now, noWait);
+  assert.deepEqual(api.calls, ['2024.json']);
+  assert.ok(notBefore >= +now + 3600_000);
+  assert.equal(kv.records.size, 0);
+});
+
 test('calendarRefreshRejectsMissingOrMismatchedTableSeason', async () => {
   for (const season of [null, '2023']) {
     const good = snapshot(hour, [raceBody([race(4)])], []);

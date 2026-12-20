@@ -60,16 +60,19 @@ public sealed class CircuitRecordPage : ContentPage
 
     private View BuildContent()
     {
+        var headline = Bind(
+            Surfaces.Text("circuit", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true),
+            Label.TextProperty,
+            nameof(CircuitRecordViewModel.Headline));
+        SemanticProperties.SetHeadingLevel(headline, SemanticHeadingLevel.Level1);
+
         var header = new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3, Tokens.Space4, Tokens.Space2),
             Spacing = 2,
             Children =
             {
-                Bind(
-                    Surfaces.Text("circuit", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true),
-                    Label.TextProperty,
-                    nameof(CircuitRecordViewModel.Headline)),
+                headline,
                 Bind(
                     Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
                     Label.TextProperty,

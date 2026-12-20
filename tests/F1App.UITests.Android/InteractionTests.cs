@@ -1,4 +1,3 @@
-using NUnit.Framework;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
 using OpenQA.Selenium.Appium.Android;
@@ -12,10 +11,9 @@ namespace F1App.UITests.Android;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The plan lists this as untested — "the interaction side (selecting a driver actually changing the trace, a tap
-/// opening the right race)". Every flow here reads a value, performs the interaction, and requires a different
-/// value afterwards, so a handler that was never wired fails the test. Nothing is compared against rendered
-/// pixels: Android has no golden pipeline here, so a change is always read from text or the accessibility tree.
+/// These flows read a value, perform the interaction, and require a different value afterwards, so a handler
+/// that was never wired fails the test. Nothing is compared against rendered pixels: Android has no golden
+/// pipeline here, so a change is always read from text or the accessibility tree.
 /// </para>
 /// <para>
 /// **Compare is deliberately left out.** Picking a car there changes only its two Skia traces: the one text the
@@ -26,13 +24,13 @@ namespace F1App.UITests.Android;
 /// <para>
 /// Locator facts, measured on the emulator: a MAUI <c>Picker</c> surfaces as an <c>android.widget.EditText</c>
 /// whose text is the selected item and whose hint is its Title; its list opens as <c>android:id/text1</c> rows;
-/// the timing tower's badge carries the session label as its text and "Data source: a recorded session loaded
-/// from OpenF1" as its content-desc; and a pushed page shows a "Navigate up" button that the tab bar does not
-/// override — a tab tap on a pushed page is swallowed.
+/// the timing tower's badge carries the session label as its text under the `timing.session` automation id; and a
+/// pushed page shows a "Navigate up" button that the tab bar does not override — a tab tap on a pushed page is
+/// swallowed.
 /// </para>
 /// </remarks>
-[TestFixture]
-public sealed class InteractionTests
+[Collection(AppiumCollection.Name)]
+public sealed class InteractionTests : IDisposable
 {
     private const string Id = AppiumSession.AppPackage + ":id/";
 
@@ -41,69 +39,93 @@ public sealed class InteractionTests
 
     private static readonly By NavigateUp = MobileBy.AccessibilityId("Navigate up");
 
-    [TearDown]
-    public void ReturnToTheSeasonTab()
+    public void Dispose()
     {
         // The fixture shares one session, and the first smoke flow asserts what the app opened on: leave it where
         // that flow expects to find it rather than wherever this fixture stopped.
-        LeavePushedPages();
-        Require().FindElement(MobileBy.AccessibilityId("Season")).Click();
+        ReturnToTheSeasonTab();
     }
 
-    [Test]
+    [Fact]
     public void ReplayingASessionFromResultsMovesTheTimingTowerToIt()
     {
+        // Seed a replay on a clean install: the timing tower has no badge until a session has been replayed once.
+        OpenSecondary("results");
+        ChooseAnotherSession(string.Empty);
+        Find(MobileBy.XPath("//*[@text='Replay this session']")).Click();
         OpenSecondary("timing");
         var before = SettledSessionBadge();
 
         OpenSecondary("results");
-        var session = ChooseAnotherSession(before);
+        var session = ChooseAnotherSession(before.Split('·').Last().Trim());
 
         Find(MobileBy.XPath("//*[@text='Replay this session']")).Click();
 
         OpenSecondary("timing");
         var after = AwaitBadge(session);
 
-        Assert.That(after, Is.Not.EqualTo(before), $"the tower still shows '{before}', the session it had before the tap");
-        Assert.That(after, Does.Contain(session), $"the tower names '{after}', not '{session}', the session that was replayed");
-        Assert.That(after, Does.Not.Contain("no data"), $"the replay of '{session}' did not load: the tower reports '{after}'");
+        Assert.NotEqual(before, after);
+        Assert.True(after.Contains(session, StringComparison.Ordinal), $"the tower names '{after}', not '{session}', the session that was replayed");
+        Assert.False(after.Contains("unavailable", StringComparison.OrdinalIgnoreCase), $"the replay of '{session}' did not load: the tower reports '{after}'");
     }
 
-    [Test]
+    [Fact]
+    public void WeekendSessionOpensContextualResultsAndReplayLinks()
+    {
+        OpenSecondary("weekend");
+
+        var action = Await(Text("View session results"));
+        Assert.True(action is not null, "the weekend timetable did not expose a session results action");
+        action!.Click();
+
+        Assert.True(Await(Text("Replay this session")) is not null, "the contextual results page did not open");
+        Assert.False(Present(MobileBy.Id(Id + "results.replay.timing")),
+            "the replay timing link appeared before a replay was accepted");
+
+        Find(Text("Replay this session")).Click();
+        Assert.True(Await(MobileBy.Id(Id + "results.replay.timing")) is not null,
+            "the accepted replay did not expose a timing link");
+
+        Require().FindElement(NavigateUp).Click();
+        Assert.True(Await(Text("View session results")) is not null,
+            "Back from contextual results did not return to the weekend timetable");
+    }
+
+    [Fact]
     public void SearchingTheArchiveEmptiesTheRaceListAndClearingItBringsItBack()
     {
         OpenTab("Archive");
 
         // The empty state is only in the tree while the race list has nothing to show, so its absence is the
         // "before" value and its arrival is the change a typed query has to produce.
-        Assert.That(Present(Text("No races match")), Is.False, "the race list was already empty before anything was typed");
+        Assert.False(Present(Text("No races match")), "the race list was already empty before anything was typed");
 
         var search = Find(MobileBy.XPath("//*[contains(@text, 'Search GP, circuit')]"));
         search.SendKeys("zzqqxx");
 
-        Assert.That(Await(MobileBy.XPath("//*[@text='No races match']")), Is.Not.Null, "a query that matches no race left the list as it was");
+        Assert.True(Await(MobileBy.XPath("//*[@text='No races match']")) is not null, "a query that matches no race left the list as it was");
 
         search.Clear();
 
-        Assert.That(AwaitAbsent(Text("No races match")), Is.True, "clearing the query did not bring the races back");
+        Assert.True(AwaitAbsent(Text("No races match")), "clearing the query did not bring the races back");
 
         Require().HideKeyboard();
     }
 
-    [Test]
+    [Fact]
     public void TheArchiveSegmentSwapsTheListUnderneathIt()
     {
         OpenTab("Archive");
         Find(Text("RACES")).Click();
 
         var recordBook = Text("ALL-TIME WINS · DRIVERS");
-        Assert.That(Present(recordBook), Is.False, "the record book was on screen under the RACES segment");
+        Assert.False(Present(recordBook), "the record book was on screen under the RACES segment");
 
         Find(Text("RECORDS")).Click();
-        Assert.That(Await(recordBook), Is.Not.Null, "the RECORDS segment did not draw the record book");
+        Assert.True(Await(recordBook) is not null, "the RECORDS segment did not draw the record book");
 
         Find(Text("RACES")).Click();
-        Assert.That(AwaitAbsent(recordBook), Is.True, "going back to RACES left the record book on screen");
+        Assert.True(AwaitAbsent(recordBook), "going back to RACES left the record book on screen");
     }
 
     /// <summary>The session the tower is showing, once two reads agree.</summary>
@@ -122,7 +144,8 @@ public sealed class InteractionTests
 
             if (current.Length > 0
                 && current == previous
-                && !current.StartsWith("loading", StringComparison.Ordinal))
+                && !current.StartsWith("loading", StringComparison.Ordinal)
+                && !current.Contains("unavailable", StringComparison.OrdinalIgnoreCase))
             {
                 return current;
             }
@@ -136,7 +159,8 @@ public sealed class InteractionTests
     }
 
     private static string SessionBadge() =>
-        Find(MobileBy.AccessibilityId("Data source: a recorded session loaded from OpenF1")).Text;
+        Require().FindElements(MobileBy.Id(Id + "timing.session"))
+            .FirstOrDefault()?.Text ?? string.Empty;
 
     /// <summary>The badge once it names <paramref name="session"/>.</summary>
     private static string AwaitBadge(string session)
@@ -166,7 +190,7 @@ public sealed class InteractionTests
     /// The picker stays empty until the weekend timetable arrives, so the click waits for a selected value instead
     /// of opening an empty dialog.
     /// </remarks>
-    private static string ChooseAnotherSession(string playing)
+    private static string ChooseAnotherSession(string playingName)
     {
         var deadline = DateTime.UtcNow + Patience;
         AppiumElement? picker = null;
@@ -184,22 +208,35 @@ public sealed class InteractionTests
             Thread.Sleep(TimeSpan.FromSeconds(1));
         }
 
-        Assert.That(picker, Is.Not.Null, "the results screen never listed a session to pick");
+        Assert.True(picker is not null, "the results screen never listed a session to pick");
         picker!.Click();
 
-        foreach (var row in Require().FindElements(MobileBy.XPath("//*[@resource-id='android:id/text1']")))
+        var options = Require().FindElements(MobileBy.XPath("//*[@resource-id='android:id/text1']"))
+            .Select(static row => (Row: row, Name: row.Text.Split('·')[0].Trim()))
+            .Where(option => option.Name.Length > 0 && option.Name != playingName)
+            .ToList();
+        var choice = options.FirstOrDefault(static option => option.Name.Equals("Race", StringComparison.OrdinalIgnoreCase));
+        if (choice.Row is null)
         {
-            var name = row.Text.Split('·')[0].Trim();
-
-            if (name.Length > 0 && name != playing)
-            {
-                row.Click();
-                return name;
-            }
+            choice = options.FirstOrDefault();
         }
 
-        Assert.Fail($"the session picker offered nothing but '{playing}'");
+        if (choice.Row is not null)
+        {
+            choice.Row.Click();
+            Thread.Sleep(TimeSpan.FromSeconds(1));
+            return choice.Name;
+        }
+
+        Assert.Fail($"the session picker offered nothing but '{playingName}'");
         throw new InvalidOperationException("Assert.Fail always throws");
+    }
+
+    /// <summary>Returns to the Season tab after each interaction test.</summary>
+    private void ReturnToTheSeasonTab()
+    {
+        LeavePushedPages();
+        Require().FindElement(MobileBy.AccessibilityId("Season")).Click();
     }
 
     /// <summary>Opens a screen listed in the More tab.</summary>
@@ -277,7 +314,21 @@ public sealed class InteractionTests
         driver.Manage().Timeouts().ImplicitWait = TimeSpan.Zero;
         try
         {
-            return driver.FindElements(by).Any(element => element.Displayed);
+            return driver.FindElements(by).Any(element =>
+            {
+                try
+                {
+                    return element.Displayed;
+                }
+                catch (StaleElementReferenceException)
+                {
+                    return false;
+                }
+            });
+        }
+        catch (StaleElementReferenceException)
+        {
+            return false;
         }
         finally
         {

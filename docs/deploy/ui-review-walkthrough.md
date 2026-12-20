@@ -1,0 +1,61 @@
+# Repeatable UI review walkthrough
+
+Use this after any user-visible change. A build or one platform is not a UI gate.
+
+## Capture roots
+
+- Screenshots and trees: `%TEMP%\f1-review-current\` (latest evidence; earlier passes used `f1-design-review` / `f1-ux-2026-12-19`; not committed).
+- Android emulator: AVD `pixel_7_-_api_36_0`, device `emulator-5562`.
+- Windows Debug exe: `src/F1App.App/bin/Debug/net11.0-windows10.0.19041.0/win-x64/F1App.App.exe`.
+
+## Start
+
+```bash
+# Android: build/install Debug with the agent, then forward it
+export ANDROID_HOME="C:/Program Files (x86)/Android/android-sdk"
+dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Debug -t:Install
+adb -s emulator-5562 forward tcp:9233 tcp:9233
+
+# Android screenshots (agent on 9233)
+"$HOME/.ailoha/bin/ailoha.exe" --platform android --agent-port 9233 ui screenshot --output out.png
+
+# Windows: launch Debug exe, then use its agent port (11233 when free, otherwise the log line says which)
+src/F1App.App/bin/Debug/net11.0-windows10.0.19041.0/win-x64/F1App.App.exe &
+"$HOME/.ailoha/bin/ailoha.exe" --platform maui --agent-port 11233 ui screenshot --output out.png
+```
+
+## Screens to capture
+
+Windows and Android, both themes:
+
+1. Shell tabs: Season, Pit wall, Archive, Paddock, More.
+2. More/desktop destinations: Weekend, Results, Strategy, Track, Compare, Timing, Facts, News, Settings,
+   Report a problem; Race picker (**Change race**); Facts children (Standings, Pit stops, Regulations);
+   Archive race detail.
+3. States: loading, populated, empty/unavailable, replay ended/paused, and a race replacement.
+4. Text/input: light and dark, 1.3× Android text, narrow phone width, Windows keyboard focus and held-pressed
+   buttons where supported.
+
+## Review
+
+Apply `frontend-design-review` Mode 1 (Frictionless, Quality Craft, Trustworthy). Record blocking/major/minor with
+platform, scenario, screenshot path, file/line and fix. Fix blocking/major, then rerun the affected screens on both
+platforms.
+
+## Smoke and performance
+
+```bash
+# Smoke lanes use xUnit + Appium now
+F1APP_UDID=emulator-5562 dotnet test tests/F1App.UITests.Android/F1App.UITests.Android.csproj --filter "FullyQualifiedName~SmokeTests"
+F1APP_EXE=.../win-x64/F1App.App.exe dotnet test tests/F1App.UITests.Windows/F1App.UITests.Windows.csproj --filter "FullyQualifiedName~SmokeTests"
+
+# Benchmarks (short job, never a wall-clock gate)
+cd benchmarks/F1App.Benchmarks
+dotnet run -c Release --filter '*' --job short --exporters markdown json
+```
+
+Compare the result with [BASELINE.md](../../benchmarks/F1App.Benchmarks/BASELINE.md); update the baseline when an
+intentional change moves a number.
+
+Record the exact command and `Passed/Failed/Skipped`; mark a lane blocked if the emulator, Appium server, unlocked
+desktop or `F1APP_EXE` is missing. Never substitute a build for a UI pass.

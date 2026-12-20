@@ -1,11 +1,10 @@
-using NUnit.Framework;
 using OpenQA.Selenium.Appium;
 using OpenQA.Selenium.Appium.Windows;
 
 namespace F1App.UITests.Windows;
 
 /// <summary>
-/// The Appium session for the Windows build, started once per run.
+/// The Appium session for the Windows build, started once per run and shared by the whole test collection.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -25,8 +24,15 @@ namespace F1App.UITests.Windows;
 /// desktop — UI Automation cannot drive a locked or headless session. See <c>docs/deploy/ui-tests.md</c>.
 /// </para>
 /// </remarks>
-[SetUpFixture]
-public sealed class AppiumSession
+[CollectionDefinition(Name)]
+public sealed class AppiumCollection : ICollectionFixture<AppiumSession>
+{
+    /// <summary>Collection name shared by the UI test classes.</summary>
+    public const string Name = "windows-appium";
+}
+
+/// <summary>Owns the one shared WindowsDriver for the test collection.</summary>
+public sealed class AppiumSession : IDisposable
 {
     internal static WindowsDriver? Driver { get; private set; }
 
@@ -59,8 +65,7 @@ public sealed class AppiumSession
             "or set F1APP_EXE.");
     }
 
-    [OneTimeSetUp]
-    public void StartSession()
+    public AppiumSession()
     {
         var options = new AppiumOptions
         {
@@ -73,8 +78,7 @@ public sealed class AppiumSession
         Driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(5);
     }
 
-    [OneTimeTearDown]
-    public void StopSession()
+    public void Dispose()
     {
         Driver?.Quit();
         Driver?.Dispose();

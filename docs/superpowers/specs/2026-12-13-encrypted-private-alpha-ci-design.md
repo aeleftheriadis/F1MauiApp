@@ -14,6 +14,6 @@ Build the Android APK and Windows ZIP on GitHub Actions, not on the operator's m
 
 ## Gates
 
-1. Verify anonymous `401` and enrolled `200` with a fresh scheduled snapshot on the live Worker before dispatching. The protected preflight job repeats the check with the dedicated device key and rejects missing, future, or over-90-minute-old snapshots. It does not trigger a refresh.
+1. Verify anonymous `401` and enrolled `200` with a fresh scheduled snapshot on the live Worker before dispatching. The protected preflight job repeats the check with the dedicated device key and rejects missing, future, or over-72-hour-old snapshots (corrected 2026-12-19 from 90 minutes). It does not trigger a refresh.
 2. Verify workflow syntax and the fail-closed encryption path before dispatch. A successful hosted run must expose only encrypted APK and ZIP artifacts; decrypt privately to verify their contents.
 3. Device acceptance is separate from build success. Verify enrollment and Standings on Windows and Android, and record what was actually observed. Release builds do not include Ailoha; do not claim Ailoha verification without an approved Debug verification path on both targets.

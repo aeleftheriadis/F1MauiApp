@@ -15,30 +15,26 @@ namespace F1App.Features.TimingTower;
 /// </remarks>
 public sealed partial class TimingTowerViewModel : ObservableObject
 {
-    private readonly TelemetrySnapshotStore _store;
     private readonly SessionRunner _runner;
+    private readonly RaceSelectionService _selection;
     private readonly SessionContextService _context;
-    private readonly IClock _clock;
     private readonly Dictionary<int, TimingRow> _rowsByDriver = [];
-    private int _contextSessionKey = -1;
+    private long _contextGeneration = -1;
     private long _rowGeneration = -1;
-    private ReplayFailure? _lastReportedFailure;
+    private long _announcedFailureGeneration = -1;
+    private ReplayState? _renderedState;
+    private int _renderedCount;
+    private long? _expectedGeneration;
 
-    public TimingTowerViewModel(
-        TelemetrySnapshotStore store,
-        SessionRunner runner,
-        SessionContextService context,
-        IClock clock)
+    public TimingTowerViewModel(SessionRunner runner, RaceSelectionService selection, SessionContextService context)
     {
-        ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(runner);
+        ArgumentNullException.ThrowIfNull(selection);
         ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(clock);
 
-        _store = store;
         _runner = runner;
+        _selection = selection;
         _context = context;
-        _clock = clock;
 
         SessionLabel = "loading session";
         StatusLine = "contacting OpenF1";
@@ -68,28 +64,8 @@ public sealed partial class TimingTowerViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasFailed { get; set; }
 
-    /// <summary>
-    /// Reads the session context once per session, and again when the replay is switched from another screen.
-    /// </summary>
-    /// <remarks>
-    /// Two requests per session, not per tick: conditions and flags are context for the tower, not telemetry.
-    /// </remarks>
-    public void EnsureContext()
+    private async Task RefreshContextAsync(long generation, int key)
     {
-        if (_runner.SessionKey == _contextSessionKey)
-        {
-            return;
-        }
-
-        _contextSessionKey = _runner.SessionKey;
-        Conditions = string.Empty;
-        RaceControl = string.Empty;
-        _ = RefreshContextAsync(_contextSessionKey);
-    }
-
-    private async Task RefreshContextAsync(int key)
-    {
-
         try
         {
             // One message, not two: the service ranks flags first and then newest, so a single line is the latest
@@ -97,7 +73,7 @@ public sealed partial class TimingTowerViewModel : ObservableObject
             // LIGHT"), and nothing in the strip carries a timestamp to tell a reader which one still applies.
             var context = await _context.GetAsync(key, maxMessages: 1, CancellationToken.None).ConfigureAwait(true);
 
-            if (key != _runner.SessionKey)
+            if (_runner.State is not { IsDrawable: true, Generation: var current } || current != generation)
             {
                 // The replay moved on while this read was in flight; the newer one wins.
                 return;
@@ -112,27 +88,84 @@ public sealed partial class TimingTowerViewModel : ObservableObject
         }
     }
 
+    /// <summary>Limits this pushed visit to one accepted replay generation; it never follows a newer replay.</summary>
+    public void SetReplayContext(long expectedGeneration)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(expectedGeneration);
+        _expectedGeneration = expectedGeneration;
+        Rows.Clear();
+        _rowsByDriver.Clear();
+        Conditions = string.Empty;
+        RaceControl = string.Empty;
+        _rowGeneration = -1;
+        _contextGeneration = -1;
+        _renderedState = null;
+        _renderedCount = 0;
+        SessionLabel = "Replay timing";
+        StatusLine = "Loading replay";
+        HasFailed = false;
+    }
+
     /// <summary>Pulls one snapshot and updates the rows. Must be called on the UI thread.</summary>
     /// <returns>The reason to announce for a newly rendered failure, or null.</returns>
     public string? Render()
     {
-        var generation = _runner.Generation;
-        var failure = _runner.Failure;
-        SessionLabel = failure is null ? _runner.SessionLabel : $"no data · {failure.SessionLabel}";
-        var loaded = _runner.Loaded;
-
         Span<TelemetryFrame> frames = stackalloc TelemetryFrame[TelemetrySnapshotStore.MaxDriverNumber];
-        var count = failure is null ? _store.ReadInto(frames) : 0;
-        if (generation != _runner.Generation)
+        if (_expectedGeneration is { } expected)
         {
-            count = 0;
+            var current = _runner.State;
+            if (current.Generation != expected)
+            {
+                if (Rows.Count != 0 || _renderedState?.Generation != current.Generation)
+                {
+                    Rows.Clear();
+                    _rowsByDriver.Clear();
+                    Conditions = string.Empty;
+                    RaceControl = string.Empty;
+                    SessionLabel = "Replay replaced";
+                    StatusLine = "This replay was replaced by a newer request.";
+                    HasFailed = false;
+                    _renderedState = current;
+                    _renderedCount = 0;
+                }
+
+                return null;
+            }
         }
 
-        if (generation != _rowGeneration || (count == 0 && Rows.Count != 0))
+        _runner.TryReadReplay(_expectedGeneration, frames, out var state, out var count);
+
+        if (!_selection.IsReplayForSelection(state.Request))
+        {
+            if (Rows.Count != 0 || _renderedState?.Generation != state.Generation)
+            {
+                Rows.Clear();
+                _rowsByDriver.Clear();
+                Conditions = string.Empty;
+                RaceControl = string.Empty;
+                SessionLabel = _selection.Current?.Title ?? "Timing";
+                StatusLine = state.Phase == ReplayPhase.Unavailable
+                    ? state.Status
+                    : "No replay selected for this race. Open Results or Season to replay a session.";
+                HasFailed = false;
+            }
+
+            return null;
+        }
+
+        if (state.Generation != _rowGeneration || (count == 0 && Rows.Count != 0))
         {
             Rows.Clear();
             _rowsByDriver.Clear();
-            _rowGeneration = generation;
+            Conditions = string.Empty;
+            RaceControl = string.Empty;
+            _rowGeneration = state.Generation;
+        }
+
+        if (count > 0 && _contextGeneration != state.Generation && state.Session is { } replay)
+        {
+            _contextGeneration = state.Generation;
+            _ = RefreshContextAsync(state.Generation, replay.SessionKey);
         }
 
         for (var i = 0; i < count; i++)
@@ -141,7 +174,7 @@ public sealed partial class TimingTowerViewModel : ObservableObject
 
             if (!_rowsByDriver.TryGetValue(frame.DriverNumber, out var row))
             {
-                var identity = loaded?.DriverFor(frame.DriverNumber);
+                var identity = state.Session?.DriverFor(frame.DriverNumber);
                 var colour = identity is null ? (Color?)null : Color.FromArgb(identity.TeamColorHex);
 
                 row = new TimingRow(frame.DriverNumber, identity?.Code ?? $"CAR {frame.DriverNumber}", colour);
@@ -152,27 +185,28 @@ public sealed partial class TimingTowerViewModel : ObservableObject
             row.Apply(frame);
         }
 
-        for (var i = 0; i < count; i++)
+        if (!ReferenceEquals(state, _renderedState) || count != _renderedCount)
         {
-            if (_rowsByDriver.TryGetValue(frames[i].DriverNumber, out var row))
+            SessionLabel = state.Phase switch
             {
-                row.Position = i + 1;
-            }
+                ReplayPhase.Ready => $"Recorded replay · {state.Label}",
+                ReplayPhase.Paused => $"Replay paused · {state.Label}",
+                ReplayPhase.Ended => $"Replay ended · {state.Label}",
+                ReplayPhase.Unavailable => $"Replay unavailable · {state.Label}",
+                _ => $"Loading replay · {state.Label}",
+            };
+            StatusLine = state.Phase is ReplayPhase.Ready or ReplayPhase.Paused ? $"{count} cars · recorded samples" : state.Status;
+            HasFailed = state.Phase == ReplayPhase.Unavailable;
+            _renderedState = state;
+            _renderedCount = count;
         }
 
-        StatusLine = failure?.Reason
-            ?? (count == 0
-                ? "loading recorded session"
-                : $"{count} cars · replay {_clock.UtcNow.ToLocalTime():HH:mm:ss}");
-        HasFailed = failure is not null;
-
-        // A retry can fail with the same reason before the tower renders the loading state.
-        if (ReferenceEquals(failure, _lastReportedFailure))
+        if (!HasFailed || _announcedFailureGeneration == state.Generation)
         {
             return null;
         }
 
-        _lastReportedFailure = failure;
-        return failure?.Reason;
+        _announcedFailureGeneration = state.Generation;
+        return state.Status;
     }
 }

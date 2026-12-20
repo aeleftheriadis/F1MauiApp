@@ -57,7 +57,9 @@ public sealed class DefaultSessionResolver
                 $"{schedule.Circuit.ShortName} {latest.Name}",
                 latest.Start.AddMinutes(10),
                 schedule.Circuit.Id,
-                schedule.MeetingName);
+                schedule.MeetingName,
+                DateOnly.FromDateTime(schedule.Sessions.LastOrDefault(static slot => slot.Type.Contains("Race", StringComparison.OrdinalIgnoreCase))?.Start.UtcDateTime ?? latest.Start.UtcDateTime),
+                schedule.CircuitImage);
         }
 
         // Race weekend has not started: replay the most recent completed race of the season instead of
@@ -86,6 +88,8 @@ public sealed class DefaultSessionResolver
             $"{mostRecent.Circuit.ShortName} {mostRecent.RaceStart.Year} · Race",
             mostRecent.RaceStart.AddMinutes(10),
             mostRecent.Circuit.Id,
-            mostRecent.Circuit.Name);
+            mostRecent.Circuit.Name,
+            DateOnly.FromDateTime(mostRecent.RaceStart.UtcDateTime),
+            mostRecent.CircuitImage);
     }
 }

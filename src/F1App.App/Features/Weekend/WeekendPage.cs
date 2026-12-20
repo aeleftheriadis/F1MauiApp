@@ -1,3 +1,5 @@
+using F1App.Domain;
+using F1App.Services;
 using F1App.Theme;
 
 namespace F1App.Features.Weekend;
@@ -6,14 +8,17 @@ namespace F1App.Features.Weekend;
 public sealed class WeekendPage : ContentPage
 {
     private readonly WeekendViewModel _viewModel;
+    private readonly IServiceProvider _services;
     private readonly IDispatcherTimer _clockTimer;
     private bool _loaded;
 
-    public WeekendPage(WeekendViewModel viewModel)
+    public WeekendPage(WeekendViewModel viewModel, IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
+        ArgumentNullException.ThrowIfNull(services);
 
         _viewModel = viewModel;
+        _services = services;
         BindingContext = viewModel;
         Title = "Weekend";
         BackgroundColor = Themes.Current.Background;
@@ -65,6 +70,14 @@ public sealed class WeekendPage : ContentPage
 
     private View BuildContent()
     {
+        var phaseLabel = Bind(new Label
+        {
+            FontSize = Tokens.FontDisplay,
+            FontAttributes = FontAttributes.Bold,
+            TextColor = Themes.Current.TextPrimary,
+        }, Label.TextProperty, nameof(WeekendViewModel.PhaseLabel));
+        SemanticProperties.SetHeadingLevel(phaseLabel, SemanticHeadingLevel.Level1);
+
         var header = new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3),
@@ -78,12 +91,7 @@ public sealed class WeekendPage : ContentPage
                     TextColor = Themes.Current.TextSecondary,
                     Text = "RACE WEEKEND",
                 }, Label.TextProperty, nameof(WeekendViewModel.Headline)),
-                Bind(new Label
-                {
-                    FontSize = Tokens.FontDisplay,
-                    FontAttributes = FontAttributes.Bold,
-                    TextColor = Themes.Current.TextPrimary,
-                }, Label.TextProperty, nameof(WeekendViewModel.PhaseLabel)),
+                phaseLabel,
                 Bind(new Label
                 {
                     FontSize = Tokens.FontTitle,
@@ -102,7 +110,7 @@ public sealed class WeekendPage : ContentPage
             ItemTemplate = new DataTemplate(BuildRow),
             SelectionMode = SelectionMode.None,
             BackgroundColor = Themes.Current.Background,
-            Margin = new Thickness(Tokens.Space2, 0),
+            Margin = new Thickness(Tokens.Space2, 0, Tokens.Space2, Tokens.Space2),
         };
 
         var refresh = new Button
@@ -134,7 +142,7 @@ public sealed class WeekendPage : ContentPage
         return layout;
     }
 
-    private static View BuildRow()
+    private View BuildRow()
     {
         var name = new Label
         {
@@ -152,25 +160,75 @@ public sealed class WeekendPage : ContentPage
         };
         when.SetBinding(Label.TextProperty, nameof(SessionRow.When));
 
-        // The marker is a word, not just a colour: colour alone is not an indicator.
+        // The marker is a plain-language state, not just a colour: colour alone is not an indicator.
         var marker = new Label
         {
             FontSize = Tokens.FontCaption,
             FontFamily = Tokens.MonoFont,
             TextColor = Themes.Current.TextPrimary,
-            BackgroundColor = Themes.Current.Live,
+            BackgroundColor = Themes.Current.SurfaceMuted,
             Padding = new Thickness(Tokens.Space1, 0),
             HorizontalOptions = LayoutOptions.Start,
         };
         marker.SetBinding(Label.TextProperty, nameof(SessionRow.Marker));
+        marker.SetBinding(IsVisibleProperty, nameof(SessionRow.ShowMarker));
+
+        var results = new Button
+        {
+            Text = "View session results",
+            FontSize = Tokens.FontCaption,
+            HeightRequest = Tokens.MinTouchTarget,
+            BackgroundColor = Themes.Current.SurfaceMuted,
+            TextColor = Themes.Current.TextPrimary,
+            HorizontalOptions = LayoutOptions.Start,
+        };
+        results.SetBinding(IsVisibleProperty, nameof(SessionRow.HasResults));
+        results.SetBinding(AutomationIdProperty, nameof(SessionRow.ResultsAutomationId));
+        results.Clicked += async (_, _) =>
+        {
+            if (results.BindingContext is SessionRow row)
+            {
+                await OpenResultsAsync(row);
+            }
+        };
+
+        var timingsOnly = Surfaces.Mono(
+            TimetableNotice.TimingsOnly,
+            Tokens.FontCaption,
+            Themes.Current.TextSecondary);
+        timingsOnly.SetBinding(IsVisibleProperty, nameof(SessionRow.ShowTimingsOnly));
 
         var body = new VerticalStackLayout
         {
             Spacing = Tokens.Space1,
-            Children = { name, when, marker },
+            Children = { name, when, marker, results, timingsOnly },
         };
 
         return Surfaces.Card(body, new Thickness(Tokens.Space3, Tokens.Space1));
+    }
+
+    private async Task OpenResultsAsync(SessionRow row)
+    {
+        try
+        {
+            if (!row.Slot.HasTelemetry())
+            {
+                _viewModel.Status = $"{row.Name} publishes timings only; no session results are available.";
+                return;
+            }
+
+            if (Shell.Current.CurrentPage == this
+                && _services.GetService(typeof(Results.ResultsPage)) is Results.ResultsPage page)
+            {
+                page.SetSessionContext(row.Schedule, row.Slot);
+                await Shell.Current.Navigation.PushAsync(page);
+            }
+        }
+        catch (Exception exception)
+        {
+            _viewModel.Status = $"session results unavailable: {exception.GetType().Name}";
+            Diagnostics.Write("PAGE", exception, "weekend -> results");
+        }
     }
 
     private static T Bind<T>(T target, BindableProperty property, string path)

@@ -10,6 +10,8 @@
 
 **Spec:** §T.1 in [`docs/plan.md`](../../plan.md), informed by F1 in the [architecture review](../../research/2026-11-30-architecture-review.md) and the [resumed session findings](../../agent/findings.md#2026-12-06--agy-handoff).
 
+> **Status (2026-12-19): implemented 2026-12-06.** The remaining §T.1 acceptance item is the external iOS compile. Checkboxes are historical; see `docs/agent/tasks.md`.
+
 ## User review required
 
 **Proposed: `NothingPublished(string Reason)` as the fourth case.** A named `HttpFailure` factory would make the fake `204` easier to write, but would leave absence on the error path. Empty success works for optional lists, not for a missing `TrackOutline` or `RaceConditions`. The fourth case covers both without fake data. This is a coordinated source change across the app, libraries and tools, not a schema or external provider change. Land all consumers together; do not ship the new case half-wired.

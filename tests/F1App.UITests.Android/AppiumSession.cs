@@ -1,4 +1,3 @@
-using NUnit.Framework;
 using OpenQA.Selenium.Appium;
 using OpenQA.Selenium.Appium.Android;
 using OpenQA.Selenium.Appium.Android.Interfaces;
@@ -6,13 +5,13 @@ using OpenQA.Selenium.Appium.Android.Interfaces;
 namespace F1App.UITests.Android;
 
 /// <summary>
-/// The Appium session for the Android build, started once per run.
+/// The Appium session for the Android build, started once per run and shared by the whole test collection.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Uses Appium's <c>uiautomator2</c> driver. Two setup facts cost time to discover and are recorded here: the Appium
 /// server must be **restarted** after installing a driver, or it answers "Could not find a driver for automationName
-/// 'UiAutomator2'"; and on this machine `ANDROID_HOME` points at a directory that does not exist, so the server needs it
+/// 'UiAutomator2'"; and on this machine <c>ANDROID_HOME</c> points at a directory that does not exist, so the server needs it
 /// overridden to the real SDK. See <c>docs/deploy/ui-tests.md</c>.
 /// </para>
 /// <para>
@@ -23,8 +22,15 @@ namespace F1App.UITests.Android;
 /// does not wipe what was deployed.
 /// </para>
 /// </remarks>
-[SetUpFixture]
-public sealed class AppiumSession
+[CollectionDefinition(Name)]
+public sealed class AppiumCollection : ICollectionFixture<AppiumSession>
+{
+    /// <summary>Collection name shared by the UI test classes.</summary>
+    public const string Name = "android-appium";
+}
+
+/// <summary>Owns the one shared AndroidDriver for the test collection.</summary>
+public sealed class AppiumSession : IDisposable
 {
     /// <summary>Package name of the Android build.</summary>
     public const string AppPackage = "com.companyname.f1mauiapp";
@@ -37,8 +43,7 @@ public sealed class AppiumSession
 
     internal static AndroidDriver? Driver { get; private set; }
 
-    [OneTimeSetUp]
-    public void StartSession()
+    public AppiumSession()
     {
         var options = new AppiumOptions
         {
@@ -64,8 +69,7 @@ public sealed class AppiumSession
         ((IHasSettings)Driver).SetSetting("waitForIdleTimeout", 0);
     }
 
-    [OneTimeTearDown]
-    public void StopSession()
+    public void Dispose()
     {
         Driver?.Quit();
         Driver?.Dispose();

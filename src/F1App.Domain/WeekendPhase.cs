@@ -29,11 +29,13 @@ public static class SessionSlotExtensions
 }
 
 /// <summary>A meeting and every session it contains, in running order.</summary>
+/// <remarks><c>CircuitImage</c> is the provider's track-layout icon URL, or null when the source published none.</remarks>
 public sealed record WeekendSchedule(
     int MeetingKey,
     string MeetingName,
     Circuit Circuit,
-    ImmutableArray<SessionSlot> Sessions);
+    ImmutableArray<SessionSlot> Sessions,
+    string? CircuitImage = null);
 
 /// <summary>
 /// Where a race weekend is right now.

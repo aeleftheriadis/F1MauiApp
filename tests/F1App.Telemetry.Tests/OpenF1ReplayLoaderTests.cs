@@ -13,7 +13,7 @@ public sealed class OpenF1ReplayLoaderTests
     private static readonly DateTimeOffset From = new(2024, 3, 2, 15, 29, 0, TimeSpan.Zero);
 
     /// <summary>JSON for one lap of GPS: a closed circle, one sample per second.</summary>
-    private static string OutlineJson(int driver, int segments = 60, float radius = 5000)
+    internal static string OutlineJson(int driver, int segments = 60, float radius = 5000)
     {
         var builder = new StringBuilder("[");
 

@@ -44,9 +44,6 @@ public sealed partial class TimingRow : ObservableObject
     // Partial properties rather than fields: on WinUI the field form is not AOT/CsWinRT safe
     // (MVVMTK0045), and these rows are exactly what the Windows target renders during development.
     [ObservableProperty]
-    public partial int Position { get; set; }
-
-    [ObservableProperty]
     public partial string Speed { get; set; }
 
     [ObservableProperty]

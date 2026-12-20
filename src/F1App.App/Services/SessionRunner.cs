@@ -12,14 +12,16 @@ namespace F1App.Services;
 /// <param name="From">Start of the replay window.</param>
 /// <param name="CircuitId">Circuit slug, so the map can tell whether it belongs to this replay.</param>
 /// <param name="MeetingName">Race name as published, e.g. <c>Qatar Grand Prix</c>, or null when unknown.</param>
+/// <param name="RaceDate">Published race date, used to verify the session belongs to the selected race.</param>
+/// <param name="CircuitImage">Provider track-layout icon URL for the meeting, when one was already loaded.</param>
 public sealed record SessionRequest(
     int SessionKey,
     string Label,
     DateTimeOffset From,
     string CircuitId,
-    string? MeetingName = null);
-
-internal sealed record ReplayFailure(string SessionLabel, string Reason);
+    string? MeetingName = null,
+    DateOnly? RaceDate = null,
+    string? CircuitImage = null);
 
 /// <summary>
 /// Loads the selected session from OpenF1 and streams it into the snapshot store.
@@ -51,15 +53,13 @@ public sealed class SessionRunner : IAsyncDisposable
     private readonly TimeProvider _timeProvider;
     private readonly IClock _clock;
     private readonly ILogger<SessionRunner> _logger;
+    private readonly ReplayPauseGate _pause = new();
     // Keep the gate valid for queued callers during shutdown; it never creates a native wait handle.
     private readonly SemaphoreSlim _switchLock = new(1, 1);
     private bool _disposed;
     private CancellationTokenSource? _cancellation;
     private Task? _loop;
-    private SessionRequest? _request;
-    private volatile ReplaySession? _loaded;
-    private volatile ReplayFailure? _failure;
-    private long _generation;
+    private ReplayState _state = new(0, null, ReplayPhase.Idle, null, "resolving session");
 
     public SessionRunner(
         OpenF1ReplayLoader loader,
@@ -84,30 +84,106 @@ public sealed class SessionRunner : IAsyncDisposable
         _logger = logger;
     }
 
+    /// <summary>The current request, lifecycle and accepted recording, read together.</summary>
+    public ReplayState State => Volatile.Read(ref _state);
+
     /// <summary>Circuit geometry for the session being replayed.</summary>
-    public TrackOutline? Outline { get; private set; }
+    public TrackOutline? Outline => State.Session?.Outline;
 
     /// <summary>Identity of the session being replayed.</summary>
-    public string SessionLabel { get; private set; } = "resolving session";
+    public string SessionLabel => State.Label;
 
     /// <summary>Circuit slug of the session being replayed.</summary>
-    public string CircuitId { get; private set; } = string.Empty;
+    public string CircuitId => State.Request?.CircuitId ?? string.Empty;
 
     /// <summary>Race name as the feeds publish it, or empty when the request did not carry one.</summary>
-    public string MeetingName { get; private set; } = string.Empty;
+    public string MeetingName => State.Request?.MeetingName ?? string.Empty;
 
-    /// <summary>OpenF1 key of the session being replayed.</summary>
-    public int SessionKey { get; private set; }
+    /// <summary>Provider track-layout icon URL carried by the request, or null when it carries none.</summary>
+    public string? CircuitImage => State.Request?.CircuitImage;
+
+    /// <summary>OpenF1 key of the requested session.</summary>
+    public int SessionKey => State.Request?.SessionKey ?? 0;
 
     /// <summary>Samples of the loaded replay window, for charts.</summary>
-    public ReplaySession? Loaded => _loaded;
+    public ReplaySession? Loaded => State.Session;
 
-    internal long Generation => Interlocked.Read(ref _generation);
+    internal long Generation => State.Generation;
 
     /// <summary>Why there is no data, when there is none.</summary>
-    public string? FailureReason => _failure?.Reason;
+    public string? FailureReason => State is { Phase: ReplayPhase.Unavailable } state ? state.Status : null;
 
-    internal ReplayFailure? Failure => _failure;
+    /// <summary>Copies frames only when they still belong to the requested drawable generation.</summary>
+    public bool TryReadReplay(long? expectedGeneration, Span<TelemetryFrame> frames, out ReplayState state, out int count)
+    {
+        state = State;
+        count = 0;
+        if (!state.IsDrawable || (expectedGeneration is { } expected && state.Generation != expected))
+        {
+            return false;
+        }
+
+        var read = _store.ReadInto(frames);
+        var after = State;
+        if (after.Generation == state.Generation && after.IsDrawable)
+        {
+            count = read;
+        }
+
+        state = after;
+        return count != 0;
+    }
+
+    /// <summary>Stops the current replay and leaves the store empty without resolving another one.</summary>
+    public async Task ClearAsync(string reason, CancellationToken cancellationToken = default)
+    {
+        await _switchLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            await StopAsync().ConfigureAwait(false);
+            _pause.Reset();
+            var state = new ReplayState(Generation + 1, null, ReplayPhase.Unavailable, null, reason);
+            _store.Reset();
+            Volatile.Write(ref _state, state);
+        }
+        finally
+        {
+            _switchLock.Release();
+        }
+    }
+
+    /// <summary>Freezes the loaded recording at its current frame; false when there is nothing to pause.</summary>
+    public bool Pause()
+    {
+        var state = State;
+        if (state.Phase != ReplayPhase.Ready)
+        {
+            return false;
+        }
+
+        _pause.Pause();
+        Volatile.Write(ref _state, state with { Phase = ReplayPhase.Paused, Status = "replay paused · recorded frame" });
+        return true;
+    }
+
+    /// <summary>Continues the same recording from its paused frame without catching up.</summary>
+    public bool Resume()
+    {
+        var state = State;
+        if (state.Phase != ReplayPhase.Paused)
+        {
+            return false;
+        }
+
+        _pause.Resume();
+        Volatile.Write(ref _state, state with { Phase = ReplayPhase.Ready, Status = "recorded replay" });
+        return true;
+    }
 
     /// <summary>Starts the initial replay if the runner is idle and not shutting down.</summary>
     public void Start()
@@ -119,9 +195,9 @@ public sealed class SessionRunner : IAsyncDisposable
 
         try
         {
-            if (!_disposed)
+            if (!_disposed && _loop is null)
             {
-                Start(null);
+                StartReplay(null, null);
             }
         }
         finally
@@ -130,57 +206,57 @@ public sealed class SessionRunner : IAsyncDisposable
         }
     }
 
-    private void Start(TaskCompletionSource<string?>? ready)
+    private long StartReplay(SessionRequest? request, TaskCompletionSource<string?>? ready)
     {
-        if (_loop is not null)
-        {
-            return;
-        }
-
+        _pause.Reset();
+        var state = new ReplayState(Generation + 1, request, ReplayPhase.Loading, null,
+            request is null ? "resolving session" : "loading recorded session");
+        Volatile.Write(ref _state, state);
+        _store.Reset();
         _cancellation = new CancellationTokenSource();
-        _loop = RunAsync(ready, _cancellation.Token);
+        _loop = RunAsync(state, ready, _cancellation.Token);
+        return state.Generation;
     }
+
+    /// <summary>Accepts a replay and returns its generation without waiting for data; zero during shutdown.</summary>
+    public Task<long> RequestReplayAsync(SessionRequest request, CancellationToken cancellationToken) =>
+        SwitchAsync(request, ready: null, cancellationToken);
 
     /// <summary>Replaces the current replay and waits for the first usable sample or terminal failure.</summary>
     /// <returns>Null on readiness, otherwise the reason this attempt did not become ready.</returns>
     public async Task<string?> SwitchToAsync(SessionRequest request, CancellationToken cancellationToken)
     {
+        var ready = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var generation = await SwitchAsync(request, ready, cancellationToken).ConfigureAwait(false);
+        if (generation == 0)
+        {
+            return "replay is shutting down";
+        }
+
+        var reason = await ready.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return generation == Generation ? reason : "a newer replay replaced this request";
+    }
+
+    private async Task<long> SwitchAsync(
+        SessionRequest request, TaskCompletionSource<string?>? ready, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(request);
 
-        var ready = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        long generation;
         await _switchLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (_disposed)
             {
-                return "replay is shutting down";
+                return 0;
             }
 
-            if (_loop is not null)
-            {
-                await StopAsync().ConfigureAwait(false);
-            }
-
-            _request = request;
-            _loaded = null;
-            _store.Reset();
-            Outline = null;
-            _failure = null;
-            SessionLabel = request.Label;
-            CircuitId = request.CircuitId;
-            MeetingName = request.MeetingName ?? string.Empty;
-            SessionKey = request.SessionKey;
-            generation = Interlocked.Increment(ref _generation);
-            Start(ready);
+            await StopAsync().ConfigureAwait(false);
+            return StartReplay(request, ready);
         }
         finally
         {
             _switchLock.Release();
         }
-
-        var reason = await ready.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-        return generation == Generation ? reason : "a newer replay replaced this request";
     }
 
     /// <inheritdoc />
@@ -196,6 +272,14 @@ public sealed class SessionRunner : IAsyncDisposable
 
             _disposed = true;
             await StopAsync().ConfigureAwait(false);
+            _pause.Reset();
+            Volatile.Write(ref _state, State with
+            {
+                Phase = ReplayPhase.Unavailable,
+                Session = null,
+                Status = "replay is shutting down",
+            });
+            _store.Reset();
         }
         finally
         {
@@ -226,28 +310,26 @@ public sealed class SessionRunner : IAsyncDisposable
         _loop = null;
     }
 
-    private async Task RunAsync(TaskCompletionSource<string?>? ready, CancellationToken cancellationToken)
+    private async Task RunAsync(ReplayState state, TaskCompletionSource<string?>? ready, CancellationToken cancellationToken)
     {
         try
         {
             // No pick yet: resolve the current weekend's latest finished session. There is no hardcoded
             // fallback: if nothing resolves, the replay does not start and the screens say so, rather than
             // presenting a two-year-old session as if it were current.
-            var request = _request
-                          ?? await _resolver.ResolveAsync(cancellationToken).ConfigureAwait(false);
+            var request = state.Request ?? await _resolver.ResolveAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
 
             if (request is null)
             {
-                SessionLabel = "no session";
                 Fail("no finished session available to replay");
                 return;
             }
 
-            _request = request;
-            SessionLabel = request.Label;
-            CircuitId = request.CircuitId;
-            MeetingName = request.MeetingName ?? string.Empty;
-            SessionKey = request.SessionKey;
+            if (state.Request is null)
+            {
+                Publish(state with { Request = request, Status = "loading recorded session" });
+            }
 
             var loaded = await _loader
                 .LoadAsync(
@@ -258,31 +340,36 @@ public sealed class SessionRunner : IAsyncDisposable
                     DefaultOutlineDriver,
                     cancellationToken)
                 .ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
 
             switch (loaded)
             {
                 case ReplaySession session:
-                    SessionLabel = session.Label;
-
                     _logger.LogInformation(
                         "Loaded {Label}: {Points} outline points, {Samples} samples.",
                         session.Label,
                         session.Outline.Points.Length,
                         session.Samples.Length);
 
-                    var source = new ReplayTelemetrySource(session, ReplaySpeedFactor, _timeProvider);
-
+                    var source = new ReplayTelemetrySource(session, ReplaySpeedFactor, _timeProvider, _pause);
+                    var hasSample = false;
                     await foreach (var frame in source.StreamAsync(cancellationToken).ConfigureAwait(false))
                     {
-                        if (_store.TryApply(frame) && _loaded is null)
+                        await _pause.WaitWhilePausedAsync(cancellationToken).ConfigureAwait(false);
+                        if (_store.TryApply(frame) && !hasSample)
                         {
-                            Outline = session.Outline;
-                            _loaded = session;
+                            hasSample = true;
+                            Publish(state with { Phase = ReplayPhase.Ready, Session = session, Status = "recorded replay" });
                             ready?.TrySetResult(null);
                         }
                     }
 
-                    if (_loaded is null)
+                    if (hasSample)
+                    {
+                        _pause.Resume();
+                        Publish(state with { Phase = ReplayPhase.Ended, Status = "replay ended · last recorded frame" });
+                    }
+                    else
                     {
                         Fail("no usable telemetry samples in the replay window");
                     }
@@ -317,7 +404,7 @@ public sealed class SessionRunner : IAsyncDisposable
                     break;
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             _logger.LogInformation("Replay cancelled after {Applied} frames.", _store.AppliedCount);
         }
@@ -328,9 +415,20 @@ public sealed class SessionRunner : IAsyncDisposable
         }
         finally
         {
-            ready?.TrySetResult(FailureReason ?? "replay was cancelled before it became ready");
+            ready?.TrySetResult(state.Phase == ReplayPhase.Unavailable
+                ? state.Status : "replay was cancelled before it became ready");
+        }
+
+        void Fail(string reason) => Publish(state with { Phase = ReplayPhase.Unavailable, Session = null, Status = reason });
+
+        void Publish(ReplayState next)
+        {
+            // Switches drain the old loop before publishing the replacement; late results must not reopen it.
+            if (Generation == next.Generation)
+            {
+                state = next;
+                Volatile.Write(ref _state, next);
+            }
         }
     }
-
-    private void Fail(string reason) => _failure = new ReplayFailure(SessionLabel, reason);
 }

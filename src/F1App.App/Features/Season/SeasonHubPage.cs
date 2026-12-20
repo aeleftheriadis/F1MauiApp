@@ -19,16 +19,19 @@ public sealed class SeasonHubPage : ContentPage
         Content = null,
     };
     private readonly F1Images _images;
+    private readonly IServiceProvider _services;
     private bool _loaded;
     private readonly WidthSwitch _width;
 
-    public SeasonHubPage(SeasonHubViewModel viewModel, F1Images images)
+    public SeasonHubPage(SeasonHubViewModel viewModel, F1Images images, IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         ArgumentNullException.ThrowIfNull(images);
+        ArgumentNullException.ThrowIfNull(services);
 
         _viewModel = viewModel;
         _images = images;
+        _services = services;
         BindingContext = viewModel;
         _width = new WidthSwitch(Responsive.IsWideAt(Width), () => Content = BuildContent());
         Title = "Season";
@@ -89,9 +92,17 @@ public sealed class SeasonHubPage : ContentPage
     {
         try
         {
+            var title = _viewModel.HeroTitle;
+            var circuitImage = _viewModel.HeroCircuitImage;
             var art = await _images
-                .CircuitForMeetingAsync(_viewModel.HeroTitle, CancellationToken.None)
+                .CircuitForMeetingAsync(title, circuitImage, CancellationToken.None)
                 .ConfigureAwait(true);
+
+            if (!string.Equals(title, _viewModel.HeroTitle, StringComparison.Ordinal)
+                || !string.Equals(circuitImage, _viewModel.HeroCircuitImage, StringComparison.Ordinal))
+            {
+                return;
+            }
 
             _heroArt.Source = art;
             _heroArtFrame.IsVisible = art is not null;
@@ -122,6 +133,10 @@ public sealed class SeasonHubPage : ContentPage
         Surfaces.Detach(_year);
 
 
+        var headline = Bind(Surfaces.Text("season", Tokens.FontBody, Themes.Current.TextPrimary, bold: true),
+            Label.TextProperty, nameof(SeasonHubViewModel.Headline));
+        SemanticProperties.SetHeadingLevel(headline, SemanticHeadingLevel.Level1);
+
         var header = new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3, Tokens.Space4, Tokens.Space2),
@@ -142,14 +157,14 @@ public sealed class SeasonHubPage : ContentPage
                             Color = Themes.Current.Live,
                             VerticalOptions = LayoutOptions.Center,
                         },
-                        Bind(Surfaces.Text("season", Tokens.FontBody, Themes.Current.TextPrimary, bold: true),
-                            Label.TextProperty, nameof(SeasonHubViewModel.Headline)),
+                        headline,
                     },
                 },
                 Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary),
                     Label.TextProperty, nameof(SeasonHubViewModel.Subhead)),
                 Surfaces.PageIntro(
-                    "Tap a race to replay it; Timing and Track then follow it."),
+                    "Open a race for its details, or replay its recorded session; Timing and Track then follow the replay."),
+                Surfaces.Mono("Times shown in your timezone", Tokens.FontCaption, Themes.Current.TextSecondary),
                 // The last picker outside a surface: FlatFields removes the platform's underline and the fill with it,
                 // so a bare picker reads as loose text. This one is the app's home screen.
                 Surfaces.Field(_year, Tokens.MinTouchTarget),
@@ -164,6 +179,7 @@ public sealed class SeasonHubPage : ContentPage
         // same rule every other page follows with its reused controls. Without this, a theme change rebuilds the page
         // and Android throws "The specified child already has a parent".
         Surfaces.Detach(_heroArtFrame);
+        _heroArtFrame.BackgroundColor = Themes.Current.SurfaceMuted;
         _heroArtFrame.Content = _heroArt;
         var heroArtFrame = _heroArtFrame;
 
@@ -174,7 +190,8 @@ public sealed class SeasonHubPage : ContentPage
                 Children =
                 {
                     heroArtFrame,
-                    Surfaces.Mono("NEXT RACE", Tokens.FontCaption, Themes.Current.LiveText, bold: true),
+                    Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.LiveText, bold: true),
+                        Label.TextProperty, nameof(SeasonHubViewModel.HeroLabel)),
                     Bind(Surfaces.Text("—", Tokens.FontSubtitle, Themes.Current.TextPrimary, bold: true),
                         Label.TextProperty, nameof(SeasonHubViewModel.HeroTitle)),
                     Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary),
@@ -199,7 +216,7 @@ public sealed class SeasonHubPage : ContentPage
         refresh.SetBinding(RefreshView.IsRefreshingProperty, nameof(SeasonHubViewModel.IsBusy), mode: BindingMode.OneWay);
         refresh.Command = new Command(async () => await LoadAsync(refresh: true));
 
-        var status = Surfaces.StatusBar(_viewModel, nameof(SeasonHubViewModel.Status), nameof(SeasonHubViewModel.IsBusy), wrap: true);
+        var status = BuildStatusArea();
 
         var layout = new Grid
         {
@@ -224,6 +241,45 @@ public sealed class SeasonHubPage : ContentPage
             1);
         layout.Add(status, 0, 2);
         return layout;
+    }
+
+    /// <summary>Readable footer for calendar and replay feedback, separate from the round list.</summary>
+    private View BuildStatusArea()
+    {
+        var spinner = new ActivityIndicator
+        {
+            Color = Themes.Current.TeleCyan,
+            WidthRequest = 16,
+            HeightRequest = 16,
+            VerticalOptions = LayoutOptions.Center,
+        };
+        spinner.SetBinding(ActivityIndicator.IsRunningProperty, nameof(SeasonHubViewModel.IsBusy));
+        spinner.SetBinding(VisualElement.IsVisibleProperty, nameof(SeasonHubViewModel.IsBusy));
+
+        var label = Surfaces.Text(string.Empty, Tokens.FontBody, Themes.Current.TextPrimary);
+        label.LineBreakMode = LineBreakMode.WordWrap;
+        label.SetBinding(Label.TextProperty, nameof(SeasonHubViewModel.Status));
+
+        var grid = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Star),
+            },
+            ColumnSpacing = Tokens.Space2,
+            Children = { spinner, label },
+        };
+        grid.SetColumn(label, 1);
+
+        return new Border
+        {
+            Padding = new Thickness(Tokens.Space4, Tokens.Space2),
+            BackgroundColor = Themes.Current.Surface,
+            Stroke = Themes.Current.Border,
+            StrokeThickness = 1,
+            Content = grid,
+        };
     }
 
     /// <summary>Phone: the hero card above the rounds, in one column.</summary>
@@ -279,11 +335,36 @@ public sealed class SeasonHubPage : ContentPage
             Children = { new HorizontalStackLayout { Spacing = Tokens.Space2, Children = { round, name } }, circuit, meta },
         };
 
-        var card = Surfaces.Row(body, Thickness.Zero);
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += async (sender, _) =>
+        var details = new Button
         {
-            if (sender is BindableObject { BindingContext: SeasonRound round })
+            Text = "Open race details",
+            FontSize = Tokens.FontCaption,
+            HeightRequest = Tokens.MinTouchTarget,
+            BackgroundColor = Themes.Current.SurfaceMuted,
+            TextColor = Themes.Current.TextPrimary,
+        };
+        details.SetBinding(AutomationIdProperty, nameof(SeasonRound.DetailsAutomationId));
+        details.Clicked += async (_, _) =>
+        {
+            if (details.BindingContext is SeasonRound round)
+            {
+                await OpenRaceDetailsAsync(round);
+            }
+        };
+
+        var replay = new Button
+        {
+            Text = "Replay race",
+            FontSize = Tokens.FontCaption,
+            HeightRequest = Tokens.MinTouchTarget,
+            BackgroundColor = Themes.Current.SurfaceMuted,
+            TextColor = Themes.Current.TextPrimary,
+        };
+        replay.SetBinding(AutomationIdProperty, nameof(SeasonRound.ReplayAutomationId));
+        replay.SetBinding(IsEnabledProperty, nameof(SeasonRound.CanReplay));
+        replay.Clicked += async (_, _) =>
+        {
+            if (replay.BindingContext is SeasonRound round)
             {
                 try
                 {
@@ -298,8 +379,49 @@ public sealed class SeasonHubPage : ContentPage
                 }
             }
         };
-        card.GestureRecognizers.Add(tap);
-        return card;
+
+        body.Children.Add(new HorizontalStackLayout
+        {
+            Spacing = Tokens.Space2,
+            Children = { details, replay },
+        });
+
+        return Surfaces.Row(body, Thickness.Zero);
+    }
+
+    private async Task OpenRaceDetailsAsync(SeasonRound round)
+    {
+        try
+        {
+            if (round.Race is not { } race)
+            {
+                _viewModel.Status = "Race details are unavailable for this round.";
+                return;
+            }
+
+            if (race.RaceStart > DateTimeOffset.UtcNow)
+            {
+                _viewModel.Status = "Race details publish after the race starts.";
+                return;
+            }
+
+            if (Shell.Current.CurrentPage == this
+                && _services.GetService(typeof(Races.RaceDetailPage)) is Races.RaceDetailPage page)
+            {
+                page.Select(
+                    race.Season,
+                    race.Round,
+                    DateOnly.FromDateTime(race.RaceStart.UtcDateTime),
+                    race.Name,
+                    race.Circuit.Name);
+                await Shell.Current.Navigation.PushAsync(page);
+            }
+        }
+        catch (Exception exception)
+        {
+            _viewModel.Status = $"race details unavailable: {exception.GetType().Name}";
+            Diagnostics.Write("PAGE", exception, "season race details");
+        }
     }
 
     private static T Bind<T>(T target, BindableProperty property, string path)

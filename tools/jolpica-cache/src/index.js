@@ -86,6 +86,10 @@ export async function refreshSnapshots(kv, fetchUpstream, now, wait = (ms) => ne
     if (!response.ok) {
       console.warn('Jolpica refresh upstream HTTP status', path, response.status);
       await response.body?.cancel();
+      if (response.status === 403) {
+        // A challenge or denial is not transient per-request; stop this batch and back off before the next run.
+        notBefore = cooldownUntil(response.headers.get('Retry-After'), clock());
+      }
       return null;
     }
     try {

@@ -12,6 +12,8 @@ public static class FetchStatus
         NothingPublished missing => missing.Reason,
         RateLimited limited => string.Create(CultureInfo.InvariantCulture, $"rate limited; retry in {limited.RetryAfterSeconds}s"),
         HttpFailure { StatusCode: 404 } => $"{subject} not found",
+        HttpFailure { StatusCode: 403, Reason: var reason } failure when string.Equals(reason, "Forbidden", StringComparison.OrdinalIgnoreCase)
+            => $"{subject} unavailable: provider blocked the request (HTTP 403)",
         HttpFailure failure => $"{subject} unavailable: {failure.Reason}",
         _ => throw new ArgumentException("Expected a terminal fetch result.", nameof(result)),
     };

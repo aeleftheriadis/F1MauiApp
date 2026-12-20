@@ -26,6 +26,18 @@ public sealed class LapChartRenderer : IDisposable
     private readonly SKPaint _grid = new() { IsAntialias = false, Style = SKPaintStyle.Stroke, StrokeWidth = 1 };
     private readonly SKFont _font = new(SKTypeface.Default, 10);
     private readonly SKPaint _text = new() { IsAntialias = true };
+    private readonly SKPathBuilder _builder = new();
+    private string? _lapCountLabel;
+    private int _lapCountLabelFor;
+    private SKPath[]? _paths;
+    private LapChartData? _pathsChart;
+    private int _pathsWidth;
+    private int _pathsHeight;
+    private float _pathsStepY;
+    private float _pathsStepX;
+    private int _pathsMaxPosition = 1;
+
+    private static readonly string[] PositionLabels = BuildPositionLabels();
 
     /// <summary>Draws the chart and clears the canvas to the palette's background first.</summary>
     /// <param name="canvas">The canvas to draw on — a MAUI surface in the app, an offscreen surface in a test.</param>
@@ -65,21 +77,34 @@ public sealed class LapChartRenderer : IDisposable
             return;
         }
 
-        var maxPosition = 1;
-
-        foreach (var series in chart.Series)
+        var stepY = _pathsStepY;
+        var stepX = _pathsStepX;
+        var maxPosition = _pathsMaxPosition;
+        if (_paths is null
+            || !ReferenceEquals(_pathsChart, chart)
+            || _pathsWidth != width
+            || _pathsHeight != height)
         {
-            foreach (var position in series.Positions)
+            maxPosition = 1;
+
+            foreach (var series in chart.Series)
             {
-                if (position is { } place && place > maxPosition)
+                foreach (var position in series.Positions)
                 {
-                    maxPosition = place;
+                    if (position is { } place && place > maxPosition)
+                    {
+                        maxPosition = place;
+                    }
                 }
             }
-        }
 
-        var stepY = plotHeight / Math.Max(1, maxPosition - 1);
-        var stepX = chart.LapCount > 1 ? plotWidth / (chart.LapCount - 1) : plotWidth;
+            stepY = plotHeight / Math.Max(1, maxPosition - 1);
+            stepX = chart.LapCount > 1 ? plotWidth / (chart.LapCount - 1) : plotWidth;
+            RebuildPaths(chart, pad, width, height, stepX, stepY, maxPosition);
+            stepY = _pathsStepY;
+            stepX = _pathsStepX;
+            maxPosition = _pathsMaxPosition;
+        }
 
         // Grid: one line per position, so a twenty-car field is legible without crowding.
         _grid.Color = palette.Border;
@@ -92,7 +117,7 @@ public sealed class LapChartRenderer : IDisposable
             if (drawText)
             {
                 _text.Color = palette.TextSecondary;
-                canvas.DrawText(place.ToString(CultureInfo.InvariantCulture), 4, y + 3, SKTextAlign.Left, _font, _text);
+                canvas.DrawText(PositionLabel(place), 4, y + 3, SKTextAlign.Left, _font, _text);
             }
         }
 
@@ -101,7 +126,7 @@ public sealed class LapChartRenderer : IDisposable
             _text.Color = palette.TextSecondary;
             canvas.DrawText("lap", pad, pad + plotHeight + 14, SKTextAlign.Left, _font, _text);
             canvas.DrawText(
-                chart.LapCount.ToString(CultureInfo.InvariantCulture),
+                LapCountLabel(chart.LapCount),
                 pad + plotWidth,
                 pad + plotHeight + 14,
                 SKTextAlign.Right,
@@ -122,7 +147,51 @@ public sealed class LapChartRenderer : IDisposable
             var dash = s < DashCycle.Length ? DashCycle[s] : 1;
             var gap = s < DashShorts.Length ? DashShorts[s] : 0;
 
-            using var builder = new SKPathBuilder();
+            _line.Color = colours[s % colours.Length];
+            _line.PathEffect = DashFor(s, dash, gap);
+            canvas.DrawPath(_paths![s], _line);
+            _line.PathEffect = null;
+
+            // The three leading lines are labelled where they end; the rest are named in the legend below.
+            if (drawText && s < 3 && series.Positions[^1] is { } last)
+            {
+                _text.Color = colours[s % colours.Length];
+                canvas.DrawText(series.Label, pad + plotWidth + 4, pad + ((last - 1) * stepY) + 3, SKTextAlign.Left, _font, _text);
+            }
+        }
+
+        _line.PathEffect = null;
+    }
+
+    private void RebuildPaths(
+        LapChartData chart,
+        float pad,
+        int width,
+        int height,
+        float stepX,
+        float stepY,
+        int maxPosition)
+    {
+        if (_paths is not null)
+        {
+            foreach (var existing in _paths)
+            {
+                existing.Dispose();
+            }
+        }
+
+        _paths = new SKPath[chart.Series.Length];
+        _pathsChart = chart;
+        _pathsWidth = width;
+        _pathsHeight = height;
+        _pathsStepX = stepX;
+        _pathsStepY = stepY;
+        _pathsMaxPosition = maxPosition;
+
+        for (var s = 0; s < chart.Series.Length; s++)
+        {
+            var series = chart.Series[s];
+            _builder.Reset();
             var open = false;
 
             for (var lap = 0; lap < series.Positions.Length; lap++)
@@ -138,30 +207,17 @@ public sealed class LapChartRenderer : IDisposable
 
                 if (open)
                 {
-                    builder.LineTo(x, y);
+                    _builder.LineTo(x, y);
                 }
                 else
                 {
-                    builder.MoveTo(x, y);
+                    _builder.MoveTo(x, y);
                     open = true;
                 }
             }
 
-            _line.Color = colours[s % colours.Length];
-            _line.PathEffect = DashFor(s, dash, gap);
-            using var path = builder.Detach();
-            canvas.DrawPath(path, _line);
-            _line.PathEffect = null;
-
-            // The three leading lines are labelled where they end; the rest are named in the legend below.
-            if (drawText && s < 3 && series.Positions[^1] is { } last)
-            {
-                _text.Color = colours[s % colours.Length];
-                canvas.DrawText(series.Label, pad + plotWidth + 4, pad + ((last - 1) * stepY) + 3, SKTextAlign.Left, _font, _text);
-            }
+            _paths[s] = _builder.Snapshot();
         }
-
-        _line.PathEffect = null;
     }
 
     /// <summary>
@@ -186,9 +242,47 @@ public sealed class LapChartRenderer : IDisposable
             effect?.Dispose();
         }
 
+        _builder.Dispose();
+        if (_paths is not null)
+        {
+            foreach (var path in _paths)
+            {
+                path.Dispose();
+            }
+
+            _paths = null;
+        }
+
         _line.Dispose();
         _grid.Dispose();
         _font.Dispose();
         _text.Dispose();
+    }
+
+    private static string[] BuildPositionLabels()
+    {
+        var labels = new string[32];
+        for (var index = 0; index < labels.Length; index++)
+        {
+            labels[index] = (index + 1).ToString(CultureInfo.InvariantCulture);
+        }
+
+        return labels;
+    }
+
+    private static string PositionLabel(int position) =>
+        position > 0 && position <= PositionLabels.Length
+            ? PositionLabels[position - 1]
+            : position.ToString(CultureInfo.InvariantCulture);
+
+    private string LapCountLabel(int lapCount)
+    {
+        if (_lapCountLabel is null || _lapCountLabelFor != lapCount)
+        {
+            _lapCountLabel = lapCount.ToString(CultureInfo.InvariantCulture);
+            _lapCountLabelFor = lapCount;
+        }
+
+        return _lapCountLabel;
     }
 }

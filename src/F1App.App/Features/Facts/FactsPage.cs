@@ -43,6 +43,7 @@ public sealed class FactsPage : ContentPage
             SelectionMode = SelectionMode.None,
             BackgroundColor = Themes.Current.Background,
             Header = BuildColumnHeader(),
+            EmptyView = EmptyStatus(),
         };
 
         var status = Surfaces.StatusBar(_viewModel, nameof(FactsViewModel.Status), nameof(FactsViewModel.IsBusy));
@@ -99,12 +100,31 @@ public sealed class FactsPage : ContentPage
         }
     }
 
+    private View EmptyStatus()
+    {
+        var label = Surfaces.Text(string.Empty, Tokens.FontBody, Themes.Current.TextSecondary);
+        label.LineBreakMode = LineBreakMode.WordWrap;
+        label.SetBinding(Label.TextProperty, nameof(FactsViewModel.Status));
+        return new VerticalStackLayout
+        {
+            Padding = new Thickness(Tokens.Space4, Tokens.Space3),
+            Children = { label },
+        };
+    }
+
     private static View BuildColumnHeader() => new VerticalStackLayout
     {
         Spacing = Tokens.Space1,
         Children =
         {
-            Surfaces.PageIntro("One world champion per season, newest first. More records are in the toolbar menu."),
+            new VerticalStackLayout
+            {
+                Padding = new Thickness(Tokens.Space4, Tokens.Space3, Tokens.Space4, 0),
+                Children =
+                {
+                    Surfaces.PageIntro("One world champion per season, newest first. More records are in the toolbar menu."),
+                },
+            },
             ColumnHeaderLabel(),
         },
     };

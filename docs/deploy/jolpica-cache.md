@@ -67,11 +67,10 @@ candidate and active module bytes, runtime settings and bindings, then dry-run a
 that anonymous requests are denied, existing keys still work and the new key is accepted. Do not deploy from the
 worktree just to update the allowlist. Update the operator's private allowlist record before the next change.
 
-**Do not deploy the checked-in reader config as-is:** it still lists the retired hourly cron, which is off in
-production. Reconcile [the live config](../../tools/jolpica-cache/wrangler.live.toml) with the live KV binding,
-SQLite Durable Object, `workers.dev` route, empty cron, and disabled preview URLs in a separately reviewed change
-before a code rollout. A dry run alone does not prove Cloudflare accepts a KV ID. Do not use the local-only
-`wrangler.toml` or the rehearsal fixture namespace in production.
+For **initial deployment or a reviewed code rollout**, use [the live config](../../tools/jolpica-cache/wrangler.live.toml).
+It preserves the production KV, SQLite Durable Object and `workers.dev` route. Leave the reader's Cloudflare cron
+empty and preview URLs disabled. A dry run alone does not prove Cloudflare accepts a KV ID. Do not deploy the
+local-only `wrangler.toml` or the rehearsal fixture namespace to the live Worker.
 
 ```powershell
 $wrangler = './tools/jolpica-cache/node_modules/wrangler/bin/wrangler.js'
@@ -111,9 +110,11 @@ anonymous reads, re-enable old keys, or stop cron merely to change access.
 
 ### 4. Build and download the encrypted private alpha
 
-The intended **Encrypted private alpha** workflow is manual on `master` once merged. It uploads only encrypted
-Actions artifacts, not a release. This repository is public; do not treat run metadata or downloads as confidential.
-The normal public alpha is unchanged. Before dispatch:
+**Encrypted private alpha** is a manual workflow on `master`. It uploads only encrypted Actions artifacts, not a
+GitHub Release. The public Releases APK, including `v0.1.0-alpha.6`, does not have the private cache origin and
+cannot enroll. A `403 Forbidden` in that APK is not a rejection of a private enrollment key. On an enrolled private
+build, verify 2026 Standings shows the **Jolpica snapshot** label; screens not served by the cache can still use
+Jolpica directly. Before dispatch:
 
 1. Generate a dedicated X25519 `age` identity with `age-keygen -o <private-path>/private-alpha.agekey`. Store the
    identity outside the repository and GitHub. Set the Actions **repository variable** `PRIVATE_ALPHA_AGE_RECIPIENT`
@@ -149,7 +150,7 @@ another dispatch. Artifact expiration does not revoke a downloaded device key.
 - **Build:** [run 50237431386](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/50237431386) passed on
   the branch-restricted acceptance environment at `556a122`. Downloaded three age-encrypted artifacts only:
   Android APK, Windows ZIP and the assigned Windows enrollment key. Decrypted locally; no plaintext upload.
-  The one-off 12-hour freshness allowance was not carried into the normal 90-minute preflight.
+  The one-off 12-hour freshness allowance was not carried into that historical run; the normal preflight window is now 72 hours (corrected 2026-12-19 to match the Worker snapshot expiry).
 - **Windows:** Media → Settings → Jolpica private alpha → Save key; People → Facts → More options → Standings.
   Reopened after the allowlist update and verified 25 drivers and 11 teams with the Jolpica snapshot label.
 - **Android:** installed on an isolated API 36 emulator. More → Settings → Jolpica private alpha → Save key;
@@ -176,6 +177,8 @@ Repeated `Jolpica refresh blocked: pending claim` warnings on later ticks signal
 ## Local evidence and limits
 
 Run `npm --prefix tools/jolpica-cache test` from the repo root. The fixture-only suite verifies fail-closed admission and failed throttle settlement across a coordinator restart. The outage rehearsal calls the actual Worker handlers and checks cold miss, scheduled fill, preservation through upstream 503, and a miss at exactly 72 h. It makes no network requests and does not verify installed-client fallback or hosted KV behavior.
+
+**403 handling (2026-12-19):** an upstream `403` (for example a Cloudflare challenge) stops the batch and persists the same cooldown path as `429`; existing snapshots remain served. It never bypasses the challenge and never forwards challenge HTML. Public builds remain direct-only; see [handling Jolpica 403](../research/2026-12-19-jolpica-403-handling.md).
 
 **Refresh gate locally verified (2026-12-06):** With Wrangler 4.171.0 on loopback and isolated local KV and Durable Object storage, the fixture's `/__scheduled` event resolved the `jolpica-refresh` RPC and filled the calendar. The public route, wired only to KV, went from 404 to 200. This is a synthetic development event, not an enabled cron or real provider request. It does not verify hosted outages, quotas, or rollback.
 

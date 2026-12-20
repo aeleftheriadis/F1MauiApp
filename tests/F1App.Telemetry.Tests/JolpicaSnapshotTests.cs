@@ -193,7 +193,9 @@ public sealed class JolpicaSnapshotTests
 
         var rows = UnionAssert.Success(await client.GetSeasonStandingsAsync(2026, at => seen = at, CancellationToken.None));
 
-        Assert.Equal(matchingRound ? "Worker" : "Direct", Assert.Single(rows.Drivers).Name);
+        var driver = Assert.Single(rows.Drivers);
+        Assert.Equal(matchingRound ? "Worker" : "Direct", driver.Name);
+        Assert.Equal("driver", driver.SubjectId);
         Assert.Equal("team", Assert.Single(rows.Constructors).SubjectId);
         Assert.Equal(matchingRound ? Now.AddHours(-3) : (DateTimeOffset?)null, seen);
         Assert.Single(worker.Requests);

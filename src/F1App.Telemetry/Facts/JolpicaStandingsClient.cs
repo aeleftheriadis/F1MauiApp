@@ -126,7 +126,9 @@ public sealed class JolpicaStandingsClient
                 name.Length == 0 ? row.Driver?.DriverId ?? "unknown" : name,
                 row.Constructors?.FirstOrDefault()?.Name ?? string.Empty,
                 ReadDouble(row.Points),
-                ReadInt(row.Wins) ?? 0));
+                ReadInt(row.Wins) ?? 0,
+                row.Driver?.DriverId ?? string.Empty,
+                row.Driver?.Code ?? string.Empty));
         }
 
         return builder.ToImmutable();

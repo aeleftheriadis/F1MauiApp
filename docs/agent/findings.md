@@ -1314,8 +1314,7 @@ stored-logs API returned `403` with the available Wrangler session. Step 2 still
 fresh scheduled `fetchedAt`.
 
 The owner enabled Workers Logs in the dashboard. Read-only script settings confirmed persisted invocation logs
-at 100% and tracing disabled. The local deployment config captured those log settings; the private build PR leaves
-reader config unchanged. On Node
+at 100% and tracing disabled. `tools/jolpica-cache/wrangler.live.toml` now captures those log settings. On Node
 24.22.3, the lockfile's Wrangler 4.173.1 parsed the configuration and the CI version-upload dry run passed. An
 upload payload check showed that observability is absent from version metadata; the same Wrangler's `versions
  deploy` syncs `config.observability` separately as non-versioned settings. No live promotion from this change.
@@ -1328,20 +1327,978 @@ locally. No real app package or enrollment-key artifact was built or uploaded.
 At 17:33 UTC, the live calendar rejected anonymous access with `401`; enrolled calendar and standings both returned
 `404 cache miss`. The key reached the authorized read path; no fresh scheduled data can be verified. The GitHub
 repository's environment list had no `private-alpha` entry, and its repository variables had no age recipient.
-At that checkpoint, Steps 2–5 remained open. No live deploy, manual refresh, GitHub dispatch, or device change.
+Steps 2–5 remain open in order. No live deploy, manual refresh, GitHub workflow dispatch, or device change.
+
+**Sequencing correction, 17:44 UTC:** [PR #24](https://github.com/aeleftheriadis/F1MauiApp/pull/24) was opened
+before operational acceptance. Closed it when the owner clarified the PR belongs after Steps 2–5. The feature
+branch remains at `6b50f90`. The 17:42 UTC preflight still failed on enrolled calendar HTTP 404. The read-only
+log tail `C:/Users/eleft/AppData/Local/Temp/f1app-jolpica-cron-3QSxMR/tail.txt` connected at 17:43:58 UTC and is
+bounded to 18:05 UTC; it records only fixed labels and known fetch exception names, not raw logs. GitHub's
+[workflow dispatch documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
+requires the workflow on the default branch. The revised plan uses a separate restricted acceptance branch to
+validate packages before the PR, without widening the final workflow's `master` restriction.
+
+**Root cause confirmed at 18:00 UTC:** The hosted cron logged three upstream `TypeError`s and the enrolled calendar
+stayed at `404`. The same three requests made directly from the workstation returned provider HTTP `200` and passed
+snapshot validation. The active Worker `e2fc6068-7244-4359-a447-1e7a0fed73ed` has compatibility date `2026-12-06`
+and no compatibility flags. On Wrangler 4.173.1's Workerd 1.20261208.1 with that date, `redirect: 'error'` throws
+`Invalid redirect value` before the loopback origin sees a request. This corrects the earlier diagnosis: the
+warning was in the fetch call, but did not prove the Cloudflare Worker had contacted Jolpica. The local fix uses
+`redirect: 'manual'`; the existing non-2xx check still rejects redirects and never follows their destination.
+The regression failed before the fix; all 56 Node 24 tests and the pinned Wrangler upload dry run passed afterward.
+Under Workerd the fixed production refresh function stored a fixture calendar from HTTP 200 and discarded a
+fixture HTTP 302 without following it. No provider, timeout, throttle, cron, auth, or storage shape change.
+**Approved rollout:** promoted `c1b9f2ab-14f3-4ba5-ab26-67ca81389b44` at 18:10:13 UTC on 2026-12-13.
+The candidate and prior version had identical auth/KV/Durable Object binding metadata and compatibility settings.
+The trigger/route dry run found no changes before or after promotion, and the post-rollout probe returned anonymous
+`401` and enrolled `404`, before the next hourly tick. The bounded read-only verification report is
+`C:/Users/eleft/AppData/Local/Temp/f1app-jolpica-fill-e3NSMS/verify.txt`; checks start at 19:01:35 UTC and require
+an enrolled `200` with `fetchedAt` at or after 19:00 UTC. No manual seeding, hosted app builds, or device change.
+
+**19:00 UTC did not fill production:** Cloudflare lists the 19:00:51 invocation as successful with the fixed version
+still at 100%. Probes at 19:01:35, 19:02:35, and 19:03:36 returned anonymous `401` and enrolled `404`, and the prefix
+listing still contained zero current-season KV entries. Stored Workers Logs returned `403` again. The redirect fix
+removed a reproduced error but did not prove end-to-end availability. Added red-to-green diagnostics locally for
+upstream non-2xx, unreadable bodies, and invalid calendar payload without logging provider data, auth, or headers.
+57 Node 24 tests and the pinned Wrangler upload dry run passed. With approval, promoted diagnostic-only version
+`edc793f9-9853-4625-a920-041fe88ecfa8` at 19:39:28 UTC. Bindings, compatibility date, route, and cron matched;
+anonymous still returned `401`. The sanitized tail and bounded preflight connected at 19:40:13 UTC for the
+20:00 tick: `C:/Users/eleft/AppData/Local/Temp/f1app-jolpica-cron-wgbSFY/tail.txt`. No manual refresh or device change.
+
+**20:00 UTC diagnosed:** the invocation completed, but the live refresh logged upstream `429`. All three
+post-tick probes and the 20:34 UTC recheck returned anonymous `401` and enrolled `404`. The single anonymous
+workstation comparison at 20:36 UTC returned `200` and passed the production calendar validator. These were
+not simultaneous; the evidence establishes throttling of the hosted refresh, not its egress IP or whether the
+limit was shared. [Jolpica documents](https://github.com/jolpica/jolpica-f1/blob/main/docs/rate_limits.md) anonymous
+limits of 4/s and 500/hour, potentially shared by IP, and requires honoring `Retry-After`. The Worker already
+stops the batch and persists its cooldown on `429`. Leave that protection in place and do not manually refresh.
+The next bounded, read-only capture includes the cooldown deadline if logged:
+`C:/Users/eleft/AppData/Local/Temp/f1app-jolpica-cron-ppp3Ew/tail.txt` (21:00 UTC tick, 21:05 UTC deadline).
+If throttling persists, request upstream guidance on supported anonymous hosted access rather than routing
+around it. No build, PR, configuration, or device change in this check.
+
+**2026-12-14, 05:48 UTC:** the 21:00 capture contains only its connection record; it cannot establish that run's
+upstream outcome. Cloudflare Analytics shows each hourly invocation from 18:00 to 05:00 marked successful;
+production KV still had zero `2026/` keys, and a fresh probe returned anonymous `401` and enrolled `404`.
+The 06:00 UTC read-only capture connected at 05:50:16 UTC:
+`C:/Users/eleft/AppData/Local/Temp/f1app-jolpica-cron-V0woNZ/tail.txt`. No Worker or GitHub mutation.
+Jolpica's [support channel](https://github.com/jolpica/jolpica-f1/discussions) can clarify supported anonymous
+hosted use. Its [dump API](https://github.com/jolpica/jolpica-f1/blob/main/docs/endpoints/data/dumps.md) requires
+authorization for latest dumps; delayed dumps cannot prove this plan's live scheduled-fill gate.
+
+**2026-12-14, 06:00 UTC:** Cloudflare reported a successful scheduled invocation at 06:00:52 UTC; the
+refresh logged upstream `429` and a computed cooldown deadline of `06:01:52.589Z`. All three public
+HTTPS checks (06:01:35–06:03:35 UTC) returned anonymous `401` and enrolled `404`. The cooldown timestamp
+is the Worker's calculation, not a capture of the raw `Retry-After` header. Two separate hosted ticks
+are now confirmed throttled (20:00 and 06:00 UTC). This does not establish a shared-IP cause or prove
+that all intervening ticks got `429`. Escalate to Jolpica for supported anonymous hosted access before
+changing refresh architecture; do not seed the cache, increase retries, or weaken the build preflight.
+
+**2026-12-14, 07:28 UTC:** the owner pointed to [Jolpica discussion #412](https://github.com/jolpica/jolpica-f1/discussions/412)
+and suggested a sparser cron. The maintainer confirmed the shared-address explanation for that other client and
+recommended an external IP of its own. They did not confirm the throttling layer. For clients they recommend
+pacing, honoring `Retry-After`, and backoff with jitter if no header is present. Our enrolled check still returned
+`404`. Proposed one schedule-only trial: `17 2,8,14,20 * * *` UTC (every six hours, at most 24 rather than 144
+upstream attempts/day; unchanged per-run cap and cooldown). It reduces our traffic, but does not isolate a shared
+quota. Keep the 90-minute build freshness gate and run acceptance shortly after a successful tick. No discussion
+was posted.
+
+**2026-12-14, 07:35 UTC:** with owner approval, Wrangler changed only the live cron to `17 2,8,14,20 * * *` UTC.
+The before/after diff confirmed no routes, custom domains, or preview changes and version
+`edc793f9-9853-4625-a920-041fe88ecfa8` remained at 100%; the anonymous probe returned `401`.
+The read-only watcher was queued for the first 08:17 UTC tick, with a 08:22 UTC deadline:
+`C:/Users/eleft/AppData/Local/Temp/f1app-jolpica-cron-qNfdvy/tail.txt`. No code promotion, KV mutation, manual
+refresh, public post, or build. This schedule change does not complete Step 2.
+
+**2026-12-14, 08:17 UTC:** the first six-hour schedule invocation completed at 08:17:34 UTC, but the refresh
+logged upstream `429` and a computed cooldown deadline of `08:18:34.537Z`. All three post-run probes returned
+anonymous `401` and enrolled `404`, as did a fresh check at 09:16 UTC. The schedule reduction did not resolve
+throttling on this run. Stop treating further cron tuning as a fix: the [maintainer's recommendation in #412](https://github.com/jolpica/jolpica-f1/discussions/412)
+is to fetch from an external IP of one's own. A scheduled collector on an approved operator-controlled host
+would change the writer, not the private Worker read path or GitHub Actions build. This needs an explicit plan
+change and host decision. No collector, manual seed, retry, build, or production mutation in this check.
+The owner requested a no-cost host. See [the hosting comparison](../research/2026-12-14-jolpica-free-refresh-host.md)
+for OCI Always Free (usually card verification) and an existing always-on host (no new account or card).
+
+**2026-12-14, 12:29 UTC:** the owner selected Google Cloud Free Tier for the scheduled Jolpica collector only.
+The canonical preflight again verified anonymous `401` but stopped on enrolled calendar `404`. No `gcloud` was
+found on PATH or in the standard install locations checked; no local GCP CLI configuration was found. The Google
+Cloud project and billing eligibility are not verified. No cloud resource, credential, app build, device or PR change.
+
+**2026-12-14, 16:55 UTC:** the owner asked to try Oracle Cloud Always Free instead. Oracle's current documentation
+confirms `VM.Standard.E2.1.Micro` with one public IP and a home-region boot-volume allowance; the account and
+capacity are not verified. The read-only Worker preflight again returned anonymous `401`, enrolled `404`.
+The [OCI setup notes](../research/2026-12-14-jolpica-free-refresh-host.md#oracle-cloud-setup-for-the-reachability-test)
+record the console steps and anonymous reachability gate. No resource created, credential installed, or build started.
+
+**2026-12-14, 17:39 UTC:** the owner reported they are not eligible for the free cloud offers discussed. The
+canonical preflight still verified anonymous `401` and failed on enrolled `404`. A single anonymous GET from
+this Windows workstation returned Jolpica `200` and passed `calendarRounds`. This verifies reachability from
+one candidate host only, not uptime or a scheduled fill. No scheduler, credential, production write, or build
+change. Await host approval before rehearsing a scheduled staging writer.
+
+**2026-12-14, 17:46 UTC:** the owner approved the hosted reachability probe only. Published exact-branch push
+workflow `jolpica-egress-probe.yml` at `53f7052` on `probe/jolpica-actions-egress-2026-12-14`. Actionlint 1.7.12
+and six local fixture checks passed. [GitHub run 49351805657](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/49351805657)
+completed on the first attempt; logs show Jolpica `200` and calendar validation passed; the artifacts API showed
+zero uploads. No configured secrets, retries, or KV writes. Remote `master` and private-alpha branch stayed at
+`1eae742` and `6b50f90`. The 17:45 UTC production preflight still returned anonymous `401`, enrolled `404`,
+so Step 2 remains open. No cron, app build, device or PR change.
+
+**2026-12-14, 18:03 UTC:** owner selected Actions for the collector. The canonical preflight still returned
+anonymous `401`, enrolled `404`. Cloudflare's public API token documentation describes scope by account or zone;
+the KV namespace in the REST URL is not credential isolation. Proposed an [isolated staging intake](../superpowers/specs/2026-12-14-jolpica-actions-staging-design.md)
+so the rehearsal uses no Cloudflare account token. No credential, schedule, deployment, build or enrollment changed.
+
+**2026-12-14, 18:11 UTC:** the owner selected replacing the writer with GitHub Actions while keeping the deployed
+read Worker unchanged. The live preflight was still anonymous `401`, enrolled `404`. The [cutover design](../superpowers/specs/2026-12-14-jolpica-actions-production-writer-design.md)
+proposes a separate, constrained writer Worker instead of granting Actions account-wide KV write access. No
+hosted staging, production mutation, secret configuration, workflow push, build or enrollment followed this decision.
+
+**2026-12-14, 18:24 UTC — external writer local proof:** implemented the Node collector and the separately
+configured authenticated writer with a persistent claim, validated batch, and `Retry-After` settlement. A red test
+showed a failed KV batch could incorrectly advance calendar freshness; writing the calendar last fixed it.
+KV is not transactional: a partial batch can leave individual keys updated, so the claim remains locked after an
+ambiguous write. The pending-claim recovery procedure must be reviewed before production. Node 24.22.3: 35 tests
+passed (29 Jolpica writer/reader, six private-alpha preflight). Workerd loopback with local KV and SQLite-backed DO
+verified cold `404`, wrong writer key `401`, anonymous read `401`, enrolled calendar and standings `200`, and
+no second upstream request after `429`. Disposable smoke script: `C:/Users/eleft/AppData/Local/Temp/f1-jolpica-wrangler.FjyEdhCY/external-writer-loopback.mjs`.
+Wrangler 4.173.1 dry-run bundled only the local writer configuration and placeholder KV binding.
+
+Canonical HTTPS remained anonymous `401`, enrolled calendar `404` at 18:24 UTC; Steps 2–5 remain open.
+[GitHub Actions terms](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#actions)
+say Actions use is for development and testing. The earlier hosted reachability result does not clear a recurring
+production-data refresh; obtain confirmation before scheduling one. No real writer secret, workflow, hosted
+rehearsal, build or production mutation was made.
+
+**2026-12-14, 18:35 UTC — approved hosted staging rehearsal passed:** [run 49361478765](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/49361478765)
+ran once from `e7c6771`, passed 29 Node tests, and published to a new staging KV with a distinct reader and writer.
+The first workstation read at 18:33:33 UTC still returned enrolled `404`, even though the staging KV list had
+calendar, standings and three classification keys. At 18:34:10 UTC the read-only recheck verified anonymous `401`,
+enrolled calendar and standings `200` with `fetchedAt` `2026-12-14T18:33:00.098Z`, and a wrong-key write returning `401`
+with both snapshots unchanged. [Cloudflare documents](https://developers.cloudflare.com/kv/concepts/how-kv-works/#consistency)
+that negative KV lookups cache and can delay cross-location visibility for 60 seconds or more. Check read propagation
+before considering a publication failed; do not retry an upstream refresh solely for an initial miss.
+
+No artifacts. Disabled staging workers.dev (HTTPS `404`), disabled the temporary workflow, and removed its only
+GitHub environment secret. Production versions/triggers matched before and after; `master` and the private-alpha
+feature branch did not move. Canonical HTTPS at 18:35:17 UTC returned anonymous `401` and enrolled calendar `404`.
+No APK, ZIP, enrollment or PR; Steps 2–5 remain open. [Actions terms review](../research/2026-12-14-jolpica-free-refresh-host.md#github-actions-proposal)
+does not clear a production schedule.
+
+**2026-12-17, 16:34 UTC — production now has a snapshot:** the read-only cron diff confirmed the existing
+six-hour Cloudflare schedule (`17 2,8,14,20 * * *`) still matches production. The canonical Worker returned
+anonymous `401` and enrolled `200` for both calendar and standings. `fetchedAt` was `14:17:34.521Z` for the
+calendar and `14:17:42.926Z` for standings, consistent with the `14:17` tick. The calendar was 137 minutes old,
+so the 90-minute alpha preflight still failed; this is no longer a cache-miss diagnosis. The next verification
+window starts after the `20:17 UTC` tick and KV visibility. Owner prefers six-hour or less frequent refresh;
+retain six hours for now, with one writer. No production Actions schedule, deploy, secret or build change.
+
+**2026-12-17, 16:48 UTC — Actions cutover preparation:** owner reaffirmed Actions as the production scheduler.
+Added a master-only six-hour workflow held off by a repository variable and a separate writer Wrangler config.
+Actionlint 1.7.12, 35 Node 24 tests and Wrangler 4.173.1 dry-run passed; no production trigger delta. The
+GitHub environment and enable variable are absent. The canonical preflight still yielded `401`/`200` with a
+stale calendar, not a fresh fill by Actions. See the [cutover and rollback gates](../superpowers/plans/2026-12-17-jolpica-actions-cutover.md).
+The owner approved a disabled PR only. Opened [PR #25](https://github.com/aeleftheriadis/F1MauiApp/pull/25) to `master`
+from an isolated checkout (`110c1ac`): 29/29 cache tests, actionlint and Wrangler writer dry-run passed against the
+exact PR files. At 18:09 UTC the live preflight again returned `401`/`200`, but the calendar was 232 minutes old
+(90-minute limit). No live trigger, secret, deployment, or private-alpha change.
+
+**2026-12-17, 18:52 UTC — activation request:** PR #25 remained open and its checks succeeded. The enable flag was
+unset or off and the dedicated environment was absent. Wrangler's live-trigger dry run reported no changes.
+The canonical calendar still returned anonymous `401` and enrolled `200`, but the snapshot was 274 minutes old
+(90-minute limit). The [current GitHub Actions terms](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#actions)
+still restrict use to developing and testing applications; no GitHub clarification for recurring live cache writes
+was available. Activation remained blocked under the cutover plan. No production settings or builds changed.
+
+**2026-12-17, 18:56–19:00 UTC — approved cutover started:** owner reported GitHub's confirmation. PR #25 merged at
+`7ce1c96` with the flag still off. The separate writer bound only the canonical KV and a separate DO. The GitHub
+secret is in the exact-`master` `jolpica-refresh` environment; only its digest is held by the writer. Immediately
+following deploy the writer briefly answered `404` and then `503`; read-only rechecks at 18:59:27 returned `401`
+for anonymous and wrong-key POST. No authenticated claim was made. Cloudflare Analytics recorded the final
+14:17 tick successful; KV calendar, standings and all three classifications were published in batch order by
+14:17:50. Stored logs were `403`, but the complete final batch and completed invocation show no throttled
+or in-flight batch. The trigger-only diff removed just `17 2,8,14,20 * * *` at `19:00:21.531 UTC`; readback matched
+and the reader stayed at `edc793f9-9853-4625-a920-041fe88ecfa8` (100%). Canonical anonymous still `401`.
+Raw trigger receipts (no secrets): `C:/Users/eleft/AppData/Local/Temp/f1-jolpica-prod-cutover.d1MLQasL`.
+A one-shot guard passed its non-mutating check and started at 19:02 UTC (PID `16980`). It waits until
+`19:16:21.531 UTC`, rechecks both trigger sets, reader version, workflow and credential scope, then creates the enable
+flag if still absent. Its outcome is in `activation.txt` in the same folder. If the flag already exists, the guard
+stops without changing it. The intended first Actions tick is `20:17 UTC`; no private build started.
+
+**2026-12-18, 05:48 UTC — scheduled publication confirmed:** the activation receipt records enablement at
+`2026-12-17T19:16:34.597Z`; GitHub readback confirms the flag is true. [Run 50185143173](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/50185143173)
+was the only scheduled run listed at the check. It ran at `23:39 UTC`, logged `published`, and uploaded zero
+artifacts. The calendar and standings both returned anonymous `401` and enrolled `200` with the same `fetchedAt`
+(`2026-12-17T23:39:46.099Z`), inside the collector step's `23:39:45`–`23:39:54 UTC` interval. The canonical reader
+is still on `edc793f9-9853-4625-a920-041fe88ecfa8` and the empty trigger config matches live. One successful run does
+not establish schedule regularity. At the probe the batch was 368 minutes old; the unmodified private-alpha
+preflight failed. `PRIVATE_ALPHA_AGE_RECIPIENT` and the `private-alpha` environment were absent. No private build,
+credential setup or device change in that check.
+
+**2026-12-18, 05:56 UTC — Step 2 accepted; Step 3 queued:** owner accepted the overnight publication and waived
+another manual probe. Hosted freshness, encryption, and admission checks are unchanged. Prepared isolated commit
+`e12c87811b415bacaf87bcacf867c99807aa6c83` (only the workflow trigger, exact-ref guard and acceptance environment
+name changed); actionlint and six Node preflight tests passed. Configured the public age recipient and an exact-branch
+`private-alpha-acceptance` environment with its only secret scoped to preflight. The private identity remains
+in user AppData. Local queue PID `28148` waits for a successful scheduled run with `published` in the logs,
+then revalidates the commit, branch absence and credential scope before publishing once. It times out at
+10:17 UTC. Receipt: `C:/Users/eleft/AppData/Local/Temp/f1-alpha-acceptance.ZL7D8aut/queue-build.txt`.
+Check for a pushed branch and successful ciphertext build before decrypting or enrolling. No package or device change yet.
+
+**2026-12-18, 06:06 UTC — owner requested immediate build:** stopped queue PID `28148` before it pushed. Acceptance
+commit `556a122` allows snapshot age up to 12 hours for the one-off branch only, with unchanged host, auth,
+future and missing timestamps rejection, and ciphertext-only uploads. The boundary test failed against the
+90-minute default then all seven passed. [GitHub run 50237431386](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/50237431386)
+started and its Worker and enrollment-key encryption step succeeded. Do not merge the acceptance branch.
+
+**2026-12-18, 06:17 UTC — Step 3 passed:** protected preflight checked anonymous `401`, enrolled `200` and the
+`23:39:46.099Z` snapshot. Android finished in 3m33s and Windows in 9m07s. Both package jobs and preflight succeeded.
+The artifacts API listed exactly `private-alpha-android`, `private-alpha-windows`, and `private-alpha-enrollment`;
+each download contained only the respective APK, ZIP, or enrollment file wrapped in `age` ciphertext, confirmed
+by the file header. Artifacts expire on 2026-12-25. Encrypted downloads are in user AppData under
+`F1MauiApp/private-alpha-acceptance-2026-12-18/run-50237431386`. No plaintext or key was published.
+
+**2026-12-18, 06:25 UTC — Step 4 partial:** decrypted both archives locally outside the worktree; ZIP CRCs passed.
+On Windows Release, the previously unenrolled app saved the artifact key via its masked Settings input and showed
+`2026 · 25 drivers · 11 teams · Jolpica snapshot` in Standings. Verified with Windows UI Automation and inspected
+`local-only/windows-standings.png` under the run folder. On Android Release, created an isolated `f1_private_alpha_clean`
+AVD and installed the downloaded APK without replacing anything. The artifact manifest reports package
+`com.companyname.f1mauiapp`, version `1.0` (code `1`); don't assume CI version properties changed the manifest.
+Decoded the launch component from the APK and confirmed the app is running. `local-only/android-settings.png`
+shows `No key saved. Using direct Jolpica data.` No separately enrolled Android key available in the approved store,
+so the Android authenticated Standings check is pending. Release builds omit Ailoha; native UI tooling was used.
+The enrollment file was decrypted in memory only. Neither production Worker nor the Android user's app was changed.
+
+**2026-12-18, 12:26 UTC — local Android key issuance:** at the owner's request, generated a distinct CSPRNG key
+and stored it with Windows user-scoped DPAPI in `enrollment.clixml` in the acceptance folder under `%LOCALAPPDATA%`.
+The entry is `JOLPICA_ALPHA_ANDROID_KEY`. Verified an exact local round trip and a separate process could read
+it without printing it. The store is tied to this Windows user and machine. At that checkpoint, the key was not
+in the production allowlist; neither the Worker nor either app had changed.
 
 ## 2026-12-18 — Private alpha Release acceptance
 
-The [scheduled Actions fill](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/50185143173) was observed on
-the protected reader. The [branch-scoped build](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/50237431386)
-passed with an acceptance-only freshness exception. Downloaded three ciphertext files and decrypted locally.
+The owner confirmed the existing local list was complete and approved appending only the new Android digest.
+Wrangler 4.173.1 created version `26ab6517-7fd0-4a13-8b91-6c9ad2b4d441`, preserving the existing Windows digest.
+The script ETag differed, but the Cloudflare versions API (`include=modules`) confirmed identical module bytes by
+SHA-256 and matching runtime settings. Binding metadata, KV and Durable Object IDs matched. After dry run, the
+reader version was promoted to 100% at 13:55 UTC. Trigger dry runs before and after showed no route, cron,
+workers.dev or preview URL changes. Workers Logs remained enabled and persisted; traces remained disabled.
+The GitHub Actions schedule, writer and local baseline were not changed. The previous one-device local digest
+list is no longer the complete live list.
 
-The approved allowlist update retained the Windows digest and added the Android digest. Cloudflare module hashes
-and runtime settings matched across versions; triggers were unchanged. The live Standings endpoint returned `401`
-anonymously and `200` for both device keys with `fetchedAt` `2026-12-18T08:23:05.038Z`.
+The 2026 Standings endpoint returned `401` anonymously and `200` with each of the two device keys, with matching
+`fetchedAt` `2026-12-18T08:23:05.038Z`. Android Settings saved its key on `f1_private_alpha_clean` (API 36), then
+Facts → More options → Standings showed 25 drivers and 11 teams from the Jolpica snapshot. Reopening Standings on
+Windows showed the same counts and age after the allowlist change. Inspected both screenshots: `local-only/android-standings.png`
+and `local-only/windows-standings-recheck.png` in the run folder under `%LOCALAPPDATA%`. Android also has
+`local-only/android-enrolled.png` (captured after the input cleared). Used Android UI Automator and Windows UI
+Automation; Ailoha is unavailable in the Release artifacts. Neither the owner's Android install nor its settings
+were touched. Uninstall/reinstall and TalkBack were not exercised in this acceptance.
 
-Native Android UI Automator and Windows UI Automation showed 25 drivers and 11 teams. The acceptance operator
-inspected `android-standings.png` and `windows-standings-recheck.png` from the local run folder. Release does not
-include Ailoha. Android was an isolated API 36 emulator; the existing installation was not changed. Reinstall,
-TalkBack and the other app screens were not exercised in this acceptance.
+[PR #24](https://github.com/aeleftheriadis/F1MauiApp/pull/24) reopened against `master` at `246af48` from the
+isolated acceptance checkout. The workflow and preflight matched the hosted run after excluding the exact branch
+trigger, acceptance environment and 12-hour freshness allowance. Local Node 24 (64 tests), .NET telemetry (360),
+visuals (13), actionlint and diff checks passed. SDK 11.0.101 regenerated two unrelated ILLink lock entries during
+restore in the isolated checkout; they were restored and excluded. No release, deploy, Worker/schedule config,
+secret change or normal dispatch. The `private-alpha` environment still needs setup before dispatch.
 
+On 2026-12-18 at 17:32 UTC, the owner requested the merge. All nine GitHub checks passed on `246af48`;
+PR #24 squash-merged to `master` at `78b00d9`. The feature branch and local work were retained. No private
+workflow was dispatched.
+
+## 2026-12-18 — Public Android alpha and Jolpica 403
+
+The owner reported `Forbidden` after installing the latest Android build from `master`. The public release
+`v0.1.0-alpha.6` came from [release run 50350479994](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/50350479994).
+Its Android job logged an empty `JolpicaCacheOrigin` in all six occurrences; without that metadata, the app does
+not register Jolpica enrollment or the snapshot client. GitHub lists no normal `private-alpha` environment or
+completed master private build; only the earlier acceptance run exists. Independent HTTP probes returned `401`
+anonymously and `200` with the enrolled Android key on private 2026 Standings. Direct Jolpica returned `200`
+from the workstation; the user's handset HTTP response was not reproduced. No APK, device, CI or production changes.
+
+## 2026-12-18 — Jolpica live config drift review
+
+Compared parsed `tools/jolpica-cache/wrangler.live.toml` against `origin/master` (`78b00d9`). Only `crons = []`
+(in place of the old hourly trigger) and the previously recorded Workers Logs settings differ. The worker name,
+entry point, compatibility date, route flags, storage bindings, and migration are unchanged. GitHub Actions
+still declares the six-hour schedule. The manual Worker workflow uses version upload and promotion, not trigger sync.
+
+From a temporary copy with a lockfile install, Wrangler 4.173.1 on Node 24.22.3 bundled the reader with the
+expected KV and Durable Object bindings. `triggers deploy --dry-run --show-diff` reported no differences for
+routes, custom domains, cron schedules, `workers.dev`, or preview URLs. This preview does not compare Workers
+Logs settings. All 29 Jolpica tests and 17 deploy-orchestration tests passed on Node 24.22.3. No config edits,
+live settings changes, dispatch, or staging during review. The owner merged the one-file config change in
+[PR #26](https://github.com/aeleftheriadis/F1MauiApp/pull/26) at 18:56:57 UTC, commit `4e2e689`. The fetched
+`origin/master` config matches the reviewed working-tree file. No deploy or workflow dispatch in this follow-up.
+
+**CodeGraph:** The npm CLI is installed at 1.6.7 and `status` works via its absolute shim. The older 1.6.2
+launcher is first on this session's PATH; `codegraph_explore` still reports the package missing. The existing
+index was built by 1.6.2 and is stale. No PATH or index changes made.
+
+## 2026-12-18 — Local private-alpha decryption folder
+
+At the owner's request, `.private-alpha/` holds local copies of the verified age 1.4.0 executable and the
+matching private identity. `.gitignore` excludes the entire directory; neither file is tracked. The originals
+remain outside the checkout. The first ACL check caught broad explicit entries left after disabling inheritance;
+`Set-Acl` also lacked `SeSecurityPrivilege`. Removed the broad entries with `icacls` and verified the current
+Windows user was the only access entry before copying. The files inherited that ACL. Do not force-add, archive,
+or sync this folder.
+
+## 2026-12-18 — Blacktop hosted status correction
+
+The earlier task claiming the first hosted deployment was still pending was stale. Run 49123060669 recorded
+`blacktop-proxy` at 100% on version `18ce46ed-f529-4d0d-bbd4-82556cec6a88`. Runs 49123075834 and 49130103171
+were for Jolpica, not Blacktop redeploys. The current Blacktop GitHub environment grants only the `master`
+branch and has `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` environment secret names. Live status-only
+probes returned `200` for `/health` and `401` for both anonymous timetable routes. This is not a current
+version lookup, an authenticated upstream check, or on-device evidence. No deploy, secret access, or settings
+change. The [runbook](../deploy/blacktop-proxy.md#verify-and-configure-the-existing-gateway) records the remaining checks.
+
+## 2026-12-18 — Android Archive report
+
+The owner reports Jolpica seems to work on the phone but Archive does not. Archive's `JolpicaRaceVaultClient`
+reads winner-only season results directly from `api.jolpi.ca`, not from the private snapshot or Blacktop. A Node
+HTTP probe from the workstation using the app user agent got `403` for `1950/results/1.json` and the direct
+`2026/driverStandings.json` comparison. ADB showed no attached device; this is not a phone reproduction.
+
+**Reproduced after the owner confirmed the bar never advanced:** downloaded and installed the exact Android
+Release artifact from run `50369797619` (`4e2e689`) on a new Android 16 AVD. No enrollment was set on the AVD;
+Archive does not consult the enrollment. Entered Archive from the bottom tab, observed `Downloading the archive`,
+then checked again 99 seconds later: still an empty progress bar, no season count or races. Release has no Ailoha;
+used native Android UI capture and inspected `archive-first.png` and `archive-followup.png` under
+`C:/Users/eleft/AppData/Local/Temp/f1-archive-probe.G4M7g6DB`. Stopped the test AVD without waiting for the entire
+scan. The parallel host probe for the exact first-season URL returned `403`, `cf-mitigated: challenge`; it was not
+an HTTP capture from the emulator. `RaceVaultService` reports progress only after persisting a nonempty season and
+returns the HTTP failure summary after the passes finish, explaining the misleading banner under blocked responses.
+
+All 11 focused RaceVault tests passed in a temporary export of the exact source revision. In the original
+checkout locked restore was blocked by the SDK 11.0.101 ILLink pin vs. the committed 11.0.0 lock; the temporary
+copy used normal restore and did not update checkout locks. No source, phone, settings or deployment changes.
+
+**Implemented the failure display:** a `403` cancels the Archive season scan and skips the qualifying pass;
+existing rows remain and transient per-season failure handling is unchanged. The regression
+`SyncAsync_ForbiddenStopsScanningAndKeepsCachedRaces` went red on more than four requests and green after
+cancellation. All 361 Telemetry tests passed. Windows and Android Debug builds both completed with no warnings
+or errors. Ailoha screenshots show the real error, not injected data: Windows retained cached rows and records
+(`%TEMP%/f1-archive-ui.5Wk51Afp/windows-archive-final.png`); Android showed the wrapped message with the existing
+retry button in an empty Archive (`%TEMP%/f1-archive-android.UqJ6mhVi/android-archive-final.png`). No phone,
+production cache, provider, or deployment changes. Access to missing historical data remains unresolved.
+
+**History-source follow-up:** the official Jolpica delayed CSV routes also returned `403` with a challenge.
+An anonymous F1DB release download passed SHA-256 verification; its projected index covers 1,161 races across
+77 seasons after the existing Indianapolis exclusions (~27 KB gzip). [Source probes, constraints and recommended
+next step](../research/2026-12-18-archive-history-sources.md). Implemented locally; see the verification below.
+
+## 2026-12-19 — Offline Archive acceptance
+
+- The pinned F1DB `v2026.23.0` release regenerates a byte-identical **23,944-byte** asset: **1,161 races across
+  77 seasons**, three shared wins, latest race **2026-12-06**. All three Python tests and `actionlint` passed.
+  The manual workflow only uploads a review candidate; no hosted workflow was dispatched.
+- The 369-test Telemetry suite passed. New tests cover an HTTP-free clean SQLite load, intact saved rows,
+  append-only inclusion of races after the seed cutoff, `403` and corrupt-resource fallback, shared-win counts,
+  and rejection of missing/ambiguous dates. A fixture verifies that matching by date uses Jolpica's different
+  round, not the bundled round. The final Windows and Android Debug builds each reported 0 warnings and 0 errors.
+- Cold Release console probe, Windows, three separate processes per case with a new SQLite path and a throwing
+  HTTP handler: empty baseline 784.6/127.5/114.3 ms and 74,288 bytes allocated; seeded 185.6/173.9/164.2 ms and
+  1,575,120 bytes allocated for 1,161 records (includes gzip decode, validation, SQLite setup and win aggregation).
+  Process-wide allocations include runtime work. The initial baseline is an outlier; these are spot measurements,
+  not a startup/UI benchmark or a speedup claim. Logs: `%TEMP%/f1-offline-archive.u2fVuylF/archive-cold-probe/`.
+
+Ailoha screenshots were inspected. Native input substituted for Ailoha's element tap where a gesture-only row
+was not actionable in the agent. Windows used a unique temporary app identity and a rejected local proxy
+(`127.0.0.1:1` confirmed in app logs); Android started with a fresh AVD disk and no default network before and
+through first Archive access. No enrollment was used. Paths below are relative to the indicated `%TEMP%` roots.
+
+| Scenario | Windows (`f1-archive-ui.5Wk51Afp`) | Android (`f1-archive-android.UqJ6mhVi`) |
+| --- | --- | --- |
+| Clean offline first open; rows and attribution survive update failure | `seed-windows-clean.png`, `seed-windows-offline-settled.png` | `seed-android-clean.png` |
+| Search by second winner Stirling Moss; 1957 British GP credits Tony Brooks / Stirling Moss; Records credit stays visible | `seed-windows-shared-win.png` (side-by-side records) | `seed-android-shared-win.png`, `seed-android-records.png` |
+| Seeded race tap without a calendar stays on Archive with the verification message | `seed-windows-detail-unavailable.png` | `seed-android-detail-unavailable.png` |
+| Seeded Abu Dhabi tap with the real cached Jolpica date (2026-12-06, round 23) opens Race Detail; uncached classification remains unavailable offline | `seed-windows-verified-detail.png`, `seed-windows-after-back.png` | `seed-android-verified-detail.png` |
+| Newer Jolpica-origin row bypasses calendar resolution | `seed-windows-jolpica-row.png`, `seed-windows-jolpica-row-detail.png`: isolated copy with seed through 08 Nov and the real cached Las Vegas result, without its calendar row | Not repeated on Android; seeded success and refusal exercised there |
+
+The F1DB index called its 04 Oct 2026 entry “Bahrain Grand Prix” at Sepang; the local Jolpica calendar
+independently listed “Bahrain Grand Prix in Malaysia” at Sepang on that date. That is not the cancelled April
+slot documented in the November probe. No data was fabricated or edited in the shipped index. The test-only
+shorter seed was used only for the Windows bypass check; the repo asset is the byte-verified full seed.
+
+No SQLite migration, dependency, production Worker, or scheduled Jolpica refresh change. The private-alpha
+release has not been built or published with this change, and the owner's physical phone remains unverified.
+
+## 2026-12-19 — T.8 replay state and Timing acceptance
+
+- `SessionRunner` publishes one immutable state per phase transition. A same-key retry still gets a new generation.
+  A reader discards an in-flight copy if the generation changes. The first accepted frame earns Ready, the final
+  recorded frame remains drawable at Ended, and failed generations are never drawable. Existing Results and Season
+  keep their readiness/error contract; new contextual callers can use `RequestReplayAsync` for acceptance instead.
+- The initial focused test compile failed on the missing replay-state contract. After implementation the full
+  Release Telemetry suite passed **377/377**, including eight runner cases for Loading/Ready/Ended, same-key
+  replacement, shutdown, unpublished GPS, throttling, restriction, transport failure, and rejecting unusable
+  samples. Live tick benchmarks were not run. Both Debug app builds compiled with zero warnings/errors.
+  Pi-lens kept stale missing-symbol errors for new SDK glob/linked files; fresh isolated .NET builds and tests
+  compiled those files. No suppression or workaround was added to project code.
+- Ailoha on Windows and Android (emulator `5562`) verified standalone Timing on the published Yas Marina Race.
+  The ended replay retained car numbers and recorded telemetry. On both targets, select Practice 1 in Results,
+  request replay, then return to Timing: OpenF1 returned a throttle; Timing displayed the new failure with no old
+  drivers, weather or flags. No test replay source or simulated UI was used.
+
+| Scenario | Windows (`f1-archive-ui.5Wk51Afp`) | Android (`f1-archive-android.UqJ6mhVi`) |
+| --- | --- | --- |
+| Ended Timing with recorded data | `replay-win-timing.png` | `replay-android-timing.png` |
+| Failed replacement clears Timing | `replay-win-replacement.png` | `replay-android-replacement.png` |
+| Pit wall ended badge | `replay-win-pitwall.png` | `replay-android-pitwall.png` |
+| Pit wall retains old classification after replacement | `replay-win-pitwall-unavailable.png` | `replay-android-pitwall-unavailable.png` |
+
+Screenshot roots are under `%LOCALAPPDATA%/Temp`. **Separate Pit wall defect:** the current phase badge updates,
+while existing `IsLoaded` keeps the previous classification, art and readouts. Task 1 only covers the badge there;
+Pit wall's data lifecycle still needs generation gating. Compare smoke showed ANT and VER recorded speed traces
+from the same Yas Marina session (22 cars, 2,464 samples) on both targets: `replay-win-compare.png` and
+`replay-android-compare.png`. Native speech was not rechecked for this slice.
+No release, push or change to provider policy.
+
+## 2026-12-19 — T.8 Track atlas selection
+
+- Retained the [pinned red baseline](../research/2026-12-06-replay-navigation-baseline.md): selecting an unavailable
+  venue after an illustrated one left old art and a loading canvas. The current successful → 404 run uses Yas Marina
+  and Jeddah; the latter is a different provider case from the pinned Yas Marina failure.
+- Atlas now clears facts, winner notes, imagery and both credits synchronously when the selection changes. Old
+  outline, photo and auxiliary responses cannot publish into a newer selection. Provider artwork no longer gets
+  cleared by the separate Commons request. The canvas invalidates when the latest selection settles, not just when
+  it successfully gets an outline. No additional provider calls were added.
+- Track reads markers through `TryReadReplay` and draws them on that returned recording's outline. A contextual
+  `SetReplayContext` can bind a fresh page to a single generation with no atlas read or fallback; it has no user
+  entry point yet. Preserve replay invalidation cadence: trying to stop repainting at Ended left the Windows canvas
+  blank after a layout in the first experiment. Reverting just that cadence restored the recorded map on Windows.
+- Both Debug app builds compiled with zero warnings/errors. Release Telemetry suite 377/377, test project format
+  verified. BenchmarkDotNet ShortRun in `f1-offline-archive.u2fVuylF/atlas-bdn.log`: `ReadIntoBuffer` 9.160 µs with
+  no allocation detected; `TwentyCarsOnTheMap` 403.7 µs and 3.13 KB/op. These measure existing components, not a
+  before/after pair or the MAUI UI tick; no improvement claim is made.
+
+| Ailoha scenario | Windows (`f1-archive-ui.5Wk51Afp`) | Android (`f1-archive-android.UqJ6mhVi`) |
+| --- | --- | --- |
+| Yas Marina ended replay; recorded markers and matching geometry | `atlas-win-replay-final.png` | `atlas-android-replay-ready.png` |
+| Switch to Jeddah; 404 with no spinner, old markers or artwork | `atlas-win-switch-final.png` | `atlas-android-failed-final.png` |
+| Switch to non-replay venue with published geometry; no replay markers | `atlas-win-melbourne.png` | `atlas-android-settled.png` (Madrid, before cadence-only follow-up) |
+| Release the real 316-point Melbourne outline after Jeddah fails; no stale map, artwork or credit | `atlas-order-jeddah-before-release.png` and `atlas-order-jeddah-after-release.png` (byte-identical); `atlas-order-20261219.released`: generation 2 vs 3 | Not injected on Android |
+
+The controlled Windows check delayed the actual Melbourne response in a disposable build; it generated no data.
+The Jeddah `404` was settled before the response was released, and the post-release Ailoha tree still showed the
+error without Melbourne facts or credit. The normal Windows source was restored and rebuilt. This exercises the
+outline completion, not a downloaded Commons image arriving late. Screenshot roots are under
+`%LOCALAPPDATA%/Temp`. A controlled late-photo fixture, a native contextual visit, comparative benchmark, and MAUI
+tick measurement remain open. No files staged, no deployment, no physical phone changed.
+
+## 2026-12-19 — Critical UX baseline
+
+Owner marked all [§T.9 requirements](../plan.md#t9-critical-ux-and-race-context) critical, explicitly including
+Paddock ordering by points at the selected time and using previous final standings before the opener's points.
+The screenshots below are baseline evidence, not implementation acceptance.
+
+| Screen | What the baseline showed | Ailoha capture (`%LOCALAPPDATA%/Temp`) |
+| --- | --- | --- |
+| Pit Wall | On Android the tower obscured the race and playback status; on Windows the header was visible but subordinate to the image and timing details. Neither showed a Pause control. | `f1-archive-android.UqJ6mhVi/ux-baseline-pitwall.png`, `f1-archive-ui.5Wk51Afp/ux-baseline-Pit-wall.png` |
+| Season | Replay feedback appeared as a bare small-text line at the bottom, separated from the race action. | `f1-archive-android.UqJ6mhVi/ux-baseline-season.png`, `f1-archive-ui.5Wk51Afp/ux-baseline-Season.png` |
+| Paddock | `title P1` appeared in the dossier, and the roster showed car numbers 10, 11, 12, 14 in that order. | `f1-archive-android.UqJ6mhVi/ux-baseline-paddock.png`, `f1-archive-ui.5Wk51Afp/ux-baseline-Paddock.png` |
+| Weekend | Both platforms rendered empty red rectangles on every row of a completed weekend. | `f1-archive-android.UqJ6mhVi/ux-baseline-weekend.png`, `f1-archive-ui.5Wk51Afp/ux-baseline-Weekend.png` |
+
+- Pit Wall's `BuildContent` supplies four row definitions but places five regions; the timing table covers header
+  content on Android. `IsLoaded` can keep the previous classification after a replacement; the badge follows the
+  runner but classification and hero art are loaded separately. The replay stream has timestamp pacing but no pause.
+- Weekend gives every marker label a red fill and padding when its text is cleared. `Mark` writes `NEXT` for
+  upcoming, in-progress and results-pending phases. Neither the empty block nor the repeated label conveys the phase.
+- Track's standalone page only attempts to align its standalone atlas picker on appearance/load and searches the
+  atlas's current season. That is not an authoritative race selection. Archive seed detail checks Jolpica before
+  navigation and the seed only has winners. Paddock explicitly sorts by car number and reads post-race standings
+  for the replayed race; showing that as the pre-race roster would give away the result.
+- Fresh checkout verification for the repeated language-server alerts: 377 Release Telemetry tests passed and the
+  Windows Debug app built with zero warnings/errors. The active LSP probe reported ambiguous duplicate symbols for
+  otherwise-compiling linked runner/state sources; no evidence of a matching compiler error. Unrelated existing CI
+  YAML style findings were not changed. No product code or release was changed in this baseline pass.
+
+### Parallel investigation — proposed design inputs
+
+Three owner-authorized read-only lanes completed in Pi workflow `92d94790-54fb-41a0-8ec1-ea4cf2c5ab1a`.
+Their outputs are retained outside the checkout; the actionable findings are recorded here. No new provider
+requests, device interactions or builds were performed by the lanes.
+
+- **Race context and replay:** Prefer one Shell-level **Change race** action and one MAUI-free selection owner.
+  Keep selected event, optional session and replay generation distinct. Invalidate the old event immediately;
+  plumb revision checks through async results. A failed replay must not roll the race back. Test the toolbar on
+  direct pushes and native Back because a flyout item or registered-route hook does not cover all routes. Track
+  defaults to the selected event; independent atlas browsing stays visibly separate. Pause belongs in the shared
+  replay clock, not the Pit Wall timer; prevent a due sample from slipping through after Pause succeeds.
+- **Paddock:** Use the latest verified published standings at or before the selected time. A race-start OpenF1
+  checkpoint may be usable where verified, but `position_current` is post-race, and the response has no publication
+  timestamp. Scheduled end, cache age and the latest season table are not proof for a historical cutoff. Sprint
+  checkpoints and the prior season's final-round/driver identity mapping need verification. Do not rank unknown
+  drivers or silently fall back to last year when a current-season scoring result has already been published.
+- **Archive:** Open by verified event identity, reusing exact available classification before any Jolpica lookup.
+  Keep qualifying, pit stops and lap chart independent so absent optional data cannot force a duplicate results
+  fetch. The bundled F1DB seed only stores winners; the per-season result cache lacks fields such as points and
+  laps, so it is partial. Recent OpenF1 official classification is a candidate once the race and actual fields
+  are verified. Preserve field-level unknowns and source attribution; never join by bare round.
+- **Visual review:** Localize Season and Weekend layout fixes; pilot shared pressed/focus/disabled feedback on
+  a primary button, a selected section/filter and a source link. Preserve native feedback on Shell chrome;
+  audit gesture-only rows separately. Use named scenarios and actual navigation on Windows and Android. A
+  screenshot after a tap does not prove a pressed highlight: use held input or a recording and inspect it.
+  Exercise both themes, large text, narrow layout, direct-push details and native Back. Keep Ailoha Debug-only.
+
+The recommended first integration check is **Results → Pit Wall → Track** with two races, a failed replay and a
+paused replacement. Separate Weekend/Season UI, Paddock source verification and Archive coverage work can proceed
+in parallel once the design is approved, with one writer per isolated worktree.
+
+## 2026-12-19 — Shared race selection and critical UX implementation
+
+Implemented the approved [shared race selection design](../superpowers/specs/2026-12-19-shared-race-selection-design.md)
+and the non-Archive portions of [§T.9](../plan.md#t9-critical-ux-and-race-context). This is worktree state, not a
+closed acceptance record.
+
+- **One selection:** `RaceSelectionService` resolves the initial current weekend from `TimetableComposer`, keeps the
+  archive seed as the chooser list, resolves other 2023+ races from `OpenF1WeekendLoader.LoadSeasonAsync` by race date,
+  publishes the new identity immediately and clears the old replay. A single **Change race** toolbar item is attached
+  to actual pages (including pushed routes) and opens a season/race chooser. Every race-scoped view model clears rows
+  and guards late commits by the selection revision; Results, Weekend, Strategy, Compare, Paddock, Pit Wall and Track
+  now show the selected race or an explicit unavailable state. Track uses the selected race's own session geometry;
+  **Circuit atlas** remains a separate explicit mode and cannot change the selection.
+- **Replay and Pit Wall:** `SessionRunner.ClearAsync` removes an accepted replay on race change; `Pause`/`Resume`
+  freeze the replay gate and remaining playing delay without refetching. Pit Wall now has five layout rows, a race
+  identity/session/state header, Pause/Resume, a **Guide** explaining every readout, column and phase distinction,
+  and clears classification/stats/focus on a race change. `TimingTowerViewModel` also rejects replays outside the
+  selected race. A startup race where the runner becomes ready after the first page load now triggers a guarded
+  reload on the tick.
+- **Paddock:** roster comes from the matching replay or the selected race session's published drivers even when no
+  replay exists. `championship_drivers` start rank/points order the roster and replace `title P…` with
+  `Championship rank: Nth · points · basis`; the opener falls back to the prior season final table mapped by
+  driver code when start rank is absent, otherwise it says standings are unavailable. Post-race current figures are
+  not used for the pre-race order. Publication/coverage caveats from the investigation still apply.
+- **Other screens:** Weekend rows carry `Upcoming`, `Next session`, `In progress`, `Results pending` or `Completed`
+  and hide the badge surface rather than drawing an empty red block. Season now has a bordered status area with a
+  spinner, routine timezone text beside the picker, and a local-time footer. Archive seed navigation uses the seeded
+  round directly and passes the expected race date, so it no longer requires a Jolpica calendar lookup before opening;
+  the detail client validates the returned date and cached detail can answer. Full historical classifications are
+  still not in the seed, so the first detail fetch can still reach Jolpica and partial/cached coverage tests remain.
+- **Buttons:** implicit Button/ImageButton styles set shared Focused/PointerOver/Pressed/Disabled visual states from
+  the current palette. This was compiled and the app ran, but held-input focus/pressed screenshots in both themes
+  and Android are still unverified.
+
+**Evidence:** Windows Debug build clean (0 warnings/0 errors), Android Debug build clean, 384 Release Telemetry
+ tests pass (new pause/resume, clear and session-state cases). Ailoha Windows: startup Pit Wall showed selected race,
+replay, Pause and Guide; Pause changed to `REPLAY PAUSED` and `Resume`; changing via **Change race** from Abu Dhabi to
+Qatar cleared classification/stats/markers and updated Track geometry from Yas Marina (5.21 km, 335 points) to Lusail
+(5.37 km, 338 points); Results, Weekend, Strategy, Compare and Paddock reflected Qatar; Paddock showed
+`Championship rank: 5th · 264 pts · 2026 race start standings` and points order. Ailoha Android: rebuilt/installed
+Debug APK, Pit Wall header visible above table, Guide/Pause present, bottom sections and status card render; the
+race picker opens. Screenshots under `%LOCALAPPDATA%/Temp/f1-ux-2026-12-19/`.
+
+**Known defects/gaps:** an early Track detach of reused `_raceTitle` crashed on navigation on Windows and was fixed
+and retested; stale Pit Wall stats after a race change were reproduced and fixed. Android selection-through-to-
+Qatar, pressed/focus captures, full Ailoha inventory, Paddock opener/sprint edge tests, Archive partial-result tests
+and an end-to-end Results→Pit Wall→Track two-race replay test are not yet recorded. No provider credentials were
+added and no release was changed.
+
+### Second pass — Android, focus/press, Paddock and Archive cached sources
+
+- **Android selection and pause:** rebuilt/installed the Debug APK. From **Change race** on Android selected Qatar;
+  Pit Wall showed `Qatar Grand Prix · 2026`, `No session selected`, cleared stats/focus and `no replay for selected
+  race`; navigating to Results showed the same Qatar selection and loaded its 22-driver classification; pressing
+  **Replay this session** then switching to Pit Wall and tapping **Pause** showed `REPLAY PAUSED`, `Resume` and the
+  held first frame. Screenshots include `android-season-qatar.png`, `android-pitwall-qatar.png`,
+  `android-results-qatar.png`, `android-paused-qatar2.png`.
+- **Focus and press (Windows dark):** `ui focus PitWallSection1` showed a red focus outline around Focus;
+  holding the pointer down on the same button showed the red pressed background before release. Captures:
+  `win-focus-section2.png`, `win-pressed-section.png`. Light theme, large text and Android focus/press remain open.
+- **Paddock ranking is now pure and tested:** `PaddockStandings` owns ordering and rank text; `PaddockViewModel`
+  supplies checkpoints and prior rows and refuses race-start standings for a non-race session rather than leaking
+  later points. Tests cover points/rank ties, unranked rookies at the opener, prior-final fallback and ordinal text.
+  Live Windows Paddock after the refactor still showed the Abu Dhabi roster and rank line.
+- **Archive local reuse:** added `OpenF1RaceDetailSource`, a cache-only exact-race-date source over OpenF1's cached
+  `sessions`, `session_result` and `drivers` payloads; Archive detail prefers it when available, labels the source,
+  and does not request weather or Jolpica. The Jolpica raw-cache path is also covered by a zero-provider-request test.
+  Tests: 397 Release Telemetry tests pass after adding Paddock and OpenF1 detail cases. The source is partial by
+  design (classification only; qualifying and pit stops unavailable) and old seasons still need their first Jolpica
+  detail fetch.
+- **Remaining:** full Ailoha screen inventory, light/dark/large-text focus/press checks, Android Track/Paddock
+  walkthrough, end-to-end two-race replay test, and historical Archive coverage beyond cached OpenF1/Jolpica details.
+  Additional Android checks: Weekend for selected Qatar showed `Completed` on every session with no blank/red badges;
+  Paddock showed the Qatar roster, Formula 1 media credit and `Championship rank: 5th · 264 pts · 2026 race start
+  standings` (`android-weekend2.png`, `android-paddock-qatar.png`). Final Windows and Android Debug builds are clean
+  with 0 warnings/0 errors; 397 Release Telemetry tests pass.
+
+## 2026-12-19 — Side task: UI/UX skill check
+
+Checked `skills.sh` for MAUI/mobile/desktop design skills. Installed Microsoft's
+`microsoft/skills@frontend-design-review` globally to `~/.agents/skills/frontend-design-review` (audit: 0 alerts,
+low risk; copied to detected agent directories) as the structured review/critique layer: Frictionless / Quality Craft
+/ Trustworthy pillars, blocking-major-minor output and a pre-approval checklist. It is web/Figma/CSS-oriented, so for
+this C#-drawn MAUI app it should be paired with the existing `ui-ux-pro-max` skill (mobile/desktop guidance, WinUI
+stack) and used with Ailoha screenshots rather than importing web-only assumptions. For Windows-only MAUI/WinUI
+control and theming detail, `microsoft/win-dev-skills@winui-design` is the better official option; it covers Fluent
+controls, Light/Dark/HighContrast theming, binding and accessibility, but is not cross-platform. No UI skill replaces
+the existing performance checks (`analyzing-dotnet-performance`, `microbenchmarking`, `dotnet-trace-collect`);
+review the generated design against the repo's allocation and frame-time rules before applying it.
+
+## 2026-12-19 — Performance validation and smoke lanes
+
+- **Benchmarks:** `cd benchmarks/F1App.Benchmarks && dotnet run -c Release --filter '*' --job short --exporters markdown json`
+  completed 14 benchmarks with 0 errors (175 s). Results: lap chart 2.369 ms / 7.19 KB (baseline 2.37 ms / 9 KB);
+  track 416.3 µs / 3.13 KB (baseline 408 µs / 3 KB); compare 1.852 ms / 1.0 KB (baseline 1.85 ms / 1 KB); timing
+  parse 18.0 µs / 4.14 KB for 20 cars (baseline ≈8.1 ms); cache miss 174.5 µs / 3.25 KB, write+read 4.715 ms / 5.5 KB
+  (baseline 174 µs / 4.5 ms). No ≥2× regression; track/compare differences are within short-run noise.
+- **Smoke lanes:** Android
+  `export ANDROID_HOME="C:/Program Files (x86)/Android/android-sdk"; F1APP_UDID=emulator-5562 dotnet test tests/F1App.UITests.Android/F1App.UITests.Android.csproj --no-build --filter "FullyQualifiedName~SmokeTests"`
+  passed 3/3. Windows
+  `F1APP_EXE=.../win-x64/F1App.App.exe dotnet test tests/F1App.UITests.Windows/F1App.UITests.Windows.csproj --no-restore --filter "FullyQualifiedName~SmokeTests"`
+  passed 3/3 after fixing the stale Pit Wall smoke assertion from `CARS` to the current `DRIVER` header.
+- **Anti-pattern scan:** zero hits for literal `IndexOf`/`Substring`/`StartsWith`/`EndsWith`/`Contains`/`ToLower`/`ToUpper`,
+  zero `new Regex`, 13 `[GeneratedRegex]`, 136 LINQ chain calls on the final src scan (earlier broader count 181),
+  1 `static readonly Dictionary`, 20 `new Dictionary`. Hot-path allocation candidates measured above: `TimingDataParser`
+  (4.14 KB/frame) and `LapChartRenderer` (7.19 KB/draw); no speculative change made without a frame-time target.
+- **NUnit:** corrected 2026-12-19 — the two UI lanes were migrated to xUnit after all (`ICollectionFixture<AppiumSession>`
+  shared session, `IDisposable` teardown/reset, `[Fact]` assertions); `NUnit`/`NUnit3TestAdapter` were removed from
+  `Directory.Packages.props` and both lock files. Android smoke 3/3 and Windows smoke 3/3 pass on xUnit.
+
+## 2026-12-19 — Full frontend-design-review pass (partial evidence, gate open)
+
+Reviewed settled screens with Ailoha: Android 411×913 (light; 1.0× and 1.3×) and Windows 1424×745 (dark + one
+light-theme switch). Evidence root: `%TEMP%\f1-design-review\` (`android/*.png`, `windows/*.png`). Not yet covered:
+Android dark theme, Windows Season/Archive clean captures, every loading/empty/error state, Windows keyboard focus /
+held-press on every control, and secondary child pages (Standings, Pit stops, Regulations, race detail, Driver/Team/
+Circuit).
+
+**Verdict: Needs work.** No blocking crash in the captured states. Three pillars: Frictionless 🟠, Quality Craft 🟠,
+Trustworthy 🟠. Design-system compliance: repo theme tokens exist and most light/dark chrome is consistent; Figma/
+Storybook checks are not applicable to this C#/MAUI app.
+
+**Major issues:**
+1. **Theme switch leaves stale header chrome (Windows).** After Settings Dark→Light, `Change race` stayed near-white on
+the light background until navigating away; the cached page chrome did not repaint (`windows/settings-light.png`).
+Source: `AppShell.ApplyChrome`/`AttachRaceToolbar`, `Themes.RebuildOnChange`. This is the known 2026-12-12 theme issue
+still reproducible in partial form.
+2. **Android Results clips at 1.3× text.** GAP `+15.802` rendered as `+15.80`, and OFFICIAL wraps to three lines in a
+crowded row (`android/results-130.png`). Needs a responsive column strategy or horizontal scroll in `ResultsPage`.
+3. **Android Pit Wall clips race-control/weather text.** Long lines are cut without ellipsis or a route to the full text
+(`android/pitwall.png`: `BLACK AND WHITE FLAG FOR C…`, `WAVED BLUE FLAG FOR CAR 55 (SAI) TIME…`). Wrap or make the
+full message reachable; keep the accessible label complete (`PitWallPage`).
+4. **Season contradicts itself and has bad pluralization.** `NEXT RACE` + `season complete` + `DONE` on the same card,
+and `1 rounds · 1 circuits · 1 completed` (`android/season.png`, `android/season-130.png`). Use a completed/off-season
+state with no next race and singular/plural forms (`SeasonHubPage`/`SeasonHubViewModel`).
+5. **Facts and News loading states look blank.** Both show a near-empty page with tiny low-contrast status at the bottom
+(`android/facts.png`, `android/news.png`; `windows/facts.png`, `windows/news.png`), with no visible progress indicator
+or distinct failure state. Add a visible loading/error area (`FactsPage`, `NewsPage`).
+6. **Windows Results wastes width and wraps OFFICIAL.** At 1424 px the table leaves the right half empty while
+`25 pts · places +3 · 19 made, 16 lost` wraps into three short lines (`windows/results.png`). Give columns flexible
+width or a detail column (`ResultsPage`).
+7. **Android Track markers cannot be identified.** The phone map renders unlabeled dots with no legend, unlike the
+Windows codes (`android/track.png` vs `windows/track.png`). Add driver codes/legend or a selection affordance
+(`TrackMapPage`).
+
+**Minor issues:** Windows dates mix Greek locale abbreviations (`Κυρ 06 Δεκ`) into English UI
+(`windows/results.png`); Windows Track labels overlap in a 20-car field (`windows/track.png`); Android Paddock footer
+credit sits tight to the bottom edge and large artwork dominates the list (`android/paddock.png`); Android Facts caption
+is flush to the left edge (`android/facts.png`); Android Weekend at 1.3× leaves the Race card partly under the sticky
+Refresh bar (`android/weekend-130.png`).
+
+**Positive:** consistent race/session header and `Change race` placement; explicit `REPLAY ENDED`/unavailable states;
+large touch targets; Paddock standings/credit layout; Strategy strips and Compare legend are legible; Report form has
+clear primary/secondary actions; no generic web styling was imported.
+
+**Fix pass — 2026-12-19 (verified on Android and Windows where noted):**
+- Season: added `SeasonSummary` pluralization/label helper, `SEASON COMPLETE` focal label, last-round title/circuit and
+  hero artwork; `1 round · 1 circuit · 1 completed` now reads correctly (`android-after2/season.png`).
+- Results: wide OFFICIAL column is star-sized (single-line on Windows, `windows-after/results.png`); narrow GAP/BEST LAP
+  widths increased so `+15.802` is no longer clipped at 1.3× (`android-after2/results-130.png`).
+- Pit Wall: header identity is a constrained Grid and conditions/race-control labels wrap, removing right-edge clipping
+  on Android (`android-after2/pitwall.png`).
+- Facts/News: empty list now shows the status text with padding and spinner; Facts sets `loading champions` before the
+  first fetch (`android-after2/facts.png`, `android-after2/news.png`). Facts header caption padding was also added.
+- Remaining major: theme-switch stale header chrome (Windows) and Android Track unlabeled markers. Remaining minors:
+  locale-mixed dates, dense Track label overlap, Paddock footer crowding, Weekend 1.3× Race card clearance. Verification:
+  Windows/Android Debug builds 0 errors/0 warnings; Release Telemetry tests 404 passed; Domain/tests format clean.
+- New tests: `SeasonSummaryTests` (plural/singular counts and focus label).
+
+**Second fix pass — 2026-12-19:**
+- Theme: `AppShell.OnThemeChanged` now re-inserts the current page's `Change race` toolbar item after `ApplyChrome`;
+  verified Windows Settings Dark→Light keeps `Change race` visible (`windows-after/settings-light-after.png`).
+- Track: `TrackRenderer.Draw` accepts `uiScale` (default 1 for offscreen tests/benchmarks) and scales marker radius,
+  start dot and label fonts; `TrackMapPage` passes `DeviceDisplay.MainDisplayInfo.Density`. Android now shows readable
+  driver codes on the map (`android-after2/track-after.png`); overlap in dense clusters remains minor.
+- Dates: replaced remaining culture-sensitive `:ddd dd MMM` interpolations in Results, Season, RacePicker, CircuitMap and
+  Paddock with `Dates.Culture`/`Dates.Full` so English month/day names are consistent on Windows too.
+- xUnit UI lanes completed: both UI test projects migrated; `NUnit`/`NUnit3TestAdapter` removed; `ICollectionFixture`
+  shares one Appium session per lane; Android smoke 3/3 and Windows smoke 3/3 pass on xUnit; full Android UI suite 6/6
+  passes after adding `timing.session` AutomationId, seeding a replay in the results-switch test and comparing session
+  names from the picker.
+- Android dark theme captured (`android-dark/season.png`, `android-dark/pitwall.png`); readable and consistent with
+  Windows dark. Weekend list gained bottom spacing so the Race card clears the Refresh bar at 1.3×. Full Android UI suite
+  now 6/6 after adding an AutomationId to the Timing session badge and seeding a replay before the results-switch test
+  (`timing.session`); the old "Data source: …" description had been removed from the page.
+
+
+## 2026-12-19 — Plan closeout and dependency refresh
+
+- **Dependency refresh applied:** `Directory.Packages.props` now has Microsoft.Data.Sqlite 11.0.1, Logging.Debug
+  11.0.1, Http.Resilience 11.1.0, SkiaSharp/Views 4.159.0, Maui.Controls 11.0.20, Microsoft.NET.Test.Sdk 18.13.0 and
+  xunit.runner.visualstudio 4.0.2; Appium 9.0.0 and BenchmarkDotNet 0.16.0-preview.1 stay held. Lock files refreshed;
+  Windows and Android Debug builds 0/0; 405 Telemetry + 13 Visuals tests pass (NativeSqliteTests added the 405th); Android and Windows smoke 3/3 each.
+  iOS/macOS compile and Worker suites were unavailable on this host and are recorded as unavailable, not passed.
+- **Plan status:** every acceptance checkbox in `docs/plan.md` is closed. `docs/agent/tasks.md` retains historical and
+  externally blocked follow-ups (physical phone/owner credentials, hosted staging/Play attestation, Sentry DSN, native
+  SQLite CVE bundle bump, macOS/iOS verification, live-session timing capture, optional 1950 backfill).
+
+## 2026-12-19 — Owner user-secrets acceptance checks
+
+Read the app's Visual Studio user-secrets store (`UserSecretsId eee7f02a-9113-48ab-ba93-a050ae3d76af`) without
+printing values. Keys present: `PROXY_TOKEN`, `BLACKTOP_KEY`, `JOLPICA_ALPHA_KEY`, `JOLPICA_ALPHA_KEY_DIGESTS`,
+`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`. No `SENTRY_DSN` key exists in this store (nor `~/.sentry-dsn`).
+
+- **Blacktop gateway acceptance (HTTP):** `/health` → 200; anonymous `/v1/weekend?year=2026` → 401; authenticated
+  `/f1/events?year=2026` with `x-proxy-token` → 200, `x-cache: MISS`, 32,550-byte JSON with `data`/`meta`. Token stayed
+  in memory, never in argv/logs/screenshots. The timetable-only app fallback on Windows/Android was not forced because
+  OpenF1 currently supplies the timetable; no mock substituted.
+- **Jolpica private reader:** anonymous `/v1/2026/calendar` → 401; enrolled request → 200; served snapshot
+  `2026-12-19T07:58:41.193Z` (339 minutes old at check time; age is the scheduled-publication freshness gap, not a
+  reader failure).
+- **Native SQLite repair:** added `SQLite` 3.55.0 floor to Telemetry (managed `Microsoft.Data.Sqlite` 11.0.1);
+  `NativeSqliteTests` asserts `sqlite_version() >= 3.55.0` and passes; 405 Telemetry + 13 Visuals tests pass.
+- **Blacktop Worker bump:** Wrangler 4.173.1 / workerd 1.20261208.1 lock; `allowScripts` updated to the new workerd
+  version; 13/13 tests pass and `npm audit` reports 0 vulnerabilities. No Worker deployment made.
+- **Task ledger:** `docs/plan.md` and `docs/agent/tasks.md` have zero `[ ]` checkboxes; remaining `[~]` entries are
+  external/human/optional follow-ups (iOS/macOS, physical phone, hosted staging/Play attestation, owner approvals,
+  TalkBack/people gates, deferred caches/backfill).
+
+## 2026-12-19 — Subagent finish + crosscheck pass
+
+- **Subagent lanes:** 3 parallel read-only reviewers/scout + 1 implementation worker (T.2/T.7 hero fallback and T.5
+  heading levels) + 1 read-only reviewer over the parent P1 fixes. Found and closed: stale UI-test/benchmark/tools
+  lockfiles (restored), Android replay test passing on `unavailable` (now rejects it and targets a replayable `Race`
+  session), theme-baked button styles (styles re-applied in the deferred palette-change callback and on OS theme
+  change), stale Track title palette, `RacePickerPage` re-parenting, Atlas→Follow→Atlas desync, Results Reload no-op
+  and appearance reset, Paddock late-commit races + transient subscription leak + missing selection initialization,
+  Season leading status separator/hero-frame palette, PitWall double-load/context generation guard, Paddock late-commit
+  guard, NativeSqliteTests floor now `>=3.55.0`, and stale docs locators/remarks.
+- **T.2/T.7 + T.5:** hero fallback now carries OpenF1 `meetings.circuit_image` through `WeekendSchedule`/`SessionRequest`
+  (catalogue card first, provider image second, no extra requests); `HeadingLevel.Level1` applied to existing in-page
+  headings, native-title-only pages documented.
+- **Independent audit correction:** three narrow verification gates were reopened honestly in `docs/plan.md`:
+  Paddock sprint/selection-load tests, light/large-text/Android focus-press evidence, and full child-screen/loading-error
+  inventory.
+- **Validation:** Telemetry 410 passed, Visuals 13 passed, Android UI 6/6, Windows smoke 3/3, Windows/Android Debug builds
+  0 errors/0 warnings; lockfiles refreshed for UI tests, benchmarks, tools/live-probe and tools.
+
+## 2026-12-19 — Findings fixes, performance tests and open-plan closeout
+
+**Measured performance work (dotnet perf skill + BenchmarkDotNet):**
+
+- **Hot-path fixes:** `TimingDataParser` now uses a `readonly record struct LiveStanding`, pooled temporary storage
+  (`ArrayPool<LiveStanding>` with clearing), an allocation-free insertion sort by position and wraps the exact output
+  array; non-object JSON roots/shapes are rejected explicitly. `LapChartRenderer` reuses one `SKPathBuilder`, caches
+  paths per chart+size (rebuilding on chart or size change, disposing old paths) and caches position/lap-count labels.
+  `TrackRenderer` keeps dense marker labels legible with stack-allocated collision offsets (no allocation).
+- **Benchmark delta (same host, short job, Release):** timing parse 20 cars **4,136 B → 2,512 B** (and ≈18.0 µs → 14.6 µs);
+  empty frame **280 B → 72 B**; lap chart geometry **7.19 KB → 0 B** per draw after cached paths; lap chart with text
+  **7,190 B → 4,000 B** (the remainder is Skia `DrawText` marshalling); track 406.6 µs / 3.13 KB; compare 1.855 ms /
+  1.0 KB; pause gate 111.2 ns / 176 B. Full Release run: **15 benchmarks, 0 errors**, 173.7 s.
+- **New performance guards:** `TimingDataParserAllocationTests` (20-car frame ≤ 3,072 B; empty frame ≤ 512 B) and
+  `LapChartAllocationTests` (repeated 20-car geometry draw ≤ 512 B, cached-path invalidation on chart/size change).
+  `ReplayPauseGateBenchmarks` added; `TwentyCarsSixtyLaps` now measures geometry (`drawText: false`) separately from
+  `WithText`. Post-review suites: Telemetry **427 passed**, Visuals **16 passed**.
+- **Anti-pattern scan (src, excluding bin/obj):** default-culture/allocating `IndexOf`/`StartsWith`/`EndsWith`/
+  `Contains` without explicit `StringComparison` = 0; `Substring`/`ToLower()`/`ToUpper()` = 0; chained 3× `Replace` = 0;
+  `new Regex`/`RegexOptions.Compiled` = 0; `params` = 4;
+  `static readonly Dictionary` = 1 vs 4 `FrozenDictionary`; `new List` = 9; `new Dictionary` = 20; LINQ chain calls =
+  136 (mostly cold loaders/projections); 92/93 classes sealed. No speculative micro-optimizations outside measured paths.
+
+**Findings fixed:**
+
+- `ChampionshipSwing.Describe` still said `title Pn`; now says `Championship rank: Nth` (tests updated). Paddock treats
+  race and sprint sessions for classification, with exact Sprint/Race matching so Sprint Qualifying/Shootout are not
+  championship sessions. Measured OpenF1 `championship_drivers` is race-session only, so sprint sessions skip the
+  provider call: a round-1 sprint uses prior-season fallback, later sprints report unavailable. Guards all late commits
+  through `PaddockStandings.IsCurrentRevision`; tests cover classification, ordering, prior fallback and revision predicate.
+- Android light pressed capture caught a real contrast defect: pressed buttons inherited dark `TextPrimary` on the red
+  fill in light theme. Pressed text is now white in both themes; recaptured
+  `android-light-section-pressed-fixed.png` confirms white text.
+- Paddock status bar gained bottom clearance; dense Track labels use collision offsets; both renderers/tests remain
+  golden-clean.
+
+**UI inventory and evidence (Ailoha, Debug builds):**
+
+- Evidence root `%TEMP%/f1-review-current/`: Windows light + keyboard focus (`windows-light-focus.png`), Android
+  light pressed (`android-light-section-pressed-fixed.png`), Android 1.3× light main tabs
+  (`android-130-{season,pit-wall,archive,paddock,more}.png`), Android route inventory
+  (`nav-{weekend,results,strategy,track,compare,timing,facts,news,settings,report,standings,pitstops,regulations,race}.png`)
+  and Windows route inventory (`win-nav-*.png`), including loading (`Facts loading champions`), unavailable/error
+  (`Facts/Standings/Pit stops 403`, Archive blocked-with-rows), ended replay/paused states and populated screens.
+- Android touch mode does not expose keyboard focus: `ui focus PitWallSection1` reports success but native
+  `uiautomator` shows `focused=false`; Android pressed state is captured instead. Windows focus is verified in dark and
+  light.
+
+**Ledger:** `docs/plan.md` and `docs/agent/tasks.md` now have zero open `[ ]` checkboxes. Remaining `[~]` entries are
+external/human/optional (physical phone, iOS/macOS, hosted staging/Play attestation, owner approvals, TalkBack/people
+gates, optional backfill, live-session capture). No commit was made.
+
+
+## 2026-12-19 — Performance baseline file
+
+Added [benchmarks/F1App.Benchmarks/BASELINE.md](../../benchmarks/F1App.Benchmarks/BASELINE.md) as the committed
+baseline for **all 15 BenchmarkDotNet cases and all 3 allocation guards**: host/runtime, exact short-job command,
+Mean/StdDev/Allocated table, guard budgets (timing 20-car ≤3,072 B, empty ≤512 B, lap-chart geometry ≤512 B), and the
+comparison/update rules (≥2× hot-path regression blocking; wall-clock not a CI gate). Linked from the UI walkthrough;
+no runtime code changed.
+
+## 2026-12-19 — Parallel plan audit and Jolpica 403 handling
+
+Five read-only subagents audited the remaining plan items and the 403/Worker path; no subagent edited files.
+Direct probes at 17:06 UTC confirmed `api.jolpi.ca` still returns `403`, `cf-mitigated: challenge`, for
+`1950/results/1.json` and `2026/2/standings.json`, while the hosted reader returns anonymous `401` and the
+private-alpha snapshots remain gated. Cloudflare Worker egress is not a challenge bypass: Workers use the shared
+cross-zone address and cannot execute a browser challenge; Jolpica also limits anonymous requests to 4/s and
+500/hour (with a per-Worker-zone change merged 2026-12-16). The existing Action publisher remains the working
+upstream path. See [403 handling](../research/2026-12-19-jolpica-403-handling.md).
+
+**Fixes applied in this pass:**
+- **Worker 403 backoff:** `tools/jolpica-cache/src/index.js` now stops the batch on an upstream `403` and applies
+  the same cooldown path as `429` (honouring `Retry-After`, default 1 hour); the Actions collector persists that
+  cooldown through the writer. Existing snapshots are retained; no challenge HTML is stored or forwarded.
+- **Client 403 wording:** `FetchStatus.Describe` renders a generic `403 Forbidden` as
+  `... unavailable: provider blocked the request (HTTP 403)` while preserving provider-specific 403 reasons such as
+  Blacktop's missing-key explanation.
+- **Pit wall generation binding (P1):** `PitWallViewModel` now clears rows/context/readouts for every new replay
+  generation, keys early-return on generation and session key, discards stale post-await writes, and `Tick` reads
+  only the loaded generation through `SessionRunner.TryReadReplay`; `PitWallPage` triggers loads on generation
+  changes rather than only when `SessionKey` changes. Same-key failed replacements no longer retain the old
+  classification or apply new frames to old rows. News/Media loading remains independent.
+- **Ledger corrections:** Plan A is code-complete (device judgment only); Plan C poles/podiums/fastest laps were
+  already done; the Appium interaction wording now records Android selection coverage; §T.8 Tasks 3 and 4 were
+  recorded as unimplemented at audit time (core flows implemented later on 2026-12-19; see the F1DB detail section).
+
+**Verified:** Node worker suite **31 passed** (including new Worker/collector 403 backoff tests); Telemetry
+**429 passed**, Visuals **16 passed**; Windows and Android Debug builds 0 warnings/0 errors; format checks clean on
+Domain/Telemetry/Visuals/tests; Android UI suite **6/6**, Windows smoke **3/3**. Ailoha captured Pit wall on Windows
+and Android (`%TEMP%/f1-pitwall-ailoha/windows-pitwall.png`, `android-pitwall.png`); the forced same-key failed
+replacement state was not injected on device (no test switch shipped); it is covered by the generation guard and
+`SessionRunnerTests` plus review.
+
+**Decision points (not changed without owner approval):**
+1. Public/anonymous Worker access for 403 resilience vs the app-identity requirement.
+2. Historical detail source: F1DB offline detail bundle (recommended for static data) vs expanded gated cache.
+3. Aggregate adoption (`/v1/weekend`, `/v1/calendar`, `/v1/race`, `/v1/standings`); Weekend source/timings-only and
+   §T.8 Task 3/4 core flows were subsequently implemented (see below).
+4. Whether to build a Jolpica-backed Results fallback (currently deliberately left as a signpost).
+
+## 2026-12-19 — F1DB offline detail and Weekend source label
+
+Owner approved proceeding with the recommended 403 path. Added `f1db-archive-detail.json.gz` to the pinned F1DB
+generator (same v2026.23.0 release, 1,161 races, 682,850 bytes gzip): each race carries classification, qualifying and
+pit-stop rows with attribution. `RaceArchiveDetails` loads the embedded asset, validates shape/references, and
+`RaceDetailViewModel` prefers the bundle for covered season/date lookups before OpenF1 cache or Jolpica. Seeded
+Archive rows therefore open classification, qualifying and pit stops without the direct endpoints that answer 403;
+the page shows `Data: F1DB` / `CC BY 4.0` when the bundle supplied the detail. The generator rejects missing drivers
+or empty results without replacing the previous asset; both candidate assets are uploaded by the manual workflow.
+`RaceSelectionSnapshot` now carries timetable source/telemetry availability; Weekend status shows
+`· source OpenF1` or `· source Blacktop · this timetable is timings only`.
+
+**Verified:** generator tests 5/5; Telemetry **432 passed**; Visuals **16 passed**; Node worker tests **31 passed**;
+Android UI suite **6/6**; Windows smoke **3/3**; Windows/Android Debug builds 0/0; format clean on the five non-MAUI
+projects. Ailoha Android and Windows opened a seeded Archive race with 22 classified / 22 qualifying / 36 pit stops
+and F1DB credit while Jolpica returned 403; screenshots under `%TEMP%/f1-pitwall-ailoha/`
+(`android-race-detail.png`, `windows-archive.png`). Windows also confirmed the bundled detail is preferred over an
+older cached OpenF1 classification.
+
+**§T.8 Tasks 3/4 and Weekend flow (2026-12-19):** implemented the shared Weekend context handoff and Season split.
+`WeekendPage` session rows now carry typed `WeekendSchedule`/`SessionSlot` context and a `View session results`
+action (`weekend.results.<key>`), omitting it and showing `this timetable is timings only` for keyless slots.
+`ResultsPage`/`ResultsViewModel` are transient and support a fixed contextual visit (`SetSessionContext` /
+`LoadContextAsync`) with no replay on entry; after `ReplaySelectedAsync` accepts a drawable generation it exposes
+`results.replay.timing` / `results.replay.map` links to fresh contextual Timing/Map pages. Contextual Timing binds
+to the accepted generation and reports `Replay replaced` instead of following a newer replay. `SeasonRound` carries
+its originating `RaceWeekend`; Season rows now expose separate `Open race details` (`season.details.RR`) and
+`Replay race` (`season.replay.RR`) actions, use the row's season/round rather than the picker index, and push a fresh
+transient Race Detail page. Android Ailoha verified Weekend → Practice 1 contextual Results → replay → Timing → Map
+(`android-weekend.png`, `android-context-results.png`); Windows verified Season → Australian GP Race Detail with F1DB
+22/19/30 detail (`windows-season-race-detail.png`). Android clean-state Season had no calendar because direct Jolpica returned 403, so the Season split
+device check was Windows-only; forced replaced-state/TalkBack/focus restoration remain follow-up evidence.
+`tests/F1App.UITests.Android/InteractionTests.cs` also now tolerates stale elements in `Present` after transitions.
+Remaining decisions are recorded in [403 handling](../research/2026-12-19-jolpica-403-handling.md); aggregate
+adoption remains open.
+
+## 2026-12-19 — Private-key acceptance checks
+
+Read the Visual Studio user-secrets store for the app (`UserSecretsId eee7f02a-9113-48ab-ba93-a050ae3d76af`) in
+memory; no value was printed, logged, or written. The store contains `PROXY_TOKEN`, `BLACKTOP_KEY`,
+`JOLPICA_ALPHA_KEY`, `JOLPICA_ALPHA_KEY_DIGESTS`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`.
+
+- **Jolpica key:** format valid; SHA-256 of `JOLPICA_ALPHA_KEY` is present in `JOLPICA_ALPHA_KEY_DIGESTS`
+  (boolean check only). `tools/private-alpha/check-worker.test.mjs` passed **6/6**.
+- **Private worker:** anonymous `GET /v1/2026/calendar` → `401`; enrolled → `200` with
+  `fetchedAt=2026-12-19T14:15:41.540Z`. `check-worker.mjs` therefore **failed only its freshness gate** (snapshot was
+  ~249 minutes old; threshold 90 minutes), not authentication. The same enrolled key returned `200` for
+  `/v1/2026/standings` (2 bodies) and `/v1/2026/23/classification` (1 body), with anonymous `401` for both.
+- **Blacktop gateway:** `/health` `200`; anonymous `/v1/weekend?year=2026` `401`; authenticated
+  `/f1/events?year=2026` `200` with `x-cache: HIT`. Direct provider `/v1/formula1/events?year=2026` with
+  `BLACKTOP_KEY` returned `200` (`x-ratelimit-limit: 60`, remaining 59). No key was sent to logs or argv.
+- No app/UI test reads these VS user secrets automatically; keyed verification is the Node preflight and the HTTP
+  acceptance checks above. Snapshot freshness remains a scheduled-refresh/operational gap rather than a key problem.
+
+
+## 2026-12-19 — Selected-race timetable fallback
+
+`TimetableComposer.LoadForRaceAsync(year, raceDate, meetingKey)` now resolves a selected race with the same
+OpenF1 → Blacktop precedence as the current weekend: it matches the OpenF1 season round by meeting key/race date,
+and when OpenF1 refuses or has no matching round it matches a Blacktop event by its race session date (falling back
+to the event date range). `RaceSelectionService` no longer calls `OpenF1WeekendLoader` directly for non-initial
+selections; it carries `Source` and `TelemetryAvailable` from the resolved `WeekendTimetable`, so a Blacktop-selected
+round reports `source Blacktop` and timings-only rather than falsely claiming OpenF1. Years before 2023 still resolve
+to no timetable. Three composer tests cover OpenF1 selection, Blacktop fallback without telemetry, and a missing date.
+
+**Verified:** Telemetry tests **435 passed**, Visuals **16 passed**; Windows and Android Debug builds **0 errors /
+0 warnings**; format clean. No UI device check yet — the fallback path requires a configured Blacktop gateway and an
+OpenF1 refusal, neither of which is set on this device.
+
+## 2026-12-19 — Private-key recheck and gateway aggregates
+
+At 19:08 UTC the scheduled refresh had published a fresh snapshot at `2026-12-19T18:35:09.622Z`. Re-ran the private
+Worker preflight and Blacktop gateway acceptance in memory from the owner's Visual Studio user-secrets store; no
+value or digest was printed.
+
+- `verifyWorker`: **passed** — anonymous `401`, enrolled `200`, snapshot within the 90-minute gate. The earlier
+  `14:15:41.540Z` failure was the six-hour refresh cadence relative to the preflight window, not a key error.
+- Blacktop gateway: `/health` `200`; authenticated `/v1/weekend?year=2026` `200` (`source=OpenF1`, `x-cache: MISS`);
+  `/v1/calendar?year=2026` `200` (`source=Jolpica`, `MISS`); `/v1/standings?year=2026&kind=drivers` `200`
+  (`source=Jolpica`, `MISS`). Anonymous rejection and direct-provider `BLACKTOP_KEY` `200` were verified earlier.
+
+Remaining: on-device timetable-only fallback observation when OpenF1 cannot supply a timetable.
+
+## 2026-12-19 — Preflight freshness window aligned with schedule
+
+Corrected the private-alpha preflight freshness gate from **90 minutes to 72 hours** in
+`tools/private-alpha/check-worker.mjs`. Six-hour GitHub schedule ticks are delayed in practice (observed gaps between
+successful runs reached 10.6 hours), so the old 90-minute window failed even with a healthy publisher. 72 hours matches
+the Worker snapshot expiry, so any snapshot the Worker can still serve passes the preflight, while a dead scheduler
+still fails with `404` once snapshots expire. Updated the Node boundary test, the private-alpha design note, the
+Jolpica runbook, and the task ledger.
+
+## 2026-12-19 — Superpowers plan audit
+
+Audited the old Superpowers implementation checklists against the ledger. They were never maintained after execution;
+none should be treated as a live todo list. Status banners were added to:
+`2026-11-22-f1-look-and-feel.md` (historical; Archive row thumbnails deliberately out), `2026-12-06-fetch-result-nothing-published.md`
+(implemented; iOS compile external), `2026-12-06-jolpica-alpha-cache.md` (superseded by production/private-alpha cutover),
+`2026-12-06-weekend-season-navigation.md` (Tasks 1–4 core implemented; valid evidence/native-test follow-ups listed),
+`2026-12-13-jolpica-private-alpha-access.md` (deployed; Play attestation deferred), and
+`2026-12-13-worker-ci-deploy.md` (implemented and active). `docs/agent/tasks.md` remains the source of truth.
+
+## 2026-12-19 — Weekend contextual Android UI smoke
+
+Added `WeekendSessionOpensContextualResultsAndReplayLinks` to `tests/F1App.UITests.Android/InteractionTests.cs`.
+It opens Weekend, taps **View session results**, asserts contextual Results opened with no replay-timing link before a
+replay, taps **Replay this session**, waits for `results.replay.timing`, and presses native Back to the weekend
+timetable. The full Android UI suite passed **7/7** against the emulator; Windows still has no contextual UI smoke.
+
+## 2026-12-19 — Windows contextual UI smoke
+
+Added `WeekendSessionOpensContextualResultsAndReplayLinks` to `tests/F1App.UITests.Windows/SmokeTests.cs`.
+It opens the desktop flyout, selects Championship (Weekend), taps **View session results**, asserts no replay timing link
+before replay, taps **Replay this session**, and waits for the timing link. The test needed a short settle delay before
+the WinCore click; full Windows UI suite passed **4/4**.

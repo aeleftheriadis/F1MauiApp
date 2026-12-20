@@ -188,6 +188,45 @@ public static class Surfaces
         }
     }
 
+    /// <summary>Links to the source and licence for bundled F1DB data presented by this app.</summary>
+    public static View F1DbCredit()
+    {
+        var links = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = Tokens.Space1,
+        };
+        links.Add(CreditButton("Data: F1DB", "https://github.com/f1db/f1db"), 0, 0);
+        links.Add(CreditButton("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"), 1, 0);
+        return links;
+
+        static Button CreditButton(string text, string url)
+        {
+            var button = new Button
+            {
+                Text = text,
+                TextColor = Themes.Current.TextPrimary,
+                BackgroundColor = Themes.Current.SurfaceRaised,
+                MinimumHeightRequest = Tokens.MinTouchTarget,
+                Padding = new Thickness(Tokens.Space1),
+                FontSize = Tokens.FontCaption,
+            };
+            SemanticProperties.SetHint(button, "Opens in your browser");
+            button.Clicked += async (_, _) =>
+            {
+                try
+                {
+                    await Launcher.OpenAsync(new Uri(url));
+                }
+                catch (Exception exception)
+                {
+                    F1App.Services.Diagnostics.Write("PAGE", exception, "F1DB attribution link");
+                }
+            };
+            return button;
+        }
+    }
+
     /// <summary>
     /// Detaches controls that outlive a page rebuild.
     /// </summary>

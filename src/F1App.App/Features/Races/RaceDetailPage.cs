@@ -55,9 +55,9 @@ public sealed class RaceDetailPage : ContentPage
     }
 
     /// <summary>Tells the page which race to show; called by the archive before navigating.</summary>
-    public void Select(int season, int round)
+    public void Select(int season, int round, DateOnly? expectedDate = null, string? raceName = null, string? circuitName = null)
     {
-        _viewModel.Select(season, round);
+        _viewModel.Select(season, round, expectedDate, raceName, circuitName);
         _loaded = false;
     }
 
@@ -79,6 +79,7 @@ public sealed class RaceDetailPage : ContentPage
         try
         {
             await _viewModel.LoadAsync(CancellationToken.None);
+            Content = BuildContent();
         }
         catch (Exception exception)
         {
@@ -89,16 +90,19 @@ public sealed class RaceDetailPage : ContentPage
 
     private View BuildContent()
     {
+        var headline = Bind(
+            Surfaces.Text("race", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true),
+            Label.TextProperty,
+            nameof(RaceDetailViewModel.Headline));
+        SemanticProperties.SetHeadingLevel(headline, SemanticHeadingLevel.Level1);
+
         var header = new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3, Tokens.Space4, Tokens.Space2),
             Spacing = 2,
             Children =
             {
-                Bind(
-                    Surfaces.Text("race", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true),
-                    Label.TextProperty,
-                    nameof(RaceDetailViewModel.Headline)),
+                headline,
                 Bind(
                     Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
                     Label.TextProperty,
@@ -120,7 +124,7 @@ public sealed class RaceDetailPage : ContentPage
                 WeatherSection(),
                 Section("FASTEST LAPS", _viewModel.BestLaps),
                 ChartSection(),
-                Surfaces.JolpicaCredit(),
+                _viewModel.IsBundledDetail ? Surfaces.F1DbCredit() : Surfaces.JolpicaCredit(),
             },
         };
 

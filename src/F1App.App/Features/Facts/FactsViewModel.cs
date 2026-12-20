@@ -35,6 +35,7 @@ public sealed partial class FactsViewModel : ObservableObject
     public async Task LoadAsync(bool force, CancellationToken cancellationToken)
     {
         IsBusy = true;
+        Status = "loading champions";
 
         try
         {

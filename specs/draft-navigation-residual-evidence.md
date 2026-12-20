@@ -1,0 +1,93 @@
+# Spec: Navigation residual evidence
+
+Status: draft
+Owner: human
+Created: 2026-12-19
+
+## Problem
+
+The Weekend/Season navigation core (T.8 Tasks 3/4) is implemented, but several acceptance evidence
+gaps remain: forced replaced-state from outside, TalkBack/focus restoration, Android clean-state
+Season calendar evidence, Back/focus/scroll and future-row evidence, and a two-race replay
+walkthrough. Source: [`docs/plan.md` §T.8](../docs/plan.md),
+[`docs/superpowers/plans/2026-12-06-weekend-season-navigation.md`](../docs/superpowers/plans/2026-12-06-weekend-season-navigation.md).
+
+## Goals
+
+- Close the remaining navigation evidence gaps without redoing the implemented core flows.
+- Fix any truthful state/Back/focus defect found while gathering evidence.
+- Keep Android and Windows evidence separate and explicit about unavailable data.
+
+## Non-Goals
+
+- No new navigation architecture or generic navigation service.
+- No cross-provider round mapping or synthetic telemetry.
+- No iOS claim when the platform is unavailable.
+
+## Current Behavior
+
+Weekend rows push contextual Results; Results pushes Timing/Map; Season has separate race-detail
+and replay actions; transient pages and generation-bound replay state exist. Android/Windows smoke
+covers the happy path, but forced replaced-state, TalkBack/focus restoration, Android clean-state
+Season, future-row evidence and the two-race walkthrough remain open.
+
+## Desired Behavior
+
+Gather and record the remaining evidence on both platforms where available, adding deterministic
+tests/guards for any defect. A replaced replay must show the replaced state rather than old rows or
+markers; Back must return to the originating row/action with focus/scroll restoration where native
+behaviour allows, or a documented explicit fallback; future races must issue zero detail requests
+and show a reason; a two-race replay walkthrough must prove the selected race/session remains
+consistent.
+
+## Acceptance Criteria
+
+- [ ] Forced replacement from outside the page (another replay/race change) shows replaced state and
+  clears old rows, artwork and markers.
+- [ ] Back from contextual Results/Timing/Map and Season Race Detail returns to the origin with
+  focus/scroll evidence recorded; native limits are documented rather than hidden.
+- [ ] Future race rows show a visible reason and make zero detail requests.
+- [ ] Android clean-state Season is verified with cached/seed data or the provider limitation is
+  recorded explicitly; no fake calendar.
+- [ ] A two-race replay walkthrough is captured on Windows and Android with screenshot/evidence
+  paths and exact outcomes.
+- [ ] Regression tests are added where the existing test seams allow; Windows/Android builds pass.
+
+## Edge Cases
+
+- Android clean install with direct Jolpica blocked (`403`) and no cached calendar.
+- Returning after a page was replaced by a different replay or race selection.
+- Back while loading, after failure, after natural end and after a paused replay.
+- TalkBack/Narrator ordering and focus announcements; provider-blocked child screens.
+
+## Suggested Approach
+
+Extend the existing `F1App.UITests.Windows`/`Android` flows and `docs/deploy/ui-review-walkthrough.md`
+rather than creating a new harness. Keep the generation/replaced-state contracts already in
+`SessionRunner` and the view models. Record evidence in `docs/agent/findings.md` and only close items
+that were actually observed.
+
+## Testing Plan
+
+```bash
+dotnet test tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj -c Release --logger "console;verbosity=normal"
+dotnet build src/F1App.App/F1App.App.csproj -f net11.0-windows10.0.19041.0 -c Debug -p:WindowsPackageType=None
+dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Debug
+F1APP_EXE=<built F1App.App.exe> dotnet test tests/F1App.UITests.Windows/F1App.UITests.Windows.csproj --no-restore
+dotnet test tests/F1App.UITests.Android/F1App.UITests.Android.csproj --no-restore
+```
+
+Record exact UI commands, platform, scenario and screenshot/finding paths. If a device/emulator is
+unavailable, record that platform as blocked rather than substituting a build.
+
+## Documentation Updates
+
+Update `docs/agent/findings.md`, `docs/agent/tasks.md`, `docs/plan.md` §T.8 and the reusable
+walkthrough with the evidence and any remaining limits.
+
+## Risks / Open Questions
+
+- Some TalkBack/focus restoration behaviour requires a human/device and cannot be automated; keep
+  those gates separate from code fixes.
+- Android clean-state Season may remain provider-blocked; the acceptance must distinguish a data
+  restriction from a navigation failure.

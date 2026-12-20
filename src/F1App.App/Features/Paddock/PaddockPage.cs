@@ -10,7 +10,6 @@ public sealed class PaddockPage : ContentPage
     private readonly Image _portrait;
     private readonly Label _noPhoto;
     private readonly ContentView _carCard;
-    private bool _loaded;
     private readonly WidthSwitch _width;
 
     public PaddockPage(PaddockViewModel viewModel)
@@ -58,7 +57,6 @@ public sealed class PaddockPage : ContentPage
 
             if (args.PropertyName is nameof(PaddockViewModel.PortraitUrl)
                 or nameof(PaddockViewModel.Portrait)
-                or nameof(PaddockViewModel.CarImage)
                 or nameof(PaddockViewModel.HasNoPortrait))
             {
                 ApplyPortrait();
@@ -76,35 +74,27 @@ public sealed class PaddockPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
-
-        if (_loaded)
-        {
-            return;
-        }
-
-        _loaded = true;
-        _viewModel.Refresh();
-
-        // The dossier is the pane a wide window shows first; leaving it on an em dash while the duel lines
-        // already describe a driver was the state a screenshot caught.
-        if (_viewModel.Drivers.Count > 0)
-        {
-            _ = SelectDriverAsync(0);
-        }
-
-        _ = LoadDuelsAsync();
+        _ = LoadAsync();
     }
 
-    private async Task LoadDuelsAsync()
+    private async Task LoadAsync()
     {
         try
         {
+            await _viewModel.RefreshAsync(CancellationToken.None);
+            if (_viewModel.Drivers.Count == 0)
+            {
+                return;
+            }
+
             await _viewModel.LoadDuelsAsync(CancellationToken.None);
+            var index = Math.Clamp(_viewModel.SelectedIndex, 0, _viewModel.Drivers.Count - 1);
+            await SelectDriverAsync(index);
         }
         catch (Exception exception)
         {
-            // The dossier is still useful without a duel line; log rather than fail the screen.
-            Diagnostics.Write("PAGE", exception, "paddock duels");
+            _viewModel.Status = $"paddock unavailable: {exception.GetType().Name}";
+            Diagnostics.Write("PAGE", exception, "paddock load");
         }
     }
 
@@ -261,23 +251,27 @@ public sealed class PaddockPage : ContentPage
             BackgroundColor = Themes.Current.Background,
         };
 
+        var headline = Bind(Surfaces.Text("—", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true),
+            Label.TextProperty, nameof(PaddockViewModel.Headline));
+        SemanticProperties.SetHeadingLevel(headline, SemanticHeadingLevel.Level1);
+
         layout.Add(
             new VerticalStackLayout
             {
                 Padding = new Thickness(Tokens.Space4, Tokens.Space2, Tokens.Space4, 0),
                 Children =
                 {
+                    headline,
                     Surfaces.PageIntro(
-                        "This season's grid; pick a driver for their dossier."),
+                        "Drivers for the selected race; pick one for their dossier."),
                 },
             },
             0,
             0);
         layout.Add(panes, 0, 1);
-        layout.Add(
-            Surfaces.StatusBar(_viewModel, nameof(PaddockViewModel.Status), nameof(PaddockViewModel.IsBusy)),
-            0,
-            2);
+        var status = Surfaces.StatusBar(_viewModel, nameof(PaddockViewModel.Status), nameof(PaddockViewModel.IsBusy));
+        status.Margin = new Thickness(0, 0, 0, Tokens.Space2);
+        layout.Add(status, 0, 2);
         return layout;
     }
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using F1App.Domain;
+using F1App.Services;
 using F1App.Telemetry;
 using F1App.Telemetry.Replay;
 using F1App.Theme;
@@ -26,7 +27,8 @@ public sealed class TrackMapPage : ContentPage, IDisposable
     private const string AtlasCaption = "Circuit atlas · no replay cars";
 
     private readonly CircuitMapViewModel _viewModel;
-    private readonly TelemetrySnapshotStore _store;
+    private readonly SessionRunner _runner;
+    private readonly RaceSelectionService _selection;
     private readonly IDispatcherTimer _markerTimer;
     private readonly TelemetryFrame[] _frameBuffer = new TelemetryFrame[TelemetrySnapshotStore.MaxDriverNumber];
     private readonly TrackRenderer _renderer = new();
@@ -36,17 +38,23 @@ public sealed class TrackMapPage : ContentPage, IDisposable
     private readonly Picker _picker;
     private bool _loaded;
     private long _offeredReplayGeneration = -1;
-    private ReplaySession? _paintedReplay;
+    private long? _expectedGeneration;
+    private ReplayState? _paintedState;
+    private bool _paintedReplay;
     private readonly WidthSwitch _width;
+    private readonly Label _raceTitle;
+    private bool _atlasMode;
     private bool _disposed;
 
-    public TrackMapPage(CircuitMapViewModel viewModel, TelemetrySnapshotStore store)
+    public TrackMapPage(CircuitMapViewModel viewModel, SessionRunner runner, RaceSelectionService selection)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(runner);
+        ArgumentNullException.ThrowIfNull(selection);
 
         _viewModel = viewModel;
-        _store = store;
+        _runner = runner;
+        _selection = selection;
         BindingContext = viewModel;
         _width = new WidthSwitch(Responsive.IsWideAt(Width), () => Content = BuildContent());
         Title = "Track";
@@ -54,6 +62,8 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         SafeAreaEdges = SafeAreaEdges.Container;
 
         _mapCaption = Surfaces.PageIntro(AtlasCaption);
+        _raceTitle = Surfaces.Text("Selected race", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true);
+        _raceTitle.LineBreakMode = LineBreakMode.WordWrap;
         _canvas = new SKCanvasView { BackgroundColor = Themes.Current.Background };
         SemanticProperties.SetDescription(_canvas, AtlasCaption);
         _canvas.PaintSurface += OnPaintSurface;
@@ -87,11 +97,27 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         _markerTimer.Interval = TimeSpan.FromMilliseconds(33);
         _markerTimer.Tick += (_, _) =>
         {
-            if (_paintedReplay is not null || _viewModel.ReplayForSelection is not null)
+            var state = _runner.State;
+            var relevant = IsReplayForMap(state);
+            if ((relevant && state.IsDrawable) ||
+                (!ReferenceEquals(state, _paintedState) && (_expectedGeneration.HasValue || _paintedReplay)))
             {
                 _canvas.InvalidateSurface();
             }
         };
+        _selection.Changed += OnSelectionChanged;
+    }
+
+    /// <summary>Limits this contextual visit to one accepted replay; never falls back to the atlas.</summary>
+    public void SetReplayContext(long expectedGeneration)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(expectedGeneration);
+        _expectedGeneration = expectedGeneration;
+        _loaded = true;
+        Title = "Replay map";
+        _mapCaption.Text = "Loading replay map";
+        SemanticProperties.SetDescription(_canvas, _mapCaption.Text);
+        Content = BuildContent();
     }
 
     /// <inheritdoc />
@@ -106,15 +132,60 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         base.OnAppearing();
         _markerTimer.Start();
 
-        if (_loaded)
+        if (_expectedGeneration.HasValue)
         {
-            SelectReplayCircuitIfNew();
             _canvas.InvalidateSurface();
             return;
         }
 
-        _loaded = true;
-        _ = LoadAsync();
+        if (_atlasMode)
+        {
+            if (_loaded)
+            {
+                SelectReplayCircuitIfNew();
+                _canvas.InvalidateSurface();
+                return;
+            }
+
+            _loaded = true;
+            _ = LoadAsync();
+            return;
+        }
+
+        _raceTitle.Text = _selection.Current?.Title ?? "No race selected";
+        _ = LoadSelectedRaceAsync();
+    }
+
+    private void OnSelectionChanged(object? sender, EventArgs args)
+    {
+        if (_disposed || _atlasMode || _expectedGeneration.HasValue)
+        {
+            return;
+        }
+
+        _ = LoadSelectedRaceAsync();
+    }
+
+    private async Task LoadSelectedRaceAsync()
+    {
+        try
+        {
+            await _selection.EnsureInitializedAsync(CancellationToken.None);
+            if (_selection.Current is not { } snapshot)
+            {
+                return;
+            }
+
+            _raceTitle.Text = snapshot.Title;
+            _offeredReplayGeneration = -1;
+            await _viewModel.LoadSelectedRaceAsync(snapshot, CancellationToken.None);
+            _canvas.InvalidateSurface();
+        }
+        catch (Exception exception)
+        {
+            _viewModel.Status = $"could not load selected race: {exception.GetType().Name}";
+            Diagnostics.Write("PAGE", exception, "track selected race");
+        }
     }
 
     protected override void OnDisappearing()
@@ -130,6 +201,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
             return;
         }
 
+        _selection.Changed -= OnSelectionChanged;
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _canvas.PaintSurface -= OnPaintSurface;
         _markerTimer.Stop();
@@ -143,7 +215,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         {
             var index = await _viewModel.LoadSeasonAsync(CancellationToken.None);
 
-            if (index >= 0)
+            if (index >= 0 && _viewModel.SelectedIndex < 0)
             {
                 SelectReplayCircuitIfNew();
                 if (_picker.SelectedIndex < 0)
@@ -154,30 +226,36 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"could not load circuits: {exception.GetType().Name}";
-            F1App.Services.Diagnostics.Write("PAGE", exception, "track page");
+            if (_picker.SelectedIndex < 0)
+            {
+                _viewModel.Status = $"could not load circuits: {exception.GetType().Name}";
+                _viewModel.IsBusy = false;
+            }
+
+            Diagnostics.Write("PAGE", exception, "track page");
         }
     }
 
     private void SelectReplayCircuitIfNew()
     {
-        var generation = _viewModel.ReplayGeneration;
-        if (_offeredReplayGeneration == generation)
+        var state = _runner.State;
+        if (_offeredReplayGeneration == state.Generation)
         {
             return;
         }
 
-        var index = _viewModel.ReplayCircuitIndex();
+        var index = _viewModel.FindCircuitIndex(state.Request?.CircuitId);
         if (index >= 0)
         {
-            _offeredReplayGeneration = generation;
+            _offeredReplayGeneration = state.Generation;
             _picker.SelectedIndex = index;
         }
     }
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(CircuitMapViewModel.Outline))
+        if (args.PropertyName is nameof(CircuitMapViewModel.Outline) or nameof(CircuitMapViewModel.IsBusy)
+            or nameof(CircuitMapViewModel.SelectedIndex))
         {
             _canvas.InvalidateSurface();
         }
@@ -186,8 +264,102 @@ public sealed class TrackMapPage : ContentPage, IDisposable
     private View BuildContent()
     {
         // Controls created once in the constructor must leave the old tree before the rebuild.
-        Surfaces.Detach(_picker, _canvas, _mapCaption);
+        Surfaces.Detach(_picker, _canvas, _mapCaption, _raceTitle);
         _mapCaption.TextColor = Themes.Current.TextSecondary;
+        _raceTitle.TextColor = Themes.Current.TextPrimary;
+
+        var header = _expectedGeneration.HasValue
+            ? new VerticalStackLayout
+            {
+                Padding = new Thickness(Tokens.Space4, Tokens.Space3),
+                Children = { _mapCaption },
+            }
+            : _atlasMode
+                ? BuildAtlasHeader()
+                : BuildFollowHeader();
+
+        // Wide: the map takes the room and the facts sit beside it. Phone: facts above the map, as before.
+        if (Responsive.IsWide)
+        {
+            return Responsive.Panes(_canvas, header, primaryShare: 0.68, wide: _width.IsWide);
+        }
+
+        var layout = new Grid
+        {
+            RowDefinitions =
+            {
+                new RowDefinition(GridLength.Auto),
+                new RowDefinition(GridLength.Star),
+            },
+            BackgroundColor = Themes.Current.Background,
+        };
+
+        layout.Add(header, 0, 0);
+        layout.Add(_canvas, 0, 1);
+        return layout;
+    }
+
+    private View BuildFollowHeader()
+    {
+        var atlas = new Button
+        {
+            Text = "Circuit atlas",
+            AutomationId = "TrackAtlasMode",
+            FontSize = Tokens.FontCaption,
+            FontAttributes = FontAttributes.Bold,
+            HeightRequest = Tokens.MinTouchTarget,
+            BackgroundColor = Themes.Current.SurfaceMuted,
+            TextColor = Themes.Current.TextPrimary,
+        };
+        atlas.Clicked += (_, _) =>
+        {
+            _atlasMode = true;
+            _loaded = true;
+            _picker.SelectedIndex = -1;
+            Content = BuildContent();
+            _ = LoadAsync();
+        };
+
+        return new VerticalStackLayout
+        {
+            Padding = new Thickness(Tokens.Space4, Tokens.Space3),
+            Spacing = Tokens.Space2,
+            Children =
+            {
+                Surfaces.Mono("SELECTED RACE", Tokens.FontCaption, Themes.Current.TeleCyan, bold: true),
+                _raceTitle,
+                _mapCaption,
+                atlas,
+                Bind(new Label
+                {
+                    FontSize = Tokens.FontCaption,
+                    FontFamily = Tokens.MonoFont,
+                    TextColor = Themes.Current.TextSecondary,
+                    LineBreakMode = LineBreakMode.WordWrap,
+                }, Label.TextProperty, nameof(CircuitMapViewModel.Facts)),
+                Surfaces.StatusBar(_viewModel, nameof(CircuitMapViewModel.Status), nameof(CircuitMapViewModel.IsBusy)),
+            },
+        };
+    }
+
+    private View BuildAtlasHeader()
+    {
+        var follow = new Button
+        {
+            Text = "Follow selected race",
+            AutomationId = "TrackFollowMode",
+            FontSize = Tokens.FontCaption,
+            FontAttributes = FontAttributes.Bold,
+            HeightRequest = Tokens.MinTouchTarget,
+            BackgroundColor = Themes.Current.SurfaceMuted,
+            TextColor = Themes.Current.TextPrimary,
+        };
+        follow.Clicked += (_, _) =>
+        {
+            _atlasMode = false;
+            Content = BuildContent();
+            _ = LoadSelectedRaceAsync();
+        };
 
         var flag = ProviderImage(nameof(CircuitMapViewModel.CountryFlagUrl), 22, 15);
         Grid.SetColumn(flag, 1);
@@ -220,7 +392,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
             },
         };
 
-        var header = new VerticalStackLayout
+        return new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3),
             Spacing = Tokens.Space2,
@@ -228,6 +400,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
             {
                 titleRow,
                 _mapCaption,
+                follow,
                 _picker,
                 Bind(new Label
                 {
@@ -251,26 +424,6 @@ public sealed class TrackMapPage : ContentPage, IDisposable
                 Surfaces.StatusBar(_viewModel, nameof(CircuitMapViewModel.Status), nameof(CircuitMapViewModel.IsBusy)),
             },
         };
-
-        // Wide: the map takes the room and the facts sit beside it. Phone: facts above the map, as before.
-        if (Responsive.IsWide)
-        {
-            return Responsive.Panes(_canvas, header, primaryShare: 0.68, wide: _width.IsWide);
-        }
-
-        var layout = new Grid
-        {
-            RowDefinitions =
-            {
-                new RowDefinition(GridLength.Auto),
-                new RowDefinition(GridLength.Star),
-            },
-            BackgroundColor = Themes.Current.Background,
-        };
-
-        layout.Add(header, 0, 0);
-        layout.Add(_canvas, 0, 1);
-        return layout;
     }
 
     /// <summary>A provider-published image, hidden when the field is empty rather than drawn as a blank box.</summary>
@@ -318,33 +471,58 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         return block;
     }
 
+    private bool IsReplayForMap(ReplayState state) => _expectedGeneration is { } expected
+        ? state.Generation == expected
+        : _atlasMode
+            ? _viewModel.SelectedCircuitId is { } selected && selected == state.Request?.CircuitId
+            : _selection.IsReplayForSelection(state.Request);
+
     private void OnPaintSurface(object? sender, SKPaintSurfaceEventArgs e)
     {
-        var replay = _viewModel.ReplayForSelection;
-        var markers = replay is null ? ReadOnlySpan<TrackMarker>.Empty : CollectMarkers(replay);
-        if (!ReferenceEquals(replay, _viewModel.ReplayForSelection))
+        var state = _runner.State;
+        var markers = ReadOnlySpan<TrackMarker>.Empty;
+        ReplaySession? replay = null;
+        if (state.IsDrawable && IsReplayForMap(state))
         {
-            replay = null;
-            markers = ReadOnlySpan<TrackMarker>.Empty;
+            if (_runner.TryReadReplay(state.Generation, _frameBuffer, out state, out var count) && state.Session is { } session)
+            {
+                replay = session;
+                markers = CollectMarkers(session, count);
+            }
         }
 
-        if (!ReferenceEquals(replay, _paintedReplay))
+        if (!ReferenceEquals(state, _paintedState) || (replay is not null) != _paintedReplay)
         {
-            var caption = replay is null ? AtlasCaption : $"Recorded replay: {replay.Label}";
+            var caption = replay is not null
+                ? state.Phase == ReplayPhase.Ended ? $"Replay ended · {replay.Label}" : $"Recorded replay: {replay.Label}"
+                : _expectedGeneration switch
+                {
+                    null when !_atlasMode => _selection.Current?.Title is { Length: > 0 } title
+                        ? $"{title} · selected race · no replay cars"
+                        : "No race selected",
+                    null => AtlasCaption,
+                    var expected when expected != state.Generation => "This replay was replaced",
+                    _ => state.Status,
+                };
             _mapCaption.Text = caption;
             SemanticProperties.SetDescription(_canvas, caption);
-            _paintedReplay = replay;
+            _paintedState = state;
+            _paintedReplay = replay is not null;
         }
 
         _renderer.Draw(
             e.Surface.Canvas,
             e.Info.Width,
             e.Info.Height,
-            replay?.Outline ?? _viewModel.Outline,
+            replay?.Outline ?? (_expectedGeneration.HasValue ? null : _viewModel.Outline),
             markers,
             replay is not null,
             ChartPalettes.From(Themes.Current),
-            _viewModel.IsBusy ? "loading circuit…" : "no circuit selected");
+            _expectedGeneration.HasValue ? _mapCaption.Text
+                : _viewModel.IsBusy ? "loading circuit…"
+                : _viewModel.Status.Length > 0 ? _viewModel.Status
+                : _atlasMode ? "no atlas outline" : "no replay geometry for the selected race",
+            uiScale: (float)DeviceDisplay.Current.MainDisplayInfo.Density);
     }
 
     /// <summary>
@@ -355,10 +533,8 @@ public sealed class TrackMapPage : ContentPage, IDisposable
     /// twenty-entry array here was one allocation per frame for the life of the session. The renderer takes a span
     /// precisely so this need not be an array at all.
     /// </remarks>
-    private ReadOnlySpan<TrackMarker> CollectMarkers(ReplaySession replay)
+    private ReadOnlySpan<TrackMarker> CollectMarkers(ReplaySession replay, int count)
     {
-        var count = _store.ReadInto(_frameBuffer);
-
         for (var index = 0; index < count; index++)
         {
             ref readonly var frame = ref _frameBuffer[index];

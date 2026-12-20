@@ -1,0 +1,87 @@
+# Spec: Windows UI interaction coverage
+
+Status: draft
+Owner: human
+Created: 2026-12-19
+
+## Problem
+
+Android's Appium lane covers Results replay selection, Archive search/segment interaction and
+contextual navigation. The Windows Appium/WinCore lane has only smoke coverage and the contextual
+Weekend flow; it does not exercise renderer/selection interactions comparably. Source:
+[`docs/agent/tasks.md`](../docs/agent/tasks.md).
+
+## Goals
+
+- Add Windows interaction tests for the selection/search/replay surfaces already covered on
+  Android, using the existing WinCore Appium lane.
+- Keep tests deterministic and independent of live provider data where possible.
+- Do not change app behaviour just to make a test easier.
+
+## Non-Goals
+
+- No new UI framework, driver or package.
+- No live-provider requirement or network-dependent assertions.
+- No duplicate of Android's exact test structure where Windows controls differ.
+
+## Current Behavior
+
+`tests/F1App.UITests.Windows/SmokeTests.cs` has app start, navigation-pane listing, page-content
+and contextual Weekend→Results→replay-link coverage. Android has additional interaction tests for
+Results replay selection, Archive search clearing and Archive segment swapping. The Windows lane
+does not cover those interactions.
+
+## Desired Behavior
+
+Extend `tests/F1App.UITests.Windows` with focused tests that drive the real desktop UI through the
+existing `AppiumSession`/WinCore setup for the same high-value interactions, using stable
+AutomationIds and published/cached or isolated fixture data. Reuse the existing setup/teardown
+pattern. Record which checks require a live app/desktop and which are deterministic.
+
+## Acceptance Criteria
+
+- [ ] Windows tests cover at least Results replay selection and Archive search/segment
+  interactions, or record a concrete platform control limitation for any omitted interaction.
+- [ ] Tests use existing `AutomationId`s and do not rely on text that changes with localisation or
+  provider payloads.
+- [ ] No test depends on a real external provider when a cached/fixture path can prove the same UI
+  interaction; blocked environment is reported, not counted as pass.
+- [ ] Full Windows UI suite passes on the available desktop session, and Android stays green.
+- [ ] `tests/F1App.UITests.Windows` and `tests/F1App.UITests.Android` build without warnings.
+
+## Edge Cases
+
+- Flyout groups whose chevrons are not exposed by WinCore; use visible controls or document the
+  limitation.
+- Window focus/unlocked desktop prerequisites; missing `F1APP_EXE` or Appium server is a blocked
+  setup, not a failed product assertion.
+- Different UI state after a previous test; reset app state or isolate the test.
+
+## Suggested Approach
+
+Start by sharing the existing Android interaction scenario names and selectors, then implement only
+what WinCore can drive. Add a small helper only if it removes repeated navigation; no new test
+infrastructure. Keep the existing contextual test and its `4/4` suite behavior intact.
+
+## Testing Plan
+
+```bash
+dotnet build src/F1App.App/F1App.App.csproj -f net11.0-windows10.0.19041.0 -c Debug -p:WindowsPackageType=None
+F1APP_EXE=<built F1App.App.exe> dotnet test tests/F1App.UITests.Windows/F1App.UITests.Windows.csproj --no-restore
+dotnet test tests/F1App.UITests.Android/F1App.UITests.Android.csproj --no-restore
+dotnet format tests/F1App.UITests.Windows/F1App.UITests.Windows.csproj --verify-no-changes
+```
+
+Record exact test counts and any unavailable Appium/desktop prerequisite in `docs/agent/findings.md`.
+
+## Documentation Updates
+
+Update `docs/deploy/ui-tests.md` and `docs/agent/tasks.md` with the new coverage and any platform
+limitation.
+
+## Risks / Open Questions
+
+- The WinCore driver may not expose some controls; document that limitation rather than weakening
+  an assertion into a false pass.
+- UI tests are opt-in and require a desktop/Appium environment; Nightmanager must not claim them
+  passed when the prerequisite is absent.

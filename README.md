@@ -7,6 +7,48 @@ not contain.
 **Status: alpha.** `0.1.0-alpha.N`, distributed as a GitHub prerelease (Android APK, Windows folder, optional iOS
 simulator build). There is no store listing and no stable release yet.
 
+## Install the private alpha
+
+The public APK from **Releases** cannot use the private Jolpica cache. For the private build, you need an `age`
+identity that matches the build's recipient and a Jolpica enrollment key assigned to your device.
+
+1. Sign in to GitHub and open the successful [Encrypted private alpha run](https://github.com/aeleftheriadis/F1MauiApp/actions/workflows/private-alpha.yml)
+   shared with you. Under **Artifacts**, download `private-alpha-android` or `private-alpha-windows`. On a phone,
+   open the run in your browser if GitHub Mobile doesn't show **Artifacts**. Downloads expire after seven days.
+2. On the computer that holds your private `age` identity, extract the downloaded artifact ZIP. In the extracted
+   folder, run the command for your platform, replacing the example identity path with yours:
+
+   ```text
+   age -d -i "C:/path/to/private-alpha.agekey" -o F1App-private.apk F1App-private.apk.age
+   age -d -i "C:/path/to/private-alpha.agekey" -o F1App-private-win-x64.zip F1App-private-win-x64.zip.age
+   ```
+
+   **Windows workstation with a local checkout:** install [age](https://github.com/FiloSottile/age/releases)
+   or use the copies in the checkout's ignored `.private-alpha/` folder if configured. From the extracted download
+   folder, set `$local` to the checkout's `.private-alpha` path:
+
+   ```powershell
+   $local = 'C:\projects\F1MauiApp\.private-alpha'
+   & "$local\age.exe" -d -i "$local\private-alpha.agekey" -o F1App-private.apk F1App-private.apk.age
+   ```
+
+   Keep this folder restricted to your Windows account. [`.gitignore`](.gitignore) excludes it from normal Git
+   staging, not from backups, sync tools, or `git add -f`. Don't share or archive the folder.
+
+3. **Android:** Copy the decrypted APK to your phone and open it from Files. If Android asks, allow installs from
+   that app for this install, then turn the permission off again. If Android rejects the update, do not uninstall
+   the public build: check the package ID, signing certificate and version code, or use a separate emulator.
+   **Windows:** Extract the decrypted ZIP to a folder and launch `F1App.App.exe` from that folder.
+4. Open **More → Settings** on Android or **Media → Settings** on Windows. Under **Jolpica private alpha**, enter
+   your device's enrollment key and select **Save key**. If the run includes `private-alpha-enrollment`, decrypt
+   `jolpica-enrollment.txt.age` separately with the same identity and use its key only on the assigned device.
+   Keep the private `age` identity and plaintext enrollment keys out of commits, screenshots and logs. The
+   operator supplies the enrollment key to CI only as the protected `JOLPICA_ALPHA_KEY` environment secret.
+5. Open **Facts → More options → Standings** for the current season. Look for **Jolpica snapshot** to confirm you
+   are reading from the cache. Screens not served by the cache can still call Jolpica directly.
+
+For build setup and enrollment administration, see the [private-alpha runbook](docs/deploy/jolpica-cache.md#4-build-and-download-the-encrypted-private-alpha).
+
 ---
 
 ## Part 1 — In plain English
@@ -43,8 +85,9 @@ Two things make it different from most F1 apps:
 | **Settings** | The one experimental toggle (F1's own live-timing hub, off by default) |
 | **Report a problem** | A bug report or enhancement request, prefilled into a GitHub issue |
 
-Tapping a race in the archive opens it in full: classification, qualifying, pit stops, a lap chart, the venue, and the
-weather it was run in.
+The bundled Archive race list and wins work offline. Full race detail (classification, qualifying, pit stops,
+lap chart, venue and weather) depends on the existing data sources. The app verifies the date with Jolpica before
+opening detail for a bundled race.
 
 ### What it deliberately does not do
 
@@ -82,6 +125,15 @@ docs/                            the reasoning, measured
 
 Dependencies point inward: `App → Telemetry → Domain`, and Domain references nothing. Every network call, database read
 and parse lives in Telemetry, so the data path is testable without a device.
+
+### Refresh the offline Archive index
+
+The bundled winner index is adapted from [F1DB](https://github.com/f1db/f1db) under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). To refresh it, review a stable F1DB release and update
+[`tools/archive-seed/f1db-release.json`](tools/archive-seed/f1db-release.json) with its version, asset SHA-256 and
+verified coverage. Run **Generate offline Archive seed** on that branch, review the candidate artifact, and replace
+`src/F1App.Telemetry/Facts/Data/f1db-archive.json.gz` in the same change. The job never writes to the repository.
+Local builds package the reviewed seed and its detail bundle and do not reach out to F1DB. The detail asset (`f1db-archive-detail.json.gz`) carries F1DB classification, qualifying and pit-stop rows for the same pinned races; review and replace both assets together. This refresh is separate from the Jolpica Worker.
 
 ### Architecture at a glance
 

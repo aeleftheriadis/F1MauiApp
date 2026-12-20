@@ -47,7 +47,7 @@ test('treats a cache miss as a failed preflight', async () => {
 });
 
 test('rejects missing, stale, and future timestamps', async () => {
-  for (const fetchedAt of [undefined, '2026-12-13T15:39:59.999Z', '2026-12-13T17:10:00.001Z']) {
+  for (const fetchedAt of [undefined, '2026-12-10T17:09:59.999Z', '2026-12-13T17:10:00.001Z']) {
     const { options } = probe(new Response(null, { status: 401 }), snapshot(fetchedAt));
     await assert.rejects(verifyWorker(key, options), /Calendar snapshot timestamp is missing, invalid, or not fresh/);
   }

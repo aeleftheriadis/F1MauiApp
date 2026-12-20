@@ -56,6 +56,14 @@ public sealed class TimingDataParserTests
     }
 
     [Fact]
+    public void Parse_ReturnsEmptyForUnexpectedJsonShapes()
+    {
+        Assert.Empty(TimingDataParser.Parse("[]"));
+        Assert.Empty(TimingDataParser.Parse("""{"TimingData":[]}"""));
+        Assert.Empty(TimingDataParser.Parse("""{"TimingData":{"Lines":{"44":[]}}}"""));
+    }
+
+    [Fact]
     public void Parse_IgnoresNonNumericLineKeys()
     {
         const string Drs = """

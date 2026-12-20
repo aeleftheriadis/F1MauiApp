@@ -65,6 +65,7 @@ public static class Themes
 
         if (Application.Current is { } application)
         {
+            ApplyControlStyles(application);
             application.RequestedThemeChanged += (_, _) =>
             {
                 if (!IsOverridden)
@@ -73,6 +74,77 @@ public static class Themes
                 }
             };
         }
+    }
+
+    /// <summary>Applies the shared focus, press and disabled states to every app-owned button.</summary>
+    private static void ApplyControlStyles(Application application)
+    {
+        var palette = Current;
+        application.Resources.Clear();
+
+        var button = new Style(typeof(Button));
+        button.Setters.Add(new Setter
+        {
+            Property = VisualStateManager.VisualStateGroupsProperty,
+            Value = StateGroups(
+                Button.BackgroundColorProperty,
+                Button.BorderColorProperty,
+                Button.BorderWidthProperty,
+                Button.TextColorProperty,
+                palette),
+        });
+        application.Resources.Add(button);
+
+        var imageButton = new Style(typeof(ImageButton));
+        imageButton.Setters.Add(new Setter
+        {
+            Property = VisualStateManager.VisualStateGroupsProperty,
+            Value = StateGroups(
+                ImageButton.BackgroundColorProperty,
+                ImageButton.BorderColorProperty,
+                ImageButton.BorderWidthProperty,
+                text: null,
+                palette),
+        });
+        application.Resources.Add(imageButton);
+    }
+
+    private static VisualStateGroupList StateGroups(
+        BindableProperty background,
+        BindableProperty borderColor,
+        BindableProperty borderWidth,
+        BindableProperty? text,
+        Palette palette)
+    {
+        var common = new VisualStateGroup { Name = "CommonStates" };
+        var normal = new VisualState { Name = "Normal" };
+        var focused = new VisualState { Name = "Focused" };
+        focused.Setters.Add(new Setter { Property = borderColor, Value = palette.LiveText });
+        focused.Setters.Add(new Setter { Property = borderWidth, Value = 2d });
+
+        var pointer = new VisualState { Name = "PointerOver" };
+        pointer.Setters.Add(new Setter { Property = borderColor, Value = palette.TeleCyan });
+        pointer.Setters.Add(new Setter { Property = borderWidth, Value = 2d });
+
+        var pressed = new VisualState { Name = "Pressed" };
+        pressed.Setters.Add(new Setter { Property = background, Value = palette.Live });
+        if (text is not null)
+        {
+            // White on the red fill in both themes; the light palette's dark TextPrimary fails contrast on red.
+            pressed.Setters.Add(new Setter { Property = text, Value = Colors.White });
+        }
+
+        var disabled = new VisualState { Name = "Disabled" };
+        disabled.Setters.Add(new Setter { Property = VisualElement.OpacityProperty, Value = 0.45d });
+
+        common.States.Add(normal);
+        common.States.Add(pointer);
+        common.States.Add(focused);
+        common.States.Add(pressed);
+        common.States.Add(disabled);
+
+        var groups = new VisualStateGroupList { common };
+        return groups;
     }
 
     /// <summary>
@@ -179,10 +251,23 @@ public static class Themes
         // through the platform looper with a delay is what actually puts it after the callback has returned.
         if (Application.Current?.Dispatcher is { } dispatcher)
         {
-            dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(80), () => Changed?.Invoke(null, EventArgs.Empty));
+            dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(80), () =>
+            {
+                if (Application.Current is { } application)
+                {
+                    ApplyControlStyles(application);
+                }
+
+                Changed?.Invoke(null, EventArgs.Empty);
+            });
         }
         else
         {
+            if (Application.Current is { } application)
+            {
+                ApplyControlStyles(application);
+            }
+
             Changed?.Invoke(null, EventArgs.Empty);
         }
     }

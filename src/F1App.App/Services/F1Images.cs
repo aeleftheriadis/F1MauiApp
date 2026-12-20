@@ -42,13 +42,25 @@ public sealed class F1Images
     public Task<ImageSource?> CircuitAsync(string? raceSlug, CancellationToken cancellationToken) =>
         FirstAsync(new Uri?[] { F1MediaCatalog.CircuitCard(raceSlug) }, cancellationToken);
 
-    /// <summary>A race's circuit card by the meeting name the feeds use.</summary>
-    public Task<ImageSource?> CircuitForMeetingAsync(string? meetingName, CancellationToken cancellationToken) =>
-        FirstAsync(new Uri?[] { F1MediaCatalog.CircuitCardForMeeting(meetingName) }, cancellationToken);
+    /// <summary>
+    /// A race's circuit card by the meeting name the feeds use, falling back to the provider's track icon.
+    /// </summary>
+    /// <remarks>
+    /// The provider icon is second because it is a small layout drawing, not the 16:9 card; it still beats
+    /// drawing nothing for a meeting the F1 media catalogue does not know.
+    /// </remarks>
+    public Task<ImageSource?> CircuitForMeetingAsync(
+        string? meetingName, string? openF1CircuitImage, CancellationToken cancellationToken) =>
+        FirstAsync(
+            new Uri?[] { F1MediaCatalog.CircuitCardForMeeting(meetingName), AbsoluteUri(openF1CircuitImage) },
+            cancellationToken);
 
     /// <summary>A picture from any URL, resolved the same way: bytes in memory, never a URL the control fetches.</summary>
     public Task<ImageSource?> RemoteAsync(Uri? url, CancellationToken cancellationToken) =>
         FirstAsync(new[] { url }, cancellationToken);
+
+    private static Uri? AbsoluteUri(string? value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" ? uri : null;
 
     private async Task<ImageSource?> FirstAsync(IReadOnlyList<Uri?> candidates, CancellationToken cancellationToken)
     {

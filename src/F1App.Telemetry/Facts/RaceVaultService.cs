@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Net;
 using F1App.Domain;
 using Microsoft.Extensions.Logging;
 
@@ -8,7 +9,14 @@ namespace F1App.Telemetry.Facts;
 public sealed record RaceVaultSnapshot(
     ImmutableArray<ArchivedRace> Races,
     VaultRecords Records,
-    string? Problem);
+    string? Problem)
+{
+    /// <summary>F1DB release tag, or null when only Jolpica data is present.</summary>
+    public string? SeedVersion { get; init; }
+
+    /// <summary>The newest race included in the F1DB seed.</summary>
+    public DateOnly? SeedThrough { get; init; }
+}
 
 /// <summary>Progress of the one-off archive sync, reported per completed season.</summary>
 public sealed record VaultSyncProgress(int SeasonsDone, int SeasonsTotal, int Races);
@@ -39,6 +47,7 @@ public sealed class RaceVaultService : IDisposable
 
     private readonly JolpicaRaceVaultClient _client;
     private readonly JolpicaSeasonPolesClient? _poles;
+    private readonly RaceArchiveSeed? _seed;
     private readonly SqliteFactsCache? _cache;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<RaceVaultService> _logger;
@@ -50,7 +59,8 @@ public sealed class RaceVaultService : IDisposable
         SqliteFactsCache? cache,
         TimeProvider timeProvider,
         ILogger<RaceVaultService> logger,
-        JolpicaSeasonPolesClient? poles = null)
+        JolpicaSeasonPolesClient? poles = null,
+        RaceArchiveSeed? seed = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -58,6 +68,7 @@ public sealed class RaceVaultService : IDisposable
 
         _client = client;
         _poles = poles;
+        _seed = seed;
         _cache = cache;
         _timeProvider = timeProvider;
         _logger = logger;
@@ -67,6 +78,11 @@ public sealed class RaceVaultService : IDisposable
     public async Task<RaceVaultSnapshot> LoadAsync(CancellationToken cancellationToken)
     {
         var races = _cache is null ? [] : await _cache.ReadRacesAsync(cancellationToken).ConfigureAwait(false);
+        if (_seed is { } seed)
+        {
+            races = [.. seed.Races, .. races.Where(race => race.Date > seed.Through)];
+        }
+
         var poles = _cache is null
             ? []
             : await _cache.ReadPolesAsync(cancellationToken).ConfigureAwait(false);
@@ -79,7 +95,11 @@ public sealed class RaceVaultService : IDisposable
         return new RaceVaultSnapshot(
             races,
             ComputeRecords(races, poles, classifications),
-            races.IsEmpty ? "archive not synced yet" : null);
+            races.IsEmpty ? "archive not synced yet" : null)
+        {
+            SeedVersion = _seed?.Version,
+            SeedThrough = _seed?.Through,
+        };
     }
 
     /// <summary>True when a season is missing from the cache or the current season is a day old.</summary>
@@ -91,20 +111,7 @@ public sealed class RaceVaultService : IDisposable
         }
 
         var seasons = await _cache.ReadSeasonsAsync(cancellationToken).ConfigureAwait(false);
-        var bySeason = seasons.ToDictionary(static row => row.Season, static row => row.FetchedAt);
-        var current = _timeProvider.GetUtcNow().Year;
-
-        for (var season = FirstSeason; season <= current; season++)
-        {
-            // Past seasons are history once fetched; only the current one can go stale.
-            if (!bySeason.TryGetValue(season, out var fetched)
-                || (season == current && _timeProvider.GetUtcNow() - fetched > CurrentSeasonTtl))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return !PendingSeasons(seasons).IsEmpty;
     }
 
     /// <summary>Fetches the missing or stale seasons, four at a time, and reports each one written.</summary>
@@ -129,47 +136,64 @@ public sealed class RaceVaultService : IDisposable
             var failures = 0;
             string? firstFailure = null;
 
-            await Parallel.ForEachAsync(
-                seasonsToFetch,
-                new ParallelOptions
-                {
-                    MaxDegreeOfParallelism = MaxParallelSeasons,
-                    CancellationToken = cancellationToken,
-                },
-                async (season, token) =>
-                {
-                    var result = await _client.GetSeasonRacesAsync(season, token).ConfigureAwait(false);
-
-                    if (result is ImmutableArray<ArchivedRace> found && !found.IsEmpty && _cache is not null)
+            using var seasonScan = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            try
+            {
+                await Parallel.ForEachAsync(
+                    seasonsToFetch,
+                    new ParallelOptions
                     {
-                        // Written per season: an interrupted sync resumes where it stopped.
-                        await _cache.WriteRacesAsync(season, found, _timeProvider.GetUtcNow(), token)
-                            .ConfigureAwait(false);
+                        MaxDegreeOfParallelism = MaxParallelSeasons,
+                        CancellationToken = seasonScan.Token,
+                    },
+                    FetchSeasonAsync).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (seasonScan.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                return "Jolpica blocked the archive download (HTTP 403). Try again later.";
+            }
 
-                        var written = Interlocked.Add(ref races, found.Length);
-                        var writtenSeasons = Interlocked.Increment(ref done);
-                        progress?.Report(new VaultSyncProgress(writtenSeasons, seasonsToFetch.Length, written));
-                        return;
-                    }
+            async ValueTask FetchSeasonAsync(int season, CancellationToken token)
+            {
+                var result = await _client.GetSeasonRacesAsync(season, token).ConfigureAwait(false);
 
-                    if (result is ImmutableArray<ArchivedRace>)
+                if (result is HttpFailure { StatusCode: (int)HttpStatusCode.Forbidden })
+                {
+                    // Every season uses the same endpoint; don't keep sending requests after access was denied.
+                    await seasonScan.CancelAsync().ConfigureAwait(false);
+                    return;
+                }
+
+                if (result is ImmutableArray<ArchivedRace> found && !found.IsEmpty && _cache is not null)
+                {
+                    // Written per season: an interrupted sync resumes where it stopped.
+                    await _cache.WriteRacesAsync(season, found, _timeProvider.GetUtcNow(), token)
+                        .ConfigureAwait(false);
+
+                    var written = Interlocked.Add(ref races, found.Length);
+                    var writtenSeasons = Interlocked.Increment(ref done);
+                    progress?.Report(new VaultSyncProgress(writtenSeasons, seasonsToFetch.Length, written));
+                    return;
+                }
+
+                if (result is ImmutableArray<ArchivedRace>)
+                {
+                    // An empty season: a future calendar placeholder. Not a failure, not written.
+                    Interlocked.Increment(ref done);
+                    return;
+                }
+
+                Interlocked.Increment(ref failures);
+                Interlocked.CompareExchange(
+                    ref firstFailure,
+                    result switch
                     {
-                        // An empty season: a future calendar placeholder. Not a failure, not written.
-                        Interlocked.Increment(ref done);
-                        return;
-                    }
-
-                    Interlocked.Increment(ref failures);
-                    Interlocked.CompareExchange(
-                        ref firstFailure,
-                        result switch
-                        {
-                            RateLimited limited => $"rate limited, retry in {limited.RetryAfterSeconds}s",
-                            HttpFailure failure => $"season {season}: {failure.StatusCode}",
-                            _ => "unexpected provider result",
-                        },
-                        null);
-                }).ConfigureAwait(false);
+                        RateLimited limited => $"rate limited, retry in {limited.RetryAfterSeconds}s",
+                        HttpFailure failure => $"season {season}: {failure.StatusCode}",
+                        _ => "unexpected provider result",
+                    },
+                    null);
+            }
 
             // Poles are a second, separate pass: qualifying is paginated and only exists from 1994, so it is fetched
             // per season and stamped per season, exactly like the winners above. A failure here does not fail the
@@ -233,8 +257,8 @@ public sealed class RaceVaultService : IDisposable
         ImmutableArray<RaceResultRow> classifications = default)
     {
         var seasons = races.Select(static race => race.Season).Distinct().Count();
-        var driverWins = CountWins(races, static race => race.Winner);
-        var constructorWins = CountWins(races, static race => race.Constructor);
+        var driverWins = CountWins(races, static race => race.Winner, static winner => winner.Driver);
+        var constructorWins = CountWins(races, static race => race.Constructor, static winner => winner.Constructor);
 
         var poleRecords = poles.IsEmpty
             ? []
@@ -310,21 +334,39 @@ public sealed class RaceVaultService : IDisposable
 
     private static ImmutableArray<WinRecord> CountWins(
         ImmutableArray<ArchivedRace> races,
-        Func<ArchivedRace, string> name)
+        Func<ArchivedRace, string> name,
+        Func<ArchiveWinner, string> sharedName)
     {
-        var byName = new Dictionary<string, List<int>>();
+        var byName = new Dictionary<string, List<int>>(StringComparer.Ordinal);
 
         foreach (var race in races)
         {
-            var key = name(race);
+            var first = name(race);
+            Add(first, race.Season);
 
+            if (!race.CoWinners.IsDefaultOrEmpty)
+            {
+                var credited = new HashSet<string>(StringComparer.Ordinal) { first };
+                foreach (var winner in race.CoWinners)
+                {
+                    var shared = sharedName(winner);
+                    if (credited.Add(shared))
+                    {
+                        Add(shared, race.Season);
+                    }
+                }
+            }
+        }
+
+        void Add(string key, int season)
+        {
             if (!byName.TryGetValue(key, out var seasons))
             {
                 seasons = [];
                 byName[key] = seasons;
             }
 
-            seasons.Add(race.Season);
+            seasons.Add(season);
         }
 
         return byName
@@ -366,29 +408,26 @@ public sealed class RaceVaultService : IDisposable
 
     private async Task<ImmutableArray<int>> MissingSeasonsAsync(CancellationToken cancellationToken)
     {
-        var current = _timeProvider.GetUtcNow().Year;
-        var missing = new List<int>();
+        var seasons = _cache is null ? [] : await _cache.ReadSeasonsAsync(cancellationToken).ConfigureAwait(false);
+        return PendingSeasons(seasons);
+    }
 
-        if (_cache is null)
+    private ImmutableArray<int> PendingSeasons(ImmutableArray<(int Season, DateTimeOffset FetchedAt)> seasons)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var bySeason = seasons.ToDictionary(static row => row.Season, static row => row.FetchedAt);
+        var missing = ImmutableArray.CreateBuilder<int>();
+
+        // The last seeded year may be incomplete, even after New Year's Day.
+        for (var season = _seed?.Through.Year ?? FirstSeason; season <= now.Year; season++)
         {
-            return [.. Enumerable.Range(FirstSeason, current - FirstSeason + 1)];
-        }
-
-        var present = await _cache.ReadSeasonsAsync(cancellationToken).ConfigureAwait(false);
-        var bySeason = present.ToDictionary(static row => row.Season, static row => row.FetchedAt);
-
-        for (var season = FirstSeason; season <= current; season++)
-        {
-            if (!bySeason.TryGetValue(season, out var fetched))
-            {
-                missing.Add(season);
-            }
-            else if (season == current && _timeProvider.GetUtcNow() - fetched > CurrentSeasonTtl)
+            if (!bySeason.TryGetValue(season, out var fetched)
+                || (season == now.Year && now - fetched > CurrentSeasonTtl))
             {
                 missing.Add(season);
             }
         }
 
-        return [.. missing];
+        return missing.ToImmutable();
     }
 }

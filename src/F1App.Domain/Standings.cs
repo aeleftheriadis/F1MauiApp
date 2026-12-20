@@ -9,7 +9,8 @@ namespace F1App.Domain;
 /// <param name="Points">Points scored.</param>
 /// <param name="Wins">Wins counted for that championship.</param>
 /// <param name="SubjectId">Jolpica's driver or constructor id, empty when the table is not that kind.</param>
-public sealed record StandingRow(int Position, string Name, string Detail, double Points, int Wins, string SubjectId = "");
+/// <param name="DriverCode">Three-letter driver code when published, empty for constructor rows.</param>
+public sealed record StandingRow(int Position, string Name, string Detail, double Points, int Wins, string SubjectId = "", string DriverCode = "");
 
 /// <summary>A season's two championship tables.</summary>
 public sealed record SeasonStandings(

@@ -37,11 +37,14 @@ public sealed class PitWallPage : ContentPage, IDisposable
     private readonly NewsViewModel _news;
     private readonly System.ComponentModel.PropertyChangedEventHandler _onNewsChanged;
     private readonly SessionRunner _runner;
+    private readonly RaceSelectionService _selection;
+    private Button? _pauseButton;
 
     private readonly ObservableCollection<NewsRow> _visibleNews = [];
     private readonly ObservableCollection<NewsRow> _visibleMedia = [];
     private readonly IDispatcherTimer _tick;
 
+    private Label? _replayBadge;
     private SKCanvasView? _focusCanvas;
     private readonly CompareRenderer _focusRenderer =
         new((float)(Tokens.FontCaption * DeviceDisplay.MainDisplayInfo.Density));
@@ -49,18 +52,22 @@ public sealed class PitWallPage : ContentPage, IDisposable
     private Section _section = Section.Timing;
     private Button[] _sectionButtons = [];
     private string _newsFilter = "ALL";
+    private long _attemptedGeneration = -1;
+    private bool _disposed;
 
-    public PitWallPage(PitWallViewModel viewModel, NewsViewModel news, SessionRunner runner, F1Images images)
+    public PitWallPage(PitWallViewModel viewModel, NewsViewModel news, SessionRunner runner, RaceSelectionService selection, F1Images images)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         ArgumentNullException.ThrowIfNull(news);
         ArgumentNullException.ThrowIfNull(runner);
+        ArgumentNullException.ThrowIfNull(selection);
         ArgumentNullException.ThrowIfNull(images);
 
         _viewModel = viewModel;
         _images = images;
         _news = news;
         _runner = runner;
+        _selection = selection;
         BindingContext = viewModel;
         Title = "Pit wall";
         BackgroundColor = Themes.Current.Background;
@@ -72,6 +79,9 @@ public sealed class PitWallPage : ContentPage, IDisposable
         _tick.Interval = TimeSpan.FromMilliseconds(66);
         _tick.Tick += (_, _) =>
         {
+            RefreshReplayBadge();
+            _viewModel.RefreshReplayState();
+            UpdatePauseButton();
             if (_section == Section.Timing || _section == Section.Focus)
             {
                 try
@@ -79,6 +89,14 @@ public sealed class PitWallPage : ContentPage, IDisposable
                     if (Environment.GetEnvironmentVariable("F1APP_PITWALL_NOTICK") != "1")
                     {
                         _viewModel.Tick();
+                    }
+
+                    var state = _runner.State;
+                    if (state.Request is { } request && _selection.IsReplayForSelection(request)
+                        && state.Generation != _attemptedGeneration)
+                    {
+                        _attemptedGeneration = state.Generation;
+                        _ = LoadAsync();
                     }
                 }
                 catch (Exception exception)
@@ -106,6 +124,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
         Unloaded += (_, _) => _news.PropertyChanged -= _onNewsChanged;
         Themes.RebuildOnChange(this, BuildContent);
         A11y.WatchStatus(_viewModel, nameof(PitWallViewModel.Status), () => _viewModel.Status);
+        _selection.Changed += OnSelectionChanged;
     }
 
     protected override void OnAppearing()
@@ -123,11 +142,33 @@ public sealed class PitWallPage : ContentPage, IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _selection.Changed -= OnSelectionChanged;
         _tick.Stop();
 
         _focusCanvas?.PaintSurface -= OnFocusPaint;
 
         _focusRenderer.Dispose();
+    }
+
+    private void OnSelectionChanged(object? sender, EventArgs args)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _attemptedGeneration = -1;
+        Content = BuildContent();
+        if (_section is Section.Timing or Section.Focus)
+        {
+            _ = LoadAsync();
+        }
     }
 
     private async Task LoadAsync()
@@ -213,6 +254,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
             {
                 new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Auto),
+                new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Star),
                 new RowDefinition(GridLength.Auto),
             },
@@ -237,6 +279,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
     private View BuildHero()
     {
         Surfaces.Detach(_heroArt);
+        _heroArt.Source = null;
 
         var strip = new Border
         {
@@ -251,19 +294,23 @@ public sealed class PitWallPage : ContentPage, IDisposable
 
         if (!string.IsNullOrWhiteSpace(name))
         {
-            _ = LoadHeroAsync(strip, name);
+            _ = LoadHeroAsync(strip, name, _viewModel.MeetingCircuitImage);
         }
 
         return strip;
     }
 
-    private async Task LoadHeroAsync(Border strip, string meetingName)
+    private async Task LoadHeroAsync(Border strip, string meetingName, string? circuitImage)
     {
         try
         {
-            var art = await _images.CircuitForMeetingAsync(meetingName, CancellationToken.None).ConfigureAwait(true);
+            var art = await _images
+                .CircuitForMeetingAsync(meetingName, circuitImage, CancellationToken.None)
+                .ConfigureAwait(true);
 
-            if (art is null)
+            if (art is null
+                || !string.Equals(meetingName, _viewModel.MeetingName, StringComparison.Ordinal)
+                || !string.Equals(circuitImage, _viewModel.MeetingCircuitImage, StringComparison.Ordinal))
             {
                 return;
             }
@@ -275,6 +322,56 @@ public sealed class PitWallPage : ContentPage, IDisposable
         {
             Diagnostics.Write("PAGE", exception, "pit wall hero");
         }
+    }
+
+    private void RefreshReplayBadge()
+    {
+        if (_replayBadge is not { } badge)
+        {
+            return;
+        }
+
+        var text = _runner.State.Phase switch
+        {
+            ReplayPhase.Ready => "RECORDED REPLAY",
+            ReplayPhase.Paused => "REPLAY PAUSED",
+            ReplayPhase.Ended => "REPLAY ENDED",
+            ReplayPhase.Unavailable => "REPLAY UNAVAILABLE",
+            _ => "LOADING REPLAY",
+        };
+        if (badge.Text != text)
+        {
+            badge.Text = text;
+        }
+    }
+
+    private void UpdatePauseButton()
+    {
+        if (_pauseButton is not { } button)
+        {
+            return;
+        }
+
+        var phase = _runner.State.Phase;
+        button.IsVisible = phase is ReplayPhase.Ready or ReplayPhase.Paused;
+        button.Text = phase == ReplayPhase.Paused ? "Resume" : "Pause";
+    }
+
+    private async Task ShowGuideAsync()
+    {
+        await DisplayAlertAsync(
+            "How to read Pit Wall",
+            "Race and state: the selected Grand Prix is shown above session and replay state. "
+            + "Loading, recorded replay, paused, ended and unavailable are different states; an ended clip is not a completed race.\n\n"
+            + "Classification is the published session order; speed and gear come from the recorded replay frame. "
+            + "CARS SAMPLED counts cars in the current replay snapshot. FASTEST NOW is the highest sampled speed, "
+            + "DRS ACTIVE counts cars with DRS open, and WINDOW is the recorded span.\n\n"
+            + "Timing columns: POS is classification position; DRIVER includes the team colour; GAP is to the leader; "
+            + "INT is to the car ahead; TIRE is compound and tyre age in laps; SECT are sector colours (purple best, "
+            + "lime within 0.3 s, yellow slower, grey missing); KM/H is sampled speed; G is sampled gear. A dash means unknown, not zero.\n\n"
+            + "Focus is the first classified car and its full-window speed trace. Weather and race control carry their published timestamps. "
+            + "TIMING, FOCUS, NEWS and MEDIA are section choices, not timing metrics.",
+            "Close");
     }
 
     // ---------------------------------------------------------------- header
@@ -290,20 +387,35 @@ public sealed class PitWallPage : ContentPage, IDisposable
             VerticalOptions = LayoutOptions.Center,
         };
 
-        var eyebrow = Surfaces.Mono("RECORDED REPLAY", Tokens.FontCaption, Themes.Current.LiveText, bold: true);
+        var eyebrow = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.LiveText, bold: true);
+        _replayBadge = eyebrow;
+        RefreshReplayBadge();
+        var headline = Bind(Surfaces.Text("session", Tokens.FontBody, Themes.Current.TextPrimary, bold: true),
+            Label.TextProperty, nameof(PitWallViewModel.Headline));
+        SemanticProperties.SetHeadingLevel(headline, SemanticHeadingLevel.Level1);
 
+        // The race must stay in front of the data: the identity row comes before conditions and the table.
+        var conditions = Bind(Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
+            Label.TextProperty, nameof(PitWallViewModel.Conditions));
+        conditions.LineBreakMode = LineBreakMode.WordWrap;
+        var raceControl = Bind(Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TeleYellow),
+            Label.TextProperty, nameof(PitWallViewModel.RaceControl));
+        raceControl.LineBreakMode = LineBreakMode.WordWrap;
         var titles = new VerticalStackLayout
         {
             Spacing = 1,
             Children =
             {
                 eyebrow,
-                Bind(Surfaces.Text("session", Tokens.FontBody, Themes.Current.TextPrimary, bold: true),
-                    Label.TextProperty, nameof(PitWallViewModel.Headline)),
+                Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TeleCyan, bold: true),
+                    Label.TextProperty, nameof(PitWallViewModel.SelectedRace)),
+                headline,
+                Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.LiveText, bold: true),
+                    Label.TextProperty, nameof(PitWallViewModel.SessionState)),
                 Bind(Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
-                    Label.TextProperty, nameof(PitWallViewModel.Conditions)),
-                Bind(Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TeleYellow),
-                    Label.TextProperty, nameof(PitWallViewModel.RaceControl)),
+                    Label.TextProperty, nameof(PitWallViewModel.Subhead)),
+                conditions,
+                raceControl,
                 Surfaces.PageIntro(
                     "The replayed session at a glance: order, gaps, speed."),
             },
@@ -317,7 +429,62 @@ public sealed class PitWallPage : ContentPage, IDisposable
                 new ColumnDefinition(GridLength.Auto),
             },
         };
-        topRow.Add(new HorizontalStackLayout { Spacing = Tokens.Space2, Children = { accent, titles } }, 0);
+        var identity = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Star),
+            },
+            ColumnSpacing = Tokens.Space2,
+        };
+        identity.Add(accent, 0);
+        identity.Add(titles, 1);
+        topRow.Add(identity, 0);
+
+        _pauseButton = new Button
+        {
+            Text = "Pause",
+            AutomationId = "PitWallPause",
+            FontSize = Tokens.FontCaption,
+            FontAttributes = FontAttributes.Bold,
+            HeightRequest = Tokens.MinTouchTarget,
+            BackgroundColor = Themes.Current.SurfaceMuted,
+            TextColor = Themes.Current.TextPrimary,
+        };
+        _pauseButton.Clicked += (_, _) =>
+        {
+            if (_runner.State.Phase == ReplayPhase.Paused)
+            {
+                _runner.Resume();
+            }
+            else
+            {
+                _runner.Pause();
+            }
+
+            UpdatePauseButton();
+        };
+
+        var guide = new Button
+        {
+            Text = "Guide",
+            AutomationId = "PitWallGuide",
+            FontSize = Tokens.FontCaption,
+            FontAttributes = FontAttributes.Bold,
+            HeightRequest = Tokens.MinTouchTarget,
+            BackgroundColor = Themes.Current.SurfaceMuted,
+            TextColor = Themes.Current.TextPrimary,
+        };
+        guide.Clicked += (_, _) => _ = ShowGuideAsync();
+
+        var actions = new VerticalStackLayout
+        {
+            Spacing = Tokens.Space1,
+            Children = { _pauseButton, guide },
+        };
+        topRow.Add(actions, 1);
+        UpdatePauseButton();
 
         var stats = new Grid
         {
@@ -332,9 +499,9 @@ public sealed class PitWallPage : ContentPage, IDisposable
             },
         };
 
-        stats.Add(Stat("CARS", nameof(PitWallViewModel.Cars), Themes.Current.TextPrimary), 0);
-        stats.Add(Stat("FASTEST", nameof(PitWallViewModel.Fastest), Themes.Current.TeleCyan), 1);
-        stats.Add(Stat("DRS", nameof(PitWallViewModel.DrsOpen), Themes.Current.TeleLime), 2);
+        stats.Add(Stat("CARS SAMPLED", nameof(PitWallViewModel.Cars), Themes.Current.TextPrimary), 0);
+        stats.Add(Stat("FASTEST NOW", nameof(PitWallViewModel.Fastest), Themes.Current.TeleCyan), 1);
+        stats.Add(Stat("DRS ACTIVE", nameof(PitWallViewModel.DrsOpen), Themes.Current.TeleLime), 2);
         stats.Add(Stat("WINDOW", nameof(PitWallViewModel.Window), Themes.Current.TextPrimary), 3);
 
         return new VerticalStackLayout
@@ -802,7 +969,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
             Padding = new Thickness(Tokens.Space2, 0),
             CornerRadius = 10,
             BackgroundColor = selected ? Themes.Current.Live : Themes.Current.Background,
-            TextColor = selected ? Themes.Current.TextPrimary : Themes.Current.TextSecondary,
+            TextColor = selected ? Colors.White : Themes.Current.TextSecondary,
         };
 
         pill.Clicked += (_, _) =>
@@ -959,7 +1126,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
                 HeightRequest = Tokens.MinTouchTarget,
                 CornerRadius = 12,
                 BackgroundColor = (Section)index == _section ? Themes.Current.Live : Themes.Current.Background,
-                TextColor = (Section)index == _section ? Themes.Current.TextPrimary : Themes.Current.TextSecondary,
+                TextColor = (Section)index == _section ? Colors.White : Themes.Current.TextSecondary,
             };
 
             button.Clicked += (_, _) => ShowSection((Section)index);
@@ -985,10 +1152,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
         {
             case Section.Timing:
             case Section.Focus:
-                if (!_viewModel.IsLoaded)
-                {
-                    _ = LoadAsync();
-                }
+                _ = LoadAsync();
 
                 break;
 
@@ -1029,7 +1193,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
         {
             var selected = i == (int)section;
             _sectionButtons[i].BackgroundColor = selected ? Themes.Current.Live : Themes.Current.Background;
-            _sectionButtons[i].TextColor = selected ? Themes.Current.TextPrimary : Themes.Current.TextSecondary;
+            _sectionButtons[i].TextColor = selected ? Colors.White : Themes.Current.TextSecondary;
         }
 
         if (section == Section.Focus && _focusCanvas?.Handler is not null)

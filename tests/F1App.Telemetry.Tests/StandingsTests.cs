@@ -37,6 +37,8 @@ public sealed class StandingsTests
         Assert.Equal("Red Bull", standings.Drivers[0].Detail);
         Assert.Equal(437, standings.Drivers[0].Points);
         Assert.Equal(9, standings.Drivers[0].Wins);
+        Assert.Equal("max_verstappen", standings.Drivers[0].SubjectId);
+        Assert.Equal("norris", standings.Drivers[1].SubjectId);
 
         Assert.Single(standings.Constructors);
         Assert.Equal("McLaren", standings.Constructors[0].Name);

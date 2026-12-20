@@ -2,8 +2,6 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
 using F1App.Services;
-using F1App.Telemetry.Providers;
-using F1App.Telemetry.Weekend;
 using F1App.Theme;
 
 namespace F1App.Features.Weekend;
@@ -11,15 +9,27 @@ namespace F1App.Features.Weekend;
 /// <summary>One row of the weekend timetable.</summary>
 public sealed partial class SessionRow : ObservableObject
 {
-    public SessionRow(string name, string type, DateTimeOffset start, DateTimeOffset end)
+    public SessionRow(WeekendSchedule schedule, SessionSlot slot)
     {
-        Name = name;
-        Type = type;
-        Start = start;
-        End = end;
-        When = Dates.DayTime(start) +
-               $"–{end.ToLocalTime():HH:mm}";
+        Schedule = schedule;
+        Slot = slot;
+        Name = slot.Name;
+        Type = slot.Type;
+        Start = slot.Start;
+        End = slot.End;
+        When = Dates.DayTime(Start) +
+               $"–{End.ToLocalTime():HH:mm}";
     }
+
+    public WeekendSchedule Schedule { get; }
+
+    public SessionSlot Slot { get; }
+
+    public bool HasResults => Slot.HasTelemetry();
+
+    public bool ShowTimingsOnly => !HasResults;
+
+    public string ResultsAutomationId => Slot.SessionKey is { } key ? $"weekend.results.{key}" : string.Empty;
 
     public string Name { get; }
 
@@ -37,22 +47,27 @@ public sealed partial class SessionRow : ObservableObject
 
     [ObservableProperty]
     public partial string Marker { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool ShowMarker { get; set; }
 }
 
 /// <summary>Drives the weekend hub: which meeting, which session, how long until it.</summary>
 public sealed partial class WeekendViewModel : ObservableObject
 {
-    private readonly TimetableComposer _composer;
+    private readonly RaceSelectionService _selection;
     private readonly TimeProvider _timeProvider;
     private WeekendSchedule? _schedule;
+    private RaceSelectionSnapshot? _selected;
 
-    public WeekendViewModel(TimetableComposer composer, TimeProvider timeProvider)
+    public WeekendViewModel(RaceSelectionService selection, TimeProvider timeProvider)
     {
-        ArgumentNullException.ThrowIfNull(composer);
+        ArgumentNullException.ThrowIfNull(selection);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
-        _composer = composer;
+        _selection = selection;
         _timeProvider = timeProvider;
+        _selection.Changed += (_, _) => ApplySelection();
 
         Headline = "race weekend";
         PhaseLabel = "loading timetable";
@@ -78,47 +93,50 @@ public sealed partial class WeekendViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
-    /// <summary>Loads the timetable when needed, then recomputes the phase against the clock.</summary>
+    /// <summary>Loads the shared race selection when needed, then recomputes the phase against the clock.</summary>
     public async Task RefreshAsync(bool force, CancellationToken cancellationToken)
     {
-        if (_schedule is null || force)
+        await _selection.EnsureInitializedAsync(cancellationToken).ConfigureAwait(true);
+        ApplySelection();
+    }
+
+    private void ApplySelection()
+    {
+        var snapshot = _selection.Current;
+        _selected = snapshot;
+        var schedule = snapshot?.Schedule;
+
+        if (!ReferenceEquals(schedule, _schedule) || _schedule is null)
         {
-            IsBusy = true;
-            Status = "loading timetable";
+            _schedule = schedule;
+            Sessions.Clear();
 
-            var year = _timeProvider.GetUtcNow().Year;
-            var loaded = await _composer.LoadAsync(year, cancellationToken).ConfigureAwait(true);
-
-            switch (loaded)
+            if (schedule is not null)
             {
-                case WeekendTimetable timetable:
-                    var schedule = timetable.Schedule;
-                    _schedule = schedule;
-                    Headline = schedule.MeetingName;
-                    Sessions.Clear();
-
-                    foreach (var session in schedule.Sessions)
-                    {
-                        Sessions.Add(new SessionRow(session.Name, session.Type, session.Start, session.End));
-                    }
-
-                    var where = $"{schedule.Circuit.Name}, {schedule.Circuit.Country} · times shown in your timezone";
-                    Status = timetable.TelemetryAvailable ? where : $"{where} · {TimetableNotice.TimingsOnly}";
-                    break;
-
-                case NothingPublished or HttpFailure or RateLimited:
-                    if (_schedule is null)
-                    {
-                        PhaseLabel = "no timetable";
-                    }
-
-                    Status = FetchStatus.Describe(loaded, "timetable");
-                    break;
+                foreach (var session in schedule.Sessions)
+                {
+                    Sessions.Add(new SessionRow(schedule, session));
+                }
             }
-
-            IsBusy = false;
         }
 
+        if (schedule is null)
+        {
+            Headline = snapshot?.Title ?? "race weekend";
+            PhaseLabel = snapshot?.IsResolvingSchedule == true ? "loading race" : "no timetable";
+            Countdown = string.Empty;
+            Status = snapshot?.Problem ?? (snapshot is null ? "loading timetable" : "loading timetable for this race");
+            IsBusy = snapshot?.IsResolvingSchedule == true;
+            return;
+        }
+
+        Headline = snapshot?.Title ?? schedule.MeetingName;
+        var where = $"{schedule.Circuit.Name}, {schedule.Circuit.Country} · times shown in your timezone";
+        var sourceNote = snapshot?.Source is { Length: > 0 } source
+            ? $" · source {source}" + (snapshot.TelemetryAvailable ? string.Empty : $" · {TimetableNotice.TimingsOnly}")
+            : string.Empty;
+        Status = (snapshot?.Problem ?? where) + sourceNote;
+        IsBusy = false;
         Recompute();
     }
 
@@ -132,11 +150,14 @@ public sealed partial class WeekendViewModel : ObservableObject
 
         var now = _timeProvider.GetUtcNow();
         var phase = WeekendPhaseCalculator.Evaluate(_schedule, now);
+        var states = WeekendSessionStates.Evaluate(_schedule, now);
 
-        foreach (var row in Sessions)
+        for (var index = 0; index < Sessions.Count && index < states.Length; index++)
         {
-            row.IsNext = false;
-            row.Marker = string.Empty;
+            var state = states[index];
+            Sessions[index].IsNext = state == WeekendSessionStatus.Next;
+            Sessions[index].Marker = WeekendSessionStates.Label(state);
+            Sessions[index].ShowMarker = true;
         }
 
         switch (phase)
@@ -149,37 +170,22 @@ public sealed partial class WeekendViewModel : ObservableObject
             case SessionDay day:
                 PhaseLabel = $"next: {day.Next.Name}";
                 Countdown = $"in {Describe(day.UntilNext)}";
-                Mark(day.Next.Start);
                 break;
 
             case InSession running:
                 PhaseLabel = $"{running.Session.Name} in progress";
                 Countdown = "live timing is not available in this build";
-                Mark(running.Session.Start);
                 break;
 
             case ResultsPending pending:
                 PhaseLabel = $"{pending.Session.Name} finished";
                 Countdown = "timing data publishes shortly after the session";
-                Mark(pending.Session.Start);
                 break;
 
             case PostWeekend:
                 PhaseLabel = "weekend complete";
                 Countdown = string.Empty;
                 break;
-        }
-    }
-
-    private void Mark(DateTimeOffset start)
-    {
-        foreach (var row in Sessions)
-        {
-            if (row.Start == start)
-            {
-                row.IsNext = true;
-                row.Marker = "NEXT";
-            }
         }
     }
 

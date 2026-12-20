@@ -1,11 +1,13 @@
+using System.Buffers;
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 
 namespace F1App.Telemetry.LiveFeed;
 
 /// <summary>One car's line from the official timing feed.</summary>
-public sealed record LiveStanding(int DriverNumber, int Position, int Laps, string? LastLap);
+public readonly record struct LiveStanding(int DriverNumber, int Position, int Laps, string? LastLap);
 
 /// <summary>
 /// Reads <c>TimingData</c> out of a live-timing feed frame.
@@ -37,39 +39,64 @@ public static class TimingDataParser
         {
             using var document = JsonDocument.Parse(frame);
 
-            if (!document.RootElement.TryGetProperty("TimingData", out var timing)
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("TimingData", out var timing)
+                || timing.ValueKind != JsonValueKind.Object
                 || !timing.TryGetProperty("Lines", out var lines)
                 || lines.ValueKind != JsonValueKind.Object)
             {
                 return [];
             }
 
-            var builder = ImmutableArray.CreateBuilder<LiveStanding>();
-
-            foreach (var line in lines.EnumerateObject())
+            var buffer = ArrayPool<LiveStanding>.Shared.Rent(32);
+            var count = 0;
+            try
             {
-                if (!int.TryParse(line.Name, NumberStyles.Integer, CultureInfo.InvariantCulture, out var driver))
+                foreach (var line in lines.EnumerateObject())
                 {
-                    continue;
+                    if (!int.TryParse(line.Name, NumberStyles.Integer, CultureInfo.InvariantCulture, out var driver))
+                    {
+                        continue;
+                    }
+
+                    var value = line.Value;
+                    var position = ReadInt(value, "Position");
+                    if (position is null or <= 0)
+                    {
+                        continue;
+                    }
+
+                    if (count == buffer.Length)
+                    {
+                        var larger = ArrayPool<LiveStanding>.Shared.Rent(buffer.Length * 2);
+                        buffer.AsSpan(0, count).CopyTo(larger);
+                        Array.Clear(buffer, 0, count);
+                        ArrayPool<LiveStanding>.Shared.Return(buffer);
+                        buffer = larger;
+                    }
+
+                    buffer[count++] = new LiveStanding(
+                        DriverNumber: driver,
+                        Position: position.Value,
+                        Laps: ReadInt(value, "NumberOfLaps") ?? 0,
+                        LastLap: ReadString(value, "LastLapTime", "Value"));
                 }
 
-                var value = line.Value;
-                var position = ReadInt(value, "Position");
-                if (position is null or <= 0)
+                if (count == 0)
                 {
-                    continue;
+                    return [];
                 }
 
-                builder.Add(new LiveStanding(
-                    DriverNumber: driver,
-                    Position: position.Value,
-                    Laps: ReadInt(value, "NumberOfLaps") ?? 0,
-                    LastLap: ReadString(value, "LastLapTime", "Value")));
+                SortByPosition(buffer.AsSpan(0, count));
+                var result = new LiveStanding[count];
+                buffer.AsSpan(0, count).CopyTo(result);
+                return ImmutableCollectionsMarshal.AsImmutableArray(result);
             }
-
-            return builder
-                .OrderBy(static standing => standing.Position)
-                .ToImmutableArray();
+            finally
+            {
+                Array.Clear(buffer, 0, count);
+                ArrayPool<LiveStanding>.Shared.Return(buffer);
+            }
         }
         catch (JsonException)
         {
@@ -77,9 +104,26 @@ public static class TimingDataParser
         }
     }
 
+    private static void SortByPosition(Span<LiveStanding> standings)
+    {
+        for (var index = 1; index < standings.Length; index++)
+        {
+            var current = standings[index];
+            var cursor = index - 1;
+
+            while (cursor >= 0 && standings[cursor].Position > current.Position)
+            {
+                standings[cursor + 1] = standings[cursor];
+                cursor--;
+            }
+
+            standings[cursor + 1] = current;
+        }
+    }
+
     private static int? ReadInt(JsonElement element, string property)
     {
-        if (!element.TryGetProperty(property, out var value))
+        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(property, out var value))
         {
             return null;
         }
@@ -98,7 +142,8 @@ public static class TimingDataParser
 
     private static string? ReadString(JsonElement element, string property, string nested)
     {
-        if (!element.TryGetProperty(property, out var container)
+        if (element.ValueKind != JsonValueKind.Object
+            || !element.TryGetProperty(property, out var container)
             || container.ValueKind != JsonValueKind.Object
             || !container.TryGetProperty(nested, out var value))
         {
