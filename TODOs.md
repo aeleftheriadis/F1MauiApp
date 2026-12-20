@@ -29,11 +29,13 @@ Nightmanager implementation queue.
   - Acceptance: Record the owner decision; only build the matrix if approved.
   - Notes: Blocked on product/design decision; see `docs/plan.md` §2.
 
-- [ready] Normalised points toggle
+- [blocked] Normalised points toggle
 
   - Spec: `specs/ready-normalised-points-toggle.md`
   - Scope: Re-score cached historical classifications under a documented current-points rule.
   - Acceptance: Pure tested scoring; coverage labels; no silent backfill; official data unchanged.
+  - Blocked: The spec must name the approved scoring rule, including sprint and fastest-lap points, and list Windows
+    and Android Ailoha verification steps and screenshot evidence in its Testing Plan.
   - Notes: Converted from `docs/plan.md` §2/§C; confirm points/fastest-lap rule before promotion.
 
 - [blocked] Decide Paddock season radar axes
