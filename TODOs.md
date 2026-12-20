@@ -13,11 +13,13 @@ Nightmanager implementation queue.
 
 ## Queue
 
-- [ready] Archive worm chart
+- [blocked] Archive worm chart
 
   - Spec: `specs/ready-archive-worm-chart.md`
   - Scope: OpenF1 position-series read, grouping and accessible Archive chart.
   - Acceptance: Real samples only; 2023+ coverage label; unavailable states; focused tests and both builds.
+  - Blocked: The spec must choose Race Detail or a shared Archive/Facts surface and add explicit Windows and
+    Android Ailoha verification steps and screenshot evidence requirements to its Testing Plan.
   - Notes: Converted from `docs/plan.md` §2 and `docs/agent/tasks.md`.
 
 - [blocked] Decide Archive stint matrix
