@@ -15,6 +15,7 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
   AGE_RECIPIENT: ${{ vars.PRIVATE_ALPHA_AGE_RECIPIENT }}
+  BASE_VERSION: 0.1.1
 
 jobs:
   preflight:
@@ -95,14 +96,53 @@ jobs:
       - name: Install verified age binary
         shell: pwsh
         run: ./tools/private-alpha/install-age.ps1
+      - name: Prepare Android signing keystore
+        if: matrix.platform == 'android'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          missing=0
+          names=(
+            ANDROID_KEYSTORE_BASE64
+            ANDROID_KEYSTORE_PASSWORD
+            ANDROID_KEY_ALIAS
+            ANDROID_KEY_PASSWORD
+          )
+          for name in "${names[@]}"; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::$name secret is not configured;" >&2
+              echo "Android builds need the stable signing keystore." >&2
+              missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ]
+          umask 077
+          keystore="$RUNNER_TEMP/android-signing.p12"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" |
+            base64 --decode > "$keystore"
+          test -s "$keystore"
       - name: Publish and encrypt the signed APK
         if: matrix.platform == 'android'
         shell: bash
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          version="$BASE_VERSION-private.$GITHUB_RUN_NUMBER"
           dotnet publish src/F1App.App/F1App.App.csproj \
             -f net11.0-android -c Release \
-            -p:ApplicationDisplayVersion="0.1.0-private.$GITHUB_RUN_NUMBER" \
+            -p:ApplicationDisplayVersion="$version" \
             -p:ApplicationVersion="$GITHUB_RUN_NUMBER" \
+            -p:AndroidKeyStore=true \
+            -p:AndroidSigningKeyStore="$RUNNER_TEMP/android-signing.p12" \
+            -p:AndroidSigningStorePass="$ANDROID_KEYSTORE_PASSWORD" \
+            -p:AndroidSigningKeyAlias="$ANDROID_KEY_ALIAS" \
+            -p:AndroidSigningKeyPass="$ANDROID_KEY_PASSWORD" \
             -p:AndroidPackageFormats=apk \
             -p:PublishDir="$GITHUB_WORKSPACE/out/android/"
           shopt -s globstar nullglob nocaseglob
@@ -118,7 +158,7 @@ jobs:
         if: matrix.platform == 'windows'
         shell: pwsh
         run: |
-          $version = "0.1.0-private.$env:GITHUB_RUN_NUMBER"
+          $version = "$env:BASE_VERSION-private.$env:GITHUB_RUN_NUMBER"
           dotnet publish src/F1App.App/F1App.App.csproj `
             -f net11.0-windows10.0.19041.0 -c Release `
             "-p:ApplicationDisplayVersion=$version" `
@@ -131,6 +171,10 @@ jobs:
           New-Item -ItemType Directory -Path out/encrypted | Out-Null
           age -r $env:AGE_RECIPIENT -o "out/encrypted/$zip.age" "out/$zip"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Remove Android signing keystore
+        if: always() && matrix.platform == 'android'
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/android-signing.p12"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: private-alpha-${{ matrix.platform }}

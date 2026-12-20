@@ -68,6 +68,19 @@ Central package management is on: versions live in `Directory.Packages.props` an
 must stay clean for the three non-MAUI projects; the app project cannot be format-verified on a machine
 without the Android SDK.
 
+## Versioning
+
+Every PR we open to `master` bumps the app version before the PR is created. Keep these three base-version
+locations in sync:
+
+- `src/F1App.App/F1App.App.csproj` — `<ApplicationDisplayVersion>`
+- `.github/workflows/release-alpha.yml` — `env.BASE_VERSION`
+- `.github/workflows/private-alpha.yml` — `env.BASE_VERSION`
+
+Bump the patch (`0.1.1` → `0.1.2`) for fixes and chores, and the minor (`0.1.x` → `0.2.0`) for user-facing
+features. Update current-version references in `README.md` and `docs/deploy/ci.md` in the same PR; leave
+historical records (ADR evidence, past releases, test fixtures) unchanged.
+
 ## Required UI verification with Ailoha
 
 For every user-visible change, use Ailoha on the running app on **Windows desktop and Android mobile** (device or

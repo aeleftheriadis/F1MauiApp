@@ -4,7 +4,7 @@ A desktop-and-phone Formula 1 companion that replays recorded sessions, shows th
 computes its record book — built entirely on **public, keyless data**, and honest about what that data does and does
 not contain.
 
-**Status: alpha.** `0.1.0-alpha.N`, distributed as a GitHub prerelease (Android APK, Windows folder, optional iOS
+**Status: alpha.** `0.1.1-alpha.N`, distributed as a GitHub prerelease (Android APK, Windows folder, optional iOS
 simulator build). There is no store listing and no stable release yet.
 
 ## Install the private alpha
@@ -36,8 +36,10 @@ identity that matches the build's recipient and a Jolpica enrollment key assigne
    staging, not from backups, sync tools, or `git add -f`. Don't share or archive the folder.
 
 3. **Android:** Copy the decrypted APK to your phone and open it from Files. If Android asks, allow installs from
-   that app for this install, then turn the permission off again. If Android rejects the update, do not uninstall
-   the public build: check the package ID, signing certificate and version code, or use a separate emulator.
+   that app for this install, then turn the permission off again. Builds now use package `org.f1telemetry.companion`
+   and the stable repository signing key. If you have an older `com.companyname.f1mauiapp` build or a build signed by
+   an earlier CI runner, uninstall that old app once before installing this APK (its app data and enrollment key are
+   removed; re-enter the device key below). Future private and public alpha builds update in place.
    **Windows:** Extract the decrypted ZIP to a folder and launch `F1App.App.exe` from that folder.
 4. Open **More → Settings** on Android or **Media → Settings** on Windows. Under **Jolpica private alpha**, enter
    your device's enrollment key and select **Save key**. If the run includes `private-alpha-enrollment`, decrypt
@@ -197,9 +199,10 @@ They are not part of the test suite: they need the network. CI compiles them so 
 | Workflow | Trigger | What it does |
 |---|---|---|
 | `ci.yml` | every **pull request** into `master` | build, the full test suite, `dotnet format --verify-no-changes`, and compile every live check. Publishes nothing |
-| `release-alpha.yml` | every **push to `master`**, a `v*` tag, or manually | the same tests, then Android APK (debug-signed), Windows zip (no MSIX), optional iOS simulator build — published as a **prerelease**. A red test publishes nothing |
+| `release-alpha.yml` | every **push to `master`**, a `v*` tag, or manually | the same tests, then Android APK (signed with the repository keystore), Windows zip (no MSIX), optional iOS simulator build — published as a **prerelease**. A red test publishes nothing |
 
-Versions are derived, never hand-edited: `0.1.0-alpha.<run number>`. Details and the known gaps in
+Every PR to `master` bumps the base version. Workflows derive the published version from it and never hand-edit
+the suffix: `0.1.1-alpha.<run number>`. Details and the known gaps in
 [`docs/deploy/ci.md`](docs/deploy/ci.md).
 
 ### The rules that shape the code

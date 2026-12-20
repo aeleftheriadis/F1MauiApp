@@ -31,6 +31,9 @@ secrets.json
 *.dev.vars
 .localtoken
 *.agekey
+*.jks
+*.keystore
+*.p12
 jolpica-enrollment.txt
 /.private-alpha/
 

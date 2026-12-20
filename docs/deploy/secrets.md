@@ -15,11 +15,46 @@ Nothing is stored on the device except the user's own preferences, and no creden
 
 Set these at `github.com/aeleftheriadis/F1MauiApp/settings/secrets/actions`, or from a terminal with the `gh` CLI.
 
-**There is exactly one, and both workflows run without it.**
+**SENTRY_DSN is optional, and both workflows run without it.** Android packaging also requires the stable signing
+keystore secrets below; without them the Android build job fails before publishing.
 
 | Name | Type | Required? | What it is | What happens without it |
 | --- | --- | --- | --- | --- |
 | `SENTRY_DSN` | secret | **No** | The DSN of the Sentry project that receives crash reports (`https://<public-key>@o<org>.ingest.sentry.io/<project-id>`) | The build is compiled with no DSN. `Diagnostics` logs `sentry off`, the Settings **CRASH REPORTS** toggle does not appear, and nothing is ever sent — the local log and **Report a problem** still work exactly as before |
+
+### Android signing secrets — required for Android packaging
+
+The Android builds in `private-alpha.yml` and `release-alpha.yml` use one stable signing key so APKs can update in
+place. Store the keystore and passwords outside the repo and GitHub; losing the keystore means existing installs
+cannot be updated. Add these four **repository secrets**:
+
+| Name | What it is |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Base64 of the PKCS#12/JKS signing keystore |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+| `ANDROID_KEY_ALIAS` | Key alias inside the keystore |
+| `ANDROID_KEY_PASSWORD` | Key password |
+
+Generate a key once (on a machine you control), then encode the keystore before setting the secrets:
+
+```powershell
+keytool -genkeypair -v -keystore f1app-android.p12 -storetype PKCS12 `
+  -alias f1app -keyalg RSA -keysize 4096 -validity 10000 `
+  -dname "CN=F1 Telemetry, O=F1Telemetry, C=GR"
+
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\f1app-android.p12")) |
+  Set-Content -Encoding ascii .\android-keystore.b64
+gh secret set ANDROID_KEYSTORE_BASE64 --repo aeleftheriadis/F1MauiApp < .\android-keystore.b64
+Remove-Item .\android-keystore.b64
+gh secret set ANDROID_KEYSTORE_PASSWORD --repo aeleftheriadis/F1MauiApp
+gh secret set ANDROID_KEY_ALIAS --repo aeleftheriadis/F1MauiApp
+gh secret set ANDROID_KEY_PASSWORD --repo aeleftheriadis/F1MauiApp
+```
+
+Keep `.jks`, `.keystore`, `.p12` and password files out of Git (`.gitignore` excludes those extensions and
+`/.private-alpha/`). Environment-scoped Worker/private-alpha secrets (`JOLPICA_ALPHA_KEY`, `JOLPICA_WRITER_KEY`, etc.)
+are documented in the [private-alpha runbook](jolpica-cache.md#4-build-and-download-the-encrypted-private-alpha) and
+[CI runbook](ci.md).
 
 Nothing else is needed:
 
