@@ -11,7 +11,9 @@ state inventory). All three were closed on 2026-12-19; remaining `[~]` items bel
 - [x] 2026-12-20: Published the consolidated readiness notes at `886ba1b` and completed the round-number seam
   batch on `ready-round-number-seam`. All 435 Telemetry tests, both Release builds and both format checks passed.
   The existing date join is unchanged; see [§T.7](../plan.md#t7-smaller-items-recorded-not-scheduled).
-- [ ] Owner: start and verify both device targets before the next UI batch.
+- [ ] Windows interaction batch: Android emulator and Appium are running, but the contextual replay test fails
+  on the current APK (6 passed, 1 failed). Diagnose the missing Timing link before resuming the batch.
+  See [validation evidence](findings.md#2026-12-20--nightmanager-windows-interaction-android-gate-blocked).
 
 ## GitHub Actions secrets to add later (owner-provided, 2026-12-19)
 
