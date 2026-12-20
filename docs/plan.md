@@ -83,8 +83,10 @@ Still blocked by ADR-009: the transport works, the payload is unverified. The fi
 * **Calendar counts disagree** (OpenF1 25 vs Jolpica 23 for 2026) — reconciled in the UI, not in the sources.
 * **`Resources/Fonts/OpenSans-*.ttf`** are bundled but unused since the switch to system fonts; removing them is
   a two-file change.
-* **App identity** is still the template default (`com.companyname.f1mauiapp`, data folder "User Name"). Pin the
-  real id before anyone else runs the Windows build.
+* **App identity — Android fixed 2026-12-20.** The Android manifest no longer hardcodes the template package or version;
+  Android builds use `<ApplicationId>org.f1telemetry.companion</ApplicationId>` and the workflow version code. Existing
+  `com.companyname.f1mauiapp` installs must be uninstalled once; future builds use the stable signing keystore. The
+  Windows unpackaged data folder still follows the template display name and needs a separate fix.
 
 ### 7.1 Dependency refresh — closed 2026-12-19
 
@@ -825,9 +827,10 @@ Release, the 249-test suite runs, and `dotnet format --verify-no-changes` holds;
 workload, which is what the release workflow pays for.
 
 `release-alpha.yml` publishes the app and creates a **prerelease** (never stable), on a `v*` tag or by hand:
-an Android APK (debug-signed on purpose, and named as such), a Windows folder zip (`WindowsPackageType=None`, no MSIX,
+an Android APK (signed with the repository keystore), a Windows folder zip (`WindowsPackageType=None`, no MSIX,
 no certificate), and an optional iOS simulator build behind a manual input because macOS minutes cost ten times Linux.
-The version is derived — `0.1.0-alpha.<run number>`, or the tag's own name — so two runs cannot claim one version.
+The version is derived — `0.1.1-alpha.<run number>`, or the tag's own name — after the PR bump, so two runs cannot
+claim one version.
 
 Details and the honest gaps: `docs/deploy/ci.md`.
 

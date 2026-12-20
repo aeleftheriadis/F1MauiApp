@@ -2302,3 +2302,26 @@ Added `WeekendSessionOpensContextualResultsAndReplayLinks` to `tests/F1App.UITes
 It opens the desktop flyout, selects Championship (Weekend), taps **View session results**, asserts no replay timing link
 before replay, taps **Replay this session**, and waits for the timing link. The test needed a short settle delay before
 the WinCore click; full Windows UI suite passed **4/4**.
+
+## 2026-12-20 — Android private APK update failure
+
+**Root cause:** the APK downloaded from private-alpha run `50595322773` was valid but could not update an installed
+private alpha. Every GitHub Actions runner creates a fresh Android debug keystore, so runs had different signing
+certificates (`8d8d33a8…` for 2026-12-20 vs `d93b533d…` for 2026-12-18). Android rejects an in-place update with a
+different signature. The manifest also hardcoded the template package and version
+(`com.companyname.f1mauiapp`, versionCode `1`, versionName `1.0`), overriding the csproj `ApplicationId` and workflow
+version overrides.
+
+**Fix:** removed the hardcoded manifest package/version so builds use `<ApplicationId>org.f1telemetry.companion</ApplicationId>`
+and the workflow's `ApplicationVersion`/`ApplicationDisplayVersion`. Both `private-alpha.yml` and `release-alpha.yml`
+now require the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
+`ANDROID_KEY_PASSWORD`, decode the keystore to `$RUNNER_TEMP`, sign with `AndroidKeyStore=true`, and remove the
+keystore afterwards. The stable signing key and password were generated locally in the ignored `.private-alpha/` folder
+(`android-signing.p12`, `android-signing-password.txt`); back up both files, since losing them prevents future in-place
+updates. The four repository secrets were set and verified with `gh secret list`.
+
+**Verified locally:** a Release publish with a temporary keystore and `ApplicationVersion=123` produced
+`org.f1telemetry.companion-Signed.apk`, badging `package='org.f1telemetry.companion'`, `versionCode='123'`,
+`versionName='0.1.0-test.123'`, minSdk 24, ABIs `arm64-v8a`/`x86_64`, signed by the supplied certificate. One-time
+migration: uninstall old `com.companyname.f1mauiapp`/runner-debug installs before installing a build with the new
+package and key.

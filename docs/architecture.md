@@ -80,7 +80,7 @@ flowchart TB
 
     subgraph delivery["Delivery (ADR-025)"]
         CI["ci.yml<br/>build · 249 tests · format · live checks compile"]
-        REL["release-alpha.yml<br/>0.1.0-alpha.N → prerelease<br/>APK · Windows zip · iOS simulator"]
+        REL["release-alpha.yml<br/>0.1.1-alpha.N → prerelease<br/>APK · Windows zip · iOS simulator"]
     end
 
     CI -.->|on push| domain

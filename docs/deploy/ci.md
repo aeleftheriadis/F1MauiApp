@@ -89,20 +89,21 @@ pipeline instead of hand-cut builds: the newest APK always matches the tip of `m
 | Job | Artifact | Notes |
 | --- | --- | --- |
 | `test` | — | `dotnet test` over Domain + Telemetry: the gate every build job needs |
-| `android` | `*.apk` | signed with the **debug** key on purpose: an alpha with a release keystore in CI would be worse than an unsigned-for-production build, and the artifact name says which it is |
+| `android` | `*.apk` | signed with the repository Android signing keystore (`ANDROID_KEYSTORE_*` secrets), package `org.f1telemetry.companion`, version code = run number; fails closed if the signing secrets are absent |
 | `windows` | `F1App-<version>-win-x64.zip` | `WindowsPackageType=None`, so it runs from a folder without an MSIX or a trusted certificate |
 | `ios` | `F1App-<version>-iossimulator.zip` | manual opt-in (`build_ios`): macOS minutes cost ten times Linux on a private repo, and an unsigned simulator build serves few people |
 | `release` | — | `gh release create --prerelease --generate-notes`, attaching what the three builds produced |
 
 ### The version
 
-`0.1.0-alpha.<run number>`, derived and never hand-edited:
+Every PR we open to `master` bumps the base version first (patch for fixes/chores, minor for user-facing features).
+The published version is derived from it: `0.1.1-alpha.<run number>`.
 
-* a tag push keeps its own name — `v0.1.0-alpha.7` releases `0.1.0-alpha.7`;
+* a tag push keeps its own name — `v0.1.1-alpha.7` releases `0.1.1-alpha.7`;
 * anything else derives from the run number, so two manual runs cannot claim the same version and overwrite a release.
 
-The base `0.1.0` is `env.BASE_VERSION` in the workflow and `ApplicationDisplayVersion` in the csproj; those two must be
-changed together if the minor ever moves.
+Keep the base version in sync in `env.BASE_VERSION` in both `release-alpha.yml` and `private-alpha.yml`, and in
+`ApplicationDisplayVersion` in the csproj. The rule is in `AGENTS.md`.
 
 ### What is not proven yet
 

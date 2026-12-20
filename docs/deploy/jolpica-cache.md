@@ -136,8 +136,12 @@ Jolpica directly. Before dispatch:
 5. Enroll via **Settings → Jolpica private alpha → Save key** and check Standings against the Worker on Windows and
    Android. Use the key from the encrypted artifact on its assigned device and a separately enrolled key on the
    other device. Verify Android on a separate emulator; leave the installed APK and its settings untouched.
-   If you later opt to upgrade in place, check the package ID, signing certificate, and Android version code first.
-   The workflow uses the runner's debug signer. Record the Actions run, authenticated snapshot, and observations
+   Android builds use the stable repository signing keystore (`ANDROID_KEYSTORE_BASE64`,
+   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); the package is
+   `org.f1telemetry.companion` and the version code is the Actions run number. The first build signed by this key
+   cannot update an older `com.companyname.f1mauiapp` or runner-debug install: uninstall that old app once, then
+   install the new APK. Future private and public alpha builds share the signer and update in place. Record the
+   Actions run, authenticated snapshot, and observations
    on both platforms.
    The Release packages do not ship Ailoha; use an approved Debug verification path on each platform or report
    the Ailoha check as unavailable.
