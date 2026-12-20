@@ -8,8 +8,10 @@ state inventory). All three were closed on 2026-12-19; remaining `[~]` items bel
 
 - [x] Audited all six remaining `[ready]` items and consolidated the eight batch refs on
   `chore/nightmanager-consolidated`. See [verdicts and evidence](findings.md#2026-12-20--nightmanager-readiness-and-branch-consolidation).
-- [ ] Owner: review the pending queue/notes and begin from a clean checkout before the next cycle. Select the
-  round-number seam for an unattended run, or start and verify both device targets before a UI batch.
+- [x] 2026-12-20: Published the consolidated readiness notes at `886ba1b` and completed the round-number seam
+  batch on `ready-round-number-seam`. All 435 Telemetry tests, both Release builds and both format checks passed.
+  The existing date join is unchanged; see [§T.7](../plan.md#t7-smaller-items-recorded-not-scheduled).
+- [ ] Owner: start and verify both device targets before the next UI batch.
 
 ## GitHub Actions secrets to add later (owner-provided, 2026-12-19)
 

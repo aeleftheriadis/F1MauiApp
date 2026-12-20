@@ -4,6 +4,11 @@ using F1App.Domain;
 namespace F1App.Telemetry.Circuits;
 
 /// <summary>A circuit on the season list, and whether the second provider agrees it exists.</summary>
+/// <remarks>
+/// OpenF1 and Jolpica round numbers are independent. Verify race identity by matching the UTC race date
+/// within the season, never by passing an OpenF1 round to Jolpica. <c>MeetingKey</c> is the OpenF1 meeting
+/// identifier, not a round. <c>Round</c> is Jolpica's matched round, or 0 when there is no match.
+/// </remarks>
 public sealed record CalendarMatch(
     int MeetingKey,
     DateTimeOffset RaceDate,

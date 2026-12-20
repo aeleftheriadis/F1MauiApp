@@ -44,19 +44,21 @@ public sealed class CalendarReconcilerTests
     }
 
     [Fact]
-    public void Reconcile_MatchesOnDateNotOnName()
+    public void Reconcile_MatchesOnDateNotOnNameOrMeetingKey()
     {
-        var openF1 = ImmutableArray.Create(
-            Entry(1, "Sakhir", new DateTimeOffset(2026, 4, 12, 15, 0, 0, TimeSpan.Zero)));
+        var raceDate = new DateTimeOffset(2026, 4, 12, 15, 0, 0, TimeSpan.Zero);
+        var openF1 = ImmutableArray.Create(Entry(23, "Sakhir", raceDate));
 
-        // Jolpica calls the same circuit "bahrain"; only the date joins them.
+        // The synthetic meeting key and name coincide with a Jolpica entry on the wrong date.
         var jolpica = ImmutableArray.Create(
-            Race(4, "bahrain", new DateTimeOffset(2026, 4, 12, 15, 0, 0, TimeSpan.Zero)));
+            Race(23, "Sakhir", raceDate.AddDays(7)),
+            Race(22, "bahrain", raceDate));
 
         var match = Assert.Single(CalendarReconciler.Reconcile(openF1, jolpica));
 
+        Assert.Equal(23, match.MeetingKey);
         Assert.True(match.MatchedToJolpica);
-        Assert.Equal(4, match.Round);
+        Assert.Equal(22, match.Round);
     }
 
     [Fact]
