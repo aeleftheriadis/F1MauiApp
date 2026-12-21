@@ -5,18 +5,22 @@ Data-source rules and per-source limits live in `AGENTS.md` (project root); arch
 decisions in `docs/adr.md`, the value-ordered work list in `docs/plan.md` (that file is the execution ledger:
 items are marked done as they land).
 
+- Alpha release: [Android signing recovered on hosted run 19](findings.md#2026-12-20--master-alpha-android-signing-failure).
+  Use `org.f1telemetry.companion-Signed.apk`; the extra APK attachment is tracked in [tasks](tasks.md#master-alpha-release-recovery-2026-12-20).
 - Nightmanager: [readiness audit and consolidated branch](findings.md#2026-12-20--nightmanager-readiness-and-branch-consolidation).
   The [queue](../../TODOs.md) keeps the detailed block reasons. The round-number seam is the best unattended candidate.
 - Recovered the unfinished `agy` session on 2026-12-06. The [§T.1 plan](../superpowers/plans/2026-12-06-fetch-result-nothing-published.md)
   is implemented; the only open acceptance item is the iOS compile. See [tasks](tasks.md) and [handoff evidence](findings.md#2026-12-06--agy-handoff).
 - [Approved loading feedback design](../superpowers/specs/2026-12-20-loading-feedback-design.md): skeletons for cold
   loads, explicit outcomes on failure, and progress without hiding usable cached data. The
-  [implementation plan](../superpowers/plans/2026-12-20-loading-feedback.md) is in progress on `feature/loading-feedback`;
+  [implementation plan](../superpowers/plans/2026-12-20-loading-feedback.md) is partially implemented in merged PR #43;
   the [Facts pilot](findings.md#2026-12-20--facts-loading-pilot) passed Windows and Android and cleared re-review.
 - [Navigation review](../research/2026-12-06-navigation-ux-review.md) and [approved §T.8 plan](../superpowers/plans/2026-12-06-weekend-season-navigation.md).
   [Replay-state acceptance](findings.md#2026-12-19--t8-replay-state-and-timing-acceptance) verified ended and failed
   replacement in standalone Timing on Windows and Android; Pit wall still needs separately tracked generation
-  gating for its classification. The atlas and typed Weekend/Season handoffs are next in [tasks](tasks.md).
+  gating for its classification. The atlas and typed Weekend/Season handoffs are implemented. The
+  [residual evidence](findings.md#2026-12-20--navigation-residual-evidence-on-windows-and-android) records
+  both Back paths, the Windows two-race replay and the Android Season 403. Remaining gates are in [tasks](tasks.md).
   No repo adoption of Spec Kit.
 - [Critical UX and race context](../plan.md#t9-critical-ux-and-race-context) is the owner’s current priority.
   [Baseline and screenshots](findings.md#2026-12-19--critical-ux-baseline) cover Pit Wall, Paddock, Season and

@@ -36,6 +36,19 @@ Windows and Android, both themes:
 4. Text/input: light and dark, 1.3× Android text, narrow phone width, Windows keyboard focus and held-pressed
    buttons where supported.
 
+## Contextual replay and Back
+
+- Capture the origin before opening a child: save the screenshot plus tree with the race/session action ID and
+  whether it is visible or focused. After each Back, wait for the transition to settle and capture the parent again;
+  the tree may still list the inactive page. On Android emulator, native Back is `adb -s <device> shell input keyevent 4`.
+- From Weekend, open a completed session, request replay and visit Timing and Map separately. Confirm the
+  recorded session matches on both; Back from each should return to Results, then Back again to the source row.
+  Compare the viewport before and after. Use native keyboard/TalkBack/Narrator for focus and speech claims.
+- From Season, open Race Detail, return, then replay two published rounds. Capture the `timing.session` label
+  and visible rows; an unavailable recording must not keep the previous race’s rows. An HTTP 403 with no calendar
+  is a blocked Season route, not a pass. Do not substitute atlas or invented data.
+- Example captures: [2026-12-20 Windows and Android evidence](../agent/findings.md#2026-12-20--navigation-residual-evidence-on-windows-and-android).
+
 ## Review
 
 Apply `frontend-design-review` Mode 1 (Frictionless, Quality Craft, Trustworthy). Record blocking/major/minor with

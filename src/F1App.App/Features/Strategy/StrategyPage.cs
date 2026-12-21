@@ -62,7 +62,7 @@ public sealed class StrategyPage : ContentPage
             {
                 headline,
                 Surfaces.PageIntro(
-                    "One strip per stint per driver, coloured by tyre compound."),
+                    "Tyre stints by driver from OpenF1. Choose a session to compare."),
                 Surfaces.Field(_picker, Tokens.MinTouchTarget),
                 Surfaces.StatusBar(_viewModel, nameof(StrategyViewModel.Status), nameof(StrategyViewModel.IsBusy)),
             },

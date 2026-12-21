@@ -1139,9 +1139,11 @@ and mechanical, and it belongs with the TalkBack pass only a person can run (§S
 reachable at all is still unresolved, because it exposes no `checkable` node and a dump cannot distinguish "unexposed"
 from "my filter missed it".
 
-### T.6 The self-explanatory acceptance gates have not been run
+### T.6 Self-explanatory screens — Gate A audited; Gate B open
 
-The research defines two and neither has happened:
+[Gate A evidence and copy fixes](agent/findings.md#2026-12-20--gate-a-first-screen-comprehension) cover all 15
+Android destinations and all 14 corresponding Windows destinations. Provider-limited states, narrow Android
+chrome issues and unverified native speech are called out separately. The research defines two gates:
 
 - **Gate A** (mechanical, ~15 minutes on one phone): for each of the fifteen destinations, answer three questions
   without scrolling — *what is this, where does the data come from, where do I go next* — and pass only if the intro
@@ -1181,6 +1183,12 @@ The isolated Spec Kit pilot is complete; no repo adoption. **2026-12-19 checkpoi
 verified the Weekend replay flow and Windows verified Season → Race Detail F1DB detail. Forced replaced-state,
 TalkBack/focus restoration and Android Season (403-blocked clean calendar) remain evidence follow-ups. See
 [F1DB detail findings](agent/findings.md#2026-12-19--f1db-offline-detail-and-weekend-source-label).
+**Task 2, 2026-12-20:** [controlled Track late-photo completion](agent/findings.md#2026-12-20--track-late-photo-acceptance)
+passed on Windows and Android; the current generation guard was sufficient, so no UI or provider code changed.
+[Tasks 3/4 residual evidence](agent/findings.md#2026-12-20--navigation-residual-evidence-on-windows-and-android):
+Contextual Back was verified on both platforms. Windows also verified Season Detail Back and two recorded Timing
+races; Android Season still reported HTTP 403. Future-row requests, forced replacement of an open contextual child
+and native focus/speech remain open.
 
 ### T.9 Critical UX and race context
 
@@ -1310,7 +1318,7 @@ the review skill.
      results and allocations with the recorded baseline. Treat a throwing benchmark or a ≥2× regression on a hot path as
      blocking; do not turn wall-clock CI into a hard gate. Record commands, results and any follow-up benchmark in
      `docs/agent/findings.md` and update `docs/agent/tasks.md`. (2026-12-19: 15 benchmarks completed, 0 errors; current
-     numbers and all 3 allocation budgets are in [BASELINE.md](../../benchmarks/F1App.Benchmarks/BASELINE.md); no ≥2×
+     numbers and all 3 allocation budgets are in [BASELINE.md](../benchmarks/F1App.Benchmarks/BASELINE.md); no ≥2×
      regression.)
 
 3. **Evaluate xUnit for the UI test projects.**

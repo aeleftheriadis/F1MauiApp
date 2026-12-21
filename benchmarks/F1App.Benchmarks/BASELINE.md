@@ -46,6 +46,44 @@ Notes:
 - The lap-chart geometry benchmark explicitly passes `drawText: false`; `WithText` is the text-inclusive case.
 - `TrackRenderBenchmarks` and `CompareRenderBenchmarks` include `drawText: true` (default).
 
+## MAUI Pit Wall replay tick — 2026-12-20
+
+Measured `PitWallViewModel.Tick()` on the actual 66 ms MAUI dispatcher timer in the Windows Release **Timing**
+section, without a debugger. The timed interval includes generation checks, the recorded-frame store read/copy,
+telemetry formatting, and synchronous row/Focus property updates and notifications. It excludes other timer work
+(badge, pause control, scheduling), later UI layout/rendering, and renderer/GPU work. It is not a frame-time budget.
+
+Windows 11 Pro build 26300, Core i5-10500, .NET SDK 11.0.101, source `49f8f90`. The real Yas Marina Race opening
+window (`session_key=11436`) held 2,464 samples, 22 cars and 22 classification rows. `Ready` means the recording
+was playing; `Ended` means subsequent ticks read the last frame. Discarded the first 20 successful ticks per phase.
+
+| Replay phase | Ticks sampled | Median | p95 | Max | Median managed B/tick | p95 managed B/tick |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Playing (`Ready`) | 128 | 37.55 µs | 414.6 µs | 610.3 µs | 2,824 | 4,000 |
+| Ended, last recorded frame | 128 | 18.20 µs | 47.3 µs | 63.6 µs | 2,936 | 2,936 |
+
+Reproduce from Git Bash on Windows in a **disposable** checkout. The probe patch is not applied to the app source
+in the repository. Close other test builds, leave Pit Wall on Timing, and let the Yas Marina replay finish without
+pausing or navigating away. If it does not start automatically, select that race and replay its Race session first.
+
+```bash
+patch="$PWD/benchmarks/F1App.Benchmarks/pitwall-tick-probe.patch"
+probe=$(mktemp -d)
+git archive 49f8f90 | tar -xf - -C "$probe"
+cd "$probe"
+git apply --check "$patch" && git apply "$patch"
+dotnet build src/F1App.App/F1App.App.csproj -f net11.0-windows10.0.19041.0 -c Release -p:WindowsPackageType=None
+unset F1APP_PITWALL_NOTICK F1APP_SMOKE F1APP_STRESS F1APP_PHONE
+export F1_TICK_PROBE_DIR=$(cygpath -aw "$PWD")
+./src/F1App.App/bin/Release/net11.0-windows10.0.19041.0/win-x64/F1App.App.exe
+```
+
+The `pitwall-tick-{Ready,Ended}-11436.csv` files contain 128 successful reads each. Convert each row with
+`time_us = 1e6 * ticks / frequency` and use nearest-rank p95. `bytes` is the current UI thread's managed allocation
+delta, not process-wide or native allocations. Capture results once per fresh process; keep the recording, row count,
+and view the same for comparisons. The allocation/clock probe has small overhead and no empty-loop subtraction.
+No optimization or CI threshold follows from this one Windows measurement; Android and Focus paint were not timed.
+
 ## Allocation guard baseline (enforced by tests)
 
 These tests measure managed allocation with `GC.GetAllocatedBytesForCurrentThread()` after warm-up.

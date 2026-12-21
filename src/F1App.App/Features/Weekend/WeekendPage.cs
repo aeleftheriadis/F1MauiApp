@@ -99,7 +99,7 @@ public sealed class WeekendPage : ContentPage
                     TextColor = Themes.Current.LiveText,
                 }, Label.TextProperty, nameof(WeekendViewModel.Countdown)),
                 Surfaces.PageIntro(
-                    "This meeting's timetable and a countdown to the next session."),
+                    "Race weekend timetable. Open a completed session for results."),
                 Surfaces.StatusBar(_viewModel, nameof(WeekendViewModel.Status), nameof(WeekendViewModel.IsBusy), wrap: true),
             },
         };
