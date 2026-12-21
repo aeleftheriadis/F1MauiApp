@@ -89,7 +89,7 @@ pipeline instead of hand-cut builds: the newest APK always matches the tip of `m
 | Job | Artifact | Notes |
 | --- | --- | --- |
 | `test` | — | `dotnet test` over Domain + Telemetry: the gate every build job needs |
-| `android` | `*.apk` | signed with the repository Android signing keystore (`ANDROID_KEYSTORE_*` secrets), package `org.f1telemetry.companion`, version code = run number; fails closed if the signing secrets are absent |
+| `android` | `*-Signed.apk` | only the signed output is uploaded; package `org.f1telemetry.companion`, version code = run number; fails if the signing secrets or signed APK are absent |
 | `windows` | `F1App-<version>-win-x64.zip` | `WindowsPackageType=None`, so it runs from a folder without an MSIX or a trusted certificate |
 | `ios` | `F1App-<version>-iossimulator.zip` | manual opt-in (`build_ios`): macOS minutes cost ten times Linux on a private repo, and an unsigned simulator build serves few people |
 | `release` | — | `gh release create --prerelease --generate-notes`, attaching what the three builds produced |
@@ -105,9 +105,9 @@ The published version is derived from it: `0.1.1-alpha.<run number>`.
 Keep the base version in sync in `env.BASE_VERSION` in both `release-alpha.yml` and `private-alpha.yml`, and in
 `ApplicationDisplayVersion` in the csproj. The rule is in `AGENTS.md`.
 
-### What is not proven yet
+### Hosted verification
 
-The workflows have never run: no runner has executed them, and `dotnet workload install maui-android` against a **preview**
-.NET 11 SDK is the step most likely to need adjustment on the first run (workload bands move with the SDK). If the
-Android job fails at that step, the fix belongs in that step alone — the versioning, artifact paths and release creation
-are independent of it.
+[Hosted run 19](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/50639014421) passed the tests and published the
+Android APK and Windows ZIP. The released `org.f1telemetry.companion-Signed.apk` matched the expected signing certificate.
+That historical release also contains a separate unsigned APK; use the `-Signed.apk` attachment. iOS was not enabled in
+that run.
