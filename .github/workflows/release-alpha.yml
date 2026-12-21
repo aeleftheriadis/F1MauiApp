@@ -168,7 +168,7 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/android-signing.p12"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android
           path: out/android/**/*-Signed.apk
@@ -218,7 +218,7 @@ jobs:
           $target = "out/F1App-$version-win-x64.zip"
           Compress-Archive -Path out/windows/* -DestinationPath $target
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: out/F1App-${{ needs.version.outputs.value }}-win-x64.zip
@@ -267,7 +267,7 @@ jobs:
           cd out/ios
           zip -ry "../F1App-$F1APP_VERSION-iossimulator.zip" ./*.app
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ios
           path: out/F1App-${{ needs.version.outputs.value }}-iossimulator.zip
@@ -278,7 +278,7 @@ jobs:
     needs: [version, android, windows]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
 
