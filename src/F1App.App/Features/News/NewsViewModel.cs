@@ -37,16 +37,29 @@ public sealed partial class NewsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
+    private string _snapshotCaption = string.Empty;
+
     /// <summary>Refreshes the merged feed. Headlines only; article bodies stay with the publisher.</summary>
     public async Task RefreshAsync(bool force, int max, CancellationToken cancellationToken)
     {
+        if (IsBusy)
+        {
+            return;
+        }
+
         IsBusy = true;
-        Status = "fetching feeds";
+        Status = Items.Count == 0 ? "fetching feeds" : $"fetching feeds · {_snapshotCaption}";
 
         try
         {
             var snapshot = await _service.GetLatestAsync(max, force, cancellationToken).ConfigureAwait(true);
             var now = _timeProvider.GetUtcNow();
+
+            if (snapshot.Items.IsEmpty && !snapshot.Failures.IsDefaultOrEmpty && Items.Count > 0)
+            {
+                Status = $"showing previous headlines · {_snapshotCaption} · every feed failed: {string.Join(", ", snapshot.Failures)}";
+                return;
+            }
 
             Items.Clear();
 
@@ -61,16 +74,18 @@ public sealed partial class NewsViewModel : ObservableObject
             }
 
             var count = Items.Count;
+            _snapshotCaption = $"{count} headlines · {snapshot.FetchedAt.ToLocalTime():HH:mm}";
 
             Status = snapshot.Failures.IsDefaultOrEmpty
-                ? $"{count} headlines · {snapshot.FetchedAt.ToLocalTime():HH:mm}"
+                ? _snapshotCaption
                 : count > 0
                     ? $"{Items.Count} headlines · unavailable: {string.Join(", ", snapshot.Failures)}"
                     : $"every feed failed: {string.Join(", ", snapshot.Failures)}";
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
-            Status = $"feeds unreachable: {exception.GetType().Name}";
+            var problem = $"feeds unreachable: {exception.GetType().Name}";
+            Status = Items.Count == 0 ? problem : $"showing previous headlines · {_snapshotCaption} · {problem}";
         }
         finally
         {

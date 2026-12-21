@@ -34,7 +34,6 @@ public sealed class NewsPage : ContentPage
             ItemTemplate = new DataTemplate(BuildRow),
             SelectionMode = SelectionMode.Single,
             BackgroundColor = Themes.Current.Background,
-            EmptyView = EmptyStatus(),
             Header = new VerticalStackLayout
             {
                 Spacing = Tokens.Space1,
@@ -58,10 +57,10 @@ public sealed class NewsPage : ContentPage
             }
         };
 
-        var status = Surfaces.StatusBar(_viewModel, nameof(NewsViewModel.Status), nameof(NewsViewModel.IsBusy));
-
         // Pull-to-refresh is the gesture every platform's list has; the toolbar item stays for keyboard users.
         var refresh = new RefreshView { Content = _list! };
+        var status = Surfaces.StatusBar(_viewModel, nameof(NewsViewModel.Status), nameof(NewsViewModel.IsBusy),
+            wrap: true, pullToRefresh: refresh);
 
         refresh.Command = new Command(async () =>
         {
@@ -107,18 +106,6 @@ public sealed class NewsPage : ContentPage
             _viewModel.Status = $"refresh failed: {exception.GetType().Name}";
             F1App.Services.Diagnostics.Write("PAGE", exception, "news page");
         }
-    }
-
-    private View EmptyStatus()
-    {
-        var label = Surfaces.Text(string.Empty, Tokens.FontBody, Themes.Current.TextSecondary);
-        label.LineBreakMode = LineBreakMode.WordWrap;
-        label.SetBinding(Label.TextProperty, nameof(NewsViewModel.Status));
-        return new VerticalStackLayout
-        {
-            Padding = new Thickness(Tokens.Space4, Tokens.Space3),
-            Children = { label },
-        };
     }
 
     private static View BuildRow()

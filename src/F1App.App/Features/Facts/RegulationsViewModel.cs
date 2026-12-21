@@ -58,6 +58,11 @@ public sealed partial class RegulationsViewModel : ObservableObject
     /// <param name="cancellationToken">Cancels the read.</param>
     public async Task LoadAsync(bool refresh, CancellationToken cancellationToken)
     {
+        if (IsBusy)
+        {
+            return;
+        }
+
         IsBusy = true;
         Status = "reading the FIA regulations library";
 
@@ -70,13 +75,9 @@ public sealed partial class RegulationsViewModel : ObservableObject
                     Fill(found);
                     break;
 
-                case NothingPublished or HttpFailure:
-                    Seasons.Clear();
-                    Status = FetchStatus.Describe(result, "regulations");
-                    break;
-
-                case RateLimited:
-                    Status = FetchStatus.Describe(result, "regulations");
+                case NothingPublished or HttpFailure or RateLimited:
+                    var problem = FetchStatus.Describe(result, "regulations");
+                    Status = Seasons.Count == 0 ? problem : $"showing previous regulations · {problem}";
                     break;
             }
         }

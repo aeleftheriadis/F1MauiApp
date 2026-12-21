@@ -58,6 +58,9 @@ public sealed partial class CircuitRecordViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
+    [ObservableProperty]
+    public partial bool IsLoadingWinners { get; private set; }
+
     /// <summary>Sets which race's venue to show; the page calls this before loading.</summary>
     public void Select(int season, DateOnly raceDate, string displayName)
     {
@@ -105,11 +108,25 @@ public sealed partial class CircuitRecordViewModel : ObservableObject
                 new[] { record.Locality, record.Country }.Where(static part => !string.IsNullOrWhiteSpace(part)));
             Fill(record);
 
-            await LoadWinnersAsync(record, cancellationToken).ConfigureAwait(true);
-
             Status = string.Create(
                 CultureInfo.InvariantCulture,
                 $"{record.Id} · source Jolpica");
+            IsBusy = false;
+            IsLoadingWinners = true;
+            WinnersStatus = "reading winner history";
+            try
+            {
+                await LoadWinnersAsync(record, cancellationToken).ConfigureAwait(true);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                WinnersStatus = $"winner history unavailable: {exception.GetType().Name}";
+                F1App.Services.Diagnostics.Write("PAGE", exception, "circuit winners");
+            }
+            finally
+            {
+                IsLoadingWinners = false;
+            }
         }
         finally
         {

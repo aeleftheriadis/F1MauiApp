@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using F1App.Domain;
+using F1App.Telemetry.Providers;
 using Microsoft.Extensions.Logging;
 
 namespace F1App.Telemetry.Facts;
@@ -111,10 +112,11 @@ public sealed partial class ChampionsService : IDisposable
 
                 case HttpFailure failure:
                     LogChampionsFailed(_logger, failure.StatusCode, failure.Reason);
+                    var problem = FetchStatus.Describe(result, "champions");
                     // A stale list beats an empty screen; say so rather than pretending it is current.
                     return _cached.IsDefaultOrEmpty
-                        ? new ChampionsSnapshot([], expected, now, $"champions unavailable ({failure.StatusCode})")
-                        : new ChampionsSnapshot(_cached, _expected, _cachedAt, $"showing cached champions ({failure.StatusCode})");
+                        ? new ChampionsSnapshot([], expected, now, problem)
+                        : new ChampionsSnapshot(_cached, _expected, _cachedAt, $"showing cached champions · {problem}");
 
                 case RateLimited limited:
                     return _cached.IsDefaultOrEmpty

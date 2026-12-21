@@ -128,10 +128,8 @@ public sealed class CircuitRecordPage : ContentPage
                                 {
                                     Surfaces.Mono("WINNERS HERE", Tokens.FontCaption, Themes.Current.TextSecondary),
                                     winners,
-                                    Bind(
-                                        Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
-                                        Label.TextProperty,
-                                        nameof(CircuitRecordViewModel.WinnersStatus)),
+                                    Surfaces.StatusBar(_viewModel, nameof(CircuitRecordViewModel.WinnersStatus),
+                                        nameof(CircuitRecordViewModel.IsLoadingWinners), wrap: true),
                                 },
                             },
                             Thickness.Zero),

@@ -34,6 +34,9 @@ public sealed record PaddockDriver(
 public sealed partial class PaddockViewModel : ObservableObject
 {
     private readonly SessionRunner _runner;
+    private long _rosterLoad;
+    private RaceReference? _rosterRace;
+    private string _rosterCaption = string.Empty;
     private readonly RaceSelectionService _selection;
     private readonly JolpicaStandingsClient _standings;
     private readonly F1Images _f1Images;
@@ -82,6 +85,26 @@ public sealed partial class PaddockViewModel : ObservableObject
         _timeProvider = timeProvider;
         _selection.Changed += (_, _) =>
         {
+            if (IsLoadingDossierData)
+            {
+                IsLoadingDossierData = false;
+                DossierDataStatus = string.Empty;
+            }
+
+            if (_rosterRace is not null && _rosterRace == _selection.Current?.Race)
+            {
+                return;
+            }
+
+            if (_rosterRace is not null)
+            {
+                _rosterLoad++;
+                IsRosterLoading = false;
+            }
+
+            _rosterRace = null;
+            _rosterCaption = string.Empty;
+            DossierDataStatus = string.Empty;
             _swings = ImmutableDictionary<int, ChampionshipSwing>.Empty;
             _priorByCode = ImmutableDictionary<string, StandingRow>.Empty;
             _duelsByDriver = ImmutableDictionary<string, TeammateDuel>.Empty;
@@ -175,30 +198,67 @@ public sealed partial class PaddockViewModel : ObservableObject
     public partial bool HasNoPortrait { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowProgress))]
     public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsColdRosterLoading), nameof(ShowProgress))]
+    public partial bool IsRosterLoading { get; private set; }
+
+    public bool IsColdRosterLoading => IsRosterLoading && Drivers.Count == 0;
+    public bool ShowProgress => IsRosterLoading || IsBusy;
+
+    [ObservableProperty]
+    public partial bool IsLoadingDossierData { get; private set; }
+
+    [ObservableProperty]
+    public partial string DossierDataStatus { get; private set; } = string.Empty;
 
     /// <summary>Loads this season's teammate duels once and caches the map for every selection.</summary>
     public async Task LoadDuelsAsync(CancellationToken cancellationToken)
     {
         var snapshot = _selection.Current;
-        if (snapshot is null)
+        if (snapshot is null || IsLoadingDossierData)
         {
             return;
         }
 
         var revision = snapshot.Revision;
         var season = snapshot.Race.Season;
-        var duels = await _duels.GetAsync(season, force: false, cancellationToken).ConfigureAwait(true);
-        if (_selection.Current is not { } current
-            || !PaddockStandings.IsCurrentRevision(revision, current.Revision))
+        IsLoadingDossierData = true;
+        DossierDataStatus = "loading teammate and standings data";
+        try
         {
-            return;
+            var duels = await _duels.GetAsync(season, force: false, cancellationToken).ConfigureAwait(true);
+            if (_selection.Current?.Revision != revision)
+            {
+                return;
+            }
+
+            _duelsByDriver = duels.Duels;
+            ApplyDuel();
+            await LoadChampionshipAsync(cancellationToken).ConfigureAwait(true);
+            if (_selection.Current?.Revision == revision)
+            {
+                DossierDataStatus = duels.Problem ?? string.Empty;
+            }
         }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            if (_selection.Current?.Revision == revision)
+            {
+                DossierDataStatus = $"driver statistics unavailable: {exception.GetType().Name}";
+            }
 
-        _duelsByDriver = duels.Duels;
-        ApplyDuel();
-
-        await LoadChampionshipAsync(cancellationToken).ConfigureAwait(true);
+            F1App.Services.Diagnostics.Write("PAGE", exception, "paddock statistics");
+        }
+        finally
+        {
+            if (_selection.Current?.Revision == revision)
+            {
+                IsLoadingDossierData = false;
+            }
+        }
     }
 
     /// <summary>
@@ -373,7 +433,25 @@ public sealed partial class PaddockViewModel : ObservableObject
     /// <summary>Fills the roster for the selected race, using replay drivers or the race session's published list.</summary>
     public async Task RefreshAsync(CancellationToken cancellationToken)
     {
-        await _selection.EnsureInitializedAsync(cancellationToken).ConfigureAwait(true);
+        var load = ++_rosterLoad;
+        IsRosterLoading = true;
+        Status = Drivers.Count == 0 ? "loading driver roster" : $"loading driver roster · {_rosterCaption}";
+        try
+        {
+            await _selection.EnsureInitializedAsync(cancellationToken).ConfigureAwait(true);
+            await RefreshRosterAsync(cancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            if (load == _rosterLoad)
+            {
+                IsRosterLoading = false;
+            }
+        }
+    }
+
+    private async Task RefreshRosterAsync(CancellationToken cancellationToken)
+    {
         var snapshot = _selection.Current;
         if (snapshot is null)
         {
@@ -383,7 +461,9 @@ public sealed partial class PaddockViewModel : ObservableObject
         }
 
         var revision = snapshot.Revision;
+        _rosterRace = snapshot.Race;
         var roster = new List<PaddockDriver>();
+        var problem = snapshot.Problem;
 
         var state = _runner.State;
         if (state.Session is { } replay && _selection.IsReplayForSelection(state.Request) && !replay.Drivers.IsDefaultOrEmpty)
@@ -426,17 +506,22 @@ public sealed partial class PaddockViewModel : ObservableObject
                             driver.HeadshotUrl));
                     }
                 }
+                else if (loaded is NothingPublished or HttpFailure or RateLimited)
+                {
+                    problem = FetchStatus.Describe(loaded, "driver roster");
+                }
             }
+        }
+
+        if (roster.Count == 0)
+        {
+            problem ??= "No driver roster is published for this race.";
+            Status = Drivers.Count == 0 ? problem : $"showing previous roster · {problem} · {_rosterCaption}";
+            return;
         }
 
         _roster = roster;
         Drivers.Clear();
-        Headline = snapshot.Title;
-        if (roster.Count == 0)
-        {
-            Status = snapshot.Problem ?? "No driver roster is published for this race.";
-            return;
-        }
 
         foreach (var driver in roster)
         {
@@ -444,9 +529,10 @@ public sealed partial class PaddockViewModel : ObservableObject
         }
 
         Headline = $"{snapshot.Title} · {Drivers.Count} drivers";
-        Status = snapshot.Race.Date == default
+        _rosterCaption = snapshot.Race.Date == default
             ? snapshot.Title
             : $"{snapshot.Title} · {Dates.Full(snapshot.Race.Date)}";
+        Status = _rosterCaption;
         ApplyOrder();
         ApplyChampionship();
     }

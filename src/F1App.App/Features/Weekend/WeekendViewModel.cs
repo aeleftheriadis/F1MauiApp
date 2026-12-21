@@ -96,15 +96,41 @@ public sealed partial class WeekendViewModel : ObservableObject
     /// <summary>Loads the shared race selection when needed, then recomputes the phase against the clock.</summary>
     public async Task RefreshAsync(bool force, CancellationToken cancellationToken)
     {
-        await _selection.EnsureInitializedAsync(cancellationToken).ConfigureAwait(true);
-        ApplySelection();
+        if (_selection.Current is null)
+        {
+            IsBusy = true;
+            Status = "loading timetable";
+        }
+
+        try
+        {
+            await _selection.EnsureInitializedAsync(cancellationToken).ConfigureAwait(true);
+            ApplySelection();
+        }
+        finally
+        {
+            if (_selection.Current is null)
+            {
+                IsBusy = false;
+            }
+        }
     }
 
     private void ApplySelection()
     {
         var snapshot = _selection.Current;
-        _selected = snapshot;
+        var previous = _selected;
         var schedule = snapshot?.Schedule;
+        if (schedule is null && _schedule is not null && snapshot is not null && previous?.Race == snapshot.Race)
+        {
+            var previousSource = previous.Source is { Length: > 0 } name ? $" · source {name}" : string.Empty;
+            Status = (snapshot.Problem is { } problem ? $"showing previous timetable · {problem}" : "refreshing timetable")
+                + previousSource + (previous.TelemetryAvailable ? string.Empty : $" · {TimetableNotice.TimingsOnly}");
+            IsBusy = snapshot.IsResolvingSchedule;
+            return;
+        }
+
+        _selected = snapshot;
 
         if (!ReferenceEquals(schedule, _schedule) || _schedule is null)
         {

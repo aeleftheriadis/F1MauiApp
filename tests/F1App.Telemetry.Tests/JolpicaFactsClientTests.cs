@@ -224,10 +224,12 @@ public sealed class ChampionsServiceTests
             });
     }
 
-    [Fact]
-    public async Task GetAsync_ReportsAFailureWhenNothingIsCached()
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, "champions unavailable: provider blocked the request (HTTP 403)")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "champions unavailable: Service Unavailable")]
+    public async Task GetAsync_ExplainsAnHttpFailureWhenNothingIsCached(HttpStatusCode statusCode, string expected)
     {
-        var handler = new StubHttpHandler().Map("driverStandings/1", HttpStatusCode.ServiceUnavailable, "down");
+        var handler = new StubHttpHandler().Map("driverStandings/1", statusCode, "down");
 
         var client = new JolpicaFactsClient(
             new HttpClient(handler),
@@ -238,6 +240,6 @@ public sealed class ChampionsServiceTests
         var snapshot = await service.GetAsync(force: false, CancellationToken.None);
 
         Assert.Empty(snapshot.Champions);
-        Assert.Contains("unavailable", snapshot.Problem, StringComparison.Ordinal);
+        Assert.Equal(expected, snapshot.Problem);
     }
 }

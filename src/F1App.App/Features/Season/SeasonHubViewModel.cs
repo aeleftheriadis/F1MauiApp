@@ -60,6 +60,8 @@ public sealed partial class SeasonHubViewModel : ObservableObject
     private readonly RaceSelectionService _selection;
     private readonly TimeProvider _timeProvider;
     private long _calendarLoad;
+    private int _roundsYear;
+    private string _snapshotNote = string.Empty;
 
     public SeasonHubViewModel(
         SqliteRaceCalendarStore calendar,
@@ -87,7 +89,7 @@ public sealed partial class SeasonHubViewModel : ObservableObject
         YearIndex = Years.IndexOf(year);
         Headline = "season";
         Subhead = "loading calendar";
-        HeroLabel = SeasonSummary.FocusLabel(hasNextRace: false);
+        HeroLabel = "CALENDAR";
         HeroTitle = "—";
         HeroCircuitImage = null;
         HeroDetail = string.Empty;
@@ -129,7 +131,11 @@ public sealed partial class SeasonHubViewModel : ObservableObject
     public partial string Status { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsColdLoading), nameof(ShowCalendar))]
     public partial bool IsBusy { get; set; }
+
+    public bool IsColdLoading => IsBusy && Rounds.Count == 0;
+    public bool ShowCalendar => !IsColdLoading;
 
     /// <summary>Loads the selected season, refreshing from the provider when the cache is empty.</summary>
     public async Task LoadAsync(bool refresh, CancellationToken cancellationToken)
@@ -141,15 +147,24 @@ public sealed partial class SeasonHubViewModel : ObservableObject
 
         var year = Years[YearIndex];
         var load = ++_calendarLoad;
+        if (_roundsYear != year)
+        {
+            _roundsYear = year;
+            _snapshotNote = string.Empty;
+            Rounds.Clear();
+            Subhead = "loading calendar";
+            HeroLabel = "CALENDAR";
+            HeroTitle = "—";
+            HeroCircuitImage = null;
+            HeroDetail = string.Empty;
+            HeroCountdown = string.Empty;
+            OnPropertyChanged(nameof(IsColdLoading));
+            OnPropertyChanged(nameof(ShowCalendar));
+        }
+
         IsBusy = true;
         Headline = string.Create(CultureInfo.InvariantCulture, $"{year} season");
-        Subhead = "loading calendar";
-        Status = "loading calendar";
-        Rounds.Clear();
-        HeroTitle = "—";
-        HeroCircuitImage = null;
-        HeroDetail = string.Empty;
-        HeroCountdown = string.Empty;
+        Status = "loading calendar" + _snapshotNote;
 
         try
         {
@@ -186,9 +201,13 @@ public sealed partial class SeasonHubViewModel : ObservableObject
                     break;
 
                 case NothingPublished or HttpFailure or RateLimited:
-                    Subhead = "no calendar";
-                    HeroTitle = "no calendar";
-                    Status = FetchStatus.Describe(loaded, "calendar");
+                    if (Rounds.Count == 0)
+                    {
+                        Subhead = "no calendar";
+                        HeroTitle = "no calendar";
+                    }
+
+                    ReportUnavailable(FetchStatus.Describe(loaded, "calendar"));
                     break;
             }
         }
@@ -196,7 +215,7 @@ public sealed partial class SeasonHubViewModel : ObservableObject
         {
             if (load == _calendarLoad)
             {
-                Status = $"calendar unavailable: {exception.GetType().Name}";
+                ReportUnavailable($"calendar unavailable: {exception.GetType().Name}");
             }
 
             F1App.Services.Diagnostics.Write("PAGE", exception, "season calendar");
@@ -209,6 +228,10 @@ public sealed partial class SeasonHubViewModel : ObservableObject
             }
         }
     }
+
+    private void ReportUnavailable(string problem) => Status = Rounds.Count == 0
+        ? problem
+        : $"showing previous calendar · {problem}{_snapshotNote}";
 
     /// <summary>Switches the app's replay to this round's race session, the same path Results uses.</summary>
     public async Task ReplayAsync(SeasonRound round, CancellationToken cancellationToken)
@@ -273,7 +296,7 @@ public sealed partial class SeasonHubViewModel : ObservableObject
         DateTimeOffset? fetchedAt)
     {
         var now = _timeProvider.GetUtcNow();
-        var snapshotNote = FetchStatus.DescribeJolpicaAge(fetchedAt, now);
+        _snapshotNote = FetchStatus.DescribeJolpicaAge(fetchedAt, now) ?? string.Empty;
         Rounds.Clear();
 
         // Join on the race date: the two sources do not share circuit identifiers (ADR-004 in calendar terms).
@@ -323,7 +346,7 @@ public sealed partial class SeasonHubViewModel : ObservableObject
             HeroCircuitImage = Rounds.Count > 0 ? Rounds[^1].CircuitImage : null;
             HeroDetail = Rounds.Count > 0 ? Rounds[^1].Circuit : string.Empty;
             HeroCountdown = string.Empty;
-            Status = "no further rounds scheduled" + snapshotNote;
+            Status = "no further rounds scheduled" + _snapshotNote;
             return;
         }
 
@@ -340,6 +363,6 @@ public sealed partial class SeasonHubViewModel : ObservableObject
             ? string.Create(CultureInfo.InvariantCulture, $"T-{(int)until.TotalDays}d {until.Hours}h")
             : string.Create(CultureInfo.InvariantCulture, $"T-{until.Hours}h {until.Minutes}m");
 
-        Status = snapshotNote?.TrimStart(' ', '·') ?? string.Empty;
+        Status = _snapshotNote.TrimStart(' ', '·');
     }
 }

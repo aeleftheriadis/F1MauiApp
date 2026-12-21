@@ -87,9 +87,8 @@ public sealed class PaddockPage : ContentPage
                 return;
             }
 
-            await _viewModel.LoadDuelsAsync(CancellationToken.None);
             var index = Math.Clamp(_viewModel.SelectedIndex, 0, _viewModel.Drivers.Count - 1);
-            await SelectDriverAsync(index);
+            await Task.WhenAll(SelectDriverAsync(index), _viewModel.LoadDuelsAsync(CancellationToken.None));
         }
         catch (Exception exception)
         {
@@ -181,6 +180,9 @@ public sealed class PaddockPage : ContentPage
         // and the roster below the fold. The picture keeps its aspect, it just takes less height.
         _portrait.HeightRequest = _width.IsWide ? 190 : 150;
 
+        var driverStatistics = Surfaces.StatusBar(_viewModel, nameof(PaddockViewModel.DossierDataStatus),
+            nameof(PaddockViewModel.IsLoadingDossierData), wrap: true);
+        driverStatistics.SetBinding(IsVisibleProperty, new Binding(nameof(PaddockViewModel.DossierDataStatus), converter: new NotNullOrEmptyConverter()));
         var dossier = Surfaces.Card(
             new VerticalStackLayout
             {
@@ -209,6 +211,7 @@ public sealed class PaddockPage : ContentPage
                         Label.TextProperty, nameof(PaddockViewModel.DuelLine)),
                     Bind(Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TeleCyan),
                         Label.TextProperty, nameof(PaddockViewModel.ChampionshipLine)),
+                    driverStatistics,
                     PhotoFrame(),
                     _carCard,
                     _noPhoto,
@@ -238,7 +241,9 @@ public sealed class PaddockPage : ContentPage
         };
 
         // Wide: roster beside the dossier. Phone: dossier on top, roster below - as the prototype did.
-        var panes = Responsive.Panes(roster, dossier, primaryShare: 0.58, secondaryFirstOnPhone: true, wide: _width.IsWide);
+        var loading = Surfaces.LoadingPlaceholder(_viewModel, nameof(PaddockViewModel.IsColdRosterLoading), "Loading driver roster…", "paddock.loading");
+        var rosterRegion = new Grid { Children = { roster, loading } };
+        var panes = Responsive.Panes(rosterRegion, dossier, primaryShare: 0.58, secondaryFirstOnPhone: true, wide: _width.IsWide);
 
         var layout = new Grid
         {
@@ -269,7 +274,13 @@ public sealed class PaddockPage : ContentPage
             0,
             0);
         layout.Add(panes, 0, 1);
-        var status = Surfaces.StatusBar(_viewModel, nameof(PaddockViewModel.Status), nameof(PaddockViewModel.IsBusy));
+        var status = Surfaces.StatusBar(_viewModel, nameof(PaddockViewModel.Status), nameof(PaddockViewModel.ShowProgress), wrap: true);
+        status.Triggers.Add(new DataTrigger(status.GetType())
+        {
+            Binding = new Binding(nameof(PaddockViewModel.IsColdRosterLoading)),
+            Value = true,
+            Setters = { new Setter { Property = IsVisibleProperty, Value = false } },
+        });
         status.Margin = new Thickness(0, 0, 0, Tokens.Space2);
         layout.Add(status, 0, 2);
         return layout;

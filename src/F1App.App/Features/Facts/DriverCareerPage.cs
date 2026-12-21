@@ -39,6 +39,7 @@ public sealed class DriverCareerPage : ContentPage
             _loadResults,
             "Load every race of this career: reads about three pages from Jolpica, then cached");
 
+        _loadResults.SetBinding(IsEnabledProperty, nameof(DriverCareerViewModel.CanLoadResults));
         _loadResults.Clicked += async (_, _) => await LoadResultsAsync();
 
         _results = new CollectionView
@@ -175,6 +176,7 @@ public sealed class DriverCareerPage : ContentPage
             },
             Thickness.Zero);
 
+        _loadResults.IsVisible = _viewModel.Results.Count == 0;
         var resultsCard = Surfaces.Card(
             new VerticalStackLayout
             {
@@ -182,12 +184,8 @@ public sealed class DriverCareerPage : ContentPage
                 Children =
                 {
                     Surfaces.Mono("CAREER RESULTS", Tokens.FontCaption, Themes.Current.TextSecondary),
-                    _viewModel.Results.Count == 0
-                        ? _loadResults
-                        : Bind(
-                            Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
-                            Label.TextProperty,
-                            nameof(DriverCareerViewModel.ResultsStatus)),
+                    _loadResults,
+                    Surfaces.StatusBar(_viewModel, nameof(DriverCareerViewModel.ResultsStatus), nameof(DriverCareerViewModel.IsLoadingResults), wrap: true),
                 },
             },
             Thickness.Zero);
