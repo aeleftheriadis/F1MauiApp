@@ -44,11 +44,11 @@ public sealed class PitWallPage : ContentPage, IDisposable
     private readonly ObservableCollection<NewsRow> _visibleMedia = [];
     private readonly IDispatcherTimer _tick;
 
-    private Label? _replayBadge;
     private SKCanvasView? _focusCanvas;
     private readonly CompareRenderer _focusRenderer =
         new((float)(Tokens.FontCaption * DeviceDisplay.MainDisplayInfo.Density));
     private Grid? _body;
+    private View? _replayChrome;
     private Section _section = Section.Timing;
     private Button[] _sectionButtons = [];
     private string _newsFilter = "ALL";
@@ -79,7 +79,6 @@ public sealed class PitWallPage : ContentPage, IDisposable
         _tick.Interval = TimeSpan.FromMilliseconds(66);
         _tick.Tick += (_, _) =>
         {
-            RefreshReplayBadge();
             _viewModel.RefreshReplayState();
             UpdatePauseButton();
             if (_section == Section.Timing || _section == Section.Focus)
@@ -179,7 +178,6 @@ public sealed class PitWallPage : ContentPage, IDisposable
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"pit wall unavailable: {exception.GetType().Name}";
             Diagnostics.Write("PAGE", exception, "pit wall");
         }
     }
@@ -238,22 +236,25 @@ public sealed class PitWallPage : ContentPage, IDisposable
     {
         _body = new Grid { BackgroundColor = Themes.Current.Background };
 
-        _body.Add(BuildTower());
-        _body.Add(BuildFocus());
-        _body.Add(BuildNews());
-        _body.Add(BuildMedia());
+        _body.Add(WithTimingStatus(BuildTower()));
+        _body.Add(WithTimingStatus(BuildFocus()));
+        _body.Add(WithStatus(BuildNews(), _news, nameof(NewsViewModel.Status), nameof(NewsViewModel.IsBusy)));
+        _body.Add(WithStatus(BuildMedia(), _news, nameof(NewsViewModel.Status), nameof(NewsViewModel.IsBusy)));
 
         for (var i = 0; i < _body.Children.Count; i++)
         {
             ((View)_body.Children[i]).IsVisible = i == (int)_section;
         }
 
+        _replayChrome = new VerticalStackLayout
+        {
+            IsVisible = _section is Section.Timing or Section.Focus,
+            Children = { BuildHero(), BuildHeader(), BuildFocusBanner() },
+        };
         var layout = new Grid
         {
             RowDefinitions =
             {
-                new RowDefinition(GridLength.Auto),
-                new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Star),
                 new RowDefinition(GridLength.Auto),
@@ -261,11 +262,9 @@ public sealed class PitWallPage : ContentPage, IDisposable
             BackgroundColor = Themes.Current.Background,
         };
 
-        layout.Add(BuildHero(), 0, 0);
-        layout.Add(BuildHeader(), 0, 1);
-        layout.Add(BuildFocusBanner(), 0, 2);
-        layout.Add(_body, 0, 3);
-        layout.Add(BuildBottomBar(), 0, 4);
+        layout.Add(_replayChrome, 0, 0);
+        layout.Add(_body, 0, 1);
+        layout.Add(BuildBottomBar(), 0, 2);
         return layout;
     }
 
@@ -324,25 +323,15 @@ public sealed class PitWallPage : ContentPage, IDisposable
         }
     }
 
-    private void RefreshReplayBadge()
-    {
-        if (_replayBadge is not { } badge)
-        {
-            return;
-        }
+    private Grid WithTimingStatus(View content) =>
+        WithStatus(content, _viewModel, nameof(PitWallViewModel.Status), nameof(PitWallViewModel.IsPreparingTiming));
 
-        var text = _runner.State.Phase switch
-        {
-            ReplayPhase.Ready => "RECORDED REPLAY",
-            ReplayPhase.Paused => "REPLAY PAUSED",
-            ReplayPhase.Ended => "REPLAY ENDED",
-            ReplayPhase.Unavailable => "REPLAY UNAVAILABLE",
-            _ => "LOADING REPLAY",
-        };
-        if (badge.Text != text)
-        {
-            badge.Text = text;
-        }
+    private static Grid WithStatus(View content, object source, string statusPath, string busyPath)
+    {
+        var pane = new Grid { RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) } };
+        pane.Add(Surfaces.StatusBar(source, statusPath, busyPath, wrap: true));
+        pane.Add(content, 0, 1);
+        return pane;
     }
 
     private void UpdatePauseButton()
@@ -387,9 +376,6 @@ public sealed class PitWallPage : ContentPage, IDisposable
             VerticalOptions = LayoutOptions.Center,
         };
 
-        var eyebrow = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.LiveText, bold: true);
-        _replayBadge = eyebrow;
-        RefreshReplayBadge();
         var headline = Bind(Surfaces.Text("session", Tokens.FontBody, Themes.Current.TextPrimary, bold: true),
             Label.TextProperty, nameof(PitWallViewModel.Headline));
         SemanticProperties.SetHeadingLevel(headline, SemanticHeadingLevel.Level1);
@@ -406,7 +392,6 @@ public sealed class PitWallPage : ContentPage, IDisposable
             Spacing = 1,
             Children =
             {
-                eyebrow,
                 Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TeleCyan, bold: true),
                     Label.TextProperty, nameof(PitWallViewModel.SelectedRace)),
                 headline,
@@ -1180,6 +1165,7 @@ public sealed class PitWallPage : ContentPage, IDisposable
     private void ShowSection(Section section)
     {
         _section = section;
+        _replayChrome?.IsVisible = section is Section.Timing or Section.Focus;
 
         if (_body is not null)
         {

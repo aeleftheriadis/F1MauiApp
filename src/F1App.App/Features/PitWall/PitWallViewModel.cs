@@ -211,7 +211,14 @@ public sealed partial class PitWallViewModel : ObservableObject
     public partial string LiveThrottle { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPreparingTiming))]
     public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPreparingTiming))]
+    public partial bool IsReplayLoading { get; set; }
+
+    public bool IsPreparingTiming => IsBusy || IsReplayLoading;
 
     [ObservableProperty]
     public partial bool IsLoaded { get; set; }
@@ -239,9 +246,9 @@ public sealed partial class PitWallViewModel : ObservableObject
         {
             _loadSerial++;
             ClearLoadedState();
+            IsBusy = false;
+            RefreshReplayState();
             Headline = "No session selected";
-            Subhead = "no replay for selected race";
-            SessionState = runner.Phase == ReplayPhase.Unavailable ? runner.Status : "choose a session to replay";
             Status = selected?.Problem ?? "This race has no replay selected. Open Results or Season to replay a session.";
             return;
         }
@@ -260,9 +267,30 @@ public sealed partial class PitWallViewModel : ObservableObject
         Status = "loading classification";
 
         var sessionKey = key;
-        var loaded = await _timing
-            .LoadAsync(sessionKey, runner.Label, _clock.UtcNow, cancellationToken)
-            .ConfigureAwait(true);
+        FetchResult<SessionTiming> loaded;
+        try
+        {
+            loaded = await _timing.LoadAsync(sessionKey, runner.Label, _clock.UtcNow, cancellationToken)
+                .ConfigureAwait(true);
+        }
+        catch (Exception exception)
+        {
+            if (serial == _loadSerial && generation == _runner.State.Generation)
+            {
+                Status = exception is OperationCanceledException
+                    ? "classification load cancelled"
+                    : $"pit wall unavailable: {exception.GetType().Name}";
+            }
+
+            throw;
+        }
+        finally
+        {
+            if (serial == _loadSerial && generation == _runner.State.Generation)
+            {
+                IsBusy = false;
+            }
+        }
 
         if (serial != _loadSerial || generation != _runner.State.Generation || sessionKey != _runner.SessionKey)
         {
@@ -300,13 +328,7 @@ public sealed partial class PitWallViewModel : ObservableObject
                 break;
         }
 
-        if (serial == _loadSerial)
-        {
-            IsBusy = false;
-        }
-
-        Subhead = runner.Label;
-        SessionState = ReplayLabel(_runner.State.Phase);
+        RefreshReplayState();
 
         await LoadContextAsync(generation, sessionKey, cancellationToken).ConfigureAwait(true);
     }
@@ -345,25 +367,22 @@ public sealed partial class PitWallViewModel : ObservableObject
     public void RefreshReplayState()
     {
         var state = _runner.State;
-        SessionState = ReplayLabel(state.Phase);
-        if (!_selection.IsReplayForSelection(state.Request))
-        {
-            Subhead = "no replay for selected race";
-        }
-        else
-        {
-            Subhead = state.Label;
-        }
+        var matches = _selection.IsReplayForSelection(state.Request);
+        var resolving = _selection.Current?.IsResolvingSchedule == true;
+        IsReplayLoading = resolving || (matches && state.Phase == ReplayPhase.Loading);
+        SessionState = resolving ? "Loading the race timetable…"
+            : !matches ? "No replay selected"
+            : state.Phase switch
+            {
+                ReplayPhase.Loading => "Loading replay",
+                ReplayPhase.Ready => "Recorded replay",
+                ReplayPhase.Paused => "Replay paused",
+                ReplayPhase.Ended => "Replay ended",
+                ReplayPhase.Unavailable => state.Status,
+                _ => "No replay selected",
+            };
+        Subhead = matches ? state.Label : "no replay for selected race";
     }
-
-    private static string ReplayLabel(ReplayPhase phase) => phase switch
-    {
-        ReplayPhase.Ready => "Recorded replay",
-        ReplayPhase.Paused => "Replay paused",
-        ReplayPhase.Ended => "Replay ended",
-        ReplayPhase.Unavailable => "Replay unavailable",
-        _ => "Loading replay",
-    };
 
     /// <summary>
     /// Reads the session's conditions and race-control messages.

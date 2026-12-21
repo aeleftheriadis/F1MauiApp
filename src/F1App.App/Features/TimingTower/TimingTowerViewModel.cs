@@ -52,6 +52,12 @@ public sealed partial class TimingTowerViewModel : ObservableObject
     [ObservableProperty]
     public partial string StatusLine { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowTiming))]
+    public partial bool IsLoading { get; set; }
+
+    public bool ShowTiming => !IsLoading;
+
     /// <summary>Air and track conditions for this session, empty when the provider published none.</summary>
     [ObservableProperty]
     public partial string Conditions { get; set; }
@@ -103,6 +109,7 @@ public sealed partial class TimingTowerViewModel : ObservableObject
         _renderedCount = 0;
         SessionLabel = "Replay timing";
         StatusLine = "Loading replay";
+        IsLoading = _runner.State is { Phase: ReplayPhase.Loading, Generation: var generation } && generation == expectedGeneration;
         HasFailed = false;
     }
 
@@ -111,48 +118,48 @@ public sealed partial class TimingTowerViewModel : ObservableObject
     public string? Render()
     {
         Span<TelemetryFrame> frames = stackalloc TelemetryFrame[TelemetrySnapshotStore.MaxDriverNumber];
-        if (_expectedGeneration is { } expected)
-        {
-            var current = _runner.State;
-            if (current.Generation != expected)
-            {
-                if (Rows.Count != 0 || _renderedState?.Generation != current.Generation)
-                {
-                    Rows.Clear();
-                    _rowsByDriver.Clear();
-                    Conditions = string.Empty;
-                    RaceControl = string.Empty;
-                    SessionLabel = "Replay replaced";
-                    StatusLine = "This replay was replaced by a newer request.";
-                    HasFailed = false;
-                    _renderedState = current;
-                    _renderedCount = 0;
-                }
-
-                return null;
-            }
-        }
-
         _runner.TryReadReplay(_expectedGeneration, frames, out var state, out var count);
-
-        if (!_selection.IsReplayForSelection(state.Request))
+        if (_expectedGeneration is { } expected && state.Generation != expected)
         {
+            IsLoading = false;
             if (Rows.Count != 0 || _renderedState?.Generation != state.Generation)
             {
                 Rows.Clear();
                 _rowsByDriver.Clear();
                 Conditions = string.Empty;
                 RaceControl = string.Empty;
-                SessionLabel = _selection.Current?.Title ?? "Timing";
-                StatusLine = state.Phase == ReplayPhase.Unavailable
+                SessionLabel = "Replay replaced";
+                StatusLine = "This replay was replaced by a newer request.";
+                HasFailed = false;
+                _renderedState = state;
+                _renderedCount = 0;
+            }
+
+            return null;
+        }
+
+        var selection = _selection.Current;
+        if (!_selection.IsReplayForSelection(state.Request))
+        {
+            IsLoading = !_expectedGeneration.HasValue && selection?.IsResolvingSchedule == true;
+            StatusLine = IsLoading ? "Loading the race timetable…"
+                : selection?.Problem ?? (state.Phase == ReplayPhase.Unavailable
                     ? state.Status
-                    : "No replay selected for this race. Open Results or Season to replay a session.";
+                    : "No replay selected for this race. Open Results or Season to replay a session.");
+            if (Rows.Count != 0 || _renderedState?.Generation != state.Generation)
+            {
+                Rows.Clear();
+                _rowsByDriver.Clear();
+                Conditions = string.Empty;
+                RaceControl = string.Empty;
+                SessionLabel = selection?.Title ?? "Timing";
                 HasFailed = false;
             }
 
             return null;
         }
 
+        IsLoading = state.Phase == ReplayPhase.Loading;
         if (state.Generation != _rowGeneration || (count == 0 && Rows.Count != 0))
         {
             Rows.Clear();
@@ -193,7 +200,7 @@ public sealed partial class TimingTowerViewModel : ObservableObject
                 ReplayPhase.Paused => $"Replay paused · {state.Label}",
                 ReplayPhase.Ended => $"Replay ended · {state.Label}",
                 ReplayPhase.Unavailable => $"Replay unavailable · {state.Label}",
-                _ => $"Loading replay · {state.Label}",
+                _ => state.Label,
             };
             StatusLine = state.Phase is ReplayPhase.Ready or ReplayPhase.Paused ? $"{count} cars · recorded samples" : state.Status;
             HasFailed = state.Phase == ReplayPhase.Unavailable;

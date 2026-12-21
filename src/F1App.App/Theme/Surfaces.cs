@@ -97,7 +97,7 @@ public static class Surfaces
     }
 
     /// <summary>Shows static loading feedback in an empty data region.</summary>
-    public static View LoadingPlaceholder(object source, string busyPath, string loadingText, string automationId)
+    public static View LoadingPlaceholder(object source, string busyPath, string loadingText, string automationId, string? statusPath = null)
     {
         ArgumentNullException.ThrowIfNull(source);
 
@@ -105,6 +105,10 @@ public static class Surfaces
         label.AutomationId = automationId;
         label.LineBreakMode = LineBreakMode.WordWrap;
         AutomationProperties.SetIsInAccessibleTree(label, true);
+        if (statusPath is not null)
+        {
+            label.SetBinding(Label.TextProperty, statusPath);
+        }
 
         var bars = new Grid
         {

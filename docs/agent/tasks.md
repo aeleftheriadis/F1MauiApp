@@ -502,15 +502,18 @@ Open items from docs/plan.md (source of truth for detail and status):
       `SemanticProperties.HeadingLevel`), T.6 (the two self-explanatory gates, Gate B needs people), T.7 (the rest).
 - [x] §T.6 Gate A first-screen audit — 2026-12-20: [15 Android / 14 Windows destinations, copy fixes and captures](findings.md#2026-12-20--gate-a-first-screen-comprehension). Windows has no More screen.
 - [~] §T.6 Gate B, native TalkBack, and narrow Android toolbar/section label clipping remain separate follow-ups.
-- [ ] 2026-12-21: Recheck Gate A on a working Windows app. Candidate and merged baseline both crashed before
-      Ailoha listened; see [PR preflight evidence](findings.md#2026-12-21--gate-a-and-alpha-artifact-pr-preflight).
+- [x] 2026-12-21: Rechecked the blocked Windows Gate A screens after closing the older debug window. Captured
+      eight screens; concurrent launch still fails, single launch works. See [evidence](findings.md#2026-12-21--windows-launch-recovery-and-replay-loading-feedback).
 - [ ] App-wide data loading feedback — [implementation plan](../superpowers/plans/2026-12-20-loading-feedback.md).
       The initial loading-feedback PR (#43) merged; the verification and rollout items below remain open.
   - [x] 2026-12-20: Facts pilot passed focused Ailoha checks on Windows and Android; re-review confirmed cached rows,
         source, and timestamps remain visible through failed refresh. See [evidence](findings.md#2026-12-20--facts-loading-pilot).
   - [ ] Calendar, list, Archive and detail-page changes are in place. The final Windows and Android Ailoha runs
         did not reach the second fixture refresh request; reconcile the fixture and complete independent review.
-  - [ ] Replay, Pit Wall, Track, Settings, and app-wide acceptance remain outside the initial PR.
+  - [x] 2026-12-21: Task 3 replay, Pit Wall, Track, and Settings loading implemented on `fix/replay-loading-feedback`;
+        10 regression checks and focused Ailoha on both platforms. See [evidence](findings.md#2026-12-21--windows-launch-recovery-and-replay-loading-feedback).
+  - [x] 2026-12-21: Android Appium device targeting corrected (`appium:udid`); final suite passed 7/7 on `emulator-5564`.
+  - [ ] Task 4 app-wide acceptance: complete cold/failed/cached refresh walkthrough, light mode and native speech.
 - [x] [§T.1 implementation](../superpowers/plans/2026-12-06-fetch-result-nothing-published.md) — 2026-12-06.
       331 telemetry, 13 visual and 6 Android Appium tests passed; Windows/Android Release, four format checks and 10
       C# tools passed. No C# 204 references. See [evidence](findings.md#2026-12-06--t1-execution).

@@ -184,17 +184,14 @@ public sealed partial class CircuitMapViewModel : ObservableObject
                         Facts = $"{schedule.Circuit.Name}, {schedule.Circuit.Country} · {outline.LapLengthMeters / 1000d:F2} km measured"
                             + $" · {outline.Points.Length} GPS points · race {raceSlot.Start.ToLocalTime().ToString("ddd dd MMM HH:mm", Dates.Culture)}";
                         Status = string.Empty;
-                        IsBusy = false;
                         return;
                     case NothingPublished:
                         continue;
                     case RateLimited limited:
                         Status = $"rate limited; retry in {limited.RetryAfterSeconds}s";
-                        IsBusy = false;
                         return;
                     case HttpFailure failure:
                         Status = $"circuit unavailable: {failure.StatusCode}: {failure.Reason}";
-                        IsBusy = false;
                         return;
                 }
             }
@@ -206,6 +203,12 @@ public sealed partial class CircuitMapViewModel : ObservableObject
             if (generation == _selectionGeneration)
             {
                 Status = "circuit selection cancelled";
+            }
+        }
+        finally
+        {
+            if (generation == _selectionGeneration)
+            {
                 IsBusy = false;
             }
         }

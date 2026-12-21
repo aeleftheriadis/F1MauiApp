@@ -11,6 +11,7 @@ public sealed partial class CompareViewModel : ObservableObject
 {
     private readonly SessionRunner _runner;
     private readonly RaceSelectionService _selection;
+    private long _driverGeneration;
 
     public CompareViewModel(SessionRunner runner, RaceSelectionService selection)
     {
@@ -35,6 +36,12 @@ public sealed partial class CompareViewModel : ObservableObject
     public partial string Status { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowChart))]
+    public partial bool IsLoading { get; set; }
+
+    public bool ShowChart => !IsLoading;
+
+    [ObservableProperty]
     public partial int LeftIndex { get; set; }
 
     [ObservableProperty]
@@ -52,21 +59,25 @@ public sealed partial class CompareViewModel : ObservableObject
     {
         var state = _runner.State;
         var session = state.Session;
+        var selection = _selection.Current;
+        var matches = _selection.IsReplayForSelection(state.Request);
+        IsLoading = selection?.IsResolvingSchedule == true || (matches && state.Phase == ReplayPhase.Loading);
 
-        if (session is null || session.Samples.IsEmpty || !_selection.IsReplayForSelection(state.Request))
+        if (session is null || session.Samples.IsEmpty || !matches)
         {
             var hadDrivers = Drivers.Count > 0;
-            var reason = _selection.Current?.Problem ?? "No replay is selected for this race. Open Results or Season to replay a session.";
             if (hadDrivers)
             {
                 Drivers.Clear();
-                Left = null;
-                Right = null;
-                EmptyReason = reason;
             }
 
-            Headline = _selection.Current?.Title ?? "compare";
-            Status = reason;
+            Left = null;
+            Right = null;
+            Headline = selection?.Title ?? "compare";
+            Status = selection?.IsResolvingSchedule == true ? "Loading the race timetable…"
+                : matches && state.Phase is ReplayPhase.Loading or ReplayPhase.Unavailable ? state.Status
+                : selection?.Problem ?? "No replay is selected for this race. Open Results or Season to replay a session.";
+            EmptyReason = Status;
             return hadDrivers;
         }
 
@@ -80,11 +91,13 @@ public sealed partial class CompareViewModel : ObservableObject
             .Select(number => session.DriverFor(number).Code)
             .ToArray();
 
-        if (Drivers.Count == labels.Length && Drivers.SequenceEqual(labels, StringComparer.Ordinal))
+        if (_driverGeneration == state.Generation && Drivers.Count == labels.Length
+            && Drivers.SequenceEqual(labels, StringComparer.Ordinal))
         {
             return false;
         }
 
+        _driverGeneration = state.Generation;
         Drivers.Clear();
 
         foreach (var label in labels)

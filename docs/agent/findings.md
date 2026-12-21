@@ -2549,6 +2549,39 @@ while its classification was loading; native speech was not tested. See `D:/F1Ga
 The fixed-height Archive rows still clip some secondary metadata at 1.3×, also visible in the earlier narrow capture;
 row layout is outside this PR. No report was submitted or live feed enabled.
 
-Fresh Windows Ailoha is blocked: both the candidate and a prior build with the same tree as the merged `master`
-crashed in `Microsoft.UI.Xaml.dll` (`0xc000027b`) before the agent listened. The earlier Gate A Windows captures
-remain historical evidence, not a pass on the current checkout.
+Fresh Windows Ailoha was blocked at preflight: both the candidate and a prior build with the same tree as the
+merged `master` crashed in `Microsoft.UI.Xaml.dll` (`0xc000027b`) before the agent listened. The follow-up below
+supersedes that launch status.
+
+## 2026-12-21 — Windows launch recovery and replay loading feedback
+
+Windows crash dumps unwrapped `0xc000027b` to `0x80070020` (sharing violation). After gracefully closing the
+older debug window, the worktree build launched and answered Ailoha. A second concurrent launch reproduced
+`0xc000027b`; a single launch succeeded again. The locked path was not isolated. No startup or provider code
+changed; run one unpackaged Debug instance during verification. Check the actual Ailoha port: this build used 9233
+on Windows; Android selected 9234 and was forwarded to 11265 on the host. The previously blocked Gate A screens
+(Season, Archive, Weekend, Results, Strategy, Timing, Settings, Report) were captured and inspected on Windows
+in `D:/F1GatePrTest/ailoha/windows-gatea-*.png`.
+
+The `fix/replay-loading-feedback` worktree implements plan Task 3. Compare and Timing take cold progress from
+replay phase/schedule resolution and reject prior generations. Timing keeps its last recorded frame at Ended.
+Track Follow has inline progress without hiding usable geometry; Atlas remains independent, and no-outline stops
+being busy. Pit Wall classification owns its status by request serial and generation, and News/Media show their
+own feed status. Settings uses the existing feed-test busy flag, not a block on navigation or the live-feed toggle.
+
+- Windows and Android Debug builds: zero warnings/errors (`D:/F1GatePrTest/replay-reviewed-*.log`).
+  Windows regression executable: 10/10; Telemetry: 436/436; Visuals: 16/16; Windows Appium: 4/4;
+  Android Appium: 7/7 (`D:/F1GatePrTest/replay-reviewed-android-appium-final.log`, about two minutes).
+- Windows and Android Ailoha screenshots in `D:/F1GatePrTest/ailoha/reviewed-{windows,android}-*.png`.
+  Dark mode, Android 411 dp at 1.3×. Inspected ended recorded timing/Compare and Track, switching Track to Atlas
+  (markers cleared), and Pit Wall News/Media with their own feed progress. On Android News also settled to real
+  headlines (`reviewed-android-news-settled.png`). Settings showed the test in progress without enabling the
+  live feed; Windows settled to connected/no frames. Android was still negotiating at the 11 s capture.
+- Android Appium's initial attempts had missing More/Season elements on the wrong device. A direct session probe
+  returned `deviceUDID: emulator-5554` with `deviceName: emulator-5564` requested: UiAutomator2 treats that name
+  as a label. The fixture now passes `F1APP_UDID` as `appium:udid`. The final run on 5564 passed all seven tests.
+- Pi-lens analyzed the standalone Results executable without its project references (even `System.Object` was
+  unresolved). CLI build/run with `ResultsAppBuild` supplied compiled and ran it; LSP coverage is incomplete.
+- Ailoha did not exercise every cold/failed replay transition, light mode, or native screen-reader speech.
+  Controlled test data stays in the test transport; UI captures used published recordings. Task 2 refresh fixtures
+  and app-wide acceptance remain open.
