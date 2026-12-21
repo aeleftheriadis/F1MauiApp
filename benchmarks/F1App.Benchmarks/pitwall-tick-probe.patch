@@ -1,0 +1,55 @@
+--- a/src/F1App.App/Features/PitWall/PitWallViewModel.cs
++++ b/src/F1App.App/Features/PitWall/PitWallViewModel.cs
+@@ -110,4 +110,11 @@
+     private int _loadSerial;
+
++    private const int ProbeWarmup = 20;
++    private const int ProbeSampleCount = 128;
++    private readonly (long Ticks, long Bytes, int Cars, int Rows)[] _readyProbe = new (long, long, int, int)[ProbeSampleCount];
++    private readonly (long Ticks, long Bytes, int Cars, int Rows)[] _endedProbe = new (long, long, int, int)[ProbeSampleCount];
++    private int _readyProbeSeen;
++    private int _endedProbeSeen;
++
+     public PitWallViewModel(SessionRunner runner, RaceSelectionService selection, OpenF1SessionTimingLoader timing, OpenF1Client client, TelemetrySnapshotStore store, SessionContextService context, IClock clock)
+     {
+@@ -392,4 +399,6 @@
+     public void Tick()
+     {
++        var startTicks = System.Diagnostics.Stopwatch.GetTimestamp();
++        var startBytes = GC.GetAllocatedBytesForCurrentThread();
+         var state = _runner.State;
+         if (!_selection.IsReplayForSelection(state.Request))
+@@ -451,3 +460,33 @@
+
+         UpdateFocus(speedByDriver);
++        var elapsed = System.Diagnostics.Stopwatch.GetTimestamp() - startTicks;
++        var allocated = GC.GetAllocatedBytesForCurrentThread() - startBytes;
++        RecordTickProbe(replayState, elapsed, allocated, count);
++    }
++
++    private void RecordTickProbe(ReplayState state, long ticks, long bytes, int cars)
++    {
++        if (state.Session is not { } session || state.Phase is not (ReplayPhase.Ready or ReplayPhase.Ended))
++        {
++            return;
++        }
++
++        var ready = state.Phase == ReplayPhase.Ready;
++        var buffer = ready ? _readyProbe : _endedProbe;
++        ref var seen = ref (ready ? ref _readyProbeSeen : ref _endedProbeSeen);
++        var index = seen++ - ProbeWarmup;
++        if ((uint)index >= buffer.Length)
++        {
++            return;
++        }
++
++        buffer[index] = (ticks, bytes, cars, Rows.Count);
++        if (index + 1 == buffer.Length)
++        {
++            var directory = Environment.GetEnvironmentVariable("F1_TICK_PROBE_DIR") ?? FileSystem.CacheDirectory;
++            var path = Path.Combine(directory, $"pitwall-tick-{state.Phase}-{session.SessionKey}.csv");
++            File.WriteAllLines(path, new[] { "phase,session,sampleCount,ticks,frequency,bytes,cars,rows" }.Concat(
++                buffer.Select(sample => $"{state.Phase},{session.SessionKey},{session.Samples.Length},{sample.Ticks}," +
++                    $"{System.Diagnostics.Stopwatch.Frequency},{sample.Bytes},{sample.Cars},{sample.Rows}")));
++        }
+     }

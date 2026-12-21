@@ -126,8 +126,7 @@ public sealed class ReportIssuePage : ContentPage
                 Children =
                 {
                     Surfaces.PageIntro(
-                        "Builds a crash report from your description and the app's own log, and opens it as a prefilled "
-                        + "GitHub issue in your browser; nothing here needs a token."),
+                        "Draft a GitHub issue. Attach the last crash only if you choose."),
                     Surfaces.Text("WHAT KIND", Tokens.FontCaption, Themes.Current.TextSecondary, bold: true),
                     new HorizontalStackLayout
                     {

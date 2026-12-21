@@ -287,7 +287,7 @@ public sealed class ResultsPage : ContentPage
                 _mapButton,
                 // The one stateful action in the app: pressing it changes what Timing and Track show, and neither of
                 // those screens is visible from here. Saying so costs one line and removes the guesswork.
-                Surfaces.PageIntro("Replay loads recorded telemetry for Timing and the matching circuit map."),
+                Surfaces.PageIntro("Session results from OpenF1. Replay a recorded session when available."),
                 replayStatus,
                 status,
             },

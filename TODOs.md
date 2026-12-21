@@ -75,8 +75,9 @@ Nightmanager implementation queue.
   - Spec: `specs/ready-windows-ui-interaction-coverage.md`
   - Scope: Add WinCore Windows tests for Results replay selection and Archive search/segment interactions.
   - Acceptance: Deterministic selectors; no live-provider dependency where avoidable; Android stays green.
-  - Blocked: On the current Android APK, 6 tests passed and the contextual replay test failed waiting for the Timing
-    link. Diagnose that flow on a known-good recorded session before treating the Android gate as green.
+  - Blocked: The earlier replay-link failure did not recur on the current Debug APK (Android 7/7; Windows baseline
+    4/4). The new Windows interactions still need stable selectors and a published/cached or isolated data path;
+    the existing pass does not validate those additions.
   - Notes: Converted from `docs/agent/tasks.md` UI-lane gap.
 
 - [ready] Track late-photo cancellation
@@ -84,6 +85,8 @@ Nightmanager implementation queue.
   - Spec: `specs/ready-track-late-photo-cancellation.md`
   - Scope: Prove and enforce stale photo/credit completion cannot restore old Track art.
   - Acceptance: Controlled late-photo evidence; generation guards consistent; atlas/replay remain independent.
+  - Evidence: Controlled Montréal → Monte Carlo passed on Windows and Android without a product-code change.
+    See `docs/agent/findings.md` (2026-12-20 — Track late-photo acceptance); raw captures are local.
   - Notes: Converted from `docs/plan.md` §T.8 Task 2 and `docs/agent/tasks.md`.
 
 - [ready] Replay tick benchmark
@@ -91,6 +94,8 @@ Nightmanager implementation queue.
   - Spec: `specs/ready-replay-tick-benchmark.md`
   - Scope: Measure the actual MAUI replay tick/frame cost and record a reproducible baseline.
   - Acceptance: Named path, command/environment, time/allocation evidence; no wall-clock CI gate.
+  - Evidence: Windows Release Timing tick measured on the MAUI dispatcher with real Yas Marina frames.
+    See `benchmarks/F1App.Benchmarks/BASELINE.md`; raw CSVs are local.
   - Notes: Converted from `docs/plan.md` §T.8 Task 2 and `docs/agent/tasks.md`.
 
 - [ready] Navigation residual evidence
@@ -98,14 +103,19 @@ Nightmanager implementation queue.
   - Spec: `specs/ready-navigation-residual-evidence.md`
   - Scope: Close T.8 remaining evidence: forced replaced state, Back/focus/scroll, Android clean Season, future-row guard, two-race walkthrough.
   - Acceptance: Separate Windows/Android evidence; fix defects found; add tests where seams allow.
-  - Notes: Converted from `docs/plan.md` §T.8 and `docs/agent/tasks.md`; human TalkBack gates remain separate.
+  - Evidence: Windows Season Detail Back and two recorded Timing races; Android contextual Back. Android Season
+    still reports HTTP 403. See `docs/agent/findings.md` (2026-12-20 — Navigation residual evidence).
+  - Notes: Converted from `docs/plan.md` §T.8 and `docs/agent/tasks.md`; forced contextual replacement, future-row
+    requests and native focus/speech remain open.
 
-- [ready] Self-explanatory Gate A audit
+- [done] Self-explanatory Gate A audit
 
   - Spec: `specs/ready-self-explanatory-gate-a.md`
   - Scope: Run the mechanical 15-destination Gate A comprehension audit and fix failing intro/source copy.
   - Acceptance: Per-destination pass/fail with platform and screenshot/evidence; both platforms where available.
-  - Notes: Converted from `docs/plan.md` §T.6; Gate B remains human-only.
+  - Verified: [Gate A readout](docs/agent/findings.md#2026-12-20--gate-a-first-screen-comprehension) covers all 15
+    Android and 14 Windows destinations and documents offline/blocked states and narrow Android chrome issues.
+  - Notes: Gate B remains human-only; native speech was not tested.
 
 - [done] Document OpenF1/Jolpica round-number seam
 

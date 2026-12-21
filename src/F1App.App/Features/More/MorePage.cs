@@ -30,7 +30,7 @@ public sealed class MorePage : ContentPage
             Children =
             {
                 Surfaces.PageIntro(
-                    "The rest of the app, grouped by the question it answers."),
+                    "More race tools, records and settings. Choose a section below."),
             },
         });
 
