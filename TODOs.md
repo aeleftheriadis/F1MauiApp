@@ -98,15 +98,16 @@ Nightmanager implementation queue.
     See `benchmarks/F1App.Benchmarks/BASELINE.md`; raw CSVs are local.
   - Notes: Converted from `docs/plan.md` §T.8 Task 2 and `docs/agent/tasks.md`.
 
-- [ready] Navigation residual evidence
+- [blocked] Navigation residual evidence
 
   - Spec: `specs/ready-navigation-residual-evidence.md`
   - Scope: Close T.8 remaining evidence: forced replaced state, Back/focus/scroll, Android clean Season, future-row guard, two-race walkthrough.
   - Acceptance: Separate Windows/Android evidence; fix defects found; add tests where seams allow.
-  - Evidence: Windows Season Detail Back and two recorded Timing races; Android contextual Back. Android Season
-    still reports HTTP 403. See `docs/agent/findings.md` (2026-12-20 — Navigation residual evidence).
-  - Notes: Converted from `docs/plan.md` §T.8 and `docs/agent/tasks.md`; forced contextual replacement, future-row
-    requests and native focus/speech remain open.
+  - Evidence: [Windows and Android follow-up](docs/agent/findings.md#2026-12-21--contextual-navigation-residual-evidence)
+    verified forced replacement, contextual Back and two recorded races. Windows Season Detail Back retained the
+    viewport but lost row focus; Android Season still reports HTTP 403.
+  - Blocked: Future-row reason and zero-request check require a real Season calendar with future rows. Android
+    Season Detail Back and native focus/speech still need acceptance. Use Weekend for the Android two-race check.
 
 - [done] Self-explanatory Gate A audit
 

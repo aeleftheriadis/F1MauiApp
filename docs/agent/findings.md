@@ -2585,3 +2585,35 @@ own feed status. Settings uses the existing feed-test busy flag, not a block on 
 - Ailoha did not exercise every cold/failed replay transition, light mode, or native screen-reader speech.
   Controlled test data stays in the test transport; UI captures used published recordings. Task 2 refresh fixtures
   and app-wide acceptance remain open.
+
+## 2026-12-21 — Contextual navigation residual evidence
+
+Base `f8751d9`; no production code changed. Ailoha captures and trees are under local `D:/F1GatePrTest/navigation/`.
+Windows used one unpackaged Debug instance (port 9233); Android used `emulator-5564` (411 dp, 1.3×,
+`adb -s emulator-5564 forward tcp:11265 tcp:9234` after the agent moved to 9234). Both were dark mode.
+
+| Scenario | Windows | Android |
+| --- | --- | --- |
+| Abu Dhabi → China forced from inside a contextual child | Used **Change race** on Replay Map; the retained map cleared its outline and markers. Back → Results → Replay Timing showed **Replay replaced**, without rows. See `windows-contextual-{map,timing}*.png`. | Used **Change race** on Replay Timing (`adb -s emulator-5564 shell input tap 898 210` at 1080×2400). The retained Timing lost rows; Back → Results → Replay Map had no outline or markers. See `android-contextual-{map,timing}*.png`. |
+| Contextual Back | Ailoha `ui navigate --back` returned through Results to Weekend, showing the newly selected China timetable after replacement (`windows-map-back-results.png`, `windows-back-weekend.png`). | Native Back (`adb -s emulator-5564 shell input keyevent 4`) returned both children to Results. Without changing race, China Results → Weekend retained the Sprint, Qualifying and Race viewport (`android-china-weekend-race.png`, `android-china-weekend-back-same-race.png`). |
+| Two published Race recordings | Abu Dhabi `weekend.results.11436`, then China `season.replay.R02` → standalone Timing; both had 22 cars (`windows-contextual-timing.png`, `windows-china-standalone-timing.png`). | Abu Dhabi `weekend.results.11436`, then China `weekend.results.11245` through the shared race picker; both had 22 cars (`android-contextual-timing.png`, `android-china-contextual-{results,timing}.png`). This does not verify Season replay. |
+| Season → Race Detail → Back | `season.details.R02` opened China. `ui focus` made the row action `IsFocused=True` before navigation and `ui prop get ... IsFocused` returned `False` after Back; the viewport stayed put. See `windows-season-focus-{before,after}.png`. Reselect the visible row to continue; no automatic focus claim. | Current install still showed no calendar and Jolpica HTTP 403 (`android-season-403.png`), consistent with the earlier clean-state check. Season Detail Back was blocked. App data was not wiped. |
+| Future round | 2027 Jolpica calendar returned HTTP 403 (`windows-future-season.png`). No real future row to exercise. | Season was already provider-blocked. No real future row to exercise. |
+
+Reproduce the forced transition after entering contextual Results: Ailoha `ui tap weekend.results.11436`, tap
+**Replay this session**, then `ui tap results.replay.map` (Windows) or `ui tap results.replay.timing` (Android).
+Open **Change race**, inspect the tree to find the Grand Prix picker, then use Ailoha
+`ui prop set <picker-id> SelectedIndex 1` for the Chinese GP in the 2026 list. This runs the picker handler; it
+changes neither telemetry nor app code. The chooser pops back to the original child. Inspect the screenshot and
+then use Back to open the other replay child from the old Results.
+
+- Source inspection only: `SeasonHubPage.OpenRaceDetailsAsync` returns with **Race details publish after the race
+  starts** before resolving or selecting `RaceDetailPage`. No claim of a runtime zero-request check. Native speech
+  and automatic focus restoration remain open.
+- Locked Debug builds for Windows `-p:WindowsPackageType=None` and Android `-p:EmbedAssembliesIntoApk=true`:
+  zero warnings/errors. Release Telemetry 436/436 and Visuals 16/16. Appium Windows 4/4 (`F1APP_EXE` set to this
+  worktree build), Android 7/7 (`F1APP_UDID=emulator-5564`); see `{windows,android}-{build,appium}.log`.
+- The 10-case `ResultsSelectionChecks` runner passed with `ResultsAppBuild` set to this worktree's Debug Windows
+  output. `EndedContextualReplayRetainsFinalFrameUntilReplaced` now proves a populated ended child clears its row
+  when a newer generation is loading. The same CLI runner in the old worktree also passed 10/10 despite the
+  cached LSP missing-framework errors; no LSP result supersedes the successful compiler/run.
