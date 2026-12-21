@@ -40,7 +40,6 @@ public sealed class PitStopLeadersPage : ContentPage
         {
             _viewModel.SelectedSeason = _season.SelectedIndex;
             await LoadAsync();
-            Content = BuildContent();
         };
 
         SemanticProperties.SetDescription(_season, "Season whose pit-stop board is shown");
@@ -66,21 +65,11 @@ public sealed class PitStopLeadersPage : ContentPage
 
     private async Task LoadAsync()
     {
-        try
-        {
-            await _viewModel.LoadAsync(CancellationToken.None);
-        }
-        catch (Exception exception)
-        {
-            _viewModel.Status = $"pit stops unavailable: {exception.GetType().Name}";
-            F1App.Services.Diagnostics.Write("PAGE", exception, "pit stop leaders");
-        }
-        finally
-        {
-            // The page is built once per load, not bound: the rows and the headline both arrive after the first read,
-            // and a layout built before it would show an empty board beside a status line saying the season was read.
-            Content = BuildContent();
-        }
+        // The layout is a snapshot: remove the previous season's rows before awaiting the new board.
+        var pending = _viewModel.LoadAsync(CancellationToken.None);
+        Content = BuildContent();
+        await pending;
+        Content = BuildContent();
     }
 
     private View BuildContent()

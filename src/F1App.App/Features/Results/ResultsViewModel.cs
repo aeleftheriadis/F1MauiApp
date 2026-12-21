@@ -36,7 +36,9 @@ public sealed partial class ResultsViewModel : ObservableObject
     private readonly SessionRunner _runner;
     private readonly OpenF1Client _client;
     private readonly TimeProvider _timeProvider;
+    private RaceReference? _race;
     private WeekendSchedule? _schedule;
+    private string _classificationStatus = string.Empty;
     private SessionSlot? _selected;
     private long _selectionLoad;
     private long _appliedRevision;
@@ -89,7 +91,12 @@ public sealed partial class ResultsViewModel : ObservableObject
     public partial string ReplayStatus { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsColdLoading), nameof(ShowResults))]
     public partial bool IsBusy { get; set; }
+
+    public bool IsColdLoading => IsBusy && Rows.Count == 0;
+
+    public bool ShowResults => !IsColdLoading;
 
     [ObservableProperty]
     public partial int SelectedSession { get; set; }
@@ -122,7 +129,7 @@ public sealed partial class ResultsViewModel : ObservableObject
         _appliedRevision = long.MinValue;
         _schedule = schedule;
         _selected = slot;
-        Rows.Clear();
+        ClearClassification();
         SessionNames.Clear();
         ReplayStatus = string.Empty;
         ReplayGeneration = 0;
@@ -137,7 +144,11 @@ public sealed partial class ResultsViewModel : ObservableObject
     /// <summary>Loads the fixed contextual slot exactly once per explicit visit.</summary>
     public Task LoadContextAsync(WeekendSchedule schedule, SessionSlot slot, CancellationToken cancellationToken)
     {
-        SetSessionContext(schedule, slot);
+        if (!_isContextual || _contextSchedule != schedule || _contextSlot != slot)
+        {
+            SetSessionContext(schedule, slot);
+        }
+
         return LoadSessionAsync(slot, cancellationToken);
     }
 
@@ -145,7 +156,22 @@ public sealed partial class ResultsViewModel : ObservableObject
     /// <returns>The index that should be selected by default, or -1.</returns>
     public async Task<int> EnsureScheduleAsync(bool refresh, CancellationToken cancellationToken)
     {
-        await _selection.EnsureInitializedAsync(cancellationToken).ConfigureAwait(true);
+        if (_selection.Current is null)
+        {
+            IsBusy = true;
+            Status = "loading timetable";
+            try
+            {
+                await _selection.EnsureInitializedAsync(cancellationToken).ConfigureAwait(true);
+            }
+            finally
+            {
+                if (_selection.Current is null)
+                {
+                    IsBusy = false;
+                }
+            }
+        }
         if (refresh && _selection.Current is { } current)
         {
             await _selection.SelectAsync(current.Race, cancellationToken, refresh: true).ConfigureAwait(true);
@@ -153,7 +179,7 @@ public sealed partial class ResultsViewModel : ObservableObject
 
         ApplySelection();
 
-        if (_schedule is null)
+        if (_schedule is null || _selection.Current?.Schedule is null)
         {
             return -1;
         }
@@ -186,9 +212,38 @@ public sealed partial class ResultsViewModel : ObservableObject
 
         _appliedRevision = snapshot.Revision;
         _selectionLoad++;
-        _selected = null;
+        var sameRace = _race == snapshot.Race;
+        _race = snapshot.Race;
+
+        if (sameRace && _schedule is not null)
+        {
+            if (snapshot.Schedule is null)
+            {
+                Status = WithClassification(snapshot.Problem ?? "loading timetable for this race",
+                    retained: !snapshot.IsResolvingSchedule);
+                IsBusy = snapshot.IsResolvingSchedule;
+                return;
+            }
+
+            if (_schedule.Sessions.SequenceEqual(snapshot.Schedule.Sessions))
+            {
+                _schedule = snapshot.Schedule;
+                Headline = snapshot.Title;
+                Status = Rows.Count > 0 ? _classificationStatus : $"{_schedule.Circuit.Name}, {_schedule.Circuit.Country}";
+                IsBusy = false;
+                return;
+            }
+        }
+
+        var refreshedSlot = sameRace && _selected?.SessionKey is { } key
+            ? snapshot.Schedule?.Sessions.FirstOrDefault(slot => slot.SessionKey == key)
+            : null;
+        _selected = refreshedSlot;
         _schedule = snapshot.Schedule;
-        Rows.Clear();
+        if (refreshedSlot is null)
+        {
+            ClearClassification();
+        }
         SessionNames.Clear();
         ReplayStatus = string.Empty;
         SelectedSession = -1;
@@ -209,7 +264,7 @@ public sealed partial class ResultsViewModel : ObservableObject
             SessionNames.Add($"{slot.Name} · {Dates.DayTime(slot.Start)}");
         }
 
-        Status = $"{_schedule.Circuit.Name}, {_schedule.Circuit.Country}";
+        Status = Rows.Count > 0 ? _classificationStatus : $"{_schedule.Circuit.Name}, {_schedule.Circuit.Country}";
     }
 
     /// <summary>Loads the timing table for the session at <paramref name="index"/>.</summary>
@@ -229,10 +284,10 @@ public sealed partial class ResultsViewModel : ObservableObject
         if (_selected != slot)
         {
             ReplayStatus = string.Empty;
+            ClearClassification();
         }
 
         _selected = slot;
-        Rows.Clear();
         CanReplay = slot.HasTelemetry();
         IsBusy = true;
 
@@ -244,10 +299,11 @@ public sealed partial class ResultsViewModel : ObservableObject
                 return;
             }
 
-            Status = $"loading {slot.Name}";
+            Status = WithClassification($"loading {slot.Name}");
             var loaded = await _timingLoader
                 .LoadAsync(sessionKey, slot.Name, slot.Start, cancellationToken)
-                .ConfigureAwait(true);
+                .WaitAsync(cancellationToken).ConfigureAwait(true);
+            cancellationToken.ThrowIfCancellationRequested();
 
             if (load != _selectionLoad)
             {
@@ -256,14 +312,14 @@ public sealed partial class ResultsViewModel : ObservableObject
 
             if (loaded is not SessionTiming timing)
             {
-                Status = loaded switch
+                Status = WithClassification(loaded switch
                 {
                     HttpFailure failure when OpenF1Access.IsSessionRestriction(failure) => OpenF1Access.RestrictedDuringSession,
                     NothingPublished or HttpFailure { StatusCode: 404 } when slot.Start > _timeProvider.GetUtcNow() =>
                         "no classification published for this session yet",
                     NothingPublished or HttpFailure or RateLimited => FetchStatus.Describe(loaded, "results"),
                     _ => "results unavailable",
-                };
+                }, retained: true);
                 return;
             }
 
@@ -272,30 +328,55 @@ public sealed partial class ResultsViewModel : ObservableObject
             var best2 = timing.Entries.Min(static entry => entry.BestSector2 ?? TimeSpan.MaxValue);
             var best3 = timing.Entries.Min(static entry => entry.BestSector3 ?? TimeSpan.MaxValue);
 
-            var (official, officialStatus) = await LoadOfficialAsync(sessionKey, cancellationToken).ConfigureAwait(true);
+            var (official, officialStatus) = await LoadOfficialAsync(sessionKey, cancellationToken)
+                .WaitAsync(cancellationToken).ConfigureAwait(true);
+            cancellationToken.ThrowIfCancellationRequested();
             if (load != _selectionLoad)
             {
                 return;
             }
 
-            var grid = await LoadGridAsync(slot, cancellationToken).ConfigureAwait(true);
+            var grid = await LoadGridAsync(slot, cancellationToken)
+                .WaitAsync(cancellationToken).ConfigureAwait(true);
+            cancellationToken.ThrowIfCancellationRequested();
             if (load != _selectionLoad)
             {
                 return;
             }
 
-            var passes = await LoadOvertakesAsync(sessionKey, cancellationToken).ConfigureAwait(true);
+            var passes = await LoadOvertakesAsync(sessionKey, cancellationToken)
+                .WaitAsync(cancellationToken).ConfigureAwait(true);
+            cancellationToken.ThrowIfCancellationRequested();
             if (load != _selectionLoad)
             {
                 return;
             }
 
-            foreach (var entry in timing.Entries)
+            var rows = timing.Entries.Select(entry => ToRow(entry, best1, best2, best3, official, grid, passes)).ToArray();
+            Rows.Clear();
+            foreach (var row in rows)
             {
-                Rows.Add(ToRow(entry, best1, best2, best3, official, grid, passes));
+                Rows.Add(row);
             }
 
-            Status = $"{timing.Entries.Length} drivers · {timing.Start.ToLocalTime().ToString("ddd dd MMM HH:mm", Dates.Culture)} · {officialStatus}";
+            _classificationStatus = $"{timing.Entries.Length} drivers · {timing.Start.ToLocalTime().ToString("ddd dd MMM HH:mm", Dates.Culture)} · {officialStatus}";
+            Status = _classificationStatus;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            if (load == _selectionLoad)
+            {
+                Status = WithClassification($"{slot.Name} results load cancelled", retained: true);
+            }
+        }
+        catch (Exception exception)
+        {
+            if (load == _selectionLoad)
+            {
+                Status = WithClassification($"could not load session results: {exception.GetType().Name}", retained: true);
+            }
+
+            F1App.Services.Diagnostics.Write("PAGE", exception, "session results");
         }
         finally
         {
@@ -305,6 +386,18 @@ public sealed partial class ResultsViewModel : ObservableObject
             }
         }
     }
+
+    private void ClearClassification()
+    {
+        Rows.Clear();
+        _classificationStatus = string.Empty;
+        OnPropertyChanged(nameof(IsColdLoading));
+        OnPropertyChanged(nameof(ShowResults));
+    }
+
+    private string WithClassification(string message, bool retained = false) => Rows.Count == 0
+        ? message
+        : $"{message} · {(retained ? "showing previous classification · " : string.Empty)}{_classificationStatus}";
 
     /// <summary>Switches the app's replay to the session on screen.</summary>
     public async Task ReplaySelectedAsync(CancellationToken cancellationToken)

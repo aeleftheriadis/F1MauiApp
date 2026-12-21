@@ -96,6 +96,47 @@ public static class Surfaces
         };
     }
 
+    /// <summary>Shows static loading feedback in an empty data region.</summary>
+    public static View LoadingPlaceholder(object source, string busyPath, string loadingText, string automationId)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        var label = Text(loadingText, Tokens.FontBody, Themes.Current.TextSecondary);
+        label.AutomationId = automationId;
+        label.LineBreakMode = LineBreakMode.WordWrap;
+        AutomationProperties.SetIsInAccessibleTree(label, true);
+
+        var bars = new Grid
+        {
+            RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto) },
+            ColumnDefinitions = { new ColumnDefinition(new GridLength(2, GridUnitType.Star)), new ColumnDefinition(GridLength.Star) },
+            RowSpacing = Tokens.Space2,
+            InputTransparent = true,
+        };
+        bars.SetValue(AutomationProperties.ExcludedWithChildrenProperty, true);
+        var longBar = Bar();
+        bars.Add(longBar);
+        bars.SetColumnSpan(longBar, 2);
+        bars.Add(Bar(), 0, 1);
+
+        var placeholder = Card(new VerticalStackLayout
+        {
+            Spacing = Tokens.Space2,
+            Children = { label, bars },
+        }, new Thickness(Tokens.Space4, Tokens.Space2));
+        placeholder.VerticalOptions = LayoutOptions.Start;
+        placeholder.BindingContext = source;
+        placeholder.SetBinding(VisualElement.IsVisibleProperty, busyPath);
+        return placeholder;
+
+        static BoxView Bar() => new()
+        {
+            HeightRequest = Tokens.Space2,
+            CornerRadius = Tokens.RadiusSmall,
+            Color = Themes.Current.Border,
+        };
+    }
+
     /// <summary>
     /// The status row every screen ends with: a spinner while work is running, the sentence either way.
     /// </summary>
@@ -103,7 +144,7 @@ public static class Surfaces
     /// A load that shows nothing but text looks frozen. The spinner is the platform's own progress affordance
     /// and it is tied to the view model's <c>IsBusy</c>, so a screen cannot report "loading" without showing it.
     /// </remarks>
-    public static View StatusBar(object source, string statusPath, string busyPath, bool wrap = false)
+    public static View StatusBar(object source, string statusPath, string busyPath, bool wrap = false, RefreshView? pullToRefresh = null)
     {
         ArgumentNullException.ThrowIfNull(source);
 
@@ -118,6 +159,19 @@ public static class Surfaces
         };
         spinner.SetBinding(ActivityIndicator.IsRunningProperty, busyPath);
         spinner.SetBinding(VisualElement.IsVisibleProperty, busyPath);
+        if (pullToRefresh is not null)
+        {
+            spinner.Triggers.Add(new DataTrigger(typeof(ActivityIndicator))
+            {
+                Binding = new Binding(nameof(RefreshView.IsRefreshing), source: pullToRefresh),
+                Value = true,
+                Setters =
+                {
+                    new Setter { Property = VisualElement.IsVisibleProperty, Value = false },
+                    new Setter { Property = ActivityIndicator.IsRunningProperty, Value = false },
+                },
+            });
+        }
 
         var label = Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
         label.SetBinding(Label.TextProperty, statusPath);

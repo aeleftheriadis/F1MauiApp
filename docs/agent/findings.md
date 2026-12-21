@@ -2374,3 +2374,23 @@ activity was verified unchanged.
 - The branch records the fixture correction and blocker, not a completed batch. No Windows coverage was added,
   and the Windows build, suite and format checks were not run in this attempt. First determine why the current replay
   flow does not expose a Timing link; prefer a verified cached or recorded session over a live-provider dependency.
+
+## 2026-12-20 — Data loading feedback discovery
+
+`Surfaces.StatusBar` already binds a native activity indicator to a busy property. Facts uses it in the footer,
+while its main empty view binds only to status text. Season has a separate inline indicator implementation;
+Track has a busy property and textual circuit fallback. These are starting points, not a coverage claim. The owner
+selected removal of the skeleton on terminal failure; the [design](../superpowers/specs/2026-12-20-loading-feedback-design.md)
+proposes reusing existing indicators and checking every data-loading surface. No app code changed in discovery.
+
+## 2026-12-20 — Facts loading pilot
+
+On `feature/loading-feedback`, Facts uses the static shared placeholder when cold, replaces it with the actual
+HTTP 403 on terminal refusal, and retains the current rows, Jolpica attribution, and original snapshot time on
+failed refresh. Independent re-review confirmed the source/time fix. The Ailoha runner reproduced the missing
+source/time on both platforms before the fix and passed afterward on Windows and Android; Android native pull
+at 1.3× showed one spinner while retaining the footer. The original pilot also passed in both themes.
+
+Commands, screenshots, and UI trees are in `.superpowers/sdd/2026-12-20-loading-feedback/task-1-report.md`
+inside the feature worktree. Windows touch pull and native speech were not verified. The Android footer is
+accessible, but its automatic success announcement omits source/time; track that in the final review.

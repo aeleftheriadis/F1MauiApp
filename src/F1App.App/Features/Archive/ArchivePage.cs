@@ -153,6 +153,12 @@ public sealed class ArchivePage : ContentPage
         var lists = new Grid { BackgroundColor = Themes.Current.Background, Children = { races, records } };
 
         var refresh = new RefreshView { Content = lists };
+        refresh.Triggers.Add(new DataTrigger(typeof(RefreshView))
+        {
+            Binding = new Binding(nameof(ArchiveViewModel.IsSyncing)),
+            Value = true,
+            Setters = { new Setter { Property = RefreshView.IsRefreshingProperty, Value = false } },
+        });
         refresh.Command = new Command(async () =>
         {
             await LoadAsync();
@@ -211,7 +217,7 @@ public sealed class ArchivePage : ContentPage
             Grid.SetColumnSpan(syncPanel, 2);
             wideLayout.Add(coveragePanel, 0, 2);
             Grid.SetColumnSpan(coveragePanel, 2);
-            var wideStatus = RestingStatus();
+            var wideStatus = RestingStatus(refresh);
             wideLayout.Add(wideStatus, 0, 3);
             Grid.SetColumnSpan(wideStatus, 2);
             wideLayout.Add(split, 0, 4);
@@ -244,7 +250,7 @@ public sealed class ArchivePage : ContentPage
         Grid.SetColumnSpan(syncPanel, 2);
         layout.Add(coveragePanel, 0, 3);
         Grid.SetColumnSpan(coveragePanel, 2);
-        var status = RestingStatus();
+        var status = RestingStatus(refresh);
         layout.Add(status, 0, 4);
         Grid.SetColumnSpan(status, 2);
         layout.Add(refresh, 0, 5);
@@ -381,13 +387,14 @@ public sealed class ArchivePage : ContentPage
     /// Hidden while the download runs — the panel above the list owns that sentence, and a strip repeating
     /// "archive not synced yet" under a progress bar reads like a second, contradictory message.
     /// </remarks>
-    private View RestingStatus()
+    private View RestingStatus(RefreshView refresh)
     {
         var status = Surfaces.StatusBar(
             _viewModel,
             nameof(ArchiveViewModel.Status),
             nameof(ArchiveViewModel.IsBusy),
-            wrap: true);
+            wrap: true,
+            pullToRefresh: refresh);
 
         status.SetBinding(
             VisualElement.IsVisibleProperty,

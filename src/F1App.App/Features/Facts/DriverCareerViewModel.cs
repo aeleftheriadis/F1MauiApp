@@ -65,6 +65,12 @@ public sealed partial class DriverCareerViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanLoadResults))]
+    public partial bool IsLoadingResults { get; private set; }
+
+    public bool CanLoadResults => !IsLoadingResults;
+
     /// <summary>Progress of the career read: three paged requests is a wait worth reporting.</summary>
     [ObservableProperty]
     public partial string ResultsStatus { get; set; }
@@ -134,12 +140,12 @@ public sealed partial class DriverCareerViewModel : ObservableObject
             return;
         }
 
-        if (Results.Count > 0)
+        if (IsLoadingResults || Results.Count > 0)
         {
             return;
         }
 
-        IsBusy = true;
+        IsLoadingResults = true;
         ResultsStatus = "career results: starting";
 
         try
@@ -184,7 +190,7 @@ public sealed partial class DriverCareerViewModel : ObservableObject
         }
         finally
         {
-            IsBusy = false;
+            IsLoadingResults = false;
         }
     }
 

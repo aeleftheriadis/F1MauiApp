@@ -29,6 +29,8 @@ public sealed partial class StrategyViewModel : ObservableObject
     private readonly OpenF1StrategyLoader _strategyLoader;
     private readonly TimeProvider _timeProvider;
     private WeekendSchedule? _schedule;
+    private SessionSlot? _loadedSlot;
+    private string _stintSummary = string.Empty;
     private long _selectionLoad;
     private long _appliedRevision;
 
@@ -65,8 +67,24 @@ public sealed partial class StrategyViewModel : ObservableObject
     /// <summary>Loads the selected race's timetable and returns the index to select.</summary>
     public async Task<int> EnsureScheduleAsync(CancellationToken cancellationToken)
     {
-        await _selection.EnsureInitializedAsync(cancellationToken).ConfigureAwait(true);
-        ApplySelection();
+        if (_selection.Current is null)
+        {
+            IsBusy = true;
+            Status = "loading timetable";
+        }
+
+        try
+        {
+            await _selection.EnsureInitializedAsync(cancellationToken).ConfigureAwait(true);
+            ApplySelection();
+        }
+        finally
+        {
+            if (_selection.Current is null)
+            {
+                IsBusy = false;
+            }
+        }
 
         if (_schedule is null)
         {
@@ -89,6 +107,7 @@ public sealed partial class StrategyViewModel : ObservableObject
         _schedule = snapshot.Schedule;
         SessionNames.Clear();
         Rows.Clear();
+        _loadedSlot = null;
         IsBusy = snapshot.IsResolvingSchedule;
 
         if (_schedule is null)
@@ -117,7 +136,13 @@ public sealed partial class StrategyViewModel : ObservableObject
 
         var slot = _schedule.Sessions[index];
         var load = ++_selectionLoad;
-        Rows.Clear();
+        if (slot != _loadedSlot)
+        {
+            Rows.Clear();
+            _stintSummary = string.Empty;
+        }
+
+        _loadedSlot = slot;
         IsBusy = true;
 
         try
@@ -128,7 +153,7 @@ public sealed partial class StrategyViewModel : ObservableObject
                 return;
             }
 
-            Status = $"loading {slot.Name}";
+            Status = Rows.Count == 0 ? $"loading {slot.Name}" : $"loading {slot.Name} · {_stintSummary}";
             var loaded = await _strategyLoader
                 .LoadAsync(sessionKey, slot.Name, cancellationToken)
                 .ConfigureAwait(true);
@@ -139,7 +164,7 @@ public sealed partial class StrategyViewModel : ObservableObject
 
             if (loaded is not StrategyTimeline timeline)
             {
-                Status = loaded switch
+                var problem = loaded switch
                 {
                     HttpFailure failure when OpenF1Access.IsSessionRestriction(failure) => OpenF1Access.RestrictedDuringSession,
                     NothingPublished or HttpFailure { StatusCode: 404 } when slot.Start > _timeProvider.GetUtcNow() =>
@@ -147,6 +172,7 @@ public sealed partial class StrategyViewModel : ObservableObject
                     NothingPublished or HttpFailure or RateLimited => FetchStatus.Describe(loaded, "strategy"),
                     _ => "strategy unavailable",
                 };
+                Status = Rows.Count == 0 ? problem : $"showing previous stints · {problem} · {_stintSummary}";
                 return;
             }
 
@@ -156,12 +182,14 @@ public sealed partial class StrategyViewModel : ObservableObject
                     static stint => Math.Max(1, stint.LapEnd - stint.LapStart + 1)));
             _pixelsPerLap = Math.Clamp(_stripWidth / Math.Max(1, longest), 1d, 12d);
 
+            Rows.Clear();
             foreach (var driver in timeline.Drivers)
             {
                 Rows.Add(ToRow(driver));
             }
 
-            Status = $"{timeline.Drivers.Length} drivers · {timeline.LastLap} laps";
+            _stintSummary = $"{timeline.Drivers.Length} drivers · {timeline.LastLap} laps";
+            Status = _stintSummary;
         }
         finally
         {

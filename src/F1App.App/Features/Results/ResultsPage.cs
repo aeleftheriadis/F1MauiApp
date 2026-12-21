@@ -16,6 +16,8 @@ public sealed class ResultsPage : ContentPage
     private WeekendSchedule? _contextSchedule;
     private SessionSlot? _contextSlot;
     private bool _contextLoaded;
+    private bool _settingDefaultSession;
+    private CancellationTokenSource? _visit;
 
     private readonly WidthSwitch _width;
 
@@ -44,9 +46,9 @@ public sealed class ResultsPage : ContentPage
         };
         _picker.SelectedIndexChanged += async (_, _) =>
         {
-            if (_picker.SelectedIndex >= 0)
+            if (!_settingDefaultSession && _picker.SelectedIndex >= 0 && _visit is { } visit)
             {
-                await _viewModel.SelectSessionAsync(_picker.SelectedIndex, CancellationToken.None);
+                await _viewModel.SelectSessionAsync(_picker.SelectedIndex, visit.Token);
             }
         };
 
@@ -136,6 +138,7 @@ public sealed class ResultsPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        _visit ??= new CancellationTokenSource();
         if (_viewModel.IsContextual)
         {
             if (!_contextLoaded)
@@ -153,21 +156,20 @@ public sealed class ResultsPage : ContentPage
         }
     }
 
+    protected override void OnDisappearing()
+    {
+        var visit = _visit;
+        _visit = null;
+        visit?.Cancel();
+        visit?.Dispose();
+        base.OnDisappearing();
+    }
+
     private async Task LoadContextAsync()
     {
-        if (_contextSchedule is not { } schedule || _contextSlot is not { } slot || _viewModel.IsBusy)
+        if (_contextSchedule is { } schedule && _contextSlot is { } slot && _visit is { } visit && !_viewModel.IsBusy)
         {
-            return;
-        }
-
-        try
-        {
-            await _viewModel.LoadContextAsync(schedule, slot, CancellationToken.None);
-        }
-        catch (Exception exception)
-        {
-            _viewModel.Status = $"could not load session results: {exception.GetType().Name}";
-            F1App.Services.Diagnostics.Write("PAGE", exception, "results context");
+            await _viewModel.LoadContextAsync(schedule, slot, visit.Token);
         }
     }
 
@@ -207,7 +209,7 @@ public sealed class ResultsPage : ContentPage
 
     private async Task LoadAsync(bool reload = false)
     {
-        if (_viewModel.IsBusy)
+        if (_viewModel.IsBusy || _visit is not { } visit)
         {
             return;
         }
@@ -220,16 +222,28 @@ public sealed class ResultsPage : ContentPage
 
         try
         {
+            // The timetable belongs to shared race selection, not this visit. Only the classification is cancelled on Back.
             var index = await _viewModel.EnsureScheduleAsync(refresh: reload, CancellationToken.None);
-            _picker.SelectedIndex = -1;
+            if (_visit is not { } current || !ReferenceEquals(current, visit))
+            {
+                return;
+            }
+
             if (index >= 0)
             {
+                _settingDefaultSession = true;
                 _picker.SelectedIndex = index;
+                _settingDefaultSession = false;
+                await _viewModel.SelectSessionAsync(index, visit.Token);
             }
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"could not load results: {exception.GetType().Name}";
+            if (ReferenceEquals(_visit, visit))
+            {
+                _viewModel.Status = $"could not load results: {exception.GetType().Name}";
+            }
+
             F1App.Services.Diagnostics.Write("PAGE", exception, "results page");
         }
     }
@@ -251,6 +265,10 @@ public sealed class ResultsPage : ContentPage
         replayStatus.SetBinding(Label.TextProperty, nameof(ResultsViewModel.ReplayStatus));
         replayStatus.SetBinding(IsVisibleProperty, new Binding(nameof(ResultsViewModel.ReplayStatus), converter: new NotNullOrEmptyConverter()));
 
+        var status = Surfaces.StatusBar(_viewModel, nameof(ResultsViewModel.Status), nameof(ResultsViewModel.IsBusy), wrap: true);
+        var loading = Surfaces.LoadingPlaceholder(_viewModel, nameof(ResultsViewModel.IsColdLoading), "Loading session results…", "results.loading");
+        status.SetBinding(IsVisibleProperty, nameof(ResultsViewModel.ShowResults));
+
         var header = new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3),
@@ -271,7 +289,7 @@ public sealed class ResultsPage : ContentPage
                 // those screens is visible from here. Saying so costs one line and removes the guesswork.
                 Surfaces.PageIntro("Replay loads recorded telemetry for Timing and the matching circuit map."),
                 replayStatus,
-                Surfaces.StatusBar(_viewModel, nameof(ResultsViewModel.Status), nameof(ResultsViewModel.IsBusy), wrap: true),
+                status,
             },
         };
 
@@ -300,8 +318,10 @@ public sealed class ResultsPage : ContentPage
             BackgroundColor = Themes.Current.Background,
         };
 
+        list.SetBinding(IsVisibleProperty, nameof(ResultsViewModel.ShowResults));
         layout.Add(header, 0, 0);
         layout.Add(list, 0, 1);
+        layout.Add(loading, 0, 1);
         return layout;
     }
 

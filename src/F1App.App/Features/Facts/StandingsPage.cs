@@ -63,6 +63,7 @@ public sealed class StandingsPage : ContentPage
             _loadCauses,
             "Load this season's non-finishes by status: reads the season's classifications once, then cached");
 
+        _loadCauses.SetBinding(IsEnabledProperty, nameof(StandingsViewModel.CanLoadCauses));
         _loadCauses.Clicked += async (_, _) => await LoadCausesAsync();
 
         Content = BuildContent();
@@ -280,7 +281,7 @@ public sealed class StandingsPage : ContentPage
                 {
                     Surfaces.Mono("NON-FINISHES BY STATUS", Tokens.FontCaption, Themes.Current.TextSecondary),
                     _viewModel.Causes.Count == 0 ? _loadCauses : list,
-                    Surfaces.Mono(_viewModel.CauseHeadline, Tokens.FontCaption, Themes.Current.TextSecondary),
+                    Surfaces.StatusBar(_viewModel, nameof(StandingsViewModel.CauseHeadline), nameof(StandingsViewModel.IsLoadingCauses), wrap: true),
                 },
             },
             new Thickness(0, 0, 0, Tokens.Space2));

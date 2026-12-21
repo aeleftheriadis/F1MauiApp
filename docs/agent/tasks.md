@@ -490,6 +490,13 @@ Open items from docs/plan.md (source of truth for detail and status):
       passes a circuit name to a GP-name catalogue — never matches), T.3 (labels revisited by T.8; do not rename a
       recorded replay screen to **Live**), T.4 (Facts toolbar has four items against a measurement taken at three), T.5 (no page sets
       `SemanticProperties.HeadingLevel`), T.6 (the two self-explanatory gates, Gate B needs people), T.7 (the rest).
+- [ ] App-wide data loading feedback — [implementation plan](../superpowers/plans/2026-12-20-loading-feedback.md)
+      is in progress on `feature/loading-feedback`.
+  - [x] 2026-12-20: Facts pilot passed focused Ailoha checks on Windows and Android; re-review confirmed cached rows,
+        source, and timestamps remain visible through failed refresh. See [evidence](findings.md#2026-12-20--facts-loading-pilot).
+  - [ ] Calendar, list, Archive and detail-page changes are in place. The final Windows and Android Ailoha runs
+        did not reach the second fixture refresh request; reconcile the fixture and complete independent review.
+  - [ ] Replay, Pit Wall, Track, Settings, and app-wide acceptance remain outside the initial draft.
 - [x] [§T.1 implementation](../superpowers/plans/2026-12-06-fetch-result-nothing-published.md) — 2026-12-06.
       331 telemetry, 13 visual and 6 Android Appium tests passed; Windows/Android Release, four format checks and 10
       C# tools passed. No C# 204 references. See [evidence](findings.md#2026-12-06--t1-execution).

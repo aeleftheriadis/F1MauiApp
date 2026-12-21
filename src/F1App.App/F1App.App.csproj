@@ -50,6 +50,22 @@
     <AilohaAssets>all</AilohaAssets>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug' and '$(FactsLoadingUiTest)' == 'true'">
+    <DefineConstants>$(DefineConstants);FACTS_LOADING_UI_TEST</DefineConstants>
+    <ApplicationId>org.f1telemetry.factsuitest</ApplicationId>
+  </PropertyGroup>
+
+  <!-- Unpackaged WinUI keys MAUI storage by metadata from the fixed appx manifest identity. -->
+  <Target Name="IsolateFactsUiTestStorage" AfterTargets="_MauiGetAssemblyAttributesFromAppxManifest"
+          Condition="'$(Configuration)' == 'Debug' and '$(FactsLoadingUiTest)' == 'true'">
+    <ItemGroup>
+      <AssemblyAttribute Update="System.Reflection.AssemblyMetadataAttribute"
+                         Condition="'%(AssemblyAttribute._Parameter1)' == 'Microsoft.Maui.ApplicationModel.AppInfo.PackageName'">
+        <_Parameter2>$(ApplicationId)</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" />

@@ -43,6 +43,7 @@ public sealed class RaceDetailPage : ContentPage
             _buildChart,
             "Build the lap chart: reads the whole race, twelve requests to Jolpica");
 
+        _buildChart.SetBinding(IsEnabledProperty, nameof(RaceDetailViewModel.CanBuildChart));
         _buildChart.Clicked += async (_, _) => await BuildChartAsync();
 
         // The venue is one tap away: the race knows its date, and a date resolves the circuit.
@@ -192,10 +193,7 @@ public sealed class RaceDetailPage : ContentPage
             body.Add(_buildChart);
         }
 
-        body.Add(Surfaces.Mono(
-            _viewModel.ChartStatus,
-            10,
-            Themes.Current.TextSecondary));
+        body.Add(Surfaces.StatusBar(_viewModel, nameof(RaceDetailViewModel.ChartStatus), nameof(RaceDetailViewModel.IsBuildingChart), wrap: true));
 
         return Surfaces.Card(body, new Thickness(0, 0, 0, Tokens.Space2));
     }
@@ -221,16 +219,7 @@ public sealed class RaceDetailPage : ContentPage
 
     private async Task BuildChartAsync()
     {
-        try
-        {
-            await _viewModel.BuildLapChartAsync(CancellationToken.None);
-        }
-        catch (Exception exception)
-        {
-            _viewModel.ChartStatus = $"lap chart unavailable: {exception.GetType().Name}";
-            Diagnostics.Write("PAGE", exception, "lap chart");
-        }
-
+        await _viewModel.BuildLapChartAsync(CancellationToken.None);
         Content = BuildContent();
     }
 

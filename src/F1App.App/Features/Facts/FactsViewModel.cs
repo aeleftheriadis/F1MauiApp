@@ -26,14 +26,29 @@ public sealed partial class FactsViewModel : ObservableObject
     public ObservableCollection<ChampionRow> Champions { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FooterStatus))]
     public partial string Status { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FooterStatus))]
+    public partial string SnapshotSource { get; private set; } = string.Empty;
+
+    public string FooterStatus => SnapshotSource.Length == 0 ? Status : $"{Status} · {SnapshotSource}";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsColdLoading))]
     public partial bool IsBusy { get; set; }
+
+    public bool IsColdLoading => IsBusy && Champions.Count == 0;
 
     /// <summary>Loads the champions list, using the service cache unless <paramref name="force"/> is set.</summary>
     public async Task LoadAsync(bool force, CancellationToken cancellationToken)
     {
+        if (IsBusy)
+        {
+            return;
+        }
+
         IsBusy = true;
         Status = "loading champions";
 
@@ -41,28 +56,20 @@ public sealed partial class FactsViewModel : ObservableObject
         {
             var snapshot = await _service.GetAsync(force, cancellationToken).ConfigureAwait(true);
 
-            Champions.Clear();
-
-            foreach (var champion in snapshot.Champions.OrderByDescending(static entry => entry.Season))
+            var rows = snapshot.Champions.OrderByDescending(static entry => entry.Season).Select(BuildRow).ToArray();
+            if (!Champions.SequenceEqual(rows))
             {
-                var numbers = string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"{champion.Points:F0} pts · {champion.Wins} wins");
-
-                Champions.Add(new ChampionRow(
-                    string.Create(CultureInfo.InvariantCulture, $"{champion.Season}"),
-                    champion.DriverName,
-                    champion.ConstructorName,
-                    numbers,
-                    $"{champion.Season} world champion: {champion.DriverName} for {champion.ConstructorName}, " +
-                    $"{numbers}"));
+                Champions.Clear();
+                foreach (var row in rows)
+                {
+                    Champions.Add(row);
+                }
             }
 
-            var fetched = Dates.DayTime(snapshot.FetchedAt);
-
+            SnapshotSource = rows.Length == 0 ? string.Empty : $"source Jolpica · cached {Dates.DayTime(snapshot.FetchedAt)}";
             Status = snapshot.Problem is { Length: > 0 } problem
                 ? problem
-                : $"{Champions.Count} seasons · source Jolpica · cached {fetched}";
+                : $"{Champions.Count} seasons";
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
@@ -72,5 +79,16 @@ public sealed partial class FactsViewModel : ObservableObject
         {
             IsBusy = false;
         }
+    }
+
+    private static ChampionRow BuildRow(F1App.Domain.SeasonChampion champion)
+    {
+        var numbers = string.Create(CultureInfo.InvariantCulture, $"{champion.Points:F0} pts · {champion.Wins} wins");
+        return new ChampionRow(
+            string.Create(CultureInfo.InvariantCulture, $"{champion.Season}"),
+            champion.DriverName,
+            champion.ConstructorName,
+            numbers,
+            $"{champion.Season} world champion: {champion.DriverName} for {champion.ConstructorName}, {numbers}");
     }
 }

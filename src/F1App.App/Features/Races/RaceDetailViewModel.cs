@@ -99,6 +99,14 @@ public sealed partial class RaceDetailViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanBuildChart))]
+    public partial bool IsBuildingChart { get; private set; }
+
+    private long _chartLoad;
+
+    public bool CanBuildChart => !IsBuildingChart;
+
     /// <summary>The plotted running order, null until someone asks for it.</summary>
     [ObservableProperty]
     public partial LapChartData? Chart { get; set; }
@@ -124,6 +132,11 @@ public sealed partial class RaceDetailViewModel : ObservableObject
         string? circuitName = null)
     {
         ++_detailLoad;
+        ++_chartLoad;
+        Chart = null;
+        ChartStatus = "lap chart not built";
+        BestLaps.Clear();
+        IsBuildingChart = false;
         Season = season;
         Round = round;
         _expectedDate = expectedDate;
@@ -240,6 +253,7 @@ public sealed partial class RaceDetailViewModel : ObservableObject
                 return;
             }
 
+            IsBusy = false;
             Weather = "reading conditions";
             var conditions = await _conditions.GetAsync(season, detail.Date, cancellationToken).ConfigureAwait(true);
             if (load == _detailLoad)
@@ -297,33 +311,61 @@ public sealed partial class RaceDetailViewModel : ObservableObject
             return;
         }
 
-        IsBusy = true;
-        ChartStatus = "lap chart: starting";
-
-        var fromCache = false;
-        var chart = await _chartService
-            .GetAsync(Season, Round, ReportProgress, cached => fromCache = cached, cancellationToken)
-            .ConfigureAwait(true);
-
-        if (chart is not LapChartData data)
+        if (IsBuildingChart)
         {
-            ChartStatus = chart switch
-            {
-                NothingPublished or HttpFailure or RateLimited => FetchStatus.Describe(chart, "lap chart"),
-                _ => "lap chart unavailable",
-            };
-            IsBusy = false;
             return;
         }
 
-        Chart = data;
-        Fill(BestLaps, data.BestLaps.Select(ToBestLapRow));
-        ChartStatus = fromCache ? $"{DescribeChart(data)} · cached" : DescribeChart(data);
-        IsBusy = false;
-    }
+        var load = ++_chartLoad;
+        IsBuildingChart = true;
+        ChartStatus = "lap chart: starting";
 
-    private void ReportProgress(int done, int expected) =>
-        ChartStatus = string.Create(CultureInfo.InvariantCulture, $"lap chart: page {done} of {expected}");
+        try
+        {
+            var fromCache = false;
+            var chart = await _chartService.GetAsync(Season, Round, (done, expected) =>
+            {
+                if (load == _chartLoad)
+                {
+                    ChartStatus = string.Create(CultureInfo.InvariantCulture, $"lap chart: page {done} of {expected}");
+                }
+            }, cached => fromCache = cached, cancellationToken).ConfigureAwait(true);
+            if (load != _chartLoad)
+            {
+                return;
+            }
+
+            if (chart is not LapChartData data)
+            {
+                ChartStatus = chart switch
+                {
+                    NothingPublished or HttpFailure or RateLimited => FetchStatus.Describe(chart, "lap chart"),
+                    _ => "lap chart unavailable",
+                };
+                return;
+            }
+
+            Chart = data;
+            Fill(BestLaps, data.BestLaps.Select(ToBestLapRow));
+            ChartStatus = fromCache ? $"{DescribeChart(data)} · cached" : DescribeChart(data);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            if (load == _chartLoad)
+            {
+                ChartStatus = $"lap chart unavailable: {exception.GetType().Name}";
+            }
+
+            F1App.Services.Diagnostics.Write("PAGE", exception, "lap chart");
+        }
+        finally
+        {
+            if (load == _chartLoad)
+            {
+                IsBuildingChart = false;
+            }
+        }
+    }
 
     private string DescribeChart(LapChartData chart)
     {

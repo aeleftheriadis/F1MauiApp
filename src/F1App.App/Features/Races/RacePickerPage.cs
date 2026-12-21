@@ -17,6 +17,16 @@ public sealed class RacePickerPage : ContentPage
     private bool _loading;
     private bool _suppress;
 
+    public bool IsColdLoading => _loading && _options.IsEmpty;
+    public bool ShowStatus => !IsColdLoading;
+
+    private void SetLoading(bool value)
+    {
+        _loading = value;
+        OnPropertyChanged(nameof(IsColdLoading));
+        OnPropertyChanged(nameof(ShowStatus));
+    }
+
     public RacePickerPage(RaceSelectionService selection)
     {
         ArgumentNullException.ThrowIfNull(selection);
@@ -44,6 +54,7 @@ public sealed class RacePickerPage : ContentPage
         };
         _status = Surfaces.Text("Loading races…", Tokens.FontCaption, Themes.Current.TextSecondary);
         _status.LineBreakMode = LineBreakMode.WordWrap;
+        _status.SetBinding(IsVisibleProperty, new Binding(nameof(ShowStatus), source: this));
 
         _seasonPicker.SelectedIndexChanged += OnSeasonChanged;
         _racePicker.SelectedIndexChanged += async (_, _) => await SelectRaceAsync();
@@ -67,7 +78,7 @@ public sealed class RacePickerPage : ContentPage
             return;
         }
 
-        _loading = true;
+        SetLoading(true);
         try
         {
             await _selection.EnsureInitializedAsync(CancellationToken.None);
@@ -97,7 +108,7 @@ public sealed class RacePickerPage : ContentPage
         }
         finally
         {
-            _loading = false;
+            SetLoading(false);
         }
     }
 
@@ -155,7 +166,7 @@ public sealed class RacePickerPage : ContentPage
         }
 
         var race = races[_racePicker.SelectedIndex];
-        _loading = true;
+        SetLoading(true);
         _status.Text = $"Selecting {race.Label}…";
         try
         {
@@ -175,7 +186,7 @@ public sealed class RacePickerPage : ContentPage
         }
         finally
         {
-            _loading = false;
+            SetLoading(false);
         }
     }
 
@@ -200,6 +211,7 @@ public sealed class RacePickerPage : ContentPage
                 BindCurrent(),
                 Surfaces.Field(_seasonPicker, Tokens.MinTouchTarget),
                 Surfaces.Field(_racePicker, Tokens.MinTouchTarget),
+                Surfaces.LoadingPlaceholder(this, nameof(IsColdLoading), "Loading races…", "racepicker.loading"),
                 _status,
             },
         };

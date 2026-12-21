@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <Target Name="RequireResultsAppBuild" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(ResultsAppBuild)/F1App.App.dll')">
+    <Error Text="Set ResultsAppBuild to the Windows Debug app output directory." />
+  </Target>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Reference Include="$(ResultsAppBuild)/F1App.App.dll;$(ResultsAppBuild)/F1App.Domain.dll;$(ResultsAppBuild)/F1App.Telemetry.dll;$(ResultsAppBuild)/CommunityToolkit.Mvvm.dll;$(ResultsAppBuild)/Microsoft.Maui.Graphics.dll;$(ResultsAppBuild)/Polly.Core.dll" />
+  </ItemGroup>
+</Project>

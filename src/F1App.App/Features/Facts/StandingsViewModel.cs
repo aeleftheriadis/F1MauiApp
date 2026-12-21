@@ -79,8 +79,16 @@ public sealed partial class StandingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanLoadCauses))]
+    public partial bool IsLoadingCauses { get; private set; }
+
+    public bool CanLoadCauses => !IsLoadingCauses;
+
     private long _tableLoad;
     private long _causeLoad;
+    private int _tablesSeason;
+    private string _tablesCaption = string.Empty;
 
     private int Season => int.Parse(Seasons[Math.Clamp(SelectedSeason, 0, Seasons.Count - 1)], CultureInfo.InvariantCulture);
 
@@ -89,13 +97,20 @@ public sealed partial class StandingsViewModel : ObservableObject
     {
         var season = Season;
         var load = ++_tableLoad;
-        ++_causeLoad;
-        Drivers.Clear();
-        Constructors.Clear();
-        Causes.Clear();
-        CauseHeadline = string.Empty;
+        if (_tablesSeason != season)
+        {
+            _tablesSeason = season;
+            _tablesCaption = string.Empty;
+            ++_causeLoad;
+            Drivers.Clear();
+            Constructors.Clear();
+            Causes.Clear();
+            CauseHeadline = string.Empty;
+            IsLoadingCauses = false;
+        }
+
         IsBusy = true;
-        Status = string.Create(CultureInfo.InvariantCulture, $"loading {season}");
+        Status = WithTables(string.Create(CultureInfo.InvariantCulture, $"loading {season}"));
 
         try
         {
@@ -111,18 +126,19 @@ public sealed partial class StandingsViewModel : ObservableObject
                 case SeasonStandings tables:
                     Fill(Drivers, tables.Drivers.Select(ToRow));
                     Fill(Constructors, tables.Constructors.Select(ToRow));
-                    Status = string.Create(
+                    _tablesCaption = string.Create(
                         CultureInfo.InvariantCulture,
                         $"{season} · {Describe(tables.Drivers.Length, "drivers")} · {Describe(tables.Constructors.Length, "teams")}")
                         + FetchStatus.DescribeJolpicaAge(fetchedAt, _clock.GetUtcNow());
+                    Status = _tablesCaption;
                     break;
 
                 case NothingPublished or HttpFailure or RateLimited:
-                    Status = FetchStatus.Describe(standings, "standings");
+                    Status = WithTables(FetchStatus.Describe(standings, "standings"), retained: true);
                     break;
 
                 default:
-                    Status = "standings unavailable";
+                    Status = WithTables("standings unavailable", retained: true);
                     break;
             }
 
@@ -131,7 +147,7 @@ public sealed partial class StandingsViewModel : ObservableObject
         {
             if (load == _tableLoad)
             {
-                Status = $"standings unavailable: {exception.GetType().Name}";
+                Status = WithTables($"standings unavailable: {exception.GetType().Name}", retained: true);
             }
 
             F1App.Services.Diagnostics.Write("PAGE", exception, "standings page");
@@ -145,6 +161,10 @@ public sealed partial class StandingsViewModel : ObservableObject
         }
     }
 
+    private string WithTables(string message, bool retained = false) => Drivers.Count + Constructors.Count == 0
+        ? message
+        : $"{message} · {(retained ? "showing previous standings · " : string.Empty)}{_tablesCaption}";
+
     /// <summary>
     /// Loads the chosen season's retirements. Five paged reads the first time a season is asked for, then cached, so
     /// this is a button rather than something the screen does on appear.
@@ -152,8 +172,13 @@ public sealed partial class StandingsViewModel : ObservableObject
     public async Task LoadCausesAsync(CancellationToken cancellationToken)
     {
         var season = Season;
+        if (IsLoadingCauses || Causes.Count > 0)
+        {
+            return;
+        }
+
         var load = ++_causeLoad;
-        Causes.Clear();
+        IsLoadingCauses = true;
         CauseHeadline = string.Create(CultureInfo.InvariantCulture, $"reading {season}");
 
         try
@@ -200,6 +225,13 @@ public sealed partial class StandingsViewModel : ObservableObject
             }
 
             F1App.Services.Diagnostics.Write("PAGE", exception, "standings causes");
+        }
+        finally
+        {
+            if (load == _causeLoad)
+            {
+                IsLoadingCauses = false;
+            }
         }
     }
 

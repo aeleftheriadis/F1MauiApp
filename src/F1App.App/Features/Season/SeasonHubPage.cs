@@ -117,8 +117,15 @@ public sealed class SeasonHubPage : ContentPage
     {
         try
         {
-            await _viewModel.LoadAsync(refresh, CancellationToken.None);
-            await ApplyHeroArtAsync();
+            var pending = _viewModel.LoadAsync(refresh, CancellationToken.None);
+            if (_viewModel.IsColdLoading)
+            {
+                _heroArt.Source = null;
+                _heroArtFrame.IsVisible = false;
+            }
+
+            await pending;
+            _ = ApplyHeroArtAsync();
         }
         catch (Exception exception)
         {
@@ -211,12 +218,24 @@ public sealed class SeasonHubPage : ContentPage
             BackgroundColor = Themes.Current.Background,
         };
 
-        // Pull-to-refresh re-fetches the calendar; the footer carries the spinner instead of a bare label.
         var refresh = new RefreshView { Content = list };
-        refresh.SetBinding(RefreshView.IsRefreshingProperty, nameof(SeasonHubViewModel.IsBusy), mode: BindingMode.OneWay);
-        refresh.Command = new Command(async () => await LoadAsync(refresh: true));
+        refresh.Command = new Command(async () =>
+        {
+            if (_viewModel.Rounds.Count == 0)
+            {
+                refresh.IsRefreshing = false;
+            }
 
-        var status = BuildStatusArea();
+            await LoadAsync(refresh: true);
+            refresh.IsRefreshing = false;
+        });
+
+        refresh.SetBinding(IsVisibleProperty, nameof(SeasonHubViewModel.ShowCalendar));
+        var loading = Surfaces.LoadingPlaceholder(_viewModel, nameof(SeasonHubViewModel.IsColdLoading), "Loading calendar…", "season.loading");
+        var rounds = new Grid { Children = { refresh, loading } };
+        var status = Surfaces.StatusBar(_viewModel, nameof(SeasonHubViewModel.Status), nameof(SeasonHubViewModel.IsBusy),
+            wrap: true, pullToRefresh: refresh);
+        status.SetBinding(IsVisibleProperty, nameof(SeasonHubViewModel.ShowCalendar));
 
         var layout = new Grid
         {
@@ -235,51 +254,12 @@ public sealed class SeasonHubPage : ContentPage
         layout.Add(header, 0, 0);
         layout.Add(
             Responsive.IsWide
-                ? Responsive.Panes(refresh, hero, primaryShare: 0.68, wide: _width.IsWide)
-                : StackHeroAbove(hero, refresh),
+                ? Responsive.Panes(rounds, hero, primaryShare: 0.68, wide: _width.IsWide)
+                : StackHeroAbove(hero, rounds),
             0,
             1);
         layout.Add(status, 0, 2);
         return layout;
-    }
-
-    /// <summary>Readable footer for calendar and replay feedback, separate from the round list.</summary>
-    private View BuildStatusArea()
-    {
-        var spinner = new ActivityIndicator
-        {
-            Color = Themes.Current.TeleCyan,
-            WidthRequest = 16,
-            HeightRequest = 16,
-            VerticalOptions = LayoutOptions.Center,
-        };
-        spinner.SetBinding(ActivityIndicator.IsRunningProperty, nameof(SeasonHubViewModel.IsBusy));
-        spinner.SetBinding(VisualElement.IsVisibleProperty, nameof(SeasonHubViewModel.IsBusy));
-
-        var label = Surfaces.Text(string.Empty, Tokens.FontBody, Themes.Current.TextPrimary);
-        label.LineBreakMode = LineBreakMode.WordWrap;
-        label.SetBinding(Label.TextProperty, nameof(SeasonHubViewModel.Status));
-
-        var grid = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition(GridLength.Auto),
-                new ColumnDefinition(GridLength.Star),
-            },
-            ColumnSpacing = Tokens.Space2,
-            Children = { spinner, label },
-        };
-        grid.SetColumn(label, 1);
-
-        return new Border
-        {
-            Padding = new Thickness(Tokens.Space4, Tokens.Space2),
-            BackgroundColor = Themes.Current.Surface,
-            Stroke = Themes.Current.Border,
-            StrokeThickness = 1,
-            Content = grid,
-        };
     }
 
     /// <summary>Phone: the hero card above the rounds, in one column.</summary>

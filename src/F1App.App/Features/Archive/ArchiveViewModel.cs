@@ -156,7 +156,7 @@ public sealed partial class ArchiveViewModel : ObservableObject
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
         // The page, the empty state's button and pull-to-refresh all land here; one download at a time.
-        if (IsSyncing)
+        if (IsBusy)
         {
             return;
         }

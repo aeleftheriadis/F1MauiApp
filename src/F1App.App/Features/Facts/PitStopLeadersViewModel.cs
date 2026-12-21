@@ -72,44 +72,81 @@ public sealed partial class PitStopLeadersViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
+    private long _boardLoad;
+    private int _boardSeason;
+    private string _boardCaption = string.Empty;
+
     private int Season => int.Parse(Seasons[Math.Clamp(SelectedSeason, 0, Seasons.Count - 1)], CultureInfo.InvariantCulture);
 
     /// <summary>Reads the chosen season's board, from the cache when it is still warm.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
+        var season = Season;
+        var load = ++_boardLoad;
+        if (_boardSeason != season)
+        {
+            _boardSeason = season;
+            Rows.Clear();
+            Headline = string.Empty;
+            _boardCaption = string.Empty;
+        }
+
         IsBusy = true;
-        Status = string.Create(CultureInfo.InvariantCulture, $"reading {Season}");
+        Status = WithBoard(string.Create(CultureInfo.InvariantCulture, $"reading {season}"));
 
         try
         {
             var board = await _service
                 .GetAsync(
-                    Season,
-                    (done, expected) => Status = string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"reading race {done} of {expected}"),
+                    season,
+                    (done, expected) =>
+                    {
+                        if (load == _boardLoad)
+                        {
+                            Status = WithBoard(string.Create(CultureInfo.InvariantCulture, $"reading race {done} of {expected}"));
+                        }
+                    },
                     fromCache: null,
                     cancellationToken)
                 .ConfigureAwait(true);
 
+            if (load != _boardLoad)
+            {
+                return;
+            }
+
             switch (board)
             {
-                case SeasonPitStopBoard season:
-                    Fill(season);
+                case SeasonPitStopBoard found:
+                    Fill(found);
                     break;
 
                 case NothingPublished or HttpFailure or RateLimited:
-                    Rows.Clear();
-                    Headline = string.Empty;
-                    Status = FetchStatus.Describe(board, "pit stops");
+                    Status = WithBoard(FetchStatus.Describe(board, "pit stops"), retained: true);
                     break;
             }
         }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            if (load == _boardLoad)
+            {
+                Status = WithBoard($"pit stops unavailable: {exception.GetType().Name}", retained: true);
+            }
+
+            F1App.Services.Diagnostics.Write("PAGE", exception, "pit stop leaders");
+        }
         finally
         {
-            IsBusy = false;
+            if (load == _boardLoad)
+            {
+                IsBusy = false;
+            }
         }
     }
+
+    private string WithBoard(string message, bool retained = false) => Rows.Count == 0
+        ? message
+        : $"{message} · {(retained ? "showing previous pit stops · " : string.Empty)}{_boardCaption}";
 
     private void Fill(SeasonPitStopBoard board)
     {
@@ -144,8 +181,9 @@ public sealed partial class PitStopLeadersViewModel : ObservableObject
 
         // The era and the measurement are part of the claim, not footnotes, but the status bar is one line: the stop
         // is the whole pit lane (what Jolpica publishes) and the series begins in 2011.
-        Status = string.Create(
+        _boardCaption = string.Create(
             CultureInfo.InvariantCulture,
             $"{board.Season} · whole pit-lane stop · times from 2011");
+        Status = _boardCaption;
     }
 }

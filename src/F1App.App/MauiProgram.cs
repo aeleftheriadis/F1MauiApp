@@ -40,6 +40,13 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
+#if DEBUG && FACTS_LOADING_UI_TEST && WINDOWS
+        if (BuildMetadata.Read("Microsoft.Maui.ApplicationModel.AppInfo.PackageName", typeof(MauiProgram).Assembly)
+            != "org.f1telemetry.factsuitest")
+        {
+            throw new InvalidOperationException("Build the Facts UI fixture with a separate --artifacts-path.");
+        }
+#endif
         var builder = MauiApp.CreateBuilder();
 
 #if ANDROID
@@ -139,7 +146,13 @@ public static class MauiProgram
             sp.GetRequiredService<TimeProvider>()));
         builder.Services.AddSingleton(sp => new JolpicaClient(sp.GetRequiredService<HttpClient>(), jolpicaGate,
             sp.GetService<JolpicaSnapshotClient>()));
+#if DEBUG && FACTS_LOADING_UI_TEST
+        builder.Services.AddKeyedSingleton<HttpClient>("facts-loading-test", static (_, _) => new HttpClient(new FactsLoadingFixture()));
+        builder.Services.AddSingleton(sp => new JolpicaFactsClient(
+            sp.GetRequiredKeyedService<HttpClient>("facts-loading-test"), RequestGate.ForRequestsPerMinute(6000, TimeProvider.System, burst: 20)));
+#else
         builder.Services.AddSingleton(sp => new JolpicaFactsClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
+#endif
         // The vault costs one request per season since 1950 and syncs once, resuming where it stopped: at
         // the published 500/hour it takes about ten minutes the first time, and is then cached for good.
         builder.Services.AddSingleton(sp => new JolpicaRaceVaultClient(sp.GetRequiredService<HttpClient>(), jolpicaGate));
@@ -171,7 +184,13 @@ public static class MauiProgram
             sp.GetRequiredService<JolpicaSeasonResultsClient>(),
             sp.GetService<SqliteFactsCache>(),
             TimeProvider.System));
+#if DEBUG && FACTS_LOADING_UI_TEST
+        // The fixture starts cold on every launch and never reads or writes real champions.
+        builder.Services.AddSingleton(sp => new ChampionsService(sp.GetRequiredService<JolpicaFactsClient>(),
+            null, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<ChampionsService>>()));
+#else
         builder.Services.AddSingleton<ChampionsService>();
+#endif
         builder.Services.AddSingleton(sp => new RaceVaultService(
             sp.GetRequiredService<JolpicaRaceVaultClient>(),
             sp.GetRequiredService<SqliteFactsCache>(),
