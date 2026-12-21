@@ -34,6 +34,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
     private readonly TrackRenderer _renderer = new();
     private readonly TrackMarker[] _markers = new TrackMarker[TelemetrySnapshotStore.MaxDriverNumber + 1];
     private readonly SKCanvasView _canvas;
+    private readonly ActivityIndicator _replayProgress;
     private readonly Label _mapCaption;
     private readonly Picker _picker;
     private bool _loaded;
@@ -61,6 +62,8 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         BackgroundColor = Themes.Current.Background;
         SafeAreaEdges = SafeAreaEdges.Container;
 
+        _replayProgress = new ActivityIndicator { WidthRequest = 16, HeightRequest = 16, IsVisible = false };
+        AutomationProperties.SetIsInAccessibleTree(_replayProgress, false);
         _mapCaption = Surfaces.PageIntro(AtlasCaption);
         _raceTitle = Surfaces.Text("Selected race", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true);
         _raceTitle.LineBreakMode = LineBreakMode.WordWrap;
@@ -98,9 +101,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         _markerTimer.Tick += (_, _) =>
         {
             var state = _runner.State;
-            var relevant = IsReplayForMap(state);
-            if ((relevant && state.IsDrawable) ||
-                (!ReferenceEquals(state, _paintedState) && (_expectedGeneration.HasValue || _paintedReplay)))
+            if ((state.IsDrawable && IsReplayForMap(state)) || !ReferenceEquals(state, _paintedState))
             {
                 _canvas.InvalidateSurface();
             }
@@ -264,19 +265,15 @@ public sealed class TrackMapPage : ContentPage, IDisposable
     private View BuildContent()
     {
         // Controls created once in the constructor must leave the old tree before the rebuild.
-        Surfaces.Detach(_picker, _canvas, _mapCaption, _raceTitle);
+        Surfaces.Detach(_picker, _canvas, _mapCaption, _raceTitle, _replayProgress);
         _mapCaption.TextColor = Themes.Current.TextSecondary;
         _raceTitle.TextColor = Themes.Current.TextPrimary;
+        _replayProgress.Color = Themes.Current.TextSecondary;
+        _paintedState = null;
 
         var header = _expectedGeneration.HasValue
-            ? new VerticalStackLayout
-            {
-                Padding = new Thickness(Tokens.Space4, Tokens.Space3),
-                Children = { _mapCaption },
-            }
-            : _atlasMode
-                ? BuildAtlasHeader()
-                : BuildFollowHeader();
+            ? BuildReplayCaption(new Thickness(Tokens.Space4, Tokens.Space3))
+            : _atlasMode ? BuildAtlasHeader() : BuildFollowHeader();
 
         // Wide: the map takes the room and the facts sit beside it. Phone: facts above the map, as before.
         if (Responsive.IsWide)
@@ -297,6 +294,19 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         layout.Add(header, 0, 0);
         layout.Add(_canvas, 0, 1);
         return layout;
+    }
+
+    private Grid BuildReplayCaption(Thickness padding = default)
+    {
+        var caption = new Grid
+        {
+            Padding = padding,
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = Tokens.Space2,
+        };
+        caption.Add(_replayProgress);
+        caption.Add(_mapCaption, 1, 0);
+        return caption;
     }
 
     private View BuildFollowHeader()
@@ -328,7 +338,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
             {
                 Surfaces.Mono("SELECTED RACE", Tokens.FontCaption, Themes.Current.TeleCyan, bold: true),
                 _raceTitle,
-                _mapCaption,
+                BuildReplayCaption(),
                 atlas,
                 Bind(new Label
                 {
@@ -493,10 +503,15 @@ public sealed class TrackMapPage : ContentPage, IDisposable
 
         if (!ReferenceEquals(state, _paintedState) || (replay is not null) != _paintedReplay)
         {
+            var matches = IsReplayForMap(state);
+            var loading = matches && state.Phase == ReplayPhase.Loading;
+            _replayProgress.IsVisible = _replayProgress.IsRunning = !_atlasMode && loading;
             var caption = replay is not null
                 ? state.Phase == ReplayPhase.Ended ? $"Replay ended · {replay.Label}" : $"Recorded replay: {replay.Label}"
                 : _expectedGeneration switch
                 {
+                    null when !_atlasMode && loading => "Loading replay cars…",
+                    null when !_atlasMode && matches && state.Phase == ReplayPhase.Unavailable => state.Status,
                     null when !_atlasMode => _selection.Current?.Title is { Length: > 0 } title
                         ? $"{title} · selected race · no replay cars"
                         : "No race selected",

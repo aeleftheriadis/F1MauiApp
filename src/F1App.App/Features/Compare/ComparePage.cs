@@ -50,6 +50,7 @@ public sealed class ComparePage : ContentPage, IDisposable
         };
 
         _canvas = new SKCanvasView { BackgroundColor = Themes.Current.Background };
+        _canvas.SetBinding(IsVisibleProperty, nameof(CompareViewModel.ShowChart));
         _canvas.PaintSurface += OnPaintSurface;
 
         A11y.WatchStatus(_viewModel, nameof(CompareViewModel.Status), () => _viewModel.Status);
@@ -92,12 +93,9 @@ public sealed class ComparePage : ContentPage, IDisposable
 
     private void SyncDrivers()
     {
-        if (!_viewModel.RefreshDriverList())
-        {
-            return;
-        }
-
-        if (_viewModel.Drivers.Count > 0)
+        var previousReason = _viewModel.EmptyReason;
+        var driversChanged = _viewModel.RefreshDriverList();
+        if (driversChanged && _viewModel.Drivers.Count > 0)
         {
             var (left, right) = _viewModel.SuggestPicks();
             _left.SelectedIndex = Math.Max(0, left);
@@ -105,7 +103,11 @@ public sealed class ComparePage : ContentPage, IDisposable
             _viewModel.LeftIndex = _left.SelectedIndex;
             _viewModel.RightIndex = _right.SelectedIndex;
             _viewModel.Build();
-            _canvas?.InvalidateSurface();
+        }
+
+        if (driversChanged || previousReason != _viewModel.EmptyReason)
+        {
+            _canvas.InvalidateSurface();
         }
     }
 
@@ -122,6 +124,14 @@ public sealed class ComparePage : ContentPage, IDisposable
         }, Label.TextProperty, nameof(CompareViewModel.Headline));
         SemanticProperties.SetHeadingLevel(headline, SemanticHeadingLevel.Level1);
 
+        var status = Bind(new Label
+        {
+            FontSize = Tokens.FontCaption,
+            FontFamily = Tokens.MonoFont,
+            TextColor = Themes.Current.TextSecondary,
+        }, Label.TextProperty, nameof(CompareViewModel.Status));
+        status.SetBinding(IsVisibleProperty, nameof(CompareViewModel.ShowChart));
+
         var header = new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3),
@@ -133,12 +143,7 @@ public sealed class ComparePage : ContentPage, IDisposable
                     "Two drivers' speed traces over the replay window, by time."),
                 Surfaces.Field(_left, Tokens.MinTouchTarget),
                 Surfaces.Field(_right, Tokens.MinTouchTarget),
-                Bind(new Label
-                {
-                    FontSize = Tokens.FontCaption,
-                    FontFamily = Tokens.MonoFont,
-                    TextColor = Themes.Current.TextSecondary,
-                }, Label.TextProperty, nameof(CompareViewModel.Status)),
+                status,
             },
         };
 
@@ -154,6 +159,7 @@ public sealed class ComparePage : ContentPage, IDisposable
 
         layout.Add(header, 0, 0);
         layout.Add(_canvas, 0, 1);
+        layout.Add(Surfaces.LoadingPlaceholder(_viewModel, nameof(CompareViewModel.IsLoading), "Loading comparison…", "compare.loading"), 0, 1);
         return layout;
     }
 

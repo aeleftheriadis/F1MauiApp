@@ -50,9 +50,10 @@ public sealed class AppiumSession : IDisposable
             PlatformName = "Android",
             AutomationName = "UiAutomator2",
             App = null,
-            DeviceName = Environment.GetEnvironmentVariable("F1APP_UDID") ?? "emulator-5554",
         };
 
+        // UiAutomator2 treats deviceName as a label; udid selects the emulator when several are connected.
+        options.AddAdditionalAppiumOption("udid", Environment.GetEnvironmentVariable("F1APP_UDID") ?? "emulator-5554");
         options.AddAdditionalAppiumOption("appPackage", AppPackage);
         options.AddAdditionalAppiumOption("appActivity", AppActivity);
 

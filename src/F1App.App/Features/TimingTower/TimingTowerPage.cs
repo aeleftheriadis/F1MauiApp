@@ -82,12 +82,14 @@ public sealed class TimingTowerPage : ContentPage
                     "Car telemetry from OpenF1 recordings. Numbers are car IDs, not positions."),
             },
         };
-        header.Children.Add(Bind(new Label
+        var status = Bind(new Label
         {
             FontSize = Tokens.FontBody,
             TextColor = Themes.Current.TextSecondary,
             FontFamily = Tokens.MonoFont,
-        }, Label.TextProperty, nameof(TimingTowerViewModel.StatusLine)));
+        }, Label.TextProperty, nameof(TimingTowerViewModel.StatusLine));
+        status.SetBinding(IsVisibleProperty, nameof(TimingTowerViewModel.ShowTiming));
+        header.Children.Add(status);
 
         // Conditions and flags sit above the tower: they explain the numbers underneath rather than replacing them.
         header.Children.Add(Bind(new Label
@@ -127,9 +129,13 @@ public sealed class TimingTowerPage : ContentPage
             BackgroundColor = Themes.Current.Background,
         };
 
+        columnHeader.SetBinding(IsVisibleProperty, nameof(TimingTowerViewModel.ShowTiming));
+        list.SetBinding(IsVisibleProperty, nameof(TimingTowerViewModel.ShowTiming));
         layout.Add(header, 0, 0);
         layout.Add(columnHeader, 0, 1);
         layout.Add(list, 0, 2);
+        layout.Add(Surfaces.LoadingPlaceholder(_viewModel, nameof(TimingTowerViewModel.IsLoading), "Loading timing…", "timing.loading",
+            statusPath: nameof(TimingTowerViewModel.StatusLine)), 0, 2);
 
         return layout;
     }

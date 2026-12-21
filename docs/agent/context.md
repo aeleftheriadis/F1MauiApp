@@ -15,6 +15,8 @@ items are marked done as they land).
   loads, explicit outcomes on failure, and progress without hiding usable cached data. The
   [implementation plan](../superpowers/plans/2026-12-20-loading-feedback.md) is partially implemented in merged PR #43;
   the [Facts pilot](findings.md#2026-12-20--facts-loading-pilot) passed Windows and Android and cleared re-review.
+  [Replay loading follow-up](findings.md#2026-12-21--windows-launch-recovery-and-replay-loading-feedback) records
+  the focused Windows/Android evidence, single-instance Windows recovery, and outstanding acceptance checks.
 - [Navigation review](../research/2026-12-06-navigation-ux-review.md) and [approved §T.8 plan](../superpowers/plans/2026-12-06-weekend-season-navigation.md).
   [Replay-state acceptance](findings.md#2026-12-19--t8-replay-state-and-timing-acceptance) verified ended and failed
   replacement in standalone Timing on Windows and Android; Pit wall still needs separately tracked generation

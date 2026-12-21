@@ -93,13 +93,7 @@ public sealed class SettingsPage : ContentPage
 
         testButton.Clicked += async (_, _) => await _viewModel.TestLiveFeedAsync(CancellationToken.None);
 
-        var observation = new Label
-        {
-            FontSize = Tokens.FontCaption,
-            FontFamily = Tokens.MonoFont,
-            TextColor = Themes.Current.TextSecondary,
-        };
-        observation.SetBinding(Label.TextProperty, nameof(SettingsViewModel.Observation));
+        var observation = Surfaces.StatusBar(_viewModel, nameof(SettingsViewModel.Observation), nameof(SettingsViewModel.IsTesting), wrap: true);
 
         return new ScrollView
         {

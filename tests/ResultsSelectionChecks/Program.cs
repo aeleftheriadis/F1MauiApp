@@ -1,9 +1,14 @@
 using System.Net;
+using F1App.Features.Compare;
+using F1App.Features.PitWall;
 using F1App.Features.Results;
+using F1App.Features.TimingTower;
+using F1App.Features.TrackMap;
 using F1App.Services;
 using F1App.Telemetry;
 using F1App.Telemetry.Circuits;
 using F1App.Telemetry.Facts;
+using F1App.Telemetry.Media;
 using F1App.Telemetry.Providers;
 using F1App.Telemetry.Replay;
 using F1App.Telemetry.Timing;
@@ -16,6 +21,12 @@ var checks = new Func<Task>[]
     ResultsReplacementIgnoresLateCompletion,
     ResultsCancellationIgnoresLateCompletion,
     ResultsReloadKeepsSameClassificationAndReportsRefusal,
+    ReplayReplacementOnlyShowsLoadingForTheCurrentGeneration,
+    TimingTreatsScheduleResolutionAsLoading,
+    EndedReplayKeepsTheFinalTimingFrame,
+    PitWallIdleDoesNotReportLoading,
+    PitWallLateClassificationFailureKeepsTheReplacementLoading,
+    TrackStopsLoadingWhenNeitherDriverHasAnOutline,
 };
 var failures = 0;
 foreach (var check in checks)
@@ -116,6 +127,151 @@ static async Task ResultsReloadKeepsSameClassificationAndReportsRefusal()
         && fixture.ViewModel.Status.Contains("403", StringComparison.Ordinal), "A did not keep its classification and metadata alongside the refusal");
 }
 
+static async Task ReplayReplacementOnlyShowsLoadingForTheCurrentGeneration()
+{
+    await using var fixture = new Fixture();
+    await fixture.LoadAAsync();
+    var compare = fixture.Compare;
+    compare.RefreshDriverList();
+    Check(!compare.IsLoading && compare.ShowChart && compare.Status.Contains("No replay", StringComparison.OrdinalIgnoreCase),
+        "Idle Compare announced loading");
+
+    var from = new DateTimeOffset(2026, 5, 3, 10, 0, 0, TimeSpan.Zero);
+    var a = fixture.Transport.HoldOutline(1);
+    var generationA = await fixture.Runner.RequestReplayAsync(new SessionRequest(1, "Practice", from, "miami"), default);
+    await a.Entered.Task;
+    compare.RefreshDriverList();
+    Check(compare.IsLoading && !compare.ShowChart && compare.Status.Contains("loading", StringComparison.OrdinalIgnoreCase),
+        $"A is loading, but Compare says '{compare.Status}'");
+    fixture.Timing.SetReplayContext(generationA);
+
+    var b = fixture.Transport.HoldOutline(2);
+    var readyB = fixture.Runner.SwitchToAsync(new SessionRequest(2, "Qualifying", from, "miami"), default);
+    await b.Entered.Task;
+    var generationB = fixture.Runner.State.Generation;
+    Check(generationB > generationA, "B did not replace A");
+    a.Response.SetResult(HttpStatusCode.Forbidden);
+    compare.RefreshDriverList();
+    Check(compare.IsLoading && !compare.ShowChart && compare.Status.Contains("loading", StringComparison.OrdinalIgnoreCase)
+        && compare.Drivers.Count == 0 && compare.Left is null && compare.Right is null, "Compare did not follow loading B");
+    fixture.Timing.Render();
+    Check(!fixture.Timing.IsLoading && fixture.Timing.SessionLabel == "Replay replaced" && fixture.Timing.Rows.Count == 0,
+        "The contextual Timing visit showed the replacement's loading state");
+
+    b.Response.SetResult(HttpStatusCode.Forbidden);
+    await readyB;
+    compare.RefreshDriverList();
+    Check(!compare.IsLoading && compare.ShowChart && compare.Status.Contains("403", StringComparison.Ordinal) && compare.Drivers.Count == 0,
+        $"Compare did not give B's terminal reason: '{compare.Status}'");
+}
+
+static async Task TimingTreatsScheduleResolutionAsLoading()
+{
+    await using var fixture = new Fixture();
+    await fixture.LoadAAsync();
+    var barrier = fixture.Transport.HoldSchedule();
+    var race = new RaceReference(2026, 12, "Other Grand Prix", "other", "Other", "", new DateOnly(2026, 9, 20), 99);
+    var pending = fixture.Selection.SelectAsync(race, default);
+    await barrier.Entered.Task;
+    try
+    {
+        fixture.Timing.Render();
+        Check(fixture.Timing.StatusLine.Contains("loading", StringComparison.OrdinalIgnoreCase) && fixture.Timing.Rows.Count == 0,
+            $"Timing treated schedule resolution as settled: '{fixture.Timing.StatusLine}'");
+    }
+    finally
+    {
+        barrier.Response.SetResult(HttpStatusCode.Forbidden);
+        await pending;
+    }
+
+    fixture.Timing.Render();
+    Check(!fixture.Timing.StatusLine.Contains("loading", StringComparison.OrdinalIgnoreCase), "Timing kept loading after timetable refusal");
+}
+
+static async Task EndedReplayKeepsTheFinalTimingFrame()
+{
+    await using var fixture = new Fixture();
+    await fixture.LoadAAsync();
+    var from = new DateTimeOffset(2026, 5, 3, 10, 0, 0, TimeSpan.Zero);
+    var request = new SessionRequest(3, "Race", from, "miami");
+    fixture.Transport.PublishReplaySamples = true;
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+    var error = await fixture.Runner.SwitchToAsync(request, timeout.Token);
+    Check(error is null, $"The recording did not load: '{error}'");
+    while (fixture.Runner.State.Phase == ReplayPhase.Ready)
+    {
+        await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
+    }
+
+    fixture.Timing.Render();
+    Check(fixture.Runner.State.Phase == ReplayPhase.Ended && fixture.Timing.ShowTiming
+        && fixture.Timing.Rows.Single().Speed == "302", "Timing hid or lost the final recorded sample");
+}
+
+static async Task PitWallIdleDoesNotReportLoading()
+{
+    await using var fixture = new Fixture();
+    await fixture.LoadAAsync();
+    fixture.PitWall.RefreshReplayState();
+    Check(fixture.PitWall.SessionState.Contains("no replay", StringComparison.OrdinalIgnoreCase),
+        $"Idle Pit Wall displays '{fixture.PitWall.SessionState}'");
+}
+
+static async Task PitWallLateClassificationFailureKeepsTheReplacementLoading()
+{
+    await using var fixture = new Fixture();
+    await fixture.LoadAAsync();
+    var from = new DateTimeOffset(2026, 5, 3, 10, 0, 0, TimeSpan.Zero);
+    await fixture.Runner.SwitchToAsync(new SessionRequest(1, "Practice", from, "miami"), default);
+    var a = fixture.Transport.HoldLaps(1);
+    var loadA = fixture.PitWall.LoadAsync(default);
+    await a.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    try
+    {
+        await fixture.Runner.SwitchToAsync(new SessionRequest(2, "Qualifying", from, "miami"), default);
+        var b = fixture.Transport.HoldLaps(2);
+        var loadB = fixture.PitWall.LoadAsync(default);
+        try
+        {
+            await b.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            a.Response.SetException(new InvalidOperationException("late classification failure"));
+            try
+            {
+                await loadA;
+                throw new InvalidOperationException("Expected the fixture's late failure");
+            }
+            catch (InvalidOperationException exception) when (exception.Message == "late classification failure")
+            {
+                Check(fixture.PitWall.IsPreparingTiming && fixture.PitWall.Status == "loading classification",
+                    $"A's late failure changed B's presentation to '{fixture.PitWall.Status}'");
+            }
+        }
+        finally
+        {
+            b.Response.TrySetResult(HttpStatusCode.Forbidden);
+            await loadB;
+        }
+
+        Check(!fixture.PitWall.IsPreparingTiming && fixture.PitWall.Status.Contains("403", StringComparison.Ordinal),
+            $"B did not settle on its refusal: '{fixture.PitWall.Status}'");
+    }
+    finally
+    {
+        a.Response.TrySetResult(HttpStatusCode.Forbidden);
+    }
+}
+
+static async Task TrackStopsLoadingWhenNeitherDriverHasAnOutline()
+{
+    await using var fixture = new Fixture();
+    await fixture.LoadAAsync();
+    var track = fixture.Track();
+    await track.LoadSelectedRaceAsync(fixture.Selection.Current!, default);
+    Check(!track.IsBusy && track.Outline is null && track.Status.Contains("no car completed", StringComparison.OrdinalIgnoreCase),
+        $"Track did not settle on missing geometry: busy={track.IsBusy}, status='{track.Status}'");
+}
+
 static void Check(bool condition, string message)
 {
     if (!condition)
@@ -129,24 +285,47 @@ sealed class Fixture : IAsyncDisposable
     private readonly HttpClient _http;
     private readonly RaceVaultService _vault;
     private readonly SessionRunner _runner;
+    private readonly RequestGate _gate = new(TimeSpan.FromMilliseconds(1), TimeProvider.System, burst: 50);
 
     public Fixture()
     {
         _http = new HttpClient(Transport);
         var time = new FixtureClock();
-        var gate = new RequestGate(TimeSpan.FromMilliseconds(1), TimeProvider.System, burst: 50);
-        var client = new OpenF1Client(_http, gate);
-        var composer = new TimetableComposer(new OpenF1WeekendLoader(client, time), new BlacktopClient(_http, gate, null), time);
-        _vault = new RaceVaultService(new JolpicaRaceVaultClient(_http, gate), null, time, NullLogger<RaceVaultService>.Instance);
+        var client = new OpenF1Client(_http, _gate);
+        var composer = new TimetableComposer(new OpenF1WeekendLoader(client, time), new BlacktopClient(_http, _gate, null), time);
+        _vault = new RaceVaultService(new JolpicaRaceVaultClient(_http, _gate), null, time, NullLogger<RaceVaultService>.Instance);
+        var store = new TelemetrySnapshotStore();
+        var clock = new SystemClock();
         _runner = new SessionRunner(new OpenF1ReplayLoader(client, new OpenF1TrackOutlineLoader(client)),
-            new DefaultSessionResolver(composer, new OpenF1CircuitCatalogue(client), time), new TelemetrySnapshotStore(), time,
-            new SystemClock(), NullLogger<SessionRunner>.Instance);
-        var selection = new RaceSelectionService(_vault, composer, _runner, time);
-        ViewModel = new ResultsViewModel(selection, new OpenF1SessionTimingLoader(client), _runner, client, time);
+            new DefaultSessionResolver(composer, new OpenF1CircuitCatalogue(client), time), store, time, clock,
+            NullLogger<SessionRunner>.Instance);
+        Selection = new RaceSelectionService(_vault, composer, _runner, time);
+        var timing = new OpenF1SessionTimingLoader(client);
+        var context = new SessionContextService(client);
+        ViewModel = new ResultsViewModel(Selection, timing, _runner, client, time);
+        Compare = new CompareViewModel(_runner, Selection);
+        Timing = new TimingTowerViewModel(_runner, Selection, context);
+        PitWall = new PitWallViewModel(_runner, Selection, timing, client, store, context, clock);
     }
 
     public ResultsViewModel ViewModel { get; }
+    public CompareViewModel Compare { get; }
+    public TimingTowerViewModel Timing { get; }
+    public PitWallViewModel PitWall { get; }
+    public RaceSelectionService Selection { get; }
+    public SessionRunner Runner => _runner;
     public ResultsTransport Transport { get; } = new();
+
+    public CircuitMapViewModel Track()
+    {
+        var time = new FixtureClock();
+        var client = new OpenF1Client(_http, _gate);
+        var calendar = new JolpicaClient(_http, _gate);
+        return new CircuitMapViewModel(new OpenF1CircuitCatalogue(client), new OpenF1TrackOutlineLoader(client),
+            new JolpicaCircuitWinners(_http, _gate, calendar, null, time), calendar,
+            new WikimediaImageClient(_http, _gate, time), new F1Images(new F1ImageResolver(_http, new ImageMemoryCache(1))),
+            new SqliteMediaCache(":memory:"), time);
+    }
 
     public async Task LoadAAsync()
     {
@@ -175,9 +354,15 @@ sealed class Fixture : IAsyncDisposable
 sealed class ResultsTransport : HttpMessageHandler
 {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<int, PendingLaps> _pending = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<int, PendingLaps> _outlines = new();
     private static readonly string[] Codes = ["", "AAA", "BBB", "CCC"];
+    private PendingLaps? _schedule;
+
+    public bool PublishReplaySamples { get; set; }
 
     public PendingLaps HoldLaps(int key) => _pending[key] = new PendingLaps();
+    public PendingLaps HoldOutline(int key) => _outlines[key] = new PendingLaps();
+    public PendingLaps HoldSchedule() => _schedule = new PendingLaps();
 
     public void ReleaseAll()
     {
@@ -192,6 +377,18 @@ sealed class ResultsTransport : HttpMessageHandler
         var uri = request.RequestUri!;
         var endpoint = uri.Segments[^1];
         var key = uri.Query.StartsWith("?session_key=", StringComparison.Ordinal) ? uri.Query[13] - '0' : 0;
+        if (endpoint is "sessions" or "meetings" && Interlocked.Exchange(ref _schedule, null) is { } schedule)
+        {
+            schedule.Entered.SetResult();
+            return new HttpResponseMessage(await schedule.Response.Task.WaitAsync(cancellationToken));
+        }
+
+        if (endpoint == "location" && _outlines.TryRemove(key, out var outline))
+        {
+            outline.Entered.SetResult();
+            return new HttpResponseMessage(await outline.Response.Task.WaitAsync(cancellationToken));
+        }
+
         if (endpoint == "laps" && _pending.TryRemove(key, out var pending))
         {
             pending.Entered.SetResult();
@@ -210,11 +407,22 @@ sealed class ResultsTransport : HttpMessageHandler
             "meetings" => """[{"meeting_key":1,"meeting_name":"Miami Grand Prix","circuit_short_name":"Miami"}]""",
             "laps" => """[{"driver_number":44,"lap_number":1,"lap_duration":94.0}]""",
             "drivers" => $$"""[{"driver_number":44,"name_acronym":"{{Codes[key]}}","team_colour":"E8002D"}]""",
-            "position" or "intervals" or "stints" or "pit" or "session_result" or "overtakes" => "[]",
+            "location" when PublishReplaySamples && key == 3 && uri.Query.Contains("driver_number=44", StringComparison.Ordinal) => Outline(),
+            "location" when PublishReplaySamples && key == 3 => """[{"driver_number":44,"date":"2026-05-03T10:00:00+00:00","x":0,"y":0},{"driver_number":44,"date":"2026-05-03T10:00:01+00:00","x":1,"y":0}]""",
+            "car_data" when PublishReplaySamples && key == 3 => """[{"driver_number":44,"date":"2026-05-03T10:00:00+00:00","speed":301},{"driver_number":44,"date":"2026-05-03T10:00:01+00:00","speed":302}]""",
+            "position" or "intervals" or "stints" or "pit" or "session_result" or "overtakes" or "location" or "weather" or "race_control" => "[]",
             _ => throw new InvalidOperationException($"unexpected fixture request: {uri}"),
         };
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) };
     }
+
+    private static string Outline() => System.Text.Json.JsonSerializer.Serialize(Enumerable.Range(0, 61).Select(index => new
+    {
+        driver_number = 44,
+        date = new DateTimeOffset(2026, 5, 3, 10, 0, 0, TimeSpan.Zero).AddSeconds(index),
+        x = 5000 * Math.Cos(Math.Tau * index / 60),
+        y = 5000 * Math.Sin(Math.Tau * index / 60),
+    }));
 
     public sealed class PendingLaps
     {
