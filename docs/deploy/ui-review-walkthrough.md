@@ -47,7 +47,17 @@ Windows and Android, both themes:
 - From Season, open Race Detail, return, then replay two published rounds. Capture the `timing.session` label
   and visible rows; an unavailable recording must not keep the previous race’s rows. An HTTP 403 with no calendar
   is a blocked Season route, not a pass. Do not substitute atlas or invented data.
-- Example captures: [2026-12-20 Windows and Android evidence](../agent/findings.md#2026-12-20--navigation-residual-evidence-on-windows-and-android).
+- With a contextual Replay Timing or Replay Map still open, use **Change race** and select another published
+  race. The picker should return to that same child. Verify **Replay replaced** and no old rows or map outline/markers.
+  Back to the old Results and open its other replay link; it must also reject the old generation. Back to Weekend
+  should then show the newly selected race. If Android Season has no calendar, use Weekend and the shared race
+  picker for the two-race scenario. Record the Season route as blocked separately.
+- For a future Season round, capture the row and scope the network trace to its detail action. Check the visible
+  reason and zero detail requests, not zero unrelated background traffic. If there are no published future rows,
+  record the provider limitation; do not inject a calendar into the UI.
+- If a Back action preserves the viewport but not keyboard focus, reselect the visible origin action to continue.
+  That is a manual fallback, not an accessibility pass. Record native focus/speech separately.
+- Example captures: [2026-12-21 Windows and Android evidence](../agent/findings.md#2026-12-21--contextual-navigation-residual-evidence).
 
 ## Review
 

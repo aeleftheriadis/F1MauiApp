@@ -1185,10 +1185,10 @@ TalkBack/focus restoration and Android Season (403-blocked clean calendar) remai
 [F1DB detail findings](agent/findings.md#2026-12-19--f1db-offline-detail-and-weekend-source-label).
 **Task 2, 2026-12-20:** [controlled Track late-photo completion](agent/findings.md#2026-12-20--track-late-photo-acceptance)
 passed on Windows and Android; the current generation guard was sufficient, so no UI or provider code changed.
-[Tasks 3/4 residual evidence](agent/findings.md#2026-12-20--navigation-residual-evidence-on-windows-and-android):
-Contextual Back was verified on both platforms. Windows also verified Season Detail Back and two recorded Timing
-races; Android Season still reported HTTP 403. Future-row requests, forced replacement of an open contextual child
-and native focus/speech remain open.
+[Tasks 3/4 residual evidence](agent/findings.md#2026-12-21--contextual-navigation-residual-evidence): both platforms
+verified contextual Back, forced replacement without stale Timing/Map data, and two published races. Android used
+Weekend because Season still reported HTTP 403. Windows Season Detail Back retained the viewport, not row focus.
+Future-row zero-request evidence, Android Season Detail Back and native focus/speech remain open.
 
 ### T.9 Critical UX and race context
 

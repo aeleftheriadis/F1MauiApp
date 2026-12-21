@@ -584,10 +584,15 @@ Open items from docs/plan.md (source of truth for detail and status):
         [Track evidence](findings.md#2026-12-19--t8-track-atlas-selection).
   - [x] 2026-12-20: Measured the real Pit Wall replay tick on Windows Release (128 ticks each playing and ended).
         [Baseline and repeat steps](../../benchmarks/F1App.Benchmarks/BASELINE.md#maui-pit-wall-replay-tick--2026-12-20).
-  - [~] Task 3 contextual Weekend → Results → Timing/Map handoff: **implemented core 2026-12-19** — typed Weekend context, `View session results`, contextual fixed Results without entry replay, transient pages, generation-bound replay links and replaced-state Timing; Android Ailoha verified Weekend → Practice 1 → Replay → Timing/Map. Android UI smoke covers Weekend → Results → replay link → Back (**7/7**), and Windows UI smoke covers Weekend → Results → replay link (**4/4**). Follow-up evidence: forced replaced-state from outside, TalkBack/focus restoration.
+  - [~] Task 3 contextual Weekend → Results → Timing/Map handoff: **implemented core 2026-12-19** — typed Weekend context, `View session results`, contextual fixed Results without entry replay, transient pages, generation-bound replay links and replaced-state Timing; Android Ailoha verified Weekend → Practice 1 → Replay → Timing/Map. Android UI smoke covers Weekend → Results → replay link → Back (**7/7**), and Windows UI smoke covers Weekend → Results → replay link (**4/4**). The 2026-12-21 follow-up verified forced replacement on both platforms; native focus/speech remains open.
   - [~] Task 4 Season race-detail/replay split: **implemented core 2026-12-19** — Season rows carry `RaceWeekend`, separate `Open race details`/`Replay race` actions, row season/round identity, future-detail guard; Windows verified Australian GP detail (F1DB 22/19/30). Android clean-state Season had no calendar (direct 403), so device check was Windows-only.
   - [x] 2026-12-20: [Residual navigation evidence](findings.md#2026-12-20--navigation-residual-evidence-on-windows-and-android): contextual Timing/Map Back returned to Results and then Weekend on both platforms. Windows China Race Detail Back preserved the viewport; China and Australia recorded Timing loaded, while Japan showed unavailable without stale rows. Builds clean; Appium Windows 4/4 and Android 7/7.
-  - [~] Android Season still reports HTTP 403. Remaining: Android Season detail and two-race replay, future-row zero requests, forced replacement of an open contextual child, and native focus/speech on both targets.
+  - [x] 2026-12-21: [Contextual navigation evidence](findings.md#2026-12-21--contextual-navigation-residual-evidence):
+        forced replacement cleared Timing rows and Map geometry/markers on both platforms. Abu Dhabi and China
+        replays worked on Windows and Android (Weekend on Android); Android retained the China Weekend scroll on Back.
+  - [~] Android Season still reports HTTP 403. Remaining: Android Season Detail Back, a published future row to
+        verify zero detail requests, and native focus/speech on both targets. Windows Season Back retained scroll,
+        but did not restore the previously focused detail action.
   - [x] Journeys 2–5 protocol — done 2026-12-06: four agents prepared the [device checklist](../research/2026-12-06-navigation-device-checklist.md).
   - [~] Journeys 2–5 serial device run remains human/external; later Ailoha passes cover parts.
   - [x] Journey 3 prerequisite mapping — 2026-12-19: `JolpicaStandingsClient` keeps the driver's published `SubjectId`.

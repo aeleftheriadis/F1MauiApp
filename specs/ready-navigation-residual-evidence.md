@@ -42,16 +42,19 @@ consistent.
 
 ## Acceptance Criteria
 
-- [ ] Forced replacement from outside the page (another replay/race change) shows replaced state and
+- [x] Forced replacement from outside the page (another replay/race change) shows replaced state and
   clears old rows, artwork and markers.
 - [ ] Back from contextual Results/Timing/Map and Season Race Detail returns to the origin with
   focus/scroll evidence recorded; native limits are documented rather than hidden.
 - [ ] Future race rows show a visible reason and make zero detail requests.
-- [ ] Android clean-state Season is verified with cached/seed data or the provider limitation is
+- [x] Android clean-state Season is verified with cached/seed data or the provider limitation is
   recorded explicitly; no fake calendar.
-- [ ] A two-race replay walkthrough is captured on Windows and Android with screenshot/evidence
+- [x] A two-race replay walkthrough is captured on Windows and Android with screenshot/evidence
   paths and exact outcomes.
-- [ ] Regression tests are added where the existing test seams allow; Windows/Android builds pass.
+- [x] Regression tests are added where the existing test seams allow; Windows/Android builds pass.
+
+See the [2026-12-21 follow-up](../docs/agent/findings.md#2026-12-21--contextual-navigation-residual-evidence)
+for screenshots and remaining limits. The Android two-race walkthrough used Weekend, not Season.
 
 ## Edge Cases
 

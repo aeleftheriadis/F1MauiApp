@@ -23,7 +23,7 @@ var checks = new Func<Task>[]
     ResultsReloadKeepsSameClassificationAndReportsRefusal,
     ReplayReplacementOnlyShowsLoadingForTheCurrentGeneration,
     TimingTreatsScheduleResolutionAsLoading,
-    EndedReplayKeepsTheFinalTimingFrame,
+    EndedContextualReplayRetainsFinalFrameUntilReplaced,
     PitWallIdleDoesNotReportLoading,
     PitWallLateClassificationFailureKeepsTheReplacementLoading,
     TrackStopsLoadingWhenNeitherDriverHasAnOutline,
@@ -189,7 +189,7 @@ static async Task TimingTreatsScheduleResolutionAsLoading()
     Check(!fixture.Timing.StatusLine.Contains("loading", StringComparison.OrdinalIgnoreCase), "Timing kept loading after timetable refusal");
 }
 
-static async Task EndedReplayKeepsTheFinalTimingFrame()
+static async Task EndedContextualReplayRetainsFinalFrameUntilReplaced()
 {
     await using var fixture = new Fixture();
     await fixture.LoadAAsync();
@@ -204,9 +204,26 @@ static async Task EndedReplayKeepsTheFinalTimingFrame()
         await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
     }
 
+    var ended = fixture.Runner.State;
+    fixture.Timing.SetReplayContext(ended.Generation);
     fixture.Timing.Render();
-    Check(fixture.Runner.State.Phase == ReplayPhase.Ended && fixture.Timing.ShowTiming
+    Check(ended.Phase == ReplayPhase.Ended && fixture.Timing.ShowTiming
         && fixture.Timing.Rows.Single().Speed == "302", "Timing hid or lost the final recorded sample");
+
+    var outline = fixture.Transport.HoldOutline(2);
+    try
+    {
+        var replacement = await fixture.Runner.RequestReplayAsync(new SessionRequest(2, "Qualifying", from, "miami"), timeout.Token);
+        await outline.Entered.Task.WaitAsync(timeout.Token);
+        Check(replacement > ended.Generation, "The replacement did not supersede the ended replay");
+        fixture.Timing.Render();
+        Check(fixture.Timing.SessionLabel == "Replay replaced" && fixture.Timing.Rows.Count == 0 && !fixture.Timing.IsLoading,
+            "Contextual Timing retained the final frame or followed the replacement's loading state");
+    }
+    finally
+    {
+        outline.Response.TrySetResult(HttpStatusCode.Forbidden);
+    }
 }
 
 static async Task PitWallIdleDoesNotReportLoading()

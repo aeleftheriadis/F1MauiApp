@@ -19,10 +19,10 @@ items are marked done as they land).
   the focused Windows/Android evidence, single-instance Windows recovery, and outstanding acceptance checks.
 - [Navigation review](../research/2026-12-06-navigation-ux-review.md) and [approved §T.8 plan](../superpowers/plans/2026-12-06-weekend-season-navigation.md).
   [Replay-state acceptance](findings.md#2026-12-19--t8-replay-state-and-timing-acceptance) verified ended and failed
-  replacement in standalone Timing on Windows and Android; Pit wall still needs separately tracked generation
-  gating for its classification. The atlas and typed Weekend/Season handoffs are implemented. The
-  [residual evidence](findings.md#2026-12-20--navigation-residual-evidence-on-windows-and-android) records
-  both Back paths, the Windows two-race replay and the Android Season 403. Remaining gates are in [tasks](tasks.md).
+  replacement in standalone Timing on Windows and Android. The atlas, typed Weekend/Season handoffs and Pit Wall
+  generation guard are implemented. The [residual evidence](findings.md#2026-12-21--contextual-navigation-residual-evidence)
+  records forced replacement, Back and two recorded races on both platforms. Future rows, Android Season Detail
+  and native focus/speech remain open; see [tasks](tasks.md).
   No repo adoption of Spec Kit.
 - [Critical UX and race context](../plan.md#t9-critical-ux-and-race-context) is the owner’s current priority.
   [Baseline and screenshots](findings.md#2026-12-19--critical-ux-baseline) cover Pit Wall, Paddock, Season and
