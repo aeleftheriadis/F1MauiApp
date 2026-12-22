@@ -2620,21 +2620,19 @@ then use Back to open the other replay child from the old Results.
 
 ## 2026-12-22 — Replay tick evidence closeout
 
-The T.8 plan owner recomputed the two original 128-row Yas Marina Race (`11436`) CSVs. Median, nearest-rank p95,
-max and median managed allocation match the [2026-12-20 baseline](../../benchmarks/F1App.Benchmarks/BASELINE.md#maui-pit-wall-replay-tick--2026-12-20):
-
-| Phase | Ticks | Median | p95 | Max | Median managed B/tick |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Playing (`Ready`) | 128 | 37.55 µs | 414.60 µs | 610.30 µs | 2,824 |
-| Ended | 128 | 18.20 µs | 47.30 µs | 63.60 µs | 2,936 |
+The T.8 plan owner recomputed the median, nearest-rank p95, max and median managed allocation from the two
+original `pitwall-tick-{Ready,Ended}-11436.csv` captures (Yas Marina Race; 128 rows per phase). Both match the
+[canonical 2026-12-20 metrics](../../benchmarks/F1App.Benchmarks/BASELINE.md#maui-pit-wall-replay-tick--2026-12-20).
 
 - Archived `49f8f90` into a disposable directory and ran `git apply --check`, `git apply` and `git apply --reverse --check`
   against the saved probe patch. The patched copy is retained locally at `%TEMP%/f1-t8-task-2-probe.LXxEQqB6`.
-- The saved 2026-12-20 BenchmarkDotNet log (`%TEMP%/tmp.98JPvTrqDK/bdn.log`) confirms 15 executed, all 15 processes
-  exited zero, 163.21 s total. The separate 2026-12-19 baseline log (`%TEMP%/bench-all-review-fixed.log`) confirms
-  15 executed, all 15 processes exited zero, 174.25 s total. Neither suite was rerun for this closeout.
-- `dotnet build benchmarks/F1App.Benchmarks/F1App.Benchmarks.csproj -c Release -p:RestoreLockedMode=true`
-  succeeded in the current worktree with zero warnings and errors (.NET SDK 11.0.101).
+- Historical suite evidence: the saved 2026-12-20 BenchmarkDotNet log (`%TEMP%/tmp.98JPvTrqDK/bdn.log`) confirms
+  15 executed, all 15 processes exited zero, 163.21 s total. The separate 2026-12-19 baseline log
+  (`%TEMP%/bench-all-review-fixed.log`) confirms 15 executed, all 15 processes exited zero, 174.25 s total.
+- Current build: `dotnet build benchmarks/F1App.Benchmarks/F1App.Benchmarks.csproj -c Release -p:RestoreLockedMode=true`
+  succeeded in the closeout worktree with zero warnings and errors (.NET SDK 11.0.101).
+- Current suite runtime remains unverified: the approved closeout called for historical suite evidence and a
+  current build, not a BenchmarkDotNet rerun.
 
 These are checks of existing synchronous Windows dispatcher evidence, not a fresh app measurement, frame paint,
 Android timing, or a target budget. No app, benchmark, or CI code changed.

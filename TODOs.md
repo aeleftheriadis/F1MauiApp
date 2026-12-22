@@ -80,23 +80,27 @@ Nightmanager implementation queue.
     the existing pass does not validate those additions.
   - Notes: Converted from `docs/agent/tasks.md` UI-lane gap.
 
-- [done] Track late-photo cancellation
+- [done] Controlled Track late-photo evidence
 
   - Spec: [Late-photo evidence and guard review](specs/ready-track-late-photo-cancellation.md).
+  - Closeout commit: `a9e407d`.
   - Evidence: At `49f8f90`, the gated Montréal → Monte Carlo switch passed on Windows and the Android emulator:
     no stale photo, credit or canvas-triggering notification; busy/status stayed with Monte Carlo. The picker
-    guards are unchanged at `8ef3617`; no product change was needed.
-  - Limits: A second overlapping switch, independent winners/live Commons completions and catalogue/follow-race
-    errors were not tested by this probe.
+    guards are unchanged at `8ef3617`; no product change was needed for this case.
+  - Still open: [Consistent guards for stale outline, photo and auxiliary completions and errors](specs/ready-track-late-photo-cancellation.md#acceptance-criteria).
+    Source review found unguarded catalogue/agreement writes and a page-level follow-race exception status write;
+    the controlled probe did not exercise these paths.
 
 - [done] Replay tick benchmark
 
   - Spec: [Replay tick evidence](specs/ready-replay-tick-benchmark.md).
+  - Closeout commit: `1aa0559`.
   - Evidence: The Windows Release Timing dispatcher measurement at `49f8f90` used real Yas Marina frames;
-    both saved CSV summaries match the baseline. The probe applied to a disposable copy, the current benchmark
-    project built, and the saved log confirms all 15 prior BenchmarkDotNet cases passed. See the
+    both saved CSV summaries match the baseline. The probe applied to a disposable copy, and the current benchmark
+    project built. The saved 2026-12-20 BenchmarkDotNet log shows 15/15 passed. See the
     [T.8 closeout](docs/agent/findings.md#2026-12-22--replay-tick-evidence-closeout).
-  - Limits: No fresh app measurement, frame paint, Android timing, optimisation, or wall-clock CI gate.
+  - Limits: The current BenchmarkDotNet suite run is unverified. No fresh app measurement, frame paint, Android timing,
+    optimisation, or wall-clock CI gate.
 
 - [blocked] Navigation residual evidence
 
@@ -104,10 +108,12 @@ Nightmanager implementation queue.
   - Scope: Close T.8 remaining evidence: forced replaced state, Back/focus/scroll, Android clean Season, future-row guard, two-race walkthrough.
   - Acceptance: Separate Windows/Android evidence; fix defects found; add tests where seams allow.
   - Evidence: [Windows and Android follow-up](docs/agent/findings.md#2026-12-21--contextual-navigation-residual-evidence)
-    verified forced replacement, contextual Back and two recorded races. Windows Season Detail Back retained the
-    viewport but lost row focus; Android Season still reports HTTP 403.
-  - Blocked: Future-row reason and zero-request check require a real Season calendar with future rows. Android
-    Season Detail Back and native focus/speech still need acceptance. Use Weekend for the Android two-race check.
+    verified forced replacement, contextual Back and two recorded races. The Windows pre-fix state preserved the
+    viewport but lost row focus. The [2026-12-22 Windows retest](docs/agent/findings.md#2026-12-22--windows-season-detail-back-keyboard-focus)
+    confirmed that Chinese GP Detail Back restored keyboard focus to `season.details.R02` without moving the viewport.
+  - Still open: Contextual Back focus/scroll and native screen-reader speech. The future-row reason and zero-request
+    check require a real Season calendar with future rows. Android Season Detail Back is blocked by HTTP 403;
+    the Android two-race evidence used Weekend.
 
 - [done] Self-explanatory Gate A audit
 

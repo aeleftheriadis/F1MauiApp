@@ -42,4 +42,5 @@
 - [x] **Green:** In `src/F1App.App/Features/Season/SeasonHubPage.cs`, remember the initiating button and its race only for a successful, eligible detail navigation. At the completed return from that exact page, consume the pending target once and request Windows keyboard focus only if the button is still attached and bound to that race. No scroll jump, semantic-focus request, global navigation hook, or catalog reload.
 - [x] Repeat the Ailoha assertion and verify ordinary tab navigation and Archive detail do not focus a stale Season action. Build and exercise the route on Android; if Season HTTP 403 persists, capture that state rather than treating another route as a pass. Update findings, tasks, the walkthrough, and §T.8 without closing unrelated gates.
 - [x] Run the focused check and the full available suites and make the scoped local Conventional Commit. [Results and external limits](../../agent/findings.md#2026-12-22--windows-season-detail-back-keyboard-focus).
-- [ ] Final independent standards and spec reviews against the starting commit.
+- [x] Final independent standards and spec reviews against the starting commit. Review completion does not close
+  the unverified acceptance criteria in the linked specs.

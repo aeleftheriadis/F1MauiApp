@@ -1,6 +1,6 @@
 # Spec: Track late-photo cancellation
 
-Status: done (controlled late-photo evidence)
+Status: controlled late-photo evidence complete; broader guard acceptance open
 Owner: human
 Created: 2026-12-19
 
@@ -44,6 +44,13 @@ did not rerun the device probe.
   context and use that replay’s outline; the atlas can display its own outline without replay.
   The [earlier delayed Melbourne outline](../docs/agent/findings.md#2026-12-19--t8-track-atlas-selection)
   was a separate Windows check, not an Android late-outline measurement.
+
+## Acceptance criteria
+
+- [x] The controlled late-photo completion did not restore stale art or credit, change loading or status,
+  or trigger canvas invalidation after selection changed.
+- [ ] Stale outline, photo and auxiliary completions are all guarded consistently; errors follow the
+  same rule. This remains open beyond the controlled photo check.
 
 ## Not covered by the gated photo probe
 
