@@ -97,7 +97,7 @@ pipeline instead of hand-cut builds: the newest APK always matches the tip of `m
 ### The version
 
 Every PR we open to `master` bumps the base version first (patch for fixes/chores, minor for user-facing features).
-The published version is derived from it: `0.1.1-alpha.<run number>`.
+The published version is derived from it: `0.1.2-alpha.<run number>`.
 
 * a tag push keeps its own name — `v0.1.1-alpha.7` releases `0.1.1-alpha.7`;
 * anything else derives from the run number, so two manual runs cannot claim the same version and overwrite a release.
