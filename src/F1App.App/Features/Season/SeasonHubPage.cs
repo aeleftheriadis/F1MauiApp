@@ -22,6 +22,9 @@ public sealed class SeasonHubPage : ContentPage
     private readonly IServiceProvider _services;
     private bool _loaded;
     private readonly WidthSwitch _width;
+#if WINDOWS
+    private (Races.RaceDetailPage Page, Button Action, SeasonRound Round)? _raceDetailsReturn;
+#endif
 
     public SeasonHubPage(SeasonHubViewModel viewModel, F1Images images, IServiceProvider services)
     {
@@ -82,6 +85,33 @@ public sealed class SeasonHubPage : ContentPage
         _loaded = true;
         _ = LoadAsync(refresh: false);
     }
+
+#if WINDOWS
+    protected override void OnNavigatedTo(NavigatedToEventArgs args)
+    {
+        base.OnNavigatedTo(args);
+
+        var target = _raceDetailsReturn;
+        _raceDetailsReturn = null;
+        // Shell can report a Back to the section root as PopToRoot, even with one detail page.
+        if (target is not { } origin || args.PreviousPage != origin.Page
+            || args.NavigationType is not (NavigationType.Pop or NavigationType.PopToRoot))
+        {
+            return;
+        }
+
+        // Let WinUI finish arranging the retained list before asking for focus.
+        Dispatcher.Dispatch(() =>
+        {
+            if (Shell.Current?.CurrentPage == this && origin.Action.IsLoaded && origin.Action.Window == Window
+                && origin.Action.IsVisible && origin.Action.IsEnabled
+                && ReferenceEquals(origin.Action.BindingContext, origin.Round))
+            {
+                origin.Action.Focus();
+            }
+        });
+    }
+#endif
 
     /// <summary>Loads the next race's circuit card, and hides its frame when it cannot.</summary>
     /// <remarks>
@@ -328,7 +358,7 @@ public sealed class SeasonHubPage : ContentPage
         {
             if (details.BindingContext is SeasonRound round)
             {
-                await OpenRaceDetailsAsync(round);
+                await OpenRaceDetailsAsync(details, round);
             }
         };
 
@@ -369,7 +399,7 @@ public sealed class SeasonHubPage : ContentPage
         return Surfaces.Row(body, Thickness.Zero);
     }
 
-    private async Task OpenRaceDetailsAsync(SeasonRound round)
+    private async Task OpenRaceDetailsAsync(Button action, SeasonRound round)
     {
         try
         {
@@ -395,6 +425,12 @@ public sealed class SeasonHubPage : ContentPage
                     race.Name,
                     race.Circuit.Name);
                 await Shell.Current.Navigation.PushAsync(page);
+#if WINDOWS
+                if (Shell.Current.CurrentPage == page)
+                {
+                    _raceDetailsReturn = (page, action, round);
+                }
+#endif
             }
         }
         catch (Exception exception)

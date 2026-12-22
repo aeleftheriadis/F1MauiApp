@@ -2617,3 +2617,44 @@ then use Back to open the other replay child from the old Results.
   output. `EndedContextualReplayRetainsFinalFrameUntilReplaced` now proves a populated ended child clears its row
   when a newer generation is loading. The same CLI runner in the old worktree also passed 10/10 despite the
   cached LSP missing-framework errors; no LSP result supersedes the successful compiler/run.
+
+## 2026-12-22 — Replay tick evidence closeout
+
+The T.8 plan owner recomputed the median, nearest-rank p95, max and median managed allocation from the two
+original `pitwall-tick-{Ready,Ended}-11436.csv` captures (Yas Marina Race; 128 rows per phase). Both match the
+[canonical 2026-12-20 metrics](../../benchmarks/F1App.Benchmarks/BASELINE.md#maui-pit-wall-replay-tick--2026-12-20).
+
+- Archived `49f8f90` into a disposable directory and ran `git apply --check`, `git apply` and `git apply --reverse --check`
+  against the saved probe patch. The patched copy is retained locally at `%TEMP%/f1-t8-task-2-probe.LXxEQqB6`.
+- Historical suite evidence: the saved 2026-12-20 BenchmarkDotNet log (`%TEMP%/tmp.98JPvTrqDK/bdn.log`) confirms
+  15 executed, all 15 processes exited zero, 163.21 s total. The separate 2026-12-19 baseline log
+  (`%TEMP%/bench-all-review-fixed.log`) confirms 15 executed, all 15 processes exited zero, 174.25 s total.
+- Current build: `dotnet build benchmarks/F1App.Benchmarks/F1App.Benchmarks.csproj -c Release -p:RestoreLockedMode=true`
+  succeeded in the closeout worktree with zero warnings and errors (.NET SDK 11.0.101).
+- Current suite runtime remains unverified: the approved closeout called for historical suite evidence and a
+  current build, not a BenchmarkDotNet rerun.
+
+These are checks of existing synchronous Windows dispatcher evidence, not a fresh app measurement, frame paint,
+Android timing, or a target budget. No app, benchmark, or CI code changed.
+
+## 2026-12-22 — Windows Season Detail Back keyboard focus
+
+Fresh Ailoha red from `1aa0559` and green from the Season fix used the existing Windows cache for the published
+2026 calendar and F1DB for the Chinese Grand Prix classification. Nothing was injected. Captures are under
+`D:/F1GatePrTest/season-focus/`.
+
+| Check | Result |
+| --- | --- |
+| Windows red | `season.details.R02` was focused before opening China and `IsFocused=False` after Back; the same rows stayed in place (`windows-red-{before,detail,after}.png`). |
+| Windows green | Same action `IsFocused=True` before and after Back. Ailoha hit-testing found the same window rectangle `(28, 464, 121, 48)` both times; screenshots show the same viewport and focus ring (`windows-green-{before,detail,after}.png`). |
+| Windows unrelated navigation | Season → Pit wall → Season did not refocus R02. Archive → published Abu Dhabi Race → Back to Archive → Season left R02 unfocused (`windows-tab-return.png`, `windows-archive-{detail,back,then-season}.png`). |
+| Android | The Debug build reached Season through Ailoha on `emulator-5564`. No calendar: **provider blocked the request (HTTP 403)** (`android-season-403.png`). Season Detail and Back could not be exercised on Android. |
+
+Season now consumes a Windows-only focus target on a pop from the exact detail page, provided the initiating
+button is still attached and bound to the same row. This is keyboard-focus evidence, not Narrator or TalkBack
+speech evidence. Future-round request evidence remains open.
+
+Both Debug builds passed without warnings or errors. Telemetry 436/436, Visuals 16/16, Results selection 10/10,
+and Windows Appium 4/4 passed. Android Appium could not locate even the Season/More controls: the emulator window
+was covered by a `com.android.systemui` not-responding dialog (0/7; see `appium-android.log`,
+`android-appium-window.log`, and `android-appium-anr.log`). This is separate from the provider refusal captured by Ailoha.

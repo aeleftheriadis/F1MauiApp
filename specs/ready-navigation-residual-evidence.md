@@ -6,10 +6,9 @@ Created: 2026-12-19
 
 ## Problem
 
-The Weekend/Season navigation core (T.8 Tasks 3/4) is implemented, but several acceptance evidence
-gaps remain: forced replaced-state from outside, TalkBack/focus restoration, Android clean-state
-Season calendar evidence, Back/focus/scroll and future-row evidence, and a two-race replay
-walkthrough. Source: [`docs/plan.md` §T.8](../docs/plan.md),
+The Weekend/Season navigation core (T.8 Tasks 3/4) is implemented, but acceptance evidence is still
+needed for contextual Back focus/scroll, Android Season Detail Back, future rows and native
+screen-reader speech. Source: [`docs/plan.md` §T.8](../docs/plan.md),
 [`docs/superpowers/plans/2026-12-06-weekend-season-navigation.md`](../docs/superpowers/plans/2026-12-06-weekend-season-navigation.md).
 
 ## Goals
@@ -27,9 +26,9 @@ walkthrough. Source: [`docs/plan.md` §T.8](../docs/plan.md),
 ## Current Behavior
 
 Weekend rows push contextual Results; Results pushes Timing/Map; Season has separate race-detail
-and replay actions; transient pages and generation-bound replay state exist. Android/Windows smoke
-covers the happy path, but forced replaced-state, TalkBack/focus restoration, Android clean-state
-Season, future-row evidence and the two-race walkthrough remain open.
+and replay actions; transient pages and generation-bound replay state exist. Both platforms have
+forced replacement and two-race replay evidence. Android reached Season, but the provider returned
+HTTP 403 and no calendar, so Android Season Detail Back could not be exercised.
 
 ## Desired Behavior
 
@@ -44,9 +43,13 @@ consistent.
 
 - [x] Forced replacement from outside the page (another replay/race change) shows replaced state and
   clears old rows, artwork and markers.
-- [ ] Back from contextual Results/Timing/Map and Season Race Detail returns to the origin with
-  focus/scroll evidence recorded; native limits are documented rather than hidden.
+- [x] [Windows Season Detail Back](../docs/agent/findings.md#2026-12-22--windows-season-detail-back-keyboard-focus):
+  returning from the Chinese GP details restored keyboard focus to `season.details.R02` without moving the
+  viewport. Ordinary tab navigation and Archive Back did not refocus that action.
+- [ ] Complete the remaining origin focus/scroll evidence for Back from contextual Results/Timing/Map.
+- [ ] Android Season Detail Back returns to the origin with focus/scroll evidence (provider-blocked, HTTP 403).
 - [ ] Future race rows show a visible reason and make zero detail requests.
+- [ ] Verify native Narrator and TalkBack focus/order/announcements; Windows keyboard focus is not speech evidence.
 - [x] Android clean-state Season is verified with cached/seed data or the provider limitation is
   recorded explicitly; no fake calendar.
 - [x] A two-race replay walkthrough is captured on Windows and Android with screenshot/evidence

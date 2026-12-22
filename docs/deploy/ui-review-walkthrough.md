@@ -47,6 +47,13 @@ Windows and Android, both themes:
 - From Season, open Race Detail, return, then replay two published rounds. Capture the `timing.session` label
   and visible rows; an unavailable recording must not keep the previous race’s rows. An HTTP 403 with no calendar
   is a blocked Season route, not a pass. Do not substitute atlas or invented data.
+- To verify Windows Season Back with published 2026 calendar data, use Ailoha `ui navigate //season`,
+  `ui focus season.details.R02`, and `ui prop get season.details.R02 IsFocused`. Tap that action, verify the
+  Chinese GP detail, then `ui navigate --back`. After Season settles, require `IsFocused=True` on the same
+  action and compare its `windowBounds` from `ui hittest` and the visible rows in the before/after screenshots.
+  Switch to Pit wall and back to Season, then open a race from Archive, go Back to Archive and return to Season.
+  Neither unrelated journey should refocus the Season action. This check is Windows keyboard focus, not speech.
+  [Red/green and Android findings](../agent/findings.md#2026-12-22--windows-season-detail-back-keyboard-focus).
 - With a contextual Replay Timing or Replay Map still open, use **Change race** and select another published
   race. The picker should return to that same child. Verify **Replay replaced** and no old rows or map outline/markers.
   Back to the old Results and open its other replay link; it must also reject the old generation. Back to Weekend

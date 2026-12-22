@@ -1,83 +1,32 @@
 # Spec: Replay tick benchmark
 
-Status: ready
+Status: done (Windows dispatcher evidence)
 Owner: human
 Created: 2026-12-19
 
-## Problem
+## Measured path
 
-The benchmark project covers timing parsing, snapshot storage, renderers and pause state, but the
-actual MAUI replay tick/frame cost remains unmeasured. The navigation plan lists this as a
-follow-up. Source: [`docs/plan.md` §T.8 Task 2](../docs/plan.md),
-[`docs/agent/tasks.md`](../docs/agent/tasks.md).
+The 2026-12-20 Windows Release Timing probe at `49f8f90` timed synchronous
+`PitWallViewModel.Tick()` work on the 66 ms MAUI dispatcher timer: generation checks, frame
+store read/copy, formatting, and row/Focus property updates and notifications. It measured
+managed allocations on the UI thread, not native allocations, later layout or frame paint.
+The real Yas Marina Race opening window (`11436`) contained 2,464 samples and 22 cars. The probe
+discarded the first 20 successful ticks in each phase before capturing 128 per phase.
 
-## Goals
+See the [canonical replay tick metrics](../benchmarks/F1App.Benchmarks/BASELINE.md#maui-pit-wall-replay-tick--2026-12-20).
 
-- Measure the real replay tick/frame path used by the app, not only offline renderers.
-- Record a reproducible baseline with allocations and any UI-thread cost.
-- Add a guard only where the measurement is deterministic; do not turn wall-clock CI into a gate.
+## Acceptance evidence
 
-## Non-Goals
+- [x] The baseline records the path, environment, commands, timing, allocations, and probe overhead.
+- [x] The T.8 plan owner's recomputation of both saved CSVs matches the baseline. This was not a new app run.
+- [x] The probe passed check, apply and reverse-check on a disposable archive of `49f8f90`.
+- [x] The current benchmark project built in Release.
+- [x] Historical suite evidence: the retained 2026-12-20 BenchmarkDotNet log confirms 15/15 executed,
+  all 15 processes exited zero (163.21 s).
+- [ ] Current BenchmarkDotNet suite runtime is unverified. The approved closeout called for historical suite
+  evidence and a current build, not a suite rerun.
 
-- No speculative optimisation without a measured regression.
-- No hard timing assertion in ordinary CI.
-- No new benchmarking framework if existing BenchmarkDotNet/dotnet tooling is sufficient.
-
-## Current Behavior
-
-`benchmarks/F1App.Benchmarks` contains renderer, parser, snapshot, cache and pause-gate
-benchmarks; `BASELINE.md` records those numbers. There is no measurement of the MAUI replay tick or
-frame update on the running app.
-
-## Desired Behavior
-
-Add a reproducible measurement for the replay tick path. If the hot work can be isolated behind a
-pure harness, add a BenchmarkDotNet benchmark and record it in `BASELINE.md`; if it is inherently
-MAUI-threaded, capture a controlled trace/frame timing measurement with the exact command and
-environment, and record the limitation. Any regression guard must be deterministic and not fail on
-normal CI noise.
-
-## Acceptance Criteria
-
-- [ ] The measured path is named (state read, store copy, renderer or full page tick) and the
-  command/environment is recorded.
-- [ ] Baseline numbers include time and allocations where applicable and are added to
-  `benchmarks/F1App.Benchmarks/BASELINE.md` or `docs/agent/findings.md`.
-- [ ] The measurement uses real recorded data or an existing deterministic fixture; no invented
-  telemetry.
-- [ ] Existing benchmarks still compile and run; no hard wall-clock CI gate is introduced.
-- [ ] Any optimisation is justified by the measurement and keeps existing tests/goldens green.
-
-## Edge Cases
-
-- Debug vs Release timing, attached debugger, emulator/desktop differences and background load.
-- First-tick JIT/cold-start effects versus steady-state.
-- Measurement overhead changing the tick cost.
-
-## Suggested Approach
-
-Inspect the existing `ReplayPauseGate`/`SnapshotStore` benchmarks and the app tick loop first.
-Prefer a headless pure benchmark if the tick can be called without a window; otherwise use the
-project's profiling tools (`dotnet-trace`/frame timing) and document the manual procedure.
-
-## Testing Plan
-
-```bash
-dotnet restore benchmarks/F1App.Benchmarks/F1App.Benchmarks.csproj
-dotnet build benchmarks/F1App.Benchmarks/F1App.Benchmarks.csproj -c Release --no-restore
-cd benchmarks/F1App.Benchmarks && dotnet run -c Release --no-restore --filter '*' --job short --exporters markdown json
-dotnet test tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj -c Release --logger "console;verbosity=normal"
-```
-
-Use the exact benchmark filter for the new/changed benchmark once added; record unavailable
-manual-platform checks explicitly.
-
-## Documentation Updates
-
-Update `benchmarks/F1App.Benchmarks/BASELINE.md`, `docs/agent/findings.md` and `docs/agent/tasks.md`
-with the measurement and any follow-up.
-
-## Risks / Open Questions
-
-- The MAUI tick may not be benchmarkable headlessly; if so, the deliverable is a documented
-  profiling baseline, not a fake microbenchmark.
+See the [T.8 closeout](../docs/agent/findings.md#2026-12-22--replay-tick-evidence-closeout) for the retained
+logs and locked build command. Follow the baseline's reproduction commands only in a disposable copy.
+The probe was not applied to production source. No optimisation, Android timing, frame-time claim, or wall-clock
+CI gate follows from this one Windows measurement.
