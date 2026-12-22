@@ -89,14 +89,14 @@ Nightmanager implementation queue.
   - Limits: A second overlapping switch, independent winners/live Commons completions and catalogue/follow-race
     errors were not tested by this probe.
 
-- [ready] Replay tick benchmark
+- [done] Replay tick benchmark
 
-  - Spec: `specs/ready-replay-tick-benchmark.md`
-  - Scope: Measure the actual MAUI replay tick/frame cost and record a reproducible baseline.
-  - Acceptance: Named path, command/environment, time/allocation evidence; no wall-clock CI gate.
-  - Evidence: Windows Release Timing tick measured on the MAUI dispatcher with real Yas Marina frames.
-    See `benchmarks/F1App.Benchmarks/BASELINE.md`; raw CSVs are local.
-  - Notes: Converted from `docs/plan.md` §T.8 Task 2 and `docs/agent/tasks.md`.
+  - Spec: [Replay tick evidence](specs/ready-replay-tick-benchmark.md).
+  - Evidence: The Windows Release Timing dispatcher measurement at `49f8f90` used real Yas Marina frames;
+    both saved CSV summaries match the baseline. The probe applied to a disposable copy, the current benchmark
+    project built, and the saved log confirms all 15 prior BenchmarkDotNet cases passed. See the
+    [T.8 closeout](docs/agent/findings.md#2026-12-22--replay-tick-evidence-closeout).
+  - Limits: No fresh app measurement, frame paint, Android timing, optimisation, or wall-clock CI gate.
 
 - [blocked] Navigation residual evidence
 
