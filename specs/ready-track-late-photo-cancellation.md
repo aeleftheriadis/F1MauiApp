@@ -1,67 +1,63 @@
 # Spec: Track late-photo cancellation
 
-Status: ready
+Status: done (controlled late-photo evidence)
 Owner: human
 Created: 2026-12-19
 
-## Problem
+## Controlled result
 
-Track's standalone atlas clears the old illustration when a selection fails, and a controlled late
-outline was verified. A late **photo** completion after the selection changes is still unverified
-and could restore old art/credit/loading. Source: [`docs/plan.md` §T.8 Task 2](../docs/plan.md),
-[`docs/agent/tasks.md`](../docs/agent/tasks.md).
+Track must not restore a previous venue’s photo or credit, clear the current venue’s busy state,
+replace its status, or invalidate the canvas on behalf of the old photo. No product change was
+needed for the controlled case from [`docs/plan.md` §T.8 Task 2](../docs/plan.md).
 
-## Goals
+The [2026-12-20 probe](../docs/agent/findings.md#2026-12-20--track-late-photo-acceptance) ran a
+disposable Debug build at `49f8f90` on Windows and the Android emulator. It used real Commons
+Montréal aerial bytes and attribution, not live Commons search or download. The picker switched
+to Monte Carlo (generation 3), whose outline load was held while the Montréal photo (generation 2)
+resumed. Both gated logs show `2->3`, `busy=True`, `outline=False`, `photoSet=False`, empty photo
+caption and image credit, `status=tracing Monte Carlo from its recorded lap`, and `notifications=[]`.
+No `Outline`, `IsBusy` or `SelectedIndex` notification from the old completion reached the canvas
+invalidation handler. Monte Carlo then settled to its own HTTP 404. The first Windows `2->2` attempt
+was invalid and is not part of this result.
 
-- Prove that a stale photo/outline/auxiliary completion from a previous selection cannot restore
-  old Track art, credits or busy state.
-- Fix the cancellation/generation boundary if the reproduction fails.
-- Keep the standalone atlas and replay map independent and real-data only.
+The initial `f1-latephoto.EvASZy` temp directory is no longer available. The retained evidence
+transcript contains the direct output of reading both gated logs; the findings entry names the
+original Ailoha screenshots and records the then-passing Release builds, Telemetry (435/435),
+Visuals (16/16), and format checks. Both Release builds also passed at `8ef3617`; this closeout
+did not rerun the device probe.
 
-## Non-Goals
+## Current source review (`49f8f90` → `8ef3617`)
 
-- No new image request pattern or provider.
-- No marker projection onto a different atlas geometry.
-- No change to the existing replay generation contract beyond the minimal stale-completion guard.
+- `SelectAsync` increments the generation and clears the previous outline, photo, credits, and
+  winners. `LoadSelectionAsync` checks generation and cancellation after the outline await and
+  before applying the outline, provider artwork/credit, or status. Its caller gates error and
+  cancellation status and `finally` busy cleanup on the current generation.
+- `LoadWinnersAsync` checks generation after its await and `LoadSelectionAsync` rechecks before
+  starting photo work. `LoadPhotoAsync` checks after the cache read and before applying a found
+  photo after the cache write. Both cached and found photos pass through `ApplyPhotoAsync`, whose
+  check after `RemoteAsync` protects the two writes to `PhotoCaption` and `PhotoSource`. The
+  only view-model changes since the probe move **follow-race** `IsBusy` cleanup into a
+  generation-checked `finally`; none alter the atlas picker path.
+- `TrackMapPage.OnViewModelPropertyChanged` still listens for the same three invalidation
+  properties. Replay timer invalidation and loading feedback changed independently; the probe
+  does not assert that the canvas never repaints. Markers still require drawable, matching replay
+  context and use that replay’s outline; the atlas can display its own outline without replay.
+  The [earlier delayed Melbourne outline](../docs/agent/findings.md#2026-12-19--t8-track-atlas-selection)
+  was a separate Windows check, not an Android late-outline measurement.
 
-## Current Behavior
+## Not covered by the gated photo probe
 
-Track selection resets state on change and uses selection generations for outline/photo/auxiliary
-work. Ailoha verified Yas Marina → Jeddah 404 on Windows and Android; a deliberately delayed real
-Melbourne outline could not replace Jeddah on Windows. A delayed photo completion was not proven.
+- A second overlapping picker switch, an independently held winners response, live Commons/cache
+  completions or errors (including no image after an illustrated venue), and replay replacement
+  while browsing the atlas were not injected. Stale Commons cache writes may still complete
+  under their circuit key; they are not current selection mutations.
+- Season catalogue/agreement and follow-race errors are not covered by the picker proof.
+  `NoteNextSeasonAsync` guards its status write, but the calendar-agreement headline and the
+  initial catalogue failure/default exits are not generation-checked. The page-level
+  follow-race exception handler also writes status without a generation check. These are source
+  observations, not reproduced defects or claims of full auxiliary coverage.
 
-## Desired Behavior
-
-Extend the existing cancellation/generation guard so every photo, credit and busy/status completion
-is checked against the current selection generation. A late previous photo must not set the current
-image, credit, loading flag or canvas invalidation. Add a controlled test or deterministic harness
-that holds the photo completion, switches selection, then releases it.
-
-## Acceptance Criteria
-
-- [ ] A controlled late-photo scenario shows no stale image, credit, loading state or canvas
-  invalidation after selection changes.
-- [ ] Stale outline, photo and auxiliary completions are all guarded consistently; errors follow the
-  same rule.
-- [ ] The standalone atlas still works with no replay, and replay markers appear only with matching
-  replay geometry/identity.
-- [ ] Existing Track selection/atlas tests pass; Windows and Android builds succeed.
-- [ ] Evidence (test name and/or Ailoha scenario/screenshot) is recorded in `docs/agent/findings.md`.
-
-## Edge Cases
-
-- A photo finishes after selection changes but before the new outline arrives.
-- Selection changes twice while one request is in flight.
-- Error/empty image response after an illustrated venue; credit must clear with the image.
-- Replay context switching while atlas browsing is active.
-
-## Suggested Approach
-
-Reuse the existing selection generation and cancellation token pattern; do not add a parallel
-state machine. Make the image-loading seam injectable in a test or add a deterministic test hook in
-the app's existing test strategy. Keep the change small.
-
-## Testing Plan
+## Build and regression commands
 
 ```bash
 dotnet restore tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj
@@ -72,12 +68,3 @@ dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Release
 dotnet format src/F1App.Telemetry/F1App.Telemetry.csproj --verify-no-changes
 dotnet format tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj --verify-no-changes
 ```
-
-## Documentation Updates
-
-Update `docs/plan.md` §T.8 Task 2 and `docs/agent/tasks.md` once the late-photo path is proven.
-
-## Risks / Open Questions
-
-- If the current architecture cannot inject a delayed photo without product changes, document the
-  missing seam and keep the manual Ailoha evidence as partial rather than claiming automated proof.

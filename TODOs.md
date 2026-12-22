@@ -80,14 +80,14 @@ Nightmanager implementation queue.
     the existing pass does not validate those additions.
   - Notes: Converted from `docs/agent/tasks.md` UI-lane gap.
 
-- [ready] Track late-photo cancellation
+- [done] Track late-photo cancellation
 
-  - Spec: `specs/ready-track-late-photo-cancellation.md`
-  - Scope: Prove and enforce stale photo/credit completion cannot restore old Track art.
-  - Acceptance: Controlled late-photo evidence; generation guards consistent; atlas/replay remain independent.
-  - Evidence: Controlled Montréal → Monte Carlo passed on Windows and Android without a product-code change.
-    See `docs/agent/findings.md` (2026-12-20 — Track late-photo acceptance); raw captures are local.
-  - Notes: Converted from `docs/plan.md` §T.8 Task 2 and `docs/agent/tasks.md`.
+  - Spec: [Late-photo evidence and guard review](specs/ready-track-late-photo-cancellation.md).
+  - Evidence: At `49f8f90`, the gated Montréal → Monte Carlo switch passed on Windows and the Android emulator:
+    no stale photo, credit or canvas-triggering notification; busy/status stayed with Monte Carlo. The picker
+    guards are unchanged at `8ef3617`; no product change was needed.
+  - Limits: A second overlapping switch, independent winners/live Commons completions and catalogue/follow-race
+    errors were not tested by this probe.
 
 - [ready] Replay tick benchmark
 

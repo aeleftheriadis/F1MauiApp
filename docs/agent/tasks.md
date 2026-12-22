@@ -576,9 +576,11 @@ Open items from docs/plan.md (source of truth for detail and status):
   - [~] Task 1 native speech recheck requires human/TalkBack; managed path verified.
   - [x] 2026-12-19: Pit wall classification/context is generation-bound — rows/readouts clear on a new generation, the page keys attempted loads on generation, stale post-await writes are discarded, and Tick reads only the loaded generation via TryReadReplay. News/Media remain independent. No app unit-test project; verified by build and review.
         Previous evidence: old data from the previous session after a replacement; News/Media independent.
-  - [x] 2026-12-20: Controlled late-photo completion passed on Windows and the Android emulator. A real Montréal
-        Commons photo could not update art, credits, busy state or canvas bindings after switching to Monte Carlo.
-        No product change was needed. [Late-photo evidence](findings.md#2026-12-20--track-late-photo-acceptance).
+  - [x] 2026-12-20: Both gated logs from `49f8f90` show Montréal → Monte Carlo (generation 2 → 3) on Windows
+        and the Android emulator: no stale photo, credit or notification; busy/status stayed with Monte Carlo.
+        The atlas picker guards are unchanged at `8ef3617`. [Probe evidence](findings.md#2026-12-20--track-late-photo-acceptance)
+        and [source review](../../specs/ready-track-late-photo-cancellation.md) are separate from uncovered
+        overlapping switches, winners/Commons completions and catalogue/follow-race errors.
   - [~] Track atlas/replay: Ailoha verified Yas Marina → Jeddah 404 on both platforms and a delayed real Melbourne
         outline on Windows. Native contextual entry via Task 3 remains a follow-up.
         [Track evidence](findings.md#2026-12-19--t8-track-atlas-selection).
