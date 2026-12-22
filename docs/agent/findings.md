@@ -2638,3 +2638,25 @@ max and median managed allocation match the [2026-12-20 baseline](../../benchmar
 
 These are checks of existing synchronous Windows dispatcher evidence, not a fresh app measurement, frame paint,
 Android timing, or a target budget. No app, benchmark, or CI code changed.
+
+## 2026-12-22 — Windows Season Detail Back keyboard focus
+
+Fresh Ailoha red from `1aa0559` and green from the Season fix used the existing Windows cache for the published
+2026 calendar and F1DB for the Chinese Grand Prix classification. Nothing was injected. Captures are under
+`D:/F1GatePrTest/season-focus/`.
+
+| Check | Result |
+| --- | --- |
+| Windows red | `season.details.R02` was focused before opening China and `IsFocused=False` after Back; the same rows stayed in place (`windows-red-{before,detail,after}.png`). |
+| Windows green | Same action `IsFocused=True` before and after Back. Ailoha hit-testing found the same window rectangle `(28, 464, 121, 48)` both times; screenshots show the same viewport and focus ring (`windows-green-{before,detail,after}.png`). |
+| Windows unrelated navigation | Season → Pit wall → Season did not refocus R02. Archive → published Abu Dhabi Race → Back to Archive → Season left R02 unfocused (`windows-tab-return.png`, `windows-archive-{detail,back,then-season}.png`). |
+| Android | The Debug build reached Season through Ailoha on `emulator-5564`. No calendar: **provider blocked the request (HTTP 403)** (`android-season-403.png`). Season Detail and Back could not be exercised on Android. |
+
+Season now consumes a Windows-only focus target on a pop from the exact detail page, provided the initiating
+button is still attached and bound to the same row. This is keyboard-focus evidence, not Narrator or TalkBack
+speech evidence. Future-round request evidence remains open.
+
+Both Debug builds passed without warnings or errors. Telemetry 436/436, Visuals 16/16, Results selection 10/10,
+and Windows Appium 4/4 passed. Android Appium could not locate even the Season/More controls: the emulator window
+was covered by a `com.android.systemui` not-responding dialog (0/7; see `appium-android.log`,
+`android-appium-window.log`, and `android-appium-anr.log`). This is separate from the provider refusal captured by Ailoha.

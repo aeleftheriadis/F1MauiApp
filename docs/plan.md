@@ -1187,8 +1187,10 @@ TalkBack/focus restoration and Android Season (403-blocked clean calendar) remai
 passed on Windows and Android; the current generation guard was sufficient, so no UI or provider code changed.
 [Tasks 3/4 residual evidence](agent/findings.md#2026-12-21--contextual-navigation-residual-evidence): both platforms
 verified contextual Back, forced replacement without stale Timing/Map data, and two published races. Android used
-Weekend because Season still reported HTTP 403. Windows Season Detail Back retained the viewport, not row focus.
-Future-row zero-request evidence, Android Season Detail Back and native focus/speech remain open.
+Weekend because Season still reported HTTP 403. At that checkpoint Windows Season Detail Back retained the viewport,
+not row focus. The [2026-12-22 Windows fix](agent/findings.md#2026-12-22--windows-season-detail-back-keyboard-focus)
+restored keyboard focus to the same race action without moving the viewport. Android Season Detail Back remains
+blocked by HTTP 403; future-row zero-request evidence, contextual focus and native screen-reader speech remain open.
 
 ### T.9 Critical UX and race context
 

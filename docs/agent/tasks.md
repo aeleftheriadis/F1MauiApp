@@ -592,9 +592,11 @@ Open items from docs/plan.md (source of truth for detail and status):
   - [x] 2026-12-21: [Contextual navigation evidence](findings.md#2026-12-21--contextual-navigation-residual-evidence):
         forced replacement cleared Timing rows and Map geometry/markers on both platforms. Abu Dhabi and China
         replays worked on Windows and Android (Weekend on Android); Android retained the China Weekend scroll on Back.
-  - [~] Android Season still reports HTTP 403. Remaining: Android Season Detail Back, a published future row to
-        verify zero detail requests, and native focus/speech on both targets. Windows Season Back retained scroll,
-        but did not restore the previously focused detail action.
+  - [x] 2026-12-22: [Windows Season Detail Back](findings.md#2026-12-22--windows-season-detail-back-keyboard-focus)
+        restored keyboard focus to the exact China details action without moving the viewport. Ordinary tab and
+        Archive Back did not refocus that action.
+  - [~] Android Season Detail Back remains provider-blocked (HTTP 403). Future-row zero-request evidence,
+        contextual focus and native screen-reader speech remain open.
   - [x] Journeys 2–5 protocol — done 2026-12-06: four agents prepared the [device checklist](../research/2026-12-06-navigation-device-checklist.md).
   - [~] Journeys 2–5 serial device run remains human/external; later Ailoha passes cover parts.
   - [x] Journey 3 prerequisite mapping — 2026-12-19: `JolpicaStandingsClient` keeps the driver's published `SubjectId`.
