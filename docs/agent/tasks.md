@@ -31,6 +31,37 @@ Implemented in PR #52 (`0a9b403`) and followed by the post-merge wave below; rev
   permission/delivery/restore, Windows/Android UI suite execution, Task 4 loading acceptance, live timing capture,
   and the owner/hosted/device decisions already listed in `TODOs.md`.
 
+## Android verification wave (2026-12-25)
+
+Detached worktree `wave-android-verify` at `5fb1e1b`; host `emulator-5554` (`pixel_7_-_api_36_0`) and Appium 4.0.2
+on `127.0.0.1:4723` were used without restarting and left running. Evidence/screenshots:
+`%TEMP%/f1-android-evidence/`. Full command/scenario record:
+[findings](findings.md#2026-12-25--android-verification-emulator-5554-debug-apk).
+
+- [x] Debug Android APK built/installed with `-p:EmbedAssembliesIntoApk=true -t:Install` (0 warnings, 0 errors); Ailoha
+  agent included on port 9233; no source/test edits, no commit/push, no staged files.
+- [x] `F1App.UITests.Android` executed with `F1APP_UDID=emulator-5554`: first run 6/7 (Weekend contextual replay test failed
+  after OpenF1 rate-limited session 11429), rerun **7/7 passed** in 1.63 min. First failure was provider rate limiting,
+  not a test/setup defect.
+- [x] Android Ailoha observed: Archive OFFICIAL/NORMALISED switch and explicit unavailable state (0 of 77 seasons cached),
+  OFFICIAL restored; What-if simulated page explicit unavailable state; Paddock Season profile coverage/unavailable state;
+  Race Detail Position changes populated for 2026 Abu Dhabi (22 drivers, 605 samples, legend/status); Settings SESSION
+  REMINDERS off, permission prompt (system dialog via adb screencap), denial, grant/enable-no-upcoming-session, disable
+  and post-revocation relaunch status with empty app alarms; Track atlas entry; Facts/Standings loading states.
+- [ ] Windows Ailoha and Windows UI suite execution remain open (isolated desktop/owner profile not touched).
+- [ ] Populated Normalised points, Paddock season profile and What-if states remain unobserved/blocked on this device:
+  no cached Grand Prix classifications/standings and provider 403/loading prevented population. Do not count
+  unavailable states as feature success for populated views.
+- [ ] Android future-session reminder alarms/delivery, OS-level notification disablement, exact-alarm fallback,
+  reboot/timezone restore and changed-timetable reconciliation remain open; loaded timetable was a completed
+  Abu Dhabi 2026 weekend, so no alarm was scheduled and no time was faked. Post-revocation relaunch showed the
+  persisted switch on with denied-permission status (recorded, not fixed).
+- [ ] Position changes pre-2023/401/429/empty/failed and mid-load race switch remain unexercised. The initial
+  bottom-scroll canvas/legend overlap was fixed by a fixed-height 280 `Grid` host and confirmed with direct adb
+  screencap (`position-fixed-adb-*.png`); Ailoha PNGs served a stale bitmap for that surface. Track stale-guard race
+  was not reproduced, so no stale-guard proof is claimed. Facts loading placeholder persisted >22 s without settling;
+  full Task 4 loading acceptance remains open.
+
 ## Ledger reconciliation (2026-12-25)
 
 Detached worktree `wave-ledger-navigation` (base `0a9b403`); local verification only, no device/Ailoha run. Evidence:
@@ -165,6 +196,14 @@ possible.
 Local user secrets live only in memory during checks; no value or digest was printed or written. Copying a key alone
 will not clear the 72-hour preflight freshness gate: a successful `jolpica-refresh` publication is required first.
 See [private-key acceptance checks](findings.md#2026-12-19--private-key-acceptance-checks).
+
+**Metadata verification 2026-12-25 (names/locations only; values not read):** GitHub API confirms
+`JOLPICA_ALPHA_KEY` in `private-alpha`, `JOLPICA_WRITER_KEY` in `jolpica-refresh`, `PRIVATE_ALPHA_AGE_RECIPIENT` and
+`JOLPICA_ACTIONS_REFRESH_ENABLED` as repo variables, `CLOUDFLARE_ACCOUNT_ID`/`CLOUDFLARE_API_TOKEN` in both
+deployment environments, and `SENTRY_DSN` as a repo secret; `JOLPICA_CACHE_ORIGIN` is intentionally absent. Recent
+`private-alpha`, `release-alpha` and `jolpica-refresh` runs succeeded. Repo-level `PROXY_TOKEN` and
+`JOLPICA_ALPHA_KEY_DIGESTS` and duplicate repo `CLOUDFLARE_*` exist despite the notes above — owner review needed;
+no secrets were deleted. Cloudflare/local values and authenticated/enrolled checks remain unverified.
 
 Open items from docs/plan.md (source of truth for detail and status):
 

@@ -19,7 +19,8 @@ Nightmanager implementation queue.
   - Scope: OpenF1 position-series read, grouping and accessible Race Detail **Position changes** chart.
   - Acceptance: Real samples only; 2023+ coverage label; unavailable states; focused tests and both builds.
   - Implemented 2026-12-25; merged in PR #52 (`0a9b403`): Race Detail section, pure series/renderer, tests, review passed with notes.
-  - Blocked: Windows and Android Ailoha verification and screenshot evidence remain open (see spec Testing Plan).
+  - Android Ailoha 2026-12-25 observed 2026 Abu Dhabi R23 populated chart (22 drivers, 605 samples) and explicit unavailable copy on emulator-5554; fixed a bottom-scroll canvas/legend layout overlap found there.
+  - Blocked: Windows Ailoha verification and screenshot evidence remain open (see spec Testing Plan).
   - Notes: Converted from `docs/plan.md` §2 and `docs/agent/tasks.md`; placement decision 2026-12-25.
 
 - [done] Decide Archive stint matrix
@@ -36,7 +37,8 @@ Nightmanager implementation queue.
   - Scope: Re-score cached historical classifications under the documented current-points rule.
   - Acceptance: Pure tested scoring; coverage labels; no silent backfill; official data unchanged.
   - Implemented 2026-12-25; merged in PR #52 (`0a9b403`): Archive OFFICIAL/NORMALISED switch, pure `NormalisedPoints`, tests, review passed with notes; post-merge rank helper covered by tests.
-  - Blocked: Windows and Android Ailoha verification and screenshot evidence remain open (see spec Testing Plan).
+  - Android Ailoha 2026-12-25 observed the OFFICIAL/NORMALISED switch, rule, explicit unavailable state (0 of 77 cached) and OFFICIAL restore on emulator-5554; populated totals were not available because no classifications were cached.
+  - Blocked: Windows Ailoha, populated Android state and screenshot evidence remain open (see spec Testing Plan).
   - Notes: Decisions 2026-12-25 — 25-18-15-12-10-8-6-4-2-1, no fastest-lap point, cached Grand Prix classifications only (sprints excluded).
 
 - [blocked] Paddock season profile (was season radar)
@@ -45,7 +47,8 @@ Nightmanager implementation queue.
   - Scope: Show at least three honest axes from cached classifications on the Paddock dossier.
   - Acceptance: No invented axes; unavailable data is omitted; accessible representation.
   - Implemented 2026-12-25; merged in PR #52 (`0a9b403`): classified finishes, top-10 points-finish rate and position-minus-grid delta from cached rows; tests and review passed with notes.
-  - Blocked: Windows and Android Ailoha verification and screenshot evidence remain open (see spec Testing Plan).
+  - Android Ailoha 2026-12-25 observed the Season profile coverage/unavailable reason on emulator-5554; populated axes not available because no classifications were cached.
+  - Blocked: Windows Ailoha, populated Android state and screenshot evidence remain open (see spec Testing Plan).
 
 - [blocked] Session notifications
 
@@ -53,7 +56,8 @@ Nightmanager implementation queue.
   - Scope: Opt-in local reminders 15 minutes before published sessions, with platform permissions.
   - Acceptance: Real times only; denied/revoked permission safe; stale/cancelled reminders removed.
   - Implemented 2026-12-25; merged in PR #52 (`0a9b403`): Android `AlarmManager` scheduler/restore receiver, Settings opt-in, pure 15-minute calculator and tests; post-merge Settings-appear status refresh added; Windows documented unsupported; review compliant.
-  - Blocked: Android device permission/delivery/restore checks and Windows/Android Ailoha verification with screenshot evidence remain open.
+  - Android Ailoha 2026-12-25 exercised off/on/off, POST_NOTIFICATIONS prompt, denial, grant, no-upcoming-session status and post-revocation relaunch status on emulator-5554; no future session existed, so no alarm/delivery fired.
+  - Blocked: Android future-session alarm/delivery, OS-level disablement, exact-alarm fallback, reboot/timezone restore and Windows Ailoha verification with screenshot evidence remain open.
   - Notes: Converted from `docs/plan.md` §5.
 
 - [blocked] What-if championship calculator
@@ -62,7 +66,8 @@ Nightmanager implementation queue.
   - Scope: Simulate remaining-round finishing positions over cached standings.
   - Acceptance: Clearly labelled simulated view; pure tested arithmetic; reset; no network or writes.
   - Implemented 2026-12-25; merged in PR #52 (`0a9b403`): Standings **What if? (simulated)** transient page, pure projection, cached calendar rounds, tests, review compliant.
-  - Blocked: Windows and Android Ailoha verification and screenshot evidence remain open (see spec Testing Plan).
+  - Android Ailoha 2026-12-25 observed the Simulated page heading/rule and explicit unavailable state on emulator-5554; round/assignment/reset were not populated because standings/calendar were unavailable.
+  - Blocked: Windows Ailoha, populated Android state and screenshot evidence remain open (see spec Testing Plan).
   - Notes: Converted from `docs/plan.md` §5.
 
 - [blocked] Live timing capture and parser decision
@@ -78,7 +83,8 @@ Nightmanager implementation queue.
   - Scope: Add WinCore Windows tests for Results replay selection and Archive search/segment interactions.
   - Acceptance: Deterministic selectors; no live-provider dependency where avoidable; Android stays green.
   - Implemented 2026-12-25; merged in PR #52 (`0a9b403`): three Windows interaction flows and test-only AutomationIds; post-merge selector hardening; both UI projects compile; review OK with notes.
-  - Blocked: Appium on the isolated unlocked desktop and an Android emulator/device were unavailable, so neither UI suite ran; Results replay flow inherently needs a weekend with two completed sessions.
+  - Android UI suite 2026-12-25: 7/7 passed on emulator-5554 (first run 6/7 due OpenF1 429 on session 11429; rerun 7/7).
+  - Blocked: Windows UI suite execution on the isolated unlocked desktop/Appium was unavailable, so the Windows interaction flows remain unexecuted.
   - Notes: Converted from `docs/agent/tasks.md` UI-lane gap.
 
 - [done] Controlled Track late-photo evidence
@@ -89,9 +95,10 @@ Nightmanager implementation queue.
     no stale photo, credit or canvas-triggering notification; busy/status stayed with Monte Carlo. The picker
     guards are unchanged at `8ef3617`; no product change was needed for this case.
   - Still open: [Consistent guards for stale outline, photo and auxiliary completions and errors](specs/ready-track-late-photo-cancellation.md#acceptance-criteria).
-    Implemented 2026-12-25; merged in PR #52 (`0a9b403`): page/view-model generation guards and a stale-outline managed check
-    passed; page-level stale behavior remains source-reviewed only, with isolated UI/Ailoha evidence open. The
-    controlled probe did not exercise these paths.
+    Implemented 2026-12-25: page/view-model generation guards and a stale-outline managed check
+    passed; Android Ailoha 2026-12-25 entered the Track atlas mode on emulator-5554 but no stale race was
+    reproduced; page-level stale behavior remains source-reviewed only, with isolated Windows UI/Ailoha evidence open.
+    The controlled probe did not exercise these paths.
 
 - [done] Replay tick benchmark
 
@@ -114,9 +121,11 @@ Nightmanager implementation queue.
     verified forced replacement, contextual Back and two recorded races. The Windows pre-fix state preserved the
     viewport but lost row focus. The [2026-12-22 Windows retest](docs/agent/findings.md#2026-12-22--windows-season-detail-back-keyboard-focus)
     confirmed that Chinese GP Detail Back restored keyboard focus to `season.details.R02` without moving the viewport.
-  - Still open: Contextual Back focus/scroll and native screen-reader speech. The future-row reason and zero-request
-    check require a real Season calendar with future rows. Android Season Detail Back is blocked by HTTP 403;
-    the Android two-race evidence used Weekend.
+    Future-round reason and zero detail-open behavior is covered deterministically by `SeasonFutureRaceDetailsShowReasonAndDoNotOpen`.
+    Android Ailoha 2026-12-25 observed Track atlas entry and the Android UI suite passed 7/7 on emulator-5554, but device focus/Back and native speech were not captured.
+  - Still open: Contextual Back focus/scroll and native screen-reader speech. The future-row device capture still requires
+    a real Season calendar with future rows. Android Season Detail Back is blocked by HTTP 403; the Android two-race
+    evidence used Weekend.
 
 - [done] Self-explanatory Gate A audit
 
@@ -137,12 +146,13 @@ Nightmanager implementation queue.
 
 ## Blocked decisions and external acceptance
 
-- [blocked] Decide replay-only screen navigation when replay cannot load
+- [done] Decide replay-only screen navigation when replay cannot load
 
   - Spec: —
   - Scope: Product decision: remove replay-only screens from navigation or keep them with explicit empty states.
   - Acceptance: Record the owner decision; apply only after approval.
-  - Notes: Source `docs/plan.md` §D. Blocked on owner decision.
+  - Closeout 2026-12-25: decision is already recorded in `docs/agent/tasks.md` (Plan D): keep Timing/Compare/Pit wall with explicit unavailable states; no empty/simulated replay screens and no deletion.
+  - Notes: Reconciled with `docs/plan.md` §D; no code change.
 
 - [blocked] Decide Jolpica-backed Results fallback
 
@@ -184,13 +194,17 @@ Nightmanager implementation queue.
   - Spec: —
   - Scope: Verify `JOLPICA_ALPHA_KEY`, `PRIVATE_ALPHA_AGE_RECIPIENT`, `JOLPICA_WRITER_KEY`/`JOLPICA_ACTIONS_REFRESH_ENABLED` and deployment environment secrets.
   - Acceptance: Values stay in the approved stores; no values printed or written to the repo.
-  - Notes: Source `docs/agent/tasks.md`; several are recorded as already set. Blocked on owner/hosted access.
+  - Metadata verified 2026-12-25 via GitHub API without values: `JOLPICA_ALPHA_KEY` in `private-alpha`, `JOLPICA_WRITER_KEY` in `jolpica-refresh`, `PRIVATE_ALPHA_AGE_RECIPIENT` and `JOLPICA_ACTIONS_REFRESH_ENABLED` as repo variables, `CLOUDFLARE_*` in both deployment environments, `SENTRY_DSN` as repo secret; `JOLPICA_CACHE_ORIGIN` intentionally absent. Latest private-alpha, release-alpha and jolpica-refresh runs succeeded.
+  - Owner review needed: repo-level `PROXY_TOKEN` and `JOLPICA_ALPHA_KEY_DIGESTS` and duplicate repo `CLOUDFLARE_*` exist despite docs saying Cloudflare/owner-only; do not delete without approval. Cloudflare/local values and authenticated checks remain unverified.
+  - Notes: Source `docs/agent/tasks.md`; several are recorded as already set. Blocked on owner/hosted value verification.
 
 - [blocked] Broader hosted Worker verification follow-ups
 
   - Spec: —
   - Scope: Owner/external checks for staged outage cases, stale-age/TalkBack behavior, private Release candidates and hosted upstream reachability/quota.
   - Acceptance: Record actual hosted evidence or explicit unavailable reason; do not claim local checks as hosted.
+  - Public boundary recheck 2026-12-25: jolpica-cache `/v1/2026/calendar` returned 401 anonymously; blacktop-proxy `/health` returned 200 and `/v1/weekend` + `/f1/events` returned 401 `unauthorized` — matches the documented anonymous boundary.
+  - Still blocked: authenticated/enrolled 200, Cloudflare secrets, staging/outage/stale-age/TalkBack/private Release and upstream quota checks.
   - Notes: Source `docs/agent/tasks.md` and `docs/deploy/jolpica-cache.md`. Blocked on hosted/environment access.
 
 - [blocked] Physical Android private-alpha acceptance
@@ -240,6 +254,7 @@ Nightmanager implementation queue.
   - Spec: —
   - Scope: Potentially remove unused `Resources/Fonts/OpenSans-*.ttf` and related references.
   - Acceptance: Explicit deletion approval first; build and format checks after removal.
+  - Proposed deletion scope: `src/F1App.App/Resources/Fonts/OpenSans-Regular.ttf` and `OpenSans-Semibold.ttf` only; no source references, auto-included by `<MauiFont Include="Resources\Fonts\*" />`, `OFL.txt` stays (Barlow licence). No files deleted.
   - Notes: Source `docs/plan.md` §7; repository rules require explicit approval for deletions.
 
 - [blocked] Optional full classification backfill

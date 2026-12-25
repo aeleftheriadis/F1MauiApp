@@ -1,6 +1,6 @@
 # Spec: Windows UI interaction coverage
 
-Status: implemented (tests compiled; execution blocked on Appium/isolated desktop and Android emulator)
+Status: implemented (tests compiled; Android UI suite 7/7 passed 2026-12-25; Windows suite execution blocked on Appium/isolated desktop)
 Owner: human
 Created: 2026-12-19
 
@@ -48,9 +48,10 @@ pattern. Record which checks require a live app/desktop and which are determinis
   interaction; blocked environment is reported, not counted as pass. (Archive uses the bundled F1DB seed;
   Results replay has no cached fixture path and is documented as provider-dependent.)
 - [ ] Full Windows UI suite passes on the available desktop session, and Android stays green.
-  (Not run 2026-12-25: Appium `127.0.0.1:4723/status` unreachable and no approved isolated desktop;
-  `adb devices -l` showed no devices/emulator. The three Windows interaction flows and two UI project builds
-  were verified, but runtime suite evidence remains open.)
+  (Android `F1App.UITests.Android` ran 2026-12-25 on `emulator-5554` with Appium 4.0.2 and `F1APP_UDID=emulator-5554`:
+  first run 6 passed / 1 failed — `WeekendSessionOpensContextualResultsAndReplayLinks` failed after the app log
+  recorded `Session 11429 was rate limited.` — and the rerun passed 7/7. Windows suite execution remains open:
+  no approved isolated desktop/WinCore run in this wave.)
 - [x] `tests/F1App.UITests.Windows` and `tests/F1App.UITests.Android` build without warnings.
 
 ## Edge Cases
@@ -82,8 +83,11 @@ Implementation note (2026-12-25): `tests/F1App.UITests.Windows/InteractionTests.
 Wide Archive intentionally omits the segment, so the segment flow resizes the window to the narrow layout and
 restores it in `finally`; the search flow asserts the empty state appears for a no-match query and clears it.
 The review's selector-safety fixes are included (null-session `Dispose`, safe `Value`/`Name` reads, RACES reset
-in `finally`, and a visible `archive.races` CollectionView marker). Windows and Android UI suites remain
-unexecuted because Appium/isolated desktop and emulator prerequisites were unavailable.
+in `finally`, and a visible `archive.races` CollectionView marker). Android execution 2026-12-25: built Debug
+APK with `-p:EmbedAssembliesIntoApk=true -t:Install`, forwarded `tcp:9233`, and ran
+`F1APP_UDID=emulator-5554 dotnet test tests/F1App.UITests.Android/F1App.UITests.Android.csproj --logger "console;verbosity=normal"`:
+first run 6 passed / 1 failed (OpenF1 429 on session 11429); rerun passed 7/7 in 97 s. Evidence logs:
+`%TEMP%/f1-android-evidence/uitests-first.log` and `uitests-rerun.log`. Windows suite execution remains open.
 
 ## Documentation Updates
 

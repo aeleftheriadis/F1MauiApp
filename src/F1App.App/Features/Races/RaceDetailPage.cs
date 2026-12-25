@@ -238,7 +238,15 @@ public sealed class RaceDetailPage : ContentPage
 
         if (_viewModel.HasPositionChart)
         {
-            body.Add(_positionCanvas);
+            // Keep the canvas in a fixed-height host: inside a scrolling card on Android the bare
+            // SKCanvasView can measure without reserving its height and paint under the legend label.
+            body.Add(new Grid
+            {
+                HeightRequest = 280,
+                MinimumHeightRequest = 280,
+                VerticalOptions = LayoutOptions.Start,
+                Children = { _positionCanvas },
+            });
             _positionCanvas.Show(_viewModel.PositionChart, _viewModel.PositionChartLegend);
 
             var legend = Bind(

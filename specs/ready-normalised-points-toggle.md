@@ -1,6 +1,6 @@
 # Spec: Normalised points toggle
 
-Status: implemented; Windows/Android Ailoha verification open
+Status: implemented; Android Ailoha unavailable-state check 2026-12-25; populated totals and Windows Ailoha open
 Owner: human
 Created: 2026-12-19
 
@@ -73,7 +73,10 @@ The calculation never writes over official points.
   Telemetry suite and Windows/Android builds pass. (Automated checks and Release builds pass; Windows/Android
   Ailoha on-device verification and screenshot evidence remain open.)
 - [ ] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
-  (not run in this offline environment).
+  (not run in this offline environment). Android 2026-12-25 observed the OFFICIAL/NORMALISED switch,
+  current-points/coverage rule, explicit unavailable state with 0 of 77 seasons cached, and OFFICIAL
+  restoring the record book; populated normalised totals were not observed because the device cache had
+  no cached Grand Prix classifications. Windows remains open.
 
 ## Edge Cases
 
@@ -146,6 +149,20 @@ src/F1App.App/bin/Debug/net11.0-windows10.0.19041.0/win-x64/F1App.App.exe &
    finding in the task report; use the agent's UI tree/API for element state when the CLI `ui tree` returns
    empty. Windows and Android Ailoha verification was not run in this offline implementation environment
    (no connected device/agent session); that evidence remains required and open.
+
+### Android evidence (2026-12-25)
+
+Debug APK built/installed with `-p:EmbedAssembliesIntoApk=true -t:Install` on `emulator-5554`; Ailoha agent
+on `tcp:9233`. Evidence in `%TEMP%/f1-android-evidence/`.
+
+Archive → RECORDS showed `classifications cover 0 of 77 seasons`, `Fill in the rest`, seed credit
+`F1DB v2026.23.0 · CC BY 4.0`, `1161 races`, **OFFICIAL**/**NORMALISED**, and the official record book
+(`ALL-TIME WINS · DRIVERS`) (`archive-records-official.png`). Tapping **NORMALISED** showed the rule
+`Current F1 points 25-18-15-12-10-8-6-4-2-1 for classified P1–P10 · no fastest-lap point · cached Grand Prix
+classifications only, sprints not included` and `normalised points unavailable: no cached Grand Prix
+classifications · 0 of 77 seasons covered` (`archive-records-normalised-unavailable.png`). Tapping **OFFICIAL**
+restored the record book unchanged (`archive-records-official-back.png`). No populated normalised totals, ties
+or zero-point drivers were observed, and no network log was captured; Windows Ailoha remains open.
 
 ## Documentation Updates
 

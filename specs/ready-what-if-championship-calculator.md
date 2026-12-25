@@ -1,6 +1,6 @@
 # Spec: What-if championship calculator
 
-Status: implemented; Windows/Android Ailoha verification open
+Status: implemented; Android Ailoha unavailable-state check 2026-12-25; populated simulation and Windows Ailoha open
 Owner: human
 Created: 2026-12-19
 
@@ -72,7 +72,10 @@ results are the only inputs; a missing source/standings state offers an explicit
 - [x] Unit tests cover scoring, ties, incomplete assignments, reset and missing data; Telemetry
   tests and Windows/Android Release builds pass.
 - [ ] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
-  (not run in this offline implementation environment; steps below).
+  (not run in this offline implementation environment; steps below). Android 2026-12-25 observed the
+  Simulated heading/notice/rule text and the explicit `Simulated unavailable: official standings unavailable
+  for 2026: load Standings first` state; round picker, assignments, projected totals and reset were not
+  exercised because official standings had not loaded. Windows remains open.
 
 ## Edge Cases
 
@@ -157,6 +160,17 @@ src/F1App.App/bin/Debug/net11.0-windows10.0.19041.0/win-x64/F1App.App.exe &
    finding in the task report; use the agent's UI tree/API for element state when the CLI `ui tree` returns
    empty. Windows and Android Ailoha verification was not run in this offline implementation environment
    (no connected device/agent session); that evidence remains required and open.
+
+### Android evidence (2026-12-25)
+
+Debug APK built/installed with `-p:EmbedAssembliesIntoApk=true -t:Install` on `emulator-5554`; Ailoha agent
+on `tcp:9233`. Facts → toolbar menu → Standings showed `loading 2026` with empty drivers/constructors tables
+and the **What if? (simulated)** action (`%TEMP%/f1-android-evidence/standings-loading.png`,
+`standings-settled.png`). Tapping it opened **Simulated what-if** with `SIMULATED WHAT-IF`,
+`Simulated championship — not published standings`, the current-points/no-fastest-lap/blank=0/sprint-exclusion
+rule text, `2026 season · simulated`, and `Simulated unavailable: official standings unavailable for 2026:
+load Standings first` (`whatif-unavailable.png`). No round picker, numeric entry, projected totals/deltas,
+partial/complete assignment, invalid-entry message or reset was observed. Windows Ailoha remains open.
 
 ## Documentation Updates
 
