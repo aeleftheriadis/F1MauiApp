@@ -64,7 +64,9 @@ number.
   UI verification path. (Release builds pass on both targets. Android Debug check 2026-12-25:
   populated Position changes chart observed for 2026 Abu Dhabi R23, and the fixed 280dp Grid canvas host
   was confirmed via direct adb screencap with chart fully above legend and no overlap; pre-2023/401/429/
-  empty/failed and mid-load switch states were not exercised. Windows Ailoha check remains open.)
+  empty/failed and mid-load switch states were not exercised. Windows Ailoha check remains open: the interactive
+  desktop exists, but the app has no isolated app-data override and the owner profile is untouched; an approved
+  isolated Windows account or Sandbox is required.)
 
 ## Edge Cases
 

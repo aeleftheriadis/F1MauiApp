@@ -1,6 +1,6 @@
 # Spec: Navigation residual evidence
 
-Status: partially verified; device focus/Season-Back/native-speech evidence open (future-round guard deterministically checked)
+Status: partially verified; Android Season Detail Back/scroll and future-row device capture verified 2026-12-25; Windows origin focus/scroll and native speech open
 Owner: human
 Created: 2026-12-19
 
@@ -27,8 +27,9 @@ screen-reader speech. Source: [`docs/plan.md` §T.8](../docs/plan.md),
 
 Weekend rows push contextual Results; Results pushes Timing/Map; Season has separate race-detail
 and replay actions; transient pages and generation-bound replay state exist. Both platforms have
-forced replacement and two-race replay evidence. Android reached Season, but the provider returned
-HTTP 403 and no calendar, so Android Season Detail Back could not be exercised.
+forced replacement and two-race replay evidence. Android Season was initially blocked by Jolpica 403 from a
+spoofed browser User-Agent; the honest app User-Agent fixed it and Android Season Detail Back/future-row
+evidence was captured on 2026-12-25.
 
 ## Desired Behavior
 
@@ -47,13 +48,20 @@ consistent.
   returning from the Chinese GP details restored keyboard focus to `season.details.R02` without moving the
   viewport. Ordinary tab navigation and Archive Back did not refocus that action.
 - [ ] Complete the remaining origin focus/scroll evidence for Back from contextual Results/Timing/Map.
-- [ ] Android Season Detail Back returns to the origin with focus/scroll evidence (provider-blocked, HTTP 403).
+- [x] Android Season Detail Back returns to the origin with scroll evidence: from cached 2026 Season, opening
+  Chinese GP details (`season.details.R02`) then Back returned to Season with R01/R02 at the same bounds and no
+  focused node in touch mode (`unblock-21-season-detail.xml`, `unblock-22-season-back.xml`).
 - [x] Future race rows show a visible reason and make zero detail requests. `SeasonHubViewModel.TryOpenRaceDetailsAsync`
   reports `Race details publish after the race starts.` and skips the detail-open callback, so no Race Detail page
   or detail request runs; `SeasonFutureRaceDetailsShowReasonAndDoNotOpen` in
-  `tests/ResultsSelectionChecks/Program.cs` covers future, started and missing rows. Local deterministic check only; no
-  device/Ailoha capture.
+  `tests/ResultsSelectionChecks/Program.cs` covers future, started and missing rows. Android device capture
+  2026-12-25 (cached 2026 calendar, emulator clock temporarily 2026-03-01): Season showed `NEXT RACE`/`IN 13d` rows;
+  tapping Australian GP details stayed on Season and showed `Race details publish after the race starts.`
+  (`unblock-23-future-season.xml`, `unblock-24-future-row-tap.xml/.png`).
 - [ ] Verify native Narrator and TalkBack focus/order/announcements; Windows keyboard focus is not speech evidence.
+  Android TalkBack bound (`FEEDBACK_SPOKEN`, touch exploration) and its TTS/SpeechController pipeline logged native
+  utterances, but app-specific TalkBack control speech was blocked by TalkBack's own notification-permission dialog
+  and was not captured (`accessibility-talkback-enabled.txt`, `logcat-talkback-dialog.txt`).
 - [x] Android clean-state Season is verified with cached/seed data or the provider limitation is
   recorded explicitly; no fake calendar.
 - [x] A two-race replay walkthrough is captured on Windows and Android with screenshot/evidence
@@ -63,8 +71,9 @@ consistent.
 See the [2026-12-21 follow-up](../docs/agent/findings.md#2026-12-21--contextual-navigation-residual-evidence)
 for screenshots and remaining limits. The Android two-race walkthrough used Weekend, not Season. The
 [2026-12-25 reconciliation](../docs/agent/findings.md#2026-12-25--ledger-and-future-round-guard-reconciliation)
-adds the future-row guard check only; origin focus/scroll, Android Season Detail Back and native speech
-remain device/human gates and are not claimed.
+adds the future-row guard check; the 2026-12-25 unblock wave adds Android Season Detail Back/scroll return
+(`unblock-21`/`unblock-22`) and future-row device capture (`unblock-23`/`unblock-24`). Windows origin
+focus/scroll and native Narrator/app-specific TalkBack speech remain open.
 
 ## Edge Cases
 
@@ -101,6 +110,7 @@ walkthrough with the evidence and any remaining limits.
 ## Risks / Open Questions
 
 - Some TalkBack/focus restoration behaviour requires a human/device and cannot be automated; keep
-  those gates separate from code fixes.
-- Android clean-state Season may remain provider-blocked; the acceptance must distinguish a data
-  restriction from a navigation failure.
+  those gates separate from code fixes. Android Season Detail Back and future-row capture are verified;
+  app-specific TalkBack speech and Windows origin focus/scroll remain open.
+- The earlier Android Season 403 was a client User-Agent defect, not a provider block: the app now sends
+  `f1telemetry/0.1 (...)` and Jolpica returns 200. Do not reintroduce a spoofed browser User-Agent.

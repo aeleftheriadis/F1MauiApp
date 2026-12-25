@@ -1,6 +1,6 @@
 # Spec: Paddock season profile (radar alternative)
 
-Status: implemented; Android Ailoha unavailable-state check 2026-12-25; populated panel and Windows Ailoha open
+Status: implemented; Android populated and unavailable states verified 2026-12-25; Windows Ailoha open
 Owner: human
 Created: 2026-12-19
 
@@ -86,9 +86,11 @@ driver while a profile read is pending cannot let the stale read overwrite the c
   existing Paddock/standings/duel tests stay green; Telemetry tests and Windows/Android Release
   builds pass.
 - [ ] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
-  (not run in this environment; steps below). Android 2026-12-25 observed the Season profile section with
-  cached-coverage and explicit unavailable reason for a device cache with no 2026 classifications; populated
-  axes and the other unavailable variants were not exercised. Windows remains open.
+  (Android verified 2026-12-25; Windows blocked on an approved isolated Windows account/Sandbox). Android observed
+  the unavailable state, then after the honest HTTP User-Agent fix populated 2026 rows: Kimi Antonelli profile
+  `23 races ... through round 23`, `22 of 23 (95.7%)` classified finishes, `21 of 22 (95.5%)` points-finish rate,
+  `-1.1 places` grid-to-finish delta (`unblock-04-paddock-profile.png/.xml`). Other unavailable variants (all
+  retirements, grid missing, driver switch/stale-read race) were not exercised.
 
 ## Edge Cases
 
@@ -177,6 +179,13 @@ Prix classifications for 2026.`; the card's accessible description repeated the 
 reason. No populated three-axis profile, grid-missing omission, all-retirements driver, driver switch or
 stale-read race was exercised. Windows Ailoha remains open.
 
+Unblock recheck later on 2026-12-25: after replacing the spoofed browser User-Agent with the honest app UA,
+Jolpica returned 200 and Paddock cached 506 real `season_results` rows for 2026 (23 rounds). The Paddock dossier
+for Kimi Antonelli showed populated axes: `23 races in 2026 through round 23 · 23 ANT entries`, classified
+finishes `22 of 23 (95.7%)`, points-finish rate `21 of 22 (95.5%)`, and grid-to-finish `-1.1 places over 22
+classified races` (`%TEMP%/f1-android-evidence/unblock-03-paddock.xml`, `unblock-04-paddock-profile.png/.xml`).
+The unavailable-state and accessible-description evidence above remains valid for a cold cache.
+
 ## Documentation Updates
 
 Updated `docs/plan.md` §3 with the season profile decision and the honest-axes limit. The axis
@@ -187,5 +196,6 @@ table above is the source of truth for definitions, source and coverage.
 - **Resolved 2026-12-25:** at least three honest axes exist from cached Grand Prix classifications;
   a compact text panel is used instead of a radar, with grid coverage as the limit. A season with no
   cached rows or missing grid data shows the explicit unavailable note by design.
-- Windows/Android Ailoha on-device verification and screenshots remain open in the offline
-  implementation environment.
+- Windows Ailoha verification remains blocked on an approved isolated Windows account or Windows Sandbox; the
+  interactive desktop exists but the app has no app-data override and the owner profile is untouched. Android
+  populated/unavailable states are verified; the remaining cold/unavailable variants are listed above.

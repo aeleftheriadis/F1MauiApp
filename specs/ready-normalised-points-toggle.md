@@ -1,6 +1,6 @@
 # Spec: Normalised points toggle
 
-Status: implemented; Android Ailoha unavailable-state check 2026-12-25; populated totals and Windows Ailoha open
+Status: implemented; Android populated and unavailable states verified 2026-12-25; Windows Ailoha open
 Owner: human
 Created: 2026-12-19
 
@@ -70,13 +70,14 @@ The calculation never writes over official points.
   opening the toggle.
 - [x] Official standings and stored rows are unchanged by the normalised view.
 - [x] Unit tests cover a known historical season, missing races, ties and non-finishers; the full
-  Telemetry suite and Windows/Android builds pass. (Automated checks and Release builds pass; Windows/Android
-  Ailoha on-device verification and screenshot evidence remain open.)
+  Telemetry suite and Windows/Android builds pass. (Automated checks and Release builds pass; Android populated and
+  unavailable Ailoha states verified 2026-12-25; Windows Ailoha remains open.)
 - [ ] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
-  (not run in this offline environment). Android 2026-12-25 observed the OFFICIAL/NORMALISED switch,
-  current-points/coverage rule, explicit unavailable state with 0 of 77 seasons cached, and OFFICIAL
-  restoring the record book; populated normalised totals were not observed because the device cache had
-  no cached Grand Prix classifications. Windows remains open.
+  (Android verified 2026-12-25; Windows blocked on an approved isolated Windows account/Sandbox). Android observed
+  the OFFICIAL/NORMALISED switch, rule, unavailable state (0 of 77 seasons cached), OFFICIAL restore, and — after
+  fixing the spoofed HTTP User-Agent that triggered Jolpica 403 — populated totals from 506 cached `season_results`
+  rows (2026, 23 rounds): coverage `1 of 77 seasons · 23 of 1161 races`, ranks Antonelli 411, Verstappen 321,
+  Russell 260, Hamilton 256, Norris 251, Leclerc 228 (`unblock-07-archive-normalised.png/.xml`).
 
 ## Edge Cases
 
@@ -164,6 +165,13 @@ classifications · 0 of 77 seasons covered` (`archive-records-normalised-unavail
 restored the record book unchanged (`archive-records-official-back.png`). No populated normalised totals, ties
 or zero-point drivers were observed, and no network log was captured; Windows Ailoha remains open.
 
+Unblock recheck later on 2026-12-25: the 403 was caused by the app's spoofed Windows-browser User-Agent;
+`MauiProgram` now sends the honest `f1telemetry/0.1 (...)` identifier and Jolpica returns 200. With real 2026
+Jolpica rows cached (506 `season_results`, 23 rounds), Android showed populated NORMALISED totals: coverage
+`covers 1 of 77 seasons · 23 of 1161 races · 76 seasons and 1138 races have no cached classification`, ranks
+Antonelli 411 (22 classified), Verstappen 321 (19), Russell 260 (20), Hamilton 256 (22), Norris 251 (19),
+Leclerc 228 (20) (`%TEMP%/f1-android-evidence/unblock-07-archive-normalised.png/.xml`).
+
 ## Documentation Updates
 
 Update `docs/plan.md` §2/§C and the records/standings screen documentation once the rule and
@@ -177,7 +185,9 @@ no-fastest-lap policy, the Grand Prix-only / no-sprint limitation and the covere
   are not cached and stay outside coverage.
 - **Resolved 2026-12-25:** placement is the Archive records surface with an explicit Official/Normalised
   switch; the toggle never triggers a backfill.
-- **Open:** Windows/Android Ailoha UI verification and screenshot evidence remain to be captured; the
-  builds and managed tests pass but are not a substitute for the required two-platform UI check.
+- **Open:** Windows Ailoha verification and screenshot evidence remain blocked on an approved isolated Windows
+  account or Windows Sandbox (the interactive desktop exists, but the app has no app-data override and the owner
+  profile is untouched). Android populated/unavailable states are verified; builds/tests are not a substitute for
+  the remaining Windows UI check.
 - Large seasons can make an all-time aggregate expensive; the builder is a single linear pass over cached
   rows with no new cache, and the full 77-season live cache was not loaded in this offline environment.

@@ -1,10 +1,18 @@
 # Handling Jolpica 403 — 2026-12-19
 
+> **Correction 2026-12-25:** The direct-path `403` measured here was caused by the app's spoofed browser User-Agent
+> (`Mozilla/5.0 (Windows NT 10.0; Win64; x64) f1telemetry/0.1`), not by an unavoidable provider block. Measured on
+> 2026-12-25: the honest identifying agent `f1telemetry/0.1 (F1 Telemetry companion; +https://github.com/aeleftheriadis/F1MauiApp)`
+> returns `200` on Jolpica (and OpenF1, Wikimedia API, FIA and all 13 RSS feeds). `MauiProgram` now sends that honest
+> agent. The Worker backoff, visible error handling and F1DB offline bundle remain valid; public-access and aggregate
+> decisions remain open, but do not assume direct Jolpica is blocked. Do not reintroduce a spoofed browser agent;
+> Jolpica's terms require an identifying User-Agent.
+
 **Recommendation:** do not try to make a Cloudflare Worker defeat or bypass the `api.jolpi.ca` Cloudflare challenge. Treat `403` as a direct-path availability limit. Keep the existing private-alpha snapshot Worker as a read-only cache, make the client/Worker failure behavior honest and backed off, and choose between an offline F1DB detail bundle and a deliberately public, bounded cache only after an explicit access-policy decision.
 
 ## Measured state
 
-- Direct `api.jolpi.ca` requests from this workstation, with the app User-Agent, returned `403 Forbidden`, `content-type: text/html`, `cf-mitigated: challenge`, no `Retry-After` for both `1950/results/1.json` and `2026/2/standings.json` at 17:06 UTC on 2026-12-19. This matches the earlier Android/Windows reports in [archive history sources](2026-12-18-archive-history-sources.md).
+- Direct `api.jolpi.ca` requests from this workstation, with the app User-Agent, returned `403 Forbidden`, `content-type: text/html`, `cf-mitigated: challenge`, no `Retry-After` for both `1950/results/1.json` and `2026/2/standings.json` at 17:06 UTC on 2026-12-19. This matches the earlier Android/Windows reports in [archive history sources](2026-12-18-archive-history-sources.md). **(Corrected 2026-12-25: the app User-Agent at that time was a spoofed Windows browser string; the honest app User-Agent returns 200. See the correction note above.)**
 - The hosted Jolpica reader (`f1app-jolpica-cache`) returned `401` anonymously for `/v1/2026/calendar`; its snapshots are gated by `JOLPICA_ALPHA_KEY_DIGESTS`. Only enrolled private-alpha builds compile a cache origin and hold a key.
 - Production snapshots are filled by the six-hour GitHub Actions workflow posting to the separate writer Worker; the reader's Cloudflare cron is disabled. Cloudflare cron history recorded `429` throttling on 2026-12-13/14 and a successful batch on 2026-12-17 14:17 UTC; no `cf-mitigated` challenge from Cloudflare egress is recorded.
 - The reader currently serves only current-season calendar, current standings, and up to three recent classifications (`tools/jolpica-cache/src/policy.js`). All other Jolpica clients — historical seasons, race detail sections, careers, circuits, lap charts, poles, pit stops — call `api.jolpi.ca` directly and can receive the challenge.

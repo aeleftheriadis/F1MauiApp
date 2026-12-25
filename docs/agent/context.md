@@ -12,6 +12,14 @@ items are marked done as they land).
   SQLite runner fixes, ledger reconciliation and a 15/15 benchmark rerun; see
   [post-merge follow-ups](findings.md#2026-12-25--post-merge-follow-up-wave). Automated checks pass; Ailoha/device/UI-execution
   and owner/hosted decisions remain listed in [tasks](tasks.md#post-merge-follow-up-wave-2026-12-25) and [TODOs](../../TODOs.md).
+- [Unblock wave (2026-12-25)](findings.md#2026-12-25--unblock-wave-honest-user-agent-populated-android-states-notifications-navigation):
+  corrected the direct Jolpica 403 root cause (spoofed browser User-Agent; honest `f1telemetry/0.1` returns 200), which
+  also unblocked populated Android Archive NORMALISED, Paddock Season profile, What-if, Android Season Detail Back and
+  future-row device evidence. Android notification scheduling/delivery/exact fallback/reboot/timezone restore were
+  verified on emulator-5554; `F1App.UITests.Android` passed 7/7. Windows Ailoha/UI remains blocked on an owner/admin
+  isolated account or Sandbox (interactive session exists, but no app-data override and owner profile untouched);
+  OS-disabled notification branch, app-specific TalkBack speech, Gate B, physical phone, iOS, live timing and owner
+  decisions remain open.
 - [Android verification wave (2026-12-25)](findings.md#2026-12-25--android-verification-emulator-5554-debug-apk):
   emulator-5554 + Appium unblocked the Android UI suite (7/7) and real Ailoha/adb evidence for the new features,
   settings notifications permission/status paths, Track atlas and loading states; the Position-changes overlap found

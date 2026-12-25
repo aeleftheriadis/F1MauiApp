@@ -2906,3 +2906,87 @@ Read-only follow-ups on `5fb1e1b`; no secrets printed, no workflow triggered, no
   migration; exact unused-font deletion proposal is two TTFs only. These are documented for owner decision rather than
   inventing product choices. Docs corrected: `docs/plan.md` §D decision, §I deployed-gateway status, §J record-book
   heading, §S.2 Android package id (`org.f1telemetry.companion`).
+
+## 2026-12-25 — Unblock wave: honest User-Agent, populated Android states, notifications, navigation
+
+Branch `work/unblock-remaining` from merged `master` `1642958`; uncommitted product edit `src/F1App.App/MauiProgram.cs`.
+No commit/push; emulator-5554 + Appium 4.0.2 were used and left running; evidence in
+`C:/Users/eleft/AppData/Local/Temp/f1-android-evidence/` (`unblock-*.png/.xml`, `*.txt`, logs).
+
+### Root cause and correction: Jolpica 403 was the app's spoofed User-Agent
+
+Measured 2026-12-25: the app's `Mozilla/5.0 (Windows NT 10.0; Win64; x64) f1telemetry/0.1` agent made Jolpica's
+Cloudflare challenge answer `403` for `2026.json`/`driverStandings`; the honest identifying agent
+`f1telemetry/0.1 (F1 Telemetry companion; +https://github.com/aeleftheriadis/F1MauiApp)` returns `200` on Jolpica,
+OpenF1, Wikimedia API, FIA and all 13 RSS feeds. `MauiProgram` now sends the honest UA; comment updated. This
+corrects the earlier 2026-12-19 conclusion that direct Jolpica was intrinsically 403-blocked for this app; the
+2026-12-19 research doc now carries a correction note. No F1DB cache seeding or invented data was used. No unit test
+was added for the UA constant; `F1App.UITests.Android` passed **7/7** after the fix (rerun after a system-UI reboot;
+first run was blocked by a stale system ANR dialog from the prior TalkBack probe, not a product failure).
+
+### Populated Android states (real stored provider data)
+
+With 2026 data loaded through the honest UA: Paddock/Standings fetched/cached 506 `season_results` rows (23 rounds,
+25 drivers / 11 teams) and Season wrote 23 real `races`/`race_vault` rows. Provenance DB kept at
+`%TEMP%/f1-android-evidence/f1app-mid.db`.
+
+- **Archive NORMALISED** (`unblock-07-archive-normalised.png/.xml`): coverage `covers 1 of 77 seasons · 23 of
+  1161 races · 76 seasons and 1138 races have no cached classification`; ranks 1 Antonelli 411, 2 Verstappen
+  321, 3 Russell 260, 4 Hamilton 256, 5 Norris 251, 6 Leclerc 228. Cold-cache unavailable state remains recorded
+  from the earlier wave.
+- **Paddock Season profile** (`unblock-04-paddock-profile.png/.xml`): Kimi Antonelli, 2026, 23 races through round
+  23, 23 ANT entries; `22 of 23 (95.7%)` classified finishes, `21 of 22 (95.5%)` points-finish rate, `-1.1 places`
+  grid-to-finish delta over 22 classified races.
+- **What-if** (`unblock-12`–`unblock-20`): Standings loaded at the real clock (25 drivers / 11 teams), then the
+  emulator clock was moved while the process stayed alive to make cached 2026 rounds remain. R23 Abu Dhabi picker:
+  Antonelli P1 `442 → 467 (+25)`, Verstappen P2 `341 → 359 (+18)`, partial `2 of 25`; Reset restored 0 deltas and
+  `Simulated reset — projected totals match official standings; not published standings`. At 2026-11-28 09:00 UTC
+  the picker showed R22 Qatar and R23 Abu Dhabi; R23 assignment `1` persisted across round switches while R22
+  showed `no drivers assigned`. Caveat: official standings were fetched at the real clock before the shift; fresh
+  HTTPS after the shift failed TLS `CertificateNotYetValidException` (cert notBefore 2026-12-07), so only cached
+  data was used. The shift is documented as a test-clock provenance mismatch, not a claim of a final-round
+  simulation at real time.
+
+### Android session notifications (verified)
+
+Clock moved to 2026-12-05 for real Abu Dhabi published sessions (restored after).
+
+- Exact-alarm denied (`appops ... SCHEDULE_EXACT_ALARM deny`): switch on, fallback status, 3 `RTC_WAKEUP` alarms
+  with window +54m37s/+1h/+1h for Practice 3 (10:15Z), Qualifying (13:45Z) and Race (Dec 6 12:45Z).
+- Exact-alarm allowed: 3 alarms `window=0` `exactAllowReason=permission`; status 3 upcoming sessions.
+- **Delivery**: at 10:15Z notification `Session reminder: Practice 3` / `Abu Dhabi Grand Prix · Practice 3 starts at
+  Sat 05 Dec · 12:30 in your timezone.` (`notification-after-delivery.txt`, `unblock-29-notification-shade.png/.xml`);
+  active alarms dropped to 2. Disable cancelled all active alarms.
+- Changed timetable: selecting past Qatar removed all 3 alarms and showed no-upcoming-session status; returning to
+  Abu Dhabi restored 3. Reboot (`BOOT_COMPLETED` ~+1m6s) restored 3 alarms with identical absolute epochs and no
+  duplicates (`alarm-after-reboot2.txt`); Asia/Tokyo timezone restored identical absolute epochs in JST and was
+  restored to Europe/Bucharest (`alarm-after-tz2.txt`).
+- **Not observed**: OS-level notifications disabled with runtime permission still granted. On Android 16 Settings
+  “All F1MauiApp notifications” revokes `POST_NOTIFICATIONS` (app killed, status permission-not-granted); AppOps UID
+  ignore while granted did not flip `AreNotificationsEnabled()`. Notification screen-reader announcement not captured.
+
+### Android navigation/TalkBack
+
+- **Season Detail Back**: cached 2026 Season -> `season.details.R02` (Chinese GP) -> Back returned to Season with
+  R01/R02 at the same bounds and no focused node in touch mode (`unblock-21-season-detail.xml`,
+  `unblock-22-season-back.xml`).
+- **Future-row device capture**: with cached 2026 calendar and emulator clock temporarily 2026-03-01, Season showed
+  `NEXT RACE`/`IN 13d` rows; tapping Australian GP details stayed on Season and showed
+  `Race details publish after the race starts.` (`unblock-23-future-season.xml`, `unblock-24-future-row-tap.xml/.png`).
+- **TalkBack partial**: `TalkBackService` enabled/bound (`FEEDBACK_SPOKEN`, touch exploration true); logcat captured
+  TalkBack TTS/SpeechController native utterances (`TalkBack on`, permission dialog). App-specific control utterances
+  were blocked by TalkBack's own notification-permission dialog and not captured; UI accessibility descriptions for
+  the new populated screens were captured in the XML dumps. Cleanup disabled accessibility/TalkBack.
+
+### Windows blocker (verified)
+
+A read-only probe confirmed the shell is in interactive console session 4 (`explorer.exe`/`dwm.exe`, no `LogonUI`,
+1920x1080 screen capture succeeded). App storage is `FileSystem.AppDataDirectory` only; there is no app-data
+environment override and Windows Known Folder API ignores redirected `LOCALAPPDATA`/`USERPROFILE` (measured). Built
+Debug exe package identity is `com.companyname.f1mauiapp`; launching it would write `%LOCALAPPDATA%\User Name\...`
+in the owner profile. No isolated local test account or Sandbox is available to the non-admin shell. Therefore Windows
+Ailoha and `F1App.UITests.Windows` remain blocked on owner/admin creation of an isolated account or Sandbox; no
+owner-profile data was touched and no Windows app was launched. Ailoha CLI on Windows also spawned a blocking
+`ailoha broker start --foreground` even for `--help`; killed; direct adb/Appium used for Android instead. The
+researcher brief [`docs/research/2026-12-25-isolated-windows-ui-verification.md`](../research/2026-12-25-isolated-windows-ui-verification.md) and this entry record
+the prerequisites.

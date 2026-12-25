@@ -1,6 +1,6 @@
 # Spec: Session notifications
 
-Status: implemented (Android code + automated checks); Android permission/status paths partially exercised 2026-12-25; device delivery/restore/exact-alarm and Windows Ailoha open
+Status: implemented (Android code + automated checks); Android permission/delivery/restore paths verified 2026-12-25; OS-disabled branch, screen-reader notification and Windows Ailoha open
 Owner: human
 Created: 2026-12-19
 
@@ -51,8 +51,10 @@ times and platform permission plumbing exists, but no notification scheduling or
 
 ## Current Behavior
 
-Settings offers an opt-in for Android session reminders. The implemented scheduler is compiled and
-unit-tested; device permission, delivery and restore paths remain unverified.
+Settings offers an opt-in for Android session reminders. The scheduler is compiled and unit-tested; on
+2026-12-25 the Android emulator exercised permission, scheduling, exact-alarm fallback, delivery, cancellation,
+reboot/timezone restore and timetable-change reconciliation. Windows notifications are unsupported in this
+unpackaged build and Windows Ailoha verification remains blocked.
 
 ## Desired Behavior
 
@@ -69,24 +71,27 @@ fully usable and explains how to enable it later.
   offsets, deduplication, timetable conversion, stale reconciliation.)
 - [ ] Opt-in requests permission; denial, revocation and unsupported platforms produce a plain
   status with no crash. (Implemented behind `ISessionNotificationScheduler`; on 2026-12-25 Android
-  emulator-5554 exercised the permission prompt, denial, grant and post-revocation status after relaunch.
-  Unsupported-platform UI was not rechecked on Windows, and OS-level notification disablement was not
-  exercised.)
+  emulator-5554 exercised the permission prompt, denial, grant and post-revocation status after relaunch,
+  plus unsupported Windows fallback code compile checks. The OS-level notifications-disabled branch with
+  permission granted was not observed: Android 16 Settings revoked `POST_NOTIFICATIONS`, and AppOps UID ignore
+  did not flip `AreNotificationsEnabled()`; Windows Ailoha UI is still blocked.)
 - [ ] Enabling schedules upcoming sessions once; disabling cancels them; a changed timetable
-  removes stale reminders. (Implemented and unit-tested at the pure reconcile seam; on 2026-12-25 Android
-  emulator-5554 observed enable/disable status and an empty app alarm list, but the loaded timetable had no
-  upcoming session, so no alarm was scheduled and delivery was not observed.)
+  removes stale reminders. (Verified on 2026-12-25 Android emulator-5554 with a real future timetable: exact-alarm
+  allowed produced 3 alarms with `window=0`; exact-alarm denied produced 3 `RTC_WAKEUP` alarms with the inexact
+  window and status note; disabling cancelled alarms; switching to a past timetable removed all 3; switching
+  back restored them.)
 - [x] Only published session names/times are shown; no simulated notification or invented time.
 - [x] Unit tests cover the 15-minute boundary, past sessions, cancelled sessions, timezone and
-  deduplication; Windows/Android builds pass. The device permission path remains open and unverified.
+  deduplication; Windows/Android builds pass. Device scheduling/delivery/restore is verified on Android
+  emulator-5554 2026-12-25; OS-level notification disablement remains open.
 - [x] Screen-reader text identifies the notification setting and its current state.
   (Bound switch description and announced status line; on-device screen-reader pass not run.)
 - [ ] Android device permission/notification-delivery checks and Windows/Android Ailoha UI
-  verification with screenshot evidence pass on both platforms (see Testing Plan; not run in this
-  offline implementation environment). Android 2026-12-25 observed Settings SESSION REMINDERS off/on/off,
-  the system permission prompt, denial, grant, post-revocation relaunch status and empty app alarms; future-session
-  alarm delivery, OS-level disabled notifications, exact-alarm fallback, reboot/timezone restore and Windows
-  Ailoha remain open.
+  verification with screenshot evidence pass on both platforms (see Testing Plan). Android 2026-12-25 verified:
+  permission prompt/denial/grant/revocation, 3 real alarms, exact and inexact fallback, notification delivery at
+  the scheduled time, cancellation, changed-timetable removal, reboot restore and timezone restore; active alarms
+  ended at 0 after cleanup. Still open: OS-level notifications-disabled-with-permission branch, notification-shade
+  screen-reader announcement, and Windows Ailoha (blocked on an approved isolated Windows account/Sandbox).
 
 ## Edge Cases
 
@@ -94,8 +99,9 @@ fully usable and explains how to enable it later.
   are skipped rather than firing immediately.
 - Device clock/timezone changes, reboots and exact-alarm restrictions on Android: the persisted
   plan is restored by the boot/time/timezone receiver; absolute instants are preserved; exact-alarm
-  denial falls back to an inexact alarm with a plain status. These paths are compile-checked, not
-  yet device-verified.
+  denial falls back to an inexact alarm with a plain status. Verified on Android emulator-5554 2026-12-25:
+  reboot and Asia/Tokyo timezone restored identical absolute epochs with no duplicates; inexact fallback showed
+  a 54m37s/1h/1h window and the fallback status. The OS-disabled-with-permission branch remains unverified.
 - Cancelled rounds (OpenF1 `is_cancelled`), timetable-only Blacktop sessions and failed loads:
   OpenF1 cancelled meetings are already filtered by `OpenF1WeekendLoader`; the candidate API still
   skips a cancelled flag; Blacktop rows get stable meeting/type/name/start identities; a failed or
@@ -210,10 +216,30 @@ revoked` in logcat); after relaunch Settings showed the persisted switch **on** 
 permission is not granted. ...` (`notifications-revoked-relaunch.png`). A later prompt/deny left the switch off;
 `notifications-denied-second.png`.
 
-Not observed: a future-session alarm, notification delivery/shade, OS-level notification disablement, exact-alarm
-fallback, reboot/timezone restore, changed-timetable stale-reminder removal, or screen-reader announcement of a
-notification. The loaded timetable was a completed Abu Dhabi 2026 weekend; no time was faked. Windows Ailoha
-remains open.
+Not observed in the first wave: a future-session alarm, notification delivery/shade, OS-level notification
+disablement, exact-alarm fallback, reboot/timezone restore, changed-timetable stale-reminder removal, or
+screen-reader announcement of a notification. The loaded timetable was a completed Abu Dhabi 2026 weekend.
+
+Unblock evidence later on 2026-12-25 (same emulator-5554, Debug APK with honest HTTP User-Agent; timetables loaded
+from real OpenF1/Jolpica data; emulator clock temporarily moved to 2026-12-05 then restored to host time):
+- Exact-alarm **allowed**: 3 `RTC_WAKEUP` alarms with `window=0`, status 3 upcoming sessions; **denied**
+  (`appops ... SCHEDULE_EXACT_ALARM deny`): 3 alarms with window +54m37s/+1h/+1h and fallback status note.
+- **Delivery**: at 10:15Z the notification posted with title `Session reminder: Practice 3` and body
+  `Abu Dhabi Grand Prix · Practice 3 starts at Sat 05 Dec · 12:30 in your timezone.`
+  (`notification-after-delivery.txt`, `unblock-29-notification-shade.png/.xml`); remaining alarms dropped to 2.
+- **Disable/cancel**: turning off cleared all active alarms (remaining entries were `Reason=alarm_cancelled`).
+- **Changed timetable**: selecting past Qatar 2026 removed all 3 alarms and showed no-upcoming-session status;
+  returning to Abu Dhabi restored 3.
+- **Reboot**: `BOOT_COMPLETED` reached `SessionReminderReceiver` (~+1m6s) and 3 alarms were restored with identical
+  absolute epochs, `window=0`, prefs intact and no duplicates (`alarm-after-reboot2.txt`).
+- **Timezone**: Asia/Tokyo restored the same 3 absolute epochs in JST with no duplicates, then restored
+  Europe/Bucharest (`alarm-after-tz2.txt`).
+- **OS-disabled branch not observed**: Android 16 Settings “All F1MauiApp notifications” revoked
+  `POST_NOTIFICATIONS`, killed/relaunched the app and showed the permission-not-granted status; AppOps UID ignore
+  while permission remained granted did not flip `AreNotificationsEnabled()`. App-specific TalkBack speech for a
+  notification was not captured (TalkBack UI blocked by its own permission dialog; see findings).
+- Cleanup restored real host time, timezone Europe/Bucharest, accessibility off, POST_NOTIFICATIONS denied, exact
+  alarm default, reminder prefs removed and 0 active app alarms. Windows Ailoha remains blocked.
 
 ### Ailoha UI verification (Windows and Android, screenshot evidence required)
 
@@ -262,10 +288,12 @@ server/background fetch is used, and unknown or cancelled sessions are skipped.
 - **Resolved 2026-12-25:** Android exact-alarm and notification permission rules vary by API level; the
   scheduler checks `CanScheduleExactAlarms()` and permission state, falls back to inexact alarms where
   needed, and reports status without crashing. Device verification of every API level remains open.
-- **Open:** Android emulator/device checks for permission prompt, denial, revocation, OS-level disabled
-  notifications, exact-alarm denial, reboot/timezone restore and notification delivery have not been run
-  on a device. Boot/timezone/time-set receiver and `PendingIntent` exported/inexact behaviour are
-  compile-verified only until that pass runs.
-- **Open:** Windows/Android Ailoha UI verification and screenshots have not been captured; the builds and
-  managed tests pass but are not a substitute for the two-platform UI check.
+- **Resolved 2026-12-25 on Android emulator:** permission prompt/denial/grant/revocation, 3 real alarms,
+  exact-alarm allowed and denied fallback, scheduled notification delivery, disable/cancel, changed-timetable
+  removal, reboot restore and timezone restore were verified on emulator-5554. Windows Ailoha remains open.
+- **Open:** OS-level notification disablement with runtime permission still granted was not observable on the
+  Android 16 image (Settings toggle revokes `POST_NOTIFICATIONS`); AppOps UID ignore did not flip
+  `AreNotificationsEnabled()`. App-specific TalkBack notification speech was not captured.
+- **Open:** Windows Ailoha UI verification and screenshots remain blocked on an approved isolated Windows
+  account/Sandbox; the builds and managed tests are not a substitute for the two-platform UI check.
 - **Open:** iOS is not implemented (unsupported fallback); no Mac/iOS build was run on this host.

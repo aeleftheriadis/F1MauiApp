@@ -91,8 +91,8 @@ Still blocked by ADR-009: the transport works, the payload is unverified. The fi
   looked at it on a device. Light theme in particular is contrast-checked but unseen.
 * **iOS compiles, never runs.** No Mac or device has been used.
 * **Calendar counts disagree** (OpenF1 25 vs Jolpica 23 for 2026) — reconciled in the UI, not in the sources.
-* **`Resources/Fonts/OpenSans-*.ttf`** are bundled but unused since the switch to system fonts; removing them is
-  a two-file change.
+* **`Resources/Fonts/OpenSans-*.ttf` removed 2026-12-25** — unused since the switch to system fonts; the two
+  files were deleted with owner approval and `OFL.txt` (Barlow licence) remains.
 * **App identity — Android fixed 2026-12-20.** The Android manifest no longer hardcodes the template package or version;
   Android builds use `<ApplicationId>org.f1telemetry.companion</ApplicationId>` and the workflow version code. Existing
   `com.companyname.f1mauiapp` installs must be uninstalled once; future builds use the stable signing keystore. The
@@ -531,10 +531,12 @@ upstream request counts against the direct path before enabling it broadly.
 replay separately; a keyless cache cannot fetch new live telemetry during OpenF1's restricted window. Formula 1
 media stays hotlinked under `AGENTS.md`; neither phase proxies or rehosts artwork.
 
-**403 handling — investigated 2026-12-19:** direct Jolpica still returns `403 cf-mitigated: challenge`; the
-Worker cannot and must not defeat it. The Worker now stops and backs off on a `403` and preserves snapshots; the
-client shows a clear blocked message. Public access, historical detail source and aggregate adoption remain owner
-decisions. See [403 handling](research/2026-12-19-jolpica-403-handling.md).
+**403 handling — investigated 2026-12-19; corrected 2026-12-25:** the direct `403 cf-mitigated: challenge` was caused
+by the app's spoofed Windows-browser User-Agent, not an unavoidable provider block. The honest identifying agent
+`f1telemetry/0.1 (F1 Telemetry companion; +https://github.com/aeleftheriadis/F1MauiApp)` returns `200` on Jolpica,
+OpenF1, Wikimedia API, FIA and all 13 RSS feeds; `MauiProgram` now sends it. The Worker still stops and backs off on a
+`403` and preserves snapshots. Public access, historical detail source and aggregate adoption remain owner decisions;
+do not assume direct Jolpica is blocked. See [403 handling](research/2026-12-19-jolpica-403-handling.md).
 
 ## H. Combining the three providers — seam built 2026-11-28; composer wired, aggregates not adopted
 
@@ -1204,12 +1206,14 @@ passed on Windows and Android; the current generation guard was sufficient, so n
 verified contextual Back, forced replacement without stale Timing/Map data, and two published races. Android used
 Weekend because Season still reported HTTP 403. At that checkpoint Windows Season Detail Back retained the viewport,
 not row focus. The [2026-12-22 Windows fix](agent/findings.md#2026-12-22--windows-season-detail-back-keyboard-focus)
-restored keyboard focus to the same race action without moving the viewport. Android Season Detail Back remains
-blocked by HTTP 403. The future-round guard (`SeasonHubViewModel.TryOpenRaceDetailsAsync`) is covered deterministically
-by `SeasonFutureRaceDetailsShowReasonAndDoNotOpen` in `tests/ResultsSelectionChecks/Program.cs` (visible reason, zero
-detail opens); on-device future-row capture, contextual focus and native screen-reader speech remain open. See the
-[2026-12-25 reconciliation](agent/findings.md#2026-12-25--ledger-and-future-round-guard-reconciliation) and the
-[navigation spec](../specs/ready-navigation-residual-evidence.md).
+restored keyboard focus to the same race action without moving the viewport. Android Season Detail Back was initially
+blocked by HTTP 403; the 2026-12-25 honest User-Agent fix resolved direct Jolpica access and Android Season Detail Back
+returned with scroll/bounds preserved, future rows showed `Race details publish after the race starts.`, and TalkBack
+pipeline evidence was partial. Windows origin focus/scroll and native app-specific speech remain open. The future-round
+guard (`SeasonHubViewModel.TryOpenRaceDetailsAsync`) is covered deterministically by
+`SeasonFutureRaceDetailsShowReasonAndDoNotOpen` in `tests/ResultsSelectionChecks/Program.cs` (visible reason, zero
+detail opens). See the [2026-12-25 reconciliation](agent/findings.md#2026-12-25--ledger-and-future-round-guard-reconciliation)
+and the [unblock wave](agent/findings.md#2026-12-25--unblock-wave-honest-user-agent-populated-android-states-notifications-navigation).
 
 ### T.9 Critical UX and race context
 
