@@ -15,6 +15,16 @@ state inventory). All three were closed on 2026-12-19; remaining `[~]` items bel
   on the current APK (6 passed, 1 failed). Diagnose the missing Timing link before resuming the batch.
   See [validation evidence](findings.md#2026-12-20--nightmanager-windows-interaction-android-gate-blocked).
 
+## Master alpha release recovery (2026-12-20)
+
+- [x] Isolated runs 15–18 to Android signing; confirmed the original signing pair signs and verifies locally.
+  Repository secrets were re-uploaded. See [evidence](findings.md#2026-12-20--master-alpha-android-signing-failure).
+- [x] 2026-12-20: Verified one `release-alpha` run on `master` with the refreshed secrets; it published
+  `v0.1.1-alpha.19`, and the downloaded signed APK matches the stable certificate. Older runs were not retried.
+- [x] 2026-12-20: Narrowed release packaging locally to `*-Signed.apk`. The artifact-selection check reproduced the
+  unsigned attachment before the change and passed afterwards, including unsigned-only output. Historical prerelease
+  attachments were not changed; verify the new policy on the next release.
+
 ## GitHub Actions secrets to add later (owner-provided, 2026-12-19)
 
 The owner can copy the locally available user-secret values into GitHub when a hosted keyed run is wanted. Never
@@ -490,6 +500,8 @@ Open items from docs/plan.md (source of truth for detail and status):
       passes a circuit name to a GP-name catalogue — never matches), T.3 (labels revisited by T.8; do not rename a
       recorded replay screen to **Live**), T.4 (Facts toolbar has four items against a measurement taken at three), T.5 (no page sets
       `SemanticProperties.HeadingLevel`), T.6 (the two self-explanatory gates, Gate B needs people), T.7 (the rest).
+- [x] §T.6 Gate A first-screen audit — 2026-12-20: [15 Android / 14 Windows destinations, copy fixes and captures](findings.md#2026-12-20--gate-a-first-screen-comprehension). Windows has no More screen.
+- [~] §T.6 Gate B, native TalkBack, and narrow Android toolbar/section label clipping remain separate follow-ups.
 - [ ] App-wide data loading feedback — [implementation plan](../superpowers/plans/2026-12-20-loading-feedback.md)
       is in progress on `feature/loading-feedback`.
   - [x] 2026-12-20: Facts pilot passed focused Ailoha checks on Windows and Android; re-review confirmed cached rows,
@@ -559,13 +571,18 @@ Open items from docs/plan.md (source of truth for detail and status):
   - [~] Task 1 native speech recheck requires human/TalkBack; managed path verified.
   - [x] 2026-12-19: Pit wall classification/context is generation-bound — rows/readouts clear on a new generation, the page keys attempted loads on generation, stale post-await writes are discarded, and Tick reads only the loaded generation via TryReadReplay. News/Media remain independent. No app unit-test project; verified by build and review.
         Previous evidence: old data from the previous session after a replacement; News/Media independent.
-  - [~] Track atlas/replay evidence recorded; late-photo completion/benchmark remain documented follow-ups.
-        replay generation. Ailoha verified Yas Marina → Jeddah 404 on Windows and Android. A deliberately delayed
-        real Melbourne outline could not replace Jeddah on Windows. Still open: separate late-photo completion,
-        native contextual entry via Task 3, and a benchmark of the actual MAUI tick.
+  - [x] 2026-12-20: Controlled late-photo completion passed on Windows and the Android emulator. A real Montréal
+        Commons photo could not update art, credits, busy state or canvas bindings after switching to Monte Carlo.
+        No product change was needed. [Late-photo evidence](findings.md#2026-12-20--track-late-photo-acceptance).
+  - [~] Track atlas/replay: Ailoha verified Yas Marina → Jeddah 404 on both platforms and a delayed real Melbourne
+        outline on Windows. Native contextual entry via Task 3 remains a follow-up.
         [Track evidence](findings.md#2026-12-19--t8-track-atlas-selection).
+  - [x] 2026-12-20: Measured the real Pit Wall replay tick on Windows Release (128 ticks each playing and ended).
+        [Baseline and repeat steps](../../benchmarks/F1App.Benchmarks/BASELINE.md#maui-pit-wall-replay-tick--2026-12-20).
   - [~] Task 3 contextual Weekend → Results → Timing/Map handoff: **implemented core 2026-12-19** — typed Weekend context, `View session results`, contextual fixed Results without entry replay, transient pages, generation-bound replay links and replaced-state Timing; Android Ailoha verified Weekend → Practice 1 → Replay → Timing/Map. Android UI smoke covers Weekend → Results → replay link → Back (**7/7**), and Windows UI smoke covers Weekend → Results → replay link (**4/4**). Follow-up evidence: forced replaced-state from outside, TalkBack/focus restoration.
-  - [~] Task 4 Season race-detail/replay split: **implemented core 2026-12-19** — Season rows carry `RaceWeekend`, separate `Open race details`/`Replay race` actions, row season/round identity, future-detail guard; Windows verified Australian GP detail (F1DB 22/19/30). Android clean-state Season had no calendar (direct 403), so device check was Windows-only; Back/focus/scroll and future-row evidence remain follow-ups.
+  - [~] Task 4 Season race-detail/replay split: **implemented core 2026-12-19** — Season rows carry `RaceWeekend`, separate `Open race details`/`Replay race` actions, row season/round identity, future-detail guard; Windows verified Australian GP detail (F1DB 22/19/30). Android clean-state Season had no calendar (direct 403), so device check was Windows-only.
+  - [x] 2026-12-20: [Residual navigation evidence](findings.md#2026-12-20--navigation-residual-evidence-on-windows-and-android): contextual Timing/Map Back returned to Results and then Weekend on both platforms. Windows China Race Detail Back preserved the viewport; China and Australia recorded Timing loaded, while Japan showed unavailable without stale rows. Builds clean; Appium Windows 4/4 and Android 7/7.
+  - [~] Android Season still reports HTTP 403. Remaining: Android Season detail and two-race replay, future-row zero requests, forced replacement of an open contextual child, and native focus/speech on both targets.
   - [x] Journeys 2–5 protocol — done 2026-12-06: four agents prepared the [device checklist](../research/2026-12-06-navigation-device-checklist.md).
   - [~] Journeys 2–5 serial device run remains human/external; later Ailoha passes cover parts.
   - [x] Journey 3 prerequisite mapping — 2026-12-19: `JolpicaStandingsClient` keeps the driver's published `SubjectId`.

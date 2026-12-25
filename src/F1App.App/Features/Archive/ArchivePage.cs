@@ -123,8 +123,6 @@ public sealed class ArchivePage : ContentPage
                 Padding = new Thickness(Tokens.Space4, 0, Tokens.Space4, 0),
                 Children =
                 {
-                    Surfaces.PageIntro(
-                        "Race winners since 1950. Full results depend on Jolpica availability."),
                     onThisDay,
                 },
             },
@@ -426,7 +424,9 @@ public sealed class ArchivePage : ContentPage
             }
         };
 
-        return new VerticalStackLayout { Children = { credit, status } };
+        var intro = Surfaces.PageIntro("Find past race winners and records. Select a race for details.");
+        intro.Margin = new Thickness(Tokens.Space4, Tokens.Space1);
+        return new VerticalStackLayout { Children = { intro, credit, status } };
     }
 
     /// <summary>The two views: the races vault and the record book.</summary>

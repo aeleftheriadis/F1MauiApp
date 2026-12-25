@@ -2326,6 +2326,68 @@ updates. The four repository secrets were set and verified with `gh secret list`
 migration: uninstall old `com.companyname.f1mauiapp`/runner-debug installs before installing a build with the new
 package and key.
 
+## 2026-12-20 — Master alpha Android signing failure
+
+The four reported `release-alpha` runs (15–18) all failed in `AndroidApkSigner`, with `MSB6006: "java" exited with
+code 2`. In [run 18](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/50635379612), keystore preparation,
+tests and the Windows package succeeded; Android artifact upload and prerelease publication did not run.
+A mismatched key password or alias reproduces exit 2 locally, but the hosted log does not identify which input failed.
+
+The repository secrets were re-uploaded at 14:31 UTC from the original `android-signing.p12` pair. The earlier local
+`dotnet publish` probe used the separate `f1app-android.p12` key and did not verify the repository pair. A subsequent
+Windows `apksigner` run signed and verified an APK using the original pair: one signer, certificate SHA-256
+`11ebab8afeefb4724e7aca4c291b20d383c92633ce512c64a3e211e995cbc95f`. This does not verify the Linux runner.
+Owner approved one fresh run. [Run 19](https://github.com/aeleftheriadis/F1MauiApp/actions/runs/50639014421) passed
+435 tests, built Android and Windows, and published [v0.1.1-alpha.19](https://github.com/aeleftheriadis/F1MauiApp/releases/tag/v0.1.1-alpha.19).
+The downloaded `org.f1telemetry.companion-Signed.apk` verified with the expected fingerprint, package ID,
+version code `19`, and version name `0.1.1-alpha.19`. The run verifies recovery, not which old input was wrong.
+The release also attached `org.f1telemetry.companion.apk`; `apksigner verify` rejected that separate asset with
+`Missing META-INF/MANIFEST.MF`. Download the `-Signed.apk`. No iOS build or device install was tested.
+
+**Packaging follow-up:** `release-alpha.yml` now selects `out/android/**/*-Signed.apk` at upload and retains
+`if-no-files-found: error`. The local glob check loaded the workflow and reproduced both failure cases: unsigned-only
+matched one file and mixed output matched two. After the change unsigned-only matched none and mixed output matched
+only the signed APK. The old prerelease and private-alpha workflow were not changed; no new run was triggered.
+
+## 2026-12-20 — Track late-photo acceptance
+
+A disposable Debug build from `49f8f90` ran the existing Track view model on Windows and the Android emulator.
+A real Montréal aerial was the fixture: [2018 SkySat photograph](https://commons.wikimedia.org/wiki/File:Circuit_Gilles-Villeneuve,_May_29,_2018_SkySat_(cropped).jpg),
+Planet Labs, Inc., CC BY-SA 4.0. Commons search returned HTTP 200 with `cirrussearch-too-busy-error`, so the probe
+used the bytes and attribution from the successful Commons file-info and image responses. This bypassed live
+search/download during the probe; it did not substitute invented art or telemetry.
+
+After the photo was ready, the probe changed the actual Track picker to Monte Carlo on the next dispatcher turn.
+It waited until generation 3 entered its outline load, held that outline, then let the generation 2 photo complete.
+Both platform logs showed `busy=True`, `outline=False`, `photoSet=False`, empty photo caption and image credit,
+`status=tracing Monte Carlo from its recorded lap`, and `notifications=[]`. No outline, busy, or selection event
+from the stale completion reached the canvas invalidation handler. The app then received Monte Carlo's real HTTP
+404 and settled without Montréal art, attribution or replay markers. The first Windows probe selected too early
+(`2->2`) and was invalid; the explicit new-generation handshake fixed the probe, not the app.
+
+Evidence under `%LOCALAPPDATA%/Temp/f1-latephoto.EvASZy`: `track-photo-result-gated.txt` and
+`android-track-photo-result-gated.txt`; inspected Ailoha screenshots on each platform:
+`windows-photo-after-late.png`, `android-photo-after-late.png`, `windows-photo-settled.png` and
+`android-photo-settled.png`. `windows-atlas.png` separately shows the existing ended Yas Marina replay's
+matching geometry and car markers; the atlas at Monte Carlo shows none.
+
+Release verification: Telemetry 435/435, Visuals 16/16, Android and Windows builds zero warnings/errors, both
+listed format checks clean. No tracked product code or provider policy was changed. A second overlapping switch
+and an independently held winner lookup were not injected; the previously observed late-outline case is separate.
+
+## 2026-12-20 — MAUI replay tick baseline
+
+The Windows Release **Timing** section's real Pit Wall dispatcher called `PitWallViewModel.Tick` against the
+recorded Yas Marina Race (`11436`), 2,464 samples and 22 classification rows. After 20 successful warm-up ticks per
+phase, 128 playing ticks measured median 37.55 µs and 2,824 managed B/tick; 128 ended ticks measured 18.20 µs and
+2,936 B/tick. This includes synchronous view-model work and notifications, not a rendered frame or native allocations.
+The wider playing tail (414.6 µs p95 vs 47.3 µs ended) is observational, not attributed to one function or GC event.
+
+[Baseline, probe patch and repeat commands](../../benchmarks/F1App.Benchmarks/BASELINE.md#maui-pit-wall-replay-tick--2026-12-20).
+Raw CSVs are in `%LOCALAPPDATA%/Temp/f1-replaytick.OEnr8b`. Existing BenchmarkDotNet suite: 15/15 executed,
+15 benchmark processes exited zero, 163.21 s total. The Telemetry suite passed 435/435 in this batch. No product
+code or performance gate was changed; no claim about Android, Focus rendering or end-to-end frame time.
+
 ## 2026-12-20 — Nightmanager readiness and branch consolidation
 
 Audited all six `[ready]` entries in [the consolidated queue](../../TODOs.md), plus the four that are still `[ready]`
@@ -2374,6 +2436,82 @@ activity was verified unchanged.
 - The branch records the fixture correction and blocker, not a completed batch. No Windows coverage was added,
   and the Windows build, suite and format checks were not run in this attempt. First determine why the current replay
   flow does not expose a Timing link; prefer a verified cached or recorded session over a live-provider dependency.
+
+## 2026-12-20 — Navigation residual evidence on Windows and Android
+
+Current `master` (`49f8f90`), Windows unpackaged Debug and Android Debug on `emulator-5554` with assemblies
+embedded in the APK. Both MAUI builds reported 0 warnings and 0 errors. With Appium (`wincore@4.1.5`,
+`uiautomator2@10.4.1`), ran the existing Windows and Android test project commands from
+[the spec](../../specs/ready-navigation-residual-evidence.md#testing-plan) with `F1APP_EXE` and
+`F1APP_UDID=emulator-5554`, respectively: Windows 4 passed, Android 7 passed, 0 failed/skipped. Raw logs:
+`%TEMP%/tmp.JrJuXU1mTl/windows-appium.log`, `%TEMP%/tmp.b5Yl0L0Vw1/android-appium.log`.
+This supersedes the earlier failing Android baseline for this build; it does not prove that provider-dependent
+replay selection is deterministic or add the planned Windows interaction tests.
+
+Ailoha screenshots and companion trees: `%TEMP%/f1-nav-evidence.GYxGFU/` (Windows agent port in
+`windows-port.txt`; Android forwarded via `adb -s emulator-5554 forward tcp:11234 tcp:9233`).
+
+| Platform and scenario | Observed result and evidence |
+| --- | --- |
+| Windows Season → China Race Detail → Back | `season.details.R02` opened the matching Chinese GP. `windows-season.png` and `windows-china-back.png` show the same rows at the same viewport positions. The origin was not reported focused in either tree; keyboard/Narrator restoration was not verified. |
+| Windows Season → recorded Timing | China (`windows-china-timing.png`, ended with rows), Japan (`windows-japan-timing.png`, explicitly unavailable and no stale China rows; car 44 had no full outline lap), then Australia (`windows-australia-timing.png`, 22 cars with recorded samples). These are two successful recorded races plus a failed replacement in standalone Timing, not the forced replacement of a still-open contextual child. |
+| Windows Weekend → Australia Race → Timing/Map → Back | `windows-context-timing.png` and `windows-context-map.png` captured the replay; each child returned to the same Australia Results (`windows-context-timing-back.png`, `windows-context-map-back.png`). Back to Weekend retained the top viewport (`windows-weekend-before.png`, `windows-context-results-back.png`); the Race row was below the fold both times and focus restoration was not measured. |
+| Windows Change race from open contextual Map | Used Ailoha to set the existing Grand Prix picker's `SelectedIndex` to China, invoking the app's selection handler. The app returned to the fixed Australia Results without the old replay links (`windows-context-map-replaced.png`), rather than leaving Map open on its replaced state. No stale markers remained on screen, but this did not prove the still-open Map guard. |
+| Android Season | `android-season-provider-403.png` shows no calendar and explicit HTTP 403. Current APK was updated in place without clearing app data; the earlier clean-state 403 is recorded in the Tasks 3/4 findings. Android Season Race Detail and its two-race replay route remain blocked on calendar availability. |
+| Android Weekend → Abu Dhabi Practice 1 → Timing/Map → Back | `android-context-timing-settled.png` shows recorded rows; `android-context-map-settled.png` shows recorded car markers. Using one native Android Back at a time returned each child to the same Results (`android-context-timing-back.png`, `android-context-map-back-settled.png`) and Results to the Practice 1 row (`android-context-results-back.png`). Compare with `android-weekend-before.png`: the origin stayed in view. An earlier rapid Ailoha back sequence left More on screen; the settled native path above was verified separately. TalkBack focus/speech was not exercised. |
+
+Still open: future-row reason and zero-request check, forced replacement while contextual Timing/Map stays open,
+Android Season two-race replay, and native focus/speech on both platforms.
+No app source changed and no simulated telemetry was used.
+
+## 2026-12-20 — Gate A: first-screen comprehension
+
+Audited the [15 destinations](../../specs/ready-self-explanatory-gate-a.md) at the initial viewport, without
+scrolling the destination itself. Windows unpackaged Debug, dark, 1424×745 capture; Android Debug on
+`emulator-5554`, light, 411 dp at 1.0× and a second pass at 360 dp / 1.3×. The emulator size and font scale
+were restored. More is a phone destination; Windows uses the flyout, so its More cell is not applicable.
+No alternate providers or fixtures were injected. **W/O/N** are what it shows, origin of data, and next action;
+`+` means answered above the fold (intro and immediately visible controls/status), `–` means not stated or not
+applicable. The intro or state needs to answer at least two; an explicit provider refusal does not establish that
+populated data works.
+
+Raw PNGs and trees: `%TEMP%/f1-gate-a.CGxYI6/`. Names in the table are PNG basenames. `*-360-*` are the narrow
+Android captures; `*-after-*` are after the copy fixes. Contact sheets are derived crops, not substitute captures.
+
+| Destination | Windows W/O/N | Android W/O/N | First-screen evidence and scenario |
+| --- | --- | --- | --- |
+| Season | +/+/+ | +/+/– | `windows-after-season` published rounds; `android-after-season` Jolpica 403, no calendar, no false season-complete claim. |
+| Pit wall | +/+/+ | +/+/+ | `windows-pit-wall` no replay selected, with Guide; `android-pit-wall` held recorded frame, Guide. |
+| Archive | +/+/+ | +/+/+ | `windows-after-archive`, `android-after-archive`: intro above list, F1DB seed credited separately from Jolpica download refusal. |
+| Paddock | +/–/+ | +/–/+ | `windows-paddock`, `android-paddock`: selected race roster and driver dossier; Android standings unavailable for the sampled session. |
+| More | N/A | +/–/+ | `android-after-more`: names what is in the menu and tells readers to choose a section. |
+| Weekend | +/+/+ | +/+/+ | `windows-after-weekend`, `android-after-weekend`: timetable, OpenF1 credit, completed session Results action. |
+| Results | +/+/+ | +/+/+ | `windows-after-results`, `android-after-results`: published Race classification and a conditional replay action. |
+| Strategy | +/+/+ | +/+/+ | `windows-after-strategy`, `android-after-strategy`: published tyre stints and session choice. |
+| Track | +/+/+ | +/+/+ | `windows-track-final`, `android-track`: recorded GPS and matching replay cars, plus separate Circuit atlas. |
+| Compare | +/+/+ | +/+/+ | `windows-compare`: no replay selected and the next step names Results/Season; `android-compare`: two recorded speed traces with car choices. |
+| Timing | +/+/– | +/+/– | `windows-after-timing`, `android-after-timing`: recorded telemetry, data source, and car numbers are not race positions. |
+| Facts | +/+/+ | +/+/+ | `windows-facts-outcome`, `android-facts-outcome`: intro names the champions and Jolpica; the settled empty state explains that the provider blocked the request (HTTP 403). The duplicate footer is clipped on Android, but the main message is fully visible. Populated champions were not verified in this run. |
+| News | +/+/+ | +/+/+ | `windows-news-settled`, `android-news-settled`: headline rows name their publishers; tapping opens the publisher. |
+| Settings | +/–/+ | +/–/+ | `windows-after-settings`, `android-after-settings`: theme picker and optional connections; removed the hardcoded live feed count from the intro. |
+| Report a problem | +/+/+ | +/+/+ | `windows-after-report-a-problem`, `android-after-report`: draft a GitHub issue; attaching a crash is opt-in. No report was sent. |
+
+Before the fixes, Archive's list-header intro was missing from the first view on both platforms; Results described
+replay but not classification; Strategy and Timing did not identify their source in the intro; Settings gave a fixed
+feed count; Report implied the app log was always included. Season's Android failure said both `no calendar` and
+`SEASON COMPLETE`. Archive now keeps its intro outside the scrollable list; the other changes are copy/status only.
+Facts now uses the shared fetch-error wording, preserving cached rows and the original timestamp.
+
+The narrow run kept the main intro/status text readable in the inspected captures. It surfaced pre-existing native
+chrome constraints: Results and Report titles truncate and Facts' title is hidden by the toolbar at 360 dp / 1.3×;
+Pit Wall's Timing tab text is clipped (`android-360-pit-wall`). These are not copy fixes or native focus/speech
+verification. The original research's separate wrap-count, palette/contrast and TalkBack checks were not certified.
+Gate B (five human cold reads) remains open.
+
+Both final Debug builds completed with 0 warnings/errors (`windows-final-build.log`, `android-final-build.log`).
+Telemetry: 436 passed, 0 failed/skipped (`telemetry-final.log`); `GetAsync_ExplainsAnHttpFailureWhenNothingIsCached`
+checks the 403/503 copy through the service. Appium before the final Facts wording follow-up: Windows 4/4,
+Android 7/7 including Archive search and segment (`windows-appium.log`, `android-appium.log`).
 
 ## 2026-12-20 — Data loading feedback discovery
 

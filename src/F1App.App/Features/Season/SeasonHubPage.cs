@@ -170,7 +170,7 @@ public sealed class SeasonHubPage : ContentPage
                 Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary),
                     Label.TextProperty, nameof(SeasonHubViewModel.Subhead)),
                 Surfaces.PageIntro(
-                    "Open a race for its details, or replay its recorded session; Timing and Track then follow the replay."),
+                    "Jolpica race calendar. Open a round for details or replay its race."),
                 Surfaces.Mono("Times shown in your timezone", Tokens.FontCaption, Themes.Current.TextSecondary),
                 // The last picker outside a surface: FlatFields removes the platform's underline and the fill with it,
                 // so a bare picker reads as loose text. This one is the app's home screen.

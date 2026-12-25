@@ -79,7 +79,7 @@ public sealed class TimingTowerPage : ContentPage
                 BuildSourceBadge(),
                 headline,
                 Surfaces.PageIntro(
-                    "Numbers identify cars, not race positions."),
+                    "Car telemetry from OpenF1 recordings. Numbers are car IDs, not positions."),
             },
         };
         header.Children.Add(Bind(new Label
