@@ -27,6 +27,12 @@ var checks = new Func<Task>[]
     PitWallIdleDoesNotReportLoading,
     PitWallLateClassificationFailureKeepsTheReplacementLoading,
     TrackStopsLoadingWhenNeitherDriverHasAnOutline,
+    CircuitMapViewModelSeasonChecks.TrackObsoleteCatalogueSuccessKeepsActiveAtlasSelection,
+    CircuitMapViewModelSeasonChecks.TrackObsoleteCatalogueRefusalKeepsActiveAtlasLoading,
+    CircuitMapViewModelSeasonChecks.TrackObsoleteCalendarAgreementKeepsActiveAtlasHeadline,
+    CircuitMapViewModelSeasonChecks.TrackObsoleteNextSeasonReturnsNoDefault,
+    CircuitMapViewModelSeasonChecks.TrackNewSeasonLoadSupersedesPendingSeasonBeforeSelection,
+    CircuitMapViewModelSeasonChecks.TrackCurrentCatalogueRefusalSettles,
 };
 var failures = 0;
 foreach (var check in checks)
@@ -304,9 +310,9 @@ sealed class Fixture : IAsyncDisposable
     private readonly SessionRunner _runner;
     private readonly RequestGate _gate = new(TimeSpan.FromMilliseconds(1), TimeProvider.System, burst: 50);
 
-    public Fixture()
+    public Fixture(HttpMessageHandler? transport = null)
     {
-        _http = new HttpClient(Transport);
+        _http = new HttpClient(transport ?? Transport);
         var time = new FixtureClock();
         var client = new OpenF1Client(_http, _gate);
         var composer = new TimetableComposer(new OpenF1WeekendLoader(client, time), new BlacktopClient(_http, _gate, null), time);
