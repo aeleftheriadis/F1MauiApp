@@ -649,6 +649,8 @@ Open items from docs/plan.md (source of truth for detail and status):
         Archive Back did not refocus that action.
   - [~] Android Season Detail Back remains provider-blocked (HTTP 403). The Windows case does not close
         contextual Back focus/scroll, future-row reason and zero-request evidence, or native screen-reader speech.
+  - [ ] 2026-12-22: [Remaining T.8 navigation acceptance plan](../superpowers/plans/2026-12-22-t8-navigation-acceptance.md)
+        drafted after PR #49 merged. Owners and prerequisites are recorded by ticket; execution has not started.
   - [x] Journeys 2–5 protocol — done 2026-12-06: four agents prepared the [device checklist](../research/2026-12-06-navigation-device-checklist.md).
   - [~] Journeys 2–5 serial device run remains human/external; later Ailoha passes cover parts.
   - [x] Journey 3 prerequisite mapping — 2026-12-19: `JolpicaStandingsClient` keeps the driver's published `SubjectId`.
