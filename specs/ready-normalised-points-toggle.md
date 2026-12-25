@@ -1,6 +1,6 @@
 # Spec: Normalised points toggle
 
-Status: implemented; Android populated and unavailable states verified 2026-12-25; Windows Ailoha open
+Status: implemented; Android and Windows populated/unavailable verification 2026-12-25
 Owner: human
 Created: 2026-12-19
 
@@ -72,12 +72,14 @@ The calculation never writes over official points.
 - [x] Unit tests cover a known historical season, missing races, ties and non-finishers; the full
   Telemetry suite and Windows/Android builds pass. (Automated checks and Release builds pass; Android populated and
   unavailable Ailoha states verified 2026-12-25; Windows Ailoha remains open.)
-- [ ] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
-  (Android verified 2026-12-25; Windows blocked on an approved isolated Windows account/Sandbox). Android observed
-  the OFFICIAL/NORMALISED switch, rule, unavailable state (0 of 77 seasons cached), OFFICIAL restore, and — after
-  fixing the spoofed HTTP User-Agent that triggered Jolpica 403 — populated totals from 506 cached `season_results`
-  rows (2026, 23 rounds): coverage `1 of 77 seasons · 23 of 1161 races`, ranks Antonelli 411, Verstappen 321,
-  Russell 260, Hamilton 256, Norris 251, Leclerc 228 (`unblock-07-archive-normalised.png/.xml`).
+- [x] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
+  (Android verified 2026-12-25: OFFICIAL/NORMALISED switch, rule, unavailable state (0 of 77 seasons cached),
+  OFFICIAL restore, and populated totals from 506 cached `season_results` rows — coverage `1 of 77 seasons ·
+  23 of 1161 races`, ranks Antonelli 411, Verstappen 321, Russell 260, Hamilton 256, Norris 251, Leclerc 228,
+  `unblock-07-archive-normalised.png/.xml`. Windows verified 2026-12-25 in the isolated lane: explicit
+  unavailable state and OFFICIAL restore (`archive-12-normalised.png`, `archive-13-official-restored.png`), then
+  populated NORMALISED after Paddock cached 506 rows (`covers 1 of 77 seasons · 23 of 1161 races`; Antonelli 411,
+  Verstappen 321, Russell 260, Hamilton 256, Norris 251, Leclerc 228; `run2-archive-normalised-populated.png`).)
 
 ## Edge Cases
 
@@ -172,6 +174,11 @@ Jolpica rows cached (506 `season_results`, 23 rounds), Android showed populated 
 Antonelli 411 (22 classified), Verstappen 321 (19), Russell 260 (20), Hamilton 256 (22), Norris 251 (19),
 Leclerc 228 (20) (`%TEMP%/f1-android-evidence/unblock-07-archive-normalised.png/.xml`).
 
+Windows isolated-lane verification later on 2026-12-25: `archive-12-normalised.png` captured the explicit
+unavailable state and `archive-13-official-restored.png` confirmed OFFICIAL restore; after Paddock cached 506
+2026 rows, `run2-archive-normalised-populated.png` showed populated NORMALISED totals and coverage
+`covers 1 of 77 seasons · 23 of 1161 races · 76 seasons and 1138 races have no cached classification`.
+
 ## Documentation Updates
 
 Update `docs/plan.md` §2/§C and the records/standings screen documentation once the rule and
@@ -185,9 +192,7 @@ no-fastest-lap policy, the Grand Prix-only / no-sprint limitation and the covere
   are not cached and stay outside coverage.
 - **Resolved 2026-12-25:** placement is the Archive records surface with an explicit Official/Normalised
   switch; the toggle never triggers a backfill.
-- **Open:** Windows Ailoha verification and screenshot evidence remain blocked on an approved isolated Windows
-  account or Windows Sandbox (the interactive desktop exists, but the app has no app-data override and the owner
-  profile is untouched). Android populated/unavailable states are verified; builds/tests are not a substitute for
-  the remaining Windows UI check.
+- **Open:** narrow/1.3× text and toggle-while-loading states were not exercised; both platforms now have populated
+  and unavailable Ailoha evidence and builds/tests are clean.
 - Large seasons can make an all-time aggregate expensive; the builder is a single linear pass over cached
   rows with no new cache, and the full 77-season live cache was not loaded in this offline environment.

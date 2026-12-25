@@ -11,9 +11,10 @@ namespace F1App.UITests.Windows;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The desktop flyout is a WinUI <c>NavigationView</c>: only the first destination of each group is in the tree
-/// until that group is expanded. These flows open the flyout, expand the group through WinCore's
-/// <c>windows: expand</c> command, and then click the destination by its stable name. The Results replay flow
+/// The desktop flyout lists only the five groups; a group opens its first destination and the group's remaining
+/// destinations are the named tab strip items under the title (for example <c>Results</c> and <c>Archive</c> in
+/// <c>Championship</c>). These flows open the flyout, click the group to open its first destination, and then click
+/// the destination's tab by name. The Results replay flow
 /// still needs the selected weekend's recorded OpenF1 sessions; the Archive flows read the bundled F1DB seed the
 /// app already ships, so they do not depend on a provider response.
 /// </para>
@@ -65,7 +66,7 @@ public sealed class InteractionTests : IDisposable
         OpenDestination("Championship", "Results");
         var currentLabel = AwaitText("results.session", static text => text.Length > 0);
         Assert.True(currentLabel is not null, "the Results session picker lost its selected session");
-        var selectedLabel = ChoosePreviousSession("results.session", currentLabel!);
+        var selectedLabel = ChooseEarlierReplayableSession("results.session", currentLabel!);
         var selectedName = SessionName(selectedLabel);
         Assert.NotEqual(defaultName, selectedName);
 
@@ -157,33 +158,20 @@ public sealed class InteractionTests : IDisposable
         }
     }
 
-    /// <summary>Opens a flyout destination, expanding its group first so a page title cannot stand in for it.</summary>
+    /// <summary>Opens a flyout group, then its destination in the group's tab strip.</summary>
     private static void OpenDestination(string group, string destination)
     {
         OpenNavigation();
-        ExpandGroup(group);
 
-        var item = AwaitFlyoutItem(destination);
-        Assert.True(item is not null, $"the navigation pane did not expose '{destination}' under '{group}'");
-        item!.Click();
-        Thread.Sleep(TimeSpan.FromMilliseconds(500));
-    }
-
-    private static void ExpandGroup(string group)
-    {
         var header = AwaitByName(group);
         Assert.True(header is not null, $"the navigation pane did not list the '{group}' group");
+        header!.Click();
+        Thread.Sleep(TimeSpan.FromMilliseconds(500));
 
-        try
-        {
-            ExecuteWincore("windows: expand", ElementArgs(header!));
-        }
-        catch (WebDriverException)
-        {
-            // Already expanded, or no ExpandCollapse pattern; the following lookup reports which.
-        }
-
-        Thread.Sleep(TimeSpan.FromMilliseconds(400));
+        var tab = AwaitTabByName(destination);
+        Assert.True(tab is not null, $"the '{group}' tab strip did not expose '{destination}'");
+        tab!.Click();
+        Thread.Sleep(TimeSpan.FromMilliseconds(500));
     }
 
     private static void PressReplay()
@@ -195,13 +183,14 @@ public sealed class InteractionTests : IDisposable
             "the accepted replay did not expose a timing link");
     }
 
-    private static string ChoosePreviousSession(string id, string currentLabel)
+    private static string ChooseEarlierReplayableSession(string id, string currentLabel)
     {
         var picker = AwaitById(id);
         Assert.True(picker is not null, "the Results screen did not expose its session picker");
 
-        // The default selection is the latest completed session, so the previous entry is another completed one.
-        if (!TryChoosePreviousSessionWithWincore(picker!, out var opened))
+        // The default is the latest completed session (Race). The first session (Practice 1) is the other completed
+        // session whose GPS outline is drawable in this weekend; Qualifying and later practices fail the lap check.
+        if (!TryChooseFirstSessionWithWincore(picker!, out var opened))
         {
             if (!opened)
             {
@@ -209,17 +198,17 @@ public sealed class InteractionTests : IDisposable
                 Thread.Sleep(TimeSpan.FromMilliseconds(400));
             }
 
-            new Actions(Require()).SendKeys(Keys.ArrowUp).SendKeys(Keys.Enter).Perform();
+            new Actions(Require()).SendKeys(Keys.Home).SendKeys(Keys.Enter).Perform();
         }
 
         var selected = AwaitText(id, text =>
             text.Length > 0 && !string.Equals(text, currentLabel, StringComparison.Ordinal));
         Assert.True(selected is not null,
-            "the Results session picker did not move to an earlier session; the weekend needs two completed sessions");
+            "the Results session picker did not move to an earlier replayable session");
         return selected!;
     }
 
-    private static bool TryChoosePreviousSessionWithWincore(AppiumElement picker, out bool opened)
+    private static bool TryChooseFirstSessionWithWincore(AppiumElement picker, out bool opened)
     {
         opened = false;
         try
@@ -231,7 +220,7 @@ public sealed class InteractionTests : IDisposable
             {
                 ["actions"] = new object[]
                 {
-                    new Dictionary<string, object> { ["virtualKeyCode"] = 0x26 },
+                    new Dictionary<string, object> { ["virtualKeyCode"] = 0x24 },
                     new Dictionary<string, object> { ["pause"] = 150 },
                     new Dictionary<string, object> { ["virtualKeyCode"] = 0x0D },
                 },
@@ -240,7 +229,7 @@ public sealed class InteractionTests : IDisposable
         }
         catch (WebDriverException)
         {
-            // WinCore commands unavailable or unsupported here; the caller falls back to click + arrow keys.
+            // WinCore commands unavailable or unsupported here; the caller falls back to click + Home + Enter.
             return false;
         }
     }
@@ -299,12 +288,12 @@ public sealed class InteractionTests : IDisposable
         return null;
     }
 
-    private static AppiumElement? AwaitFlyoutItem(string name)
+    private static AppiumElement? AwaitTabByName(string name)
     {
         var deadline = DateTime.UtcNow + Patience;
         while (DateTime.UtcNow < deadline && AppiumSession.Driver is not null)
         {
-            if (FindFlyoutItemOrNull(name) is { } found)
+            if (FindTabByNameOrNull(name) is { } found)
             {
                 return found;
             }
@@ -362,6 +351,15 @@ public sealed class InteractionTests : IDisposable
             return wincore;
         }
 
+        if (string.Equals(element.TagName, "ComboBox", StringComparison.Ordinal))
+        {
+            var selected = TryReadSelectedItemText(element);
+            if (selected.Length > 0)
+            {
+                return selected;
+            }
+        }
+
         try
         {
             var value = element.GetAttribute("Value");
@@ -376,6 +374,28 @@ public sealed class InteractionTests : IDisposable
         }
 
         return element.GetAttribute("Name") ?? string.Empty;
+    }
+
+    private static string TryReadSelectedItemText(AppiumElement element)
+    {
+        try
+        {
+            var selected = ExecuteWincore("windows: selectedItem", ElementArgs(element));
+            var id = selected switch
+            {
+                IDictionary<string, object> map when map.TryGetValue(
+                    "element-6066-11e4-a52e-4f735466cecf", out var value) => value?.ToString(),
+                string text when text.Length > 0 => text,
+                null => null,
+                _ => selected.GetType().GetProperty("Id")?.GetValue(selected)?.ToString(),
+            };
+
+            return string.IsNullOrEmpty(id) ? string.Empty : new AppiumElement(Require(), id).Text;
+        }
+        catch (WebDriverException)
+        {
+            return string.Empty;
+        }
     }
 
     private static string TryReadWincoreValue(AppiumElement element)
@@ -401,28 +421,9 @@ public sealed class InteractionTests : IDisposable
             .Concat(driver.FindElements(MobileBy.AccessibilityId(name)))
             .FirstOrDefault(static element => element.Displayed));
 
-    private static AppiumElement? FindFlyoutItemOrNull(string name)
-    {
-        var candidates = Probe<List<AppiumElement>>(driver => driver.FindElements(MobileBy.Name(name))
-            .Concat(driver.FindElements(MobileBy.AccessibilityId(name)))
-            .Where(static element => element.Displayed)
-            .ToList()) ?? [];
-
-        // A page title can share a destination's name ("Results", "Timing"); prefer the pane's list item.
-        return candidates.FirstOrDefault(IsFlyoutItem) ?? candidates.FirstOrDefault();
-    }
-
-    private static bool IsFlyoutItem(AppiumElement element)
-    {
-        try
-        {
-            return element.TagName is "ListItem" or "TreeItem" or "MenuItem";
-        }
-        catch (WebDriverException)
-        {
-            return false;
-        }
-    }
+    private static AppiumElement? FindTabByNameOrNull(string name) =>
+        Probe(driver => driver.FindElements(MobileBy.Name(name))
+            .FirstOrDefault(static element => element.Displayed && element.TagName == "TabItem"));
 
     private static T? Probe<T>(Func<WindowsDriver, T?> probe)
         where T : class

@@ -244,7 +244,7 @@ public sealed partial class AppShell : Shell
         {
             // The icon goes on the Tab as well as the shell content: the flyout draws the group, the tab
             // strip draws the tab, and an unset Tab.Icon is a blank slot rather than a fallback.
-            item.Items.Add(new Tab { Icon = destination.Icon, Items = { destination } });
+            item.Items.Add(new Tab { Icon = destination.Icon, Title = destination.Title, Items = { destination } });
         }
 
         return item;

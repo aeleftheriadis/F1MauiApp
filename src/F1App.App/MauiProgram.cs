@@ -71,7 +71,12 @@ public static class MauiProgram
         // Dev-only, and after UseMauiApp: the agent hooks MAUI's own inspection providers, which do not exist
         // yet if this runs first. Debug builds only - a release build has no agent and no listening port.
 #if DEBUG
-        builder.AddMauiDevFlowAgent(options => options.EnableProfiler = true);
+        builder.AddMauiDevFlowAgent(options =>
+        {
+            options.EnableProfiler = true;
+            // The agent's file log uses MAUI's cache directory, which F1APP_DATA_DIR does not redirect.
+            options.EnableFileLogging = string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(AppDataDirectory.OverrideVariable));
+        });
 #endif
 
         // One gate per provider: the free tiers are per-credential budgets, not per-call.
@@ -133,7 +138,7 @@ public static class MauiProgram
             return http;
         });
 
-        var databasePath = Path.Combine(FileSystem.AppDataDirectory, "f1app.db");
+        var databasePath = Path.Combine(AppDataDirectory.Current, "f1app.db");
 
         // Every provider response is kept in SQLite, so a restart re-uses what the free tier already paid for.
         builder.Services.AddSingleton(_ => new SqlitePayloadCache(databasePath));
@@ -338,7 +343,7 @@ public static class MauiProgram
         var sentryDsn = BuildMetadata.Read("SentryDsn", typeof(MauiProgram).Assembly);
         var preferences = new AppSettings();
         builder.Logging.AddProvider(
-            Diagnostics.Initialize(FileSystem.AppDataDirectory, sentryDsn, () => preferences.SendCrashReports));
+            Diagnostics.Initialize(AppDataDirectory.Current, sentryDsn, () => preferences.SendCrashReports));
 
 #if DEBUG
         builder.Logging.AddDebug();

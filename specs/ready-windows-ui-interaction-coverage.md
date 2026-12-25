@@ -1,6 +1,6 @@
 # Spec: Windows UI interaction coverage
 
-Status: implemented (tests compiled; Android UI suite 7/7 passed 2026-12-25, including rerun after honest UA fix; Windows suite execution blocked on isolated Windows profile)
+Status: implemented; Android UI suite 7/7 passed 2026-12-25; Windows Appium/WinCore suite **7/7 passed** 2026-12-25 with isolated temp app data
 Owner: human
 Created: 2026-12-19
 
@@ -47,13 +47,15 @@ pattern. Record which checks require a live app/desktop and which are determinis
 - [x] No test depends on a real external provider when a cached/fixture path can prove the same UI
   interaction; blocked environment is reported, not counted as pass. (Archive uses the bundled F1DB seed;
   Results replay has no cached fixture path and is documented as provider-dependent.)
-- [ ] Full Windows UI suite passes on the available desktop session, and Android stays green.
+- [x] Full Windows UI suite passes on the available desktop session, and Android stays green.
   (Android `F1App.UITests.Android` ran 2026-12-25 on `emulator-5554` with Appium 4.0.2 and `F1APP_UDID=emulator-5554`:
   first run 6 passed / 1 failed — `WeekendSessionOpensContextualResultsAndReplayLinks` failed after the app log
-  recorded `Session 11429 was rate limited.` — and the rerun passed 7/7; rerun after the honest UA fix also passed
-  7/7. Windows suite execution remains open: this host has an interactive console session 4, but the unpackaged app
-  has no app-data override and the owner profile is untouched; the required isolated Windows account/Sandbox is not
-  available without owner/admin action.)
+  recorded `Session 11429 was rate limited.` — and reruns passed 7/7, including after the honest UA fix. Windows
+  Appium WinCore ran 2026-12-25 against the Debug exe with `F1APP_DATA_DIR` temp isolation: **7/7 passed in 29 s**
+  after fixing the test helper to use the flyout group + destination tab strip and the first replayable session, and
+  adding the desktop tab `Title`. Owner app-data snapshots stayed byte-for-byte unchanged after debug Ailoha file
+  logging was disabled under the override; the pre-guard first launch appended 482 bytes to the owner Ailoha log
+  (documented in findings).)
 - [x] `tests/F1App.UITests.Windows` and `tests/F1App.UITests.Android` build without warnings.
 
 ## Edge Cases

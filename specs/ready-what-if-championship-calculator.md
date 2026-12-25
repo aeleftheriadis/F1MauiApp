@@ -1,6 +1,6 @@
 # Spec: What-if championship calculator
 
-Status: implemented; Android populated and unavailable states verified 2026-12-25 (clock caveat); Windows Ailoha open
+Status: implemented; Android populated and Windows complete-season verification 2026-12-25 (clock caveat)
 Owner: human
 Created: 2026-12-19
 
@@ -71,13 +71,16 @@ results are the only inputs; a missing source/standings state offers an explicit
 - [x] A season without cached standings or remaining rounds has an explicit unavailable state.
 - [x] Unit tests cover scoring, ties, incomplete assignments, reset and missing data; Telemetry
   tests and Windows/Android Release builds pass.
-- [ ] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
-  (Android verified 2026-12-25; Windows blocked on an approved isolated Windows account/Sandbox). Android observed
-  the unavailable state, then with real 2026 Jolpica standings/calendar loaded populated the What-if page: R23 Abu
-  Dhabi picker, Antonelli P1 `442 → 467 (+25)`, Verstappen P2 `341 → 359 (+18)`, partial `2 of 25`, Reset
+- [x] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
+  (Android verified 2026-12-25: unavailable state, then with real 2026 Jolpica standings/calendar populated R23
+  Abu Dhabi picker, Antonelli P1 `442 → 467 (+25)`, Verstappen P2 `341 → 359 (+18)`, partial `2 of 25`, Reset
   restoring 0 deltas, R22/R23 remaining rounds and per-round assignment persistence. Provenance caveat: official
   standings were loaded at the real clock, then the emulator clock was moved to 2026-12-05/2026-11-28 so cached
-  remaining rounds existed; no fresh network call succeeded after the clock change (TLS cert not-yet-valid).
+  remaining rounds existed; fresh network failed TLS not-yet-valid. Windows verified 2026-12-25 in the isolated
+  lane: populated Standings (25 drivers/11 teams), then What-if showed the explicit complete-season reason
+  `Simulated unavailable: no remaining rounds in 2026: the cached calendar has no future race`
+  (`f1-win-verify/run2-whatif.png`). Windows populated round-picker state was not exercised because the real
+  clock is after the final 2026 round.)
 
 ## Edge Cases
 
@@ -183,6 +186,12 @@ R22 Qatar and R23 Abu Dhabi; R23 entry `1` persisted across round switches while
 (`unblock-12`–`unblock-20`). Caveat: official standings were fetched at the real clock (final round 23) before the
 clock shift; fresh network calls after the shift failed TLS certificate-not-yet-valid, so only cached data was used.
 
+Windows isolated-lane verification later on 2026-12-25: Standings loaded populated 25 drivers/11 teams
+(`f1-win-verify/standings-00.png`); What-if showed the explicit complete-season unavailable reason
+`Simulated unavailable: no remaining rounds in 2026: the cached calendar has no future race` with the simulated
+labels and rule text (`f1-win-verify/run2-whatif.png`, `run2-whatif-tree.json`). Windows populated round-picker
+simulation was not exercised because the real clock is after the final 2026 round.
+
 ## Documentation Updates
 
 The Standings screen carries the **What if? (simulated)** action and the What-if page carries the
@@ -198,9 +207,9 @@ docs untouched.
   fastest-lap point; sprint classifications are not cached and are excluded, stated in UI/legend.
 - **Resolved 2026-12-25:** equal projected totals share a position and stay equal in the data; display
   order is documented as stable, not a tie-break.
-- **Open:** Windows Ailoha verification remains blocked on an approved isolated Windows account or Windows
-  Sandbox. Android populated/unavailable What-if states are verified with the clock-shift provenance caveat above;
-  builds/tests are not a substitute for the remaining Windows UI check.
+- Both platforms now have Ailoha evidence. Android covers populated assignments/reset with the clock-shift caveat;
+  Windows covers the legitimate complete-season unavailable state. A Windows remaining-round populated state needs a
+  future cached calendar or a clock shift.
 - The simulation projects only from cached calendar rounds and already-loaded official standings; a
   season whose calendar has never been cached or is complete shows the explicit unavailable reason
   instead of issuing a provider request.

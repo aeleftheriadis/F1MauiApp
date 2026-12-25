@@ -1,6 +1,6 @@
 # Spec: Navigation residual evidence
 
-Status: partially verified; Android Season Detail Back/scroll and future-row device capture verified 2026-12-25; Windows origin focus/scroll and native speech open
+Status: verified on both platforms except native screen-reader speech and Windows exact replay-link focus (fallback documented)
 Owner: human
 Created: 2026-12-19
 
@@ -47,7 +47,13 @@ consistent.
 - [x] [Windows Season Detail Back](../docs/agent/findings.md#2026-12-22--windows-season-detail-back-keyboard-focus):
   returning from the Chinese GP details restored keyboard focus to `season.details.R02` without moving the
   viewport. Ordinary tab navigation and Archive Back did not refocus that action.
-- [ ] Complete the remaining origin focus/scroll evidence for Back from contextual Results/Timing/Map.
+- [x] Complete the remaining origin focus/scroll evidence for Back from contextual Results/Timing/Map. Android
+  2026-12-25: Weekend Practice 1 (`weekend.results.11429`, bounds `[88,969][456,1095]`) -> Results -> Timing -> Back
+  and Map -> Back preserved link bounds `[42,701][1038,827]` / `[42,848][1038,974]` and Weekend row bounds; no focused node
+  in touch mode (`t8b-*`). Windows isolated lane 2026-12-25: Timing/Map Back returned to Results with both replay links
+  at the same bounds and Weekend row/CollectionView bounds unchanged; native UIA focus remained `Open Navigation` rather
+  than the exact link (documented fallback: keyboard tab/click), ended replay kept its last real frame
+  (`f1-win-verify/ticketB-*`).
 - [x] Android Season Detail Back returns to the origin with scroll evidence: from cached 2026 Season, opening
   Chinese GP details (`season.details.R02`) then Back returned to Season with R01/R02 at the same bounds and no
   focused node in touch mode (`unblock-21-season-detail.xml`, `unblock-22-season-back.xml`).
@@ -71,9 +77,11 @@ consistent.
 See the [2026-12-21 follow-up](../docs/agent/findings.md#2026-12-21--contextual-navigation-residual-evidence)
 for screenshots and remaining limits. The Android two-race walkthrough used Weekend, not Season. The
 [2026-12-25 reconciliation](../docs/agent/findings.md#2026-12-25--ledger-and-future-round-guard-reconciliation)
-adds the future-row guard check; the 2026-12-25 unblock wave adds Android Season Detail Back/scroll return
-(`unblock-21`/`unblock-22`) and future-row device capture (`unblock-23`/`unblock-24`). Windows origin
-focus/scroll and native Narrator/app-specific TalkBack speech remain open.
+adds the future-row guard check; the 2026-12-25 unblock waves add Android Season Detail Back/scroll return
+(`unblock-21`/`unblock-22`), future-row device capture (`unblock-23`/`unblock-24`), Android contextual Back
+bounds/scroll (`t8b-*`), and Windows isolated contextual Back bounds/scroll with the focus fallback
+(`f1-win-verify/ticketB-*`). Native Narrator/app-specific TalkBack speech remains open; Windows exact replay-link focus
+is a documented fallback gap.
 
 ## Edge Cases
 
@@ -110,7 +118,8 @@ walkthrough with the evidence and any remaining limits.
 ## Risks / Open Questions
 
 - Some TalkBack/focus restoration behaviour requires a human/device and cannot be automated; keep
-  those gates separate from code fixes. Android Season Detail Back and future-row capture are verified;
-  app-specific TalkBack speech and Windows origin focus/scroll remain open.
+  those gates separate from code fixes. Android Season Detail Back, future-row capture and Android contextual Back
+  bounds/scroll are verified; Windows contextual Back preserves bounds/scroll but exact replay-link focus needs the
+  documented fallback; native Narrator/app-specific TalkBack speech remains open.
 - The earlier Android Season 403 was a client User-Agent defect, not a provider block: the app now sends
   `f1telemetry/0.1 (...)` and Jolpica returns 200. Do not reintroduce a spoofed browser User-Agent.

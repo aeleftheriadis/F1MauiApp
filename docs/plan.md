@@ -5,8 +5,14 @@ inside their own section instead of being silently removed. The code and tests a
 
 **Latest closeout: 2026-12-25** — remaining sweep implementation (Race Detail position changes, Archive normalised
 points, Paddock season profile, Android session reminders, What-if calculator, Track stale guards, Windows UI
-interaction tests, loading-feedback regression) merged in PR #52 (`0a9b403`); post-merge follow-up wave added rank/
-selector/status-refresh hardening, deterministic future-row and SQLite runner fixes, and a 15/15 benchmark rerun. Ailoha/device evidence remains open where noted below.
+interaction tests, loading-feedback regression) merged in PR #52 (`0a9b403`); post-merge follow-up waves added
+rank/selector/status-refresh hardening, deterministic future-row and SQLite runner fixes, a 15/15 benchmark rerun,
+the honest User-Agent fix that resolved direct Jolpica 403s, populated Android verification, and unused-font
+cleanup in PR #55 (`3df3166`). An isolated Debug `F1APP_DATA_DIR` lane enabled Windows Appium **7/7** and Windows
+Ailoha captures for Position changes, NORMALISED, Paddock profile, What-if complete-season unavailable and Settings
+reminders unsupported; Android loading/navigation acceptance also ran (Android suite **7/7**). Native speech,
+OS-disabled notification branch, live timing, iOS, physical phone and owner decisions remain open; see `TODOs.md` and
+`docs/agent/findings.md`.
 
 ## 1. Historical session picker (highest value) — DONE 2026-11-21
 
@@ -15,7 +21,7 @@ card switches the replay to that round's race via `SessionRunner.SwitchToAsync` 
 `From = race start + 10 min`). Rounds without published telemetry report so instead of switching. No new
 data source, no new screen.
 
-## 2. Archive tab — PARTLY DONE 2026-11-21
+## 2. Archive tab — implemented; Windows Ailoha evidence open 2026-12-25
 
 The Archive screen exists: every WC race since 1950 (search, decade filter) plus the all-time win record
 book for drivers and constructors, all from one `race_vault` SQLite table synced with one Jolpica request
@@ -85,10 +91,10 @@ Still blocked by ADR-009: the transport works, the payload is unverified. The fi
 
 ## 7. Known gaps that are not features
 
-* **Android cannot be built here** — no SDK build-tools (`XA5205`). CI or a machine with the SDK is required
-  before any Android claim.
-* **No visual verification.** Every screen is verified as "constructs and renders without throwing"; nobody has
-  looked at it on a device. Light theme in particular is contrast-checked but unseen.
+* **Android cannot be built here** — historical note only; Android 16 Release/Debug builds and the emulator UI
+  suite now pass on this host (`org.f1telemetry.companion`, embedded assemblies for Debug installs).
+* **No visual verification.** — historical note only; Windows and Android Ailoha/emulator visual evidence now exists
+  for the main screens and several new features, with the remaining Windows/device gaps recorded in `TODOs.md`.
 * **iOS compiles, never runs.** No Mac or device has been used.
 * **Calendar counts disagree** (OpenF1 25 vs Jolpica 23 for 2026) — reconciled in the UI, not in the sources.
 * **`Resources/Fonts/OpenSans-*.ttf` removed 2026-12-25** — unused since the switch to system fonts; the two
