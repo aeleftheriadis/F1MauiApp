@@ -34,6 +34,9 @@ public sealed class AppiumCollection : ICollectionFixture<AppiumSession>
 /// <summary>Owns the one shared WindowsDriver for the test collection.</summary>
 public sealed class AppiumSession : IDisposable
 {
+    /// <summary>How long a lookup waits for its element before reporting it missing.</summary>
+    internal static readonly TimeSpan ImplicitWait = TimeSpan.FromSeconds(5);
+
     internal static WindowsDriver? Driver { get; private set; }
 
     /// <summary>The published executable, or <c>F1APP_EXE</c> when set.</summary>
@@ -75,7 +78,7 @@ public sealed class AppiumSession : IDisposable
         };
 
         Driver = new WindowsDriver(new Uri("http://127.0.0.1:4723/"), options, TimeSpan.FromSeconds(120));
-        Driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(5);
+        Driver.Manage().Timeouts().ImplicitWait = ImplicitWait;
     }
 
     public void Dispose()

@@ -1,6 +1,6 @@
 # Spec: Document the OpenF1/Jolpica round-number seam
 
-Status: ready
+Status: done (comment and regression coverage verified 2026-12-25)
 Owner: human
 Created: 2026-12-19
 
@@ -40,13 +40,19 @@ stay unchanged.
 
 ## Acceptance Criteria
 
-- [ ] A concise comment or XML doc at the provider/calendar seam explains that OpenF1 and Jolpica
-  rounds are independent and must be joined by verified date/identity.
-- [ ] A regression test or explicit guard covers the dangerous path (for example, a calendar match
+- [x] A concise comment or XML doc at the provider/calendar seam explains that OpenF1 and Jolpica
+  rounds are independent and must be joined by verified date/identity. `CalendarReconciler.cs` documents
+  this on `CalendarMatch` and `CalendarReconciler`, keeping `MeetingKey` distinct from Jolpica's `Round`.
+- [x] A regression test or explicit guard covers the dangerous path (for example, a calendar match
   with mismatched rounds still resolves by date or does not resolve on unverified input).
-- [ ] No behavior changes for existing verified race detail selection, Archive navigation or
-  timetable loading.
-- [ ] Telemetry tests, format checks and Windows/Android builds pass.
+  `CalendarReconcilerTests.Reconcile_MatchesOnDateNotOnNameOrMeetingKey` pins a wrong-date candidate
+  whose round equals the meeting key and an unmatched meeting; `ArchiveRaceDetailResolverTests` covers
+  unique, ambiguous, missing and refused date resolution.
+- [x] No behavior changes for existing verified race detail selection, Archive navigation or
+  timetable loading; the existing date join and Archive/Timetable paths are unchanged.
+- [x] Telemetry tests, format checks and Windows/Android builds pass: 2026-12-25 Telemetry 525/525,
+  `dotnet format --verify-no-changes` clean for Telemetry and Telemetry.Tests, and Windows/Android
+  Release and Debug builds 0 errors / 0 warnings.
 
 ## Edge Cases
 

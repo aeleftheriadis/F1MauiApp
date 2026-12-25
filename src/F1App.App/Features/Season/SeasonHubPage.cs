@@ -403,35 +403,30 @@ public sealed class SeasonHubPage : ContentPage
     {
         try
         {
-            if (round.Race is not { } race)
-            {
-                _viewModel.Status = "Race details are unavailable for this round.";
-                return;
-            }
-
-            if (race.RaceStart > DateTimeOffset.UtcNow)
-            {
-                _viewModel.Status = "Race details publish after the race starts.";
-                return;
-            }
-
-            if (Shell.Current.CurrentPage == this
-                && _services.GetService(typeof(Races.RaceDetailPage)) is Races.RaceDetailPage page)
-            {
-                page.Select(
-                    race.Season,
-                    race.Round,
-                    DateOnly.FromDateTime(race.RaceStart.UtcDateTime),
-                    race.Name,
-                    race.Circuit.Name);
-                await Shell.Current.Navigation.PushAsync(page);
-#if WINDOWS
-                if (Shell.Current.CurrentPage == page)
+            await SeasonHubViewModel.TryOpenRaceDetailsAsync(
+                round.Race,
+                DateTimeOffset.UtcNow,
+                async race =>
                 {
-                    _raceDetailsReturn = (page, action, round);
-                }
+                    if (Shell.Current.CurrentPage == this
+                        && _services.GetService(typeof(Races.RaceDetailPage)) is Races.RaceDetailPage page)
+                    {
+                        page.Select(
+                            race.Season,
+                            race.Round,
+                            DateOnly.FromDateTime(race.RaceStart.UtcDateTime),
+                            race.Name,
+                            race.Circuit.Name);
+                        await Shell.Current.Navigation.PushAsync(page);
+#if WINDOWS
+                        if (Shell.Current.CurrentPage == page)
+                        {
+                            _raceDetailsReturn = (page, action, round);
+                        }
 #endif
-            }
+                    }
+                },
+                reason => _viewModel.Status = reason);
         }
         catch (Exception exception)
         {

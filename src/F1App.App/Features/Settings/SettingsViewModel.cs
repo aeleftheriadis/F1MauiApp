@@ -77,6 +77,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         ? $"Session reminders, {(SessionNotificationsEnabled ? "on" : "off")}. {SessionNotificationsStatus}"
         : $"Session reminders, unavailable. {SessionNotificationsStatus}";
 
+    /// <summary>Re-reads the permission and OS notification state without prompting or rescheduling.</summary>
+    public void RefreshSessionNotificationsStatus() => _sessionNotifications.RefreshStatus();
+
     private async Task ChangeSessionNotificationsAsync(bool enabled)
     {
         try

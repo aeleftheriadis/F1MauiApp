@@ -233,6 +233,35 @@ public sealed partial class SeasonHubViewModel : ObservableObject
         ? problem
         : $"showing previous calendar · {problem}{_snapshotNote}";
 
+    /// <summary>
+    /// Opens race details only for a started race. A future round has nothing published yet, so it
+    /// reports why and returns false without calling <paramref name="open"/>, keeping detail requests at zero.
+    /// </summary>
+    public static async Task<bool> TryOpenRaceDetailsAsync(
+        RaceWeekend? race,
+        DateTimeOffset now,
+        Func<RaceWeekend, Task> open,
+        Action<string> report)
+    {
+        ArgumentNullException.ThrowIfNull(open);
+        ArgumentNullException.ThrowIfNull(report);
+
+        if (race is null)
+        {
+            report("Race details are unavailable for this round.");
+            return false;
+        }
+
+        if (race.RaceStart > now)
+        {
+            report("Race details publish after the race starts.");
+            return false;
+        }
+
+        await open(race);
+        return true;
+    }
+
     /// <summary>Switches the app's replay to this round's race session, the same path Results uses.</summary>
     public async Task ReplayAsync(SeasonRound round, CancellationToken cancellationToken)
     {

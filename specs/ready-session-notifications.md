@@ -27,7 +27,9 @@ Created: 2026-12-19
 - **Permissions:** Android manifest adds `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED` and `SCHEDULE_EXACT_ALARM`.
   Enabling requests notification permission on API 33+; denial leaves the opt-in off with a plain status, later
   revocation or OS-level notification disablement leaves the app usable with a plain status, and opt-out cancels every
-  scheduled reminder. No push server, background network fetch or simulated notification exists.
+  scheduled reminder. No push server, background network fetch or simulated notification exists. When Settings
+  appears, the coordinator re-reads `CheckPermission()` without prompting or scheduling, so a denial,
+  OS-level disablement or a restored permission is reflected in the status without a timetable change.
 
 ## Problem
 
@@ -133,6 +135,16 @@ format checks clean, `git diff --check` clean. **Not run:** any Android emulator
 delivery, reboot or exact-alarm check; Windows/Android Ailoha screenshot pass. The brief prohibits
 claiming the device permission path until it is run on an emulator/device.
 
+Follow-up recorded 2026-12-25: `SessionNotificationCoordinator.RefreshStatus()` is called from
+`SettingsPage.OnAppearing()` (via `SettingsViewModel.RefreshSessionNotificationsStatus()`); it calls
+`ISessionNotificationScheduler.CheckPermission()` and updates the displayed status without requesting
+permission, scheduling alarms or fetching data. Automated validation after this follow-up:
+`F1App.Telemetry.Tests` Release 525/525 passed; Windows and Android Release builds 0 errors / 0 warnings;
+the five format checks and `git diff --check` were clean. No coordinator test was added: the coordinator
+constructs against MAUI-bound `AppSettings` (`Preferences`/`SecureStorage`) and `RaceSelectionService`,
+and the MAUI-free test project links individual pure service files only; no new test project or package
+was added. Device permission, revocation, restore and Ailoha checks remain unchecked below.
+
 ### Android device permission and delivery checks (manual, emulator/device required)
 
 Use a real published timetable with future sessions (never invent a session or time). Build/install the
@@ -153,7 +165,8 @@ Debug APK with `-p:EmbedAssembliesIntoApk=true` so fast deployment does not brea
 4. With notifications granted, turn the app's notifications off at OS level (Settings → Apps → F1
    Telemetry → Notifications) and reload/toggle. Confirm the status says notifications are turned off
    for the app, no crash, and no false delivery claim. Revoke the runtime permission while enabled and
-   confirm the next refresh reports the denial and removes the scheduled alarms.
+   confirm the next refresh (including returning to Settings) reports the denial; the manual check still
+   needs to confirm the later timetable refresh removes the scheduled alarms.
 5. Deny the exact-alarm special access (Settings → Special app access → Alarms & reminders, or the
    platform equivalent for `SCHEDULE_EXACT_ALARM`), then schedule. Confirm the app does not crash, the
    status names the inexact fallback, and alarms exist in `dumpsys alarm`; note that inexact delivery

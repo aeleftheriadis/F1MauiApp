@@ -132,23 +132,38 @@ public sealed class InteractionTests : IDisposable
         }
         finally
         {
-            FindOrNullById("archive.segment.races")?.Click();
-            driver.Manage().Window.Size = originalSize;
+            if (AppiumSession.Driver is not null)
+            {
+                try
+                {
+                    FindOrNullById("archive.segment.races")?.Click();
+                }
+                catch (WebDriverException)
+                {
+                    // Best-effort restore; the next flow reports what it actually lands on.
+                }
+
+                try
+                {
+                    driver.Manage().Window.Size = originalSize;
+                }
+                catch (WebDriverException)
+                {
+                    // Best-effort restore; the next flow reports the size it actually finds.
+                }
+            }
+
             Thread.Sleep(TimeSpan.FromMilliseconds(500));
         }
     }
 
-    /// <summary>Opens a flyout destination, expanding its group when the desktop pane has it collapsed.</summary>
+    /// <summary>Opens a flyout destination, expanding its group first so a page title cannot stand in for it.</summary>
     private static void OpenDestination(string group, string destination)
     {
         OpenNavigation();
+        ExpandGroup(group);
 
-        if (FindByNameOrNull(destination) is null)
-        {
-            ExpandGroup(group);
-        }
-
-        var item = AwaitByName(destination);
+        var item = AwaitFlyoutItem(destination);
         Assert.True(item is not null, $"the navigation pane did not expose '{destination}' under '{group}'");
         item!.Click();
         Thread.Sleep(TimeSpan.FromMilliseconds(500));
@@ -161,9 +176,7 @@ public sealed class InteractionTests : IDisposable
 
         try
         {
-            ((IJavaScriptExecutor)Require()).ExecuteScript(
-                "windows: expand",
-                new Dictionary<string, object> { ["elementId"] = header!.Id });
+            ExecuteWincore("windows: expand", ElementArgs(header!));
         }
         catch (WebDriverException)
         {
@@ -187,17 +200,49 @@ public sealed class InteractionTests : IDisposable
         var picker = AwaitById(id);
         Assert.True(picker is not null, "the Results screen did not expose its session picker");
 
-        picker!.Click();
-        Thread.Sleep(TimeSpan.FromMilliseconds(400));
-
         // The default selection is the latest completed session, so the previous entry is another completed one.
-        new Actions(Require()).SendKeys(Keys.ArrowUp).SendKeys(Keys.Enter).Perform();
+        if (!TryChoosePreviousSessionWithWincore(picker!, out var opened))
+        {
+            if (!opened)
+            {
+                picker!.Click();
+                Thread.Sleep(TimeSpan.FromMilliseconds(400));
+            }
+
+            new Actions(Require()).SendKeys(Keys.ArrowUp).SendKeys(Keys.Enter).Perform();
+        }
 
         var selected = AwaitText(id, text =>
             text.Length > 0 && !string.Equals(text, currentLabel, StringComparison.Ordinal));
         Assert.True(selected is not null,
             "the Results session picker did not move to an earlier session; the weekend needs two completed sessions");
         return selected!;
+    }
+
+    private static bool TryChoosePreviousSessionWithWincore(AppiumElement picker, out bool opened)
+    {
+        opened = false;
+        try
+        {
+            ExecuteWincore("windows: setFocus", ElementArgs(picker));
+            ExecuteWincore("windows: expand", ElementArgs(picker));
+            opened = true;
+            ExecuteWincore("windows: keys", new Dictionary<string, object>
+            {
+                ["actions"] = new object[]
+                {
+                    new Dictionary<string, object> { ["virtualKeyCode"] = 0x26 },
+                    new Dictionary<string, object> { ["pause"] = 150 },
+                    new Dictionary<string, object> { ["virtualKeyCode"] = 0x0D },
+                },
+            });
+            return true;
+        }
+        catch (WebDriverException)
+        {
+            // WinCore commands unavailable or unsupported here; the caller falls back to click + arrow keys.
+            return false;
+        }
     }
 
     private static string ReadTimingBadgeContaining(string session)
@@ -224,7 +269,7 @@ public sealed class InteractionTests : IDisposable
     private static bool AwaitEmptyStateTitle(Func<string, bool> predicate)
     {
         var deadline = DateTime.UtcNow + Patience;
-        while (DateTime.UtcNow < deadline)
+        while (DateTime.UtcNow < deadline && AppiumSession.Driver is not null)
         {
             var title = FindOrNullById("archive.empty.title");
             if (predicate(title is null ? string.Empty : TextOf(title)))
@@ -241,9 +286,25 @@ public sealed class InteractionTests : IDisposable
     private static AppiumElement? AwaitByName(string name)
     {
         var deadline = DateTime.UtcNow + Patience;
-        while (DateTime.UtcNow < deadline)
+        while (DateTime.UtcNow < deadline && AppiumSession.Driver is not null)
         {
             if (FindByNameOrNull(name) is { } found)
+            {
+                return found;
+            }
+
+            Thread.Sleep(TimeSpan.FromMilliseconds(500));
+        }
+
+        return null;
+    }
+
+    private static AppiumElement? AwaitFlyoutItem(string name)
+    {
+        var deadline = DateTime.UtcNow + Patience;
+        while (DateTime.UtcNow < deadline && AppiumSession.Driver is not null)
+        {
+            if (FindFlyoutItemOrNull(name) is { } found)
             {
                 return found;
             }
@@ -257,7 +318,7 @@ public sealed class InteractionTests : IDisposable
     private static AppiumElement? AwaitById(string id)
     {
         var deadline = DateTime.UtcNow + Patience;
-        while (DateTime.UtcNow < deadline)
+        while (DateTime.UtcNow < deadline && AppiumSession.Driver is not null)
         {
             if (FindOrNullById(id) is { } found)
             {
@@ -273,7 +334,7 @@ public sealed class InteractionTests : IDisposable
     private static string? AwaitText(string id, Func<string, bool> matches)
     {
         var deadline = DateTime.UtcNow + Patience;
-        while (DateTime.UtcNow < deadline)
+        while (DateTime.UtcNow < deadline && AppiumSession.Driver is not null)
         {
             if (FindOrNullById(id) is { } element)
             {
@@ -295,6 +356,12 @@ public sealed class InteractionTests : IDisposable
 
     private static string TextOf(AppiumElement element)
     {
+        var wincore = TryReadWincoreValue(element);
+        if (wincore.Length > 0)
+        {
+            return wincore;
+        }
+
         try
         {
             var value = element.GetAttribute("Value");
@@ -311,16 +378,87 @@ public sealed class InteractionTests : IDisposable
         return element.GetAttribute("Name") ?? string.Empty;
     }
 
+    private static string TryReadWincoreValue(AppiumElement element)
+    {
+        try
+        {
+            return ExecuteWincore("windows: getValue", ElementArgs(element))?.ToString() ?? string.Empty;
+        }
+        catch (WebDriverException)
+        {
+            return string.Empty;
+        }
+    }
+
     private static bool PresentById(string id) => FindOrNullById(id) is not null;
 
     private static AppiumElement? FindOrNullById(string id) =>
-        Require().FindElements(MobileBy.AccessibilityId(id))
-            .FirstOrDefault(static element => element.Displayed);
+        Probe(driver => driver.FindElements(MobileBy.AccessibilityId(id))
+            .FirstOrDefault(static element => element.Displayed));
 
     private static AppiumElement? FindByNameOrNull(string name) =>
-        Require().FindElements(MobileBy.Name(name))
-            .Concat(Require().FindElements(MobileBy.AccessibilityId(name)))
-            .FirstOrDefault(static element => element.Displayed);
+        Probe(driver => driver.FindElements(MobileBy.Name(name))
+            .Concat(driver.FindElements(MobileBy.AccessibilityId(name)))
+            .FirstOrDefault(static element => element.Displayed));
+
+    private static AppiumElement? FindFlyoutItemOrNull(string name)
+    {
+        var candidates = Probe<List<AppiumElement>>(driver => driver.FindElements(MobileBy.Name(name))
+            .Concat(driver.FindElements(MobileBy.AccessibilityId(name)))
+            .Where(static element => element.Displayed)
+            .ToList()) ?? [];
+
+        // A page title can share a destination's name ("Results", "Timing"); prefer the pane's list item.
+        return candidates.FirstOrDefault(IsFlyoutItem) ?? candidates.FirstOrDefault();
+    }
+
+    private static bool IsFlyoutItem(AppiumElement element)
+    {
+        try
+        {
+            return element.TagName is "ListItem" or "TreeItem" or "MenuItem";
+        }
+        catch (WebDriverException)
+        {
+            return false;
+        }
+    }
+
+    private static T? Probe<T>(Func<WindowsDriver, T?> probe)
+        where T : class
+    {
+        if (AppiumSession.Driver is not { } driver)
+        {
+            return null;
+        }
+
+        var timeouts = driver.Manage().Timeouts();
+        timeouts.ImplicitWait = TimeSpan.Zero;
+        try
+        {
+            return probe(driver);
+        }
+        finally
+        {
+            try
+            {
+                if (AppiumSession.Driver is not null)
+                {
+                    timeouts.ImplicitWait = AppiumSession.ImplicitWait;
+                }
+            }
+            catch (WebDriverException)
+            {
+                // The session ended mid-probe; there is nothing left to restore.
+            }
+        }
+    }
+
+    private static object? ExecuteWincore(string script, Dictionary<string, object> args) =>
+        ((IJavaScriptExecutor)Require()).ExecuteScript(script, args);
+
+    private static Dictionary<string, object> ElementArgs(AppiumElement element) =>
+        new() { ["elementId"] = element.Id };
 
     private static AppiumElement FindById(string id) => Require().FindElement(MobileBy.AccessibilityId(id));
 

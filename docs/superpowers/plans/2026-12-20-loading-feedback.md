@@ -66,6 +66,7 @@
   rebuild hit a running-app DLL lock; live GUI checks hang in the current environment and no Android target is
   attached). Not an app defect. Task 2 final Ailoha/independent review and Task 4 app-wide acceptance remain open.
 - 2026-12-25 deterministic checks: `FactsCachedRefreshKeepsFullRealizedRowsAndSource` passes in
-  `ResultsSelectionChecks` (25/27 checks; two pre-existing SQLitePCL runner failures); `FactsLoadingUiChecks.py` now
-  compares full values of three realized rows and requires exactly one toolbar-refresh spinner while held. Windows
-  Debug build clean; Telemetry 525/525; Visuals 27/27. No Ailoha or native speech pass is claimed.
+  `ResultsSelectionChecks` (final post-merge run: 28/28 after SQLitePCL startup init; earlier 25/27 was the pre-fix runner
+  limitation); `FactsLoadingUiChecks.py` now compares full values of three realized rows and requires exactly one status-bar
+  refresh indicator/spinner while held (wrapped in `wait_for`). Windows Debug build clean; Telemetry 525/525 (526 after the post-merge
+  rank test); Visuals 27/27. No Ailoha or native speech pass is claimed.

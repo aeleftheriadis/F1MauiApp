@@ -18,7 +18,7 @@ Nightmanager implementation queue.
   - Spec: `specs/ready-archive-worm-chart.md`
   - Scope: OpenF1 position-series read, grouping and accessible Race Detail **Position changes** chart.
   - Acceptance: Real samples only; 2023+ coverage label; unavailable states; focused tests and both builds.
-  - Implemented 2026-12-25 in working tree: Race Detail section, pure series/renderer, tests, review passed with notes.
+  - Implemented 2026-12-25; merged in PR #52 (`0a9b403`): Race Detail section, pure series/renderer, tests, review passed with notes.
   - Blocked: Windows and Android Ailoha verification and screenshot evidence remain open (see spec Testing Plan).
   - Notes: Converted from `docs/plan.md` §2 and `docs/agent/tasks.md`; placement decision 2026-12-25.
 
@@ -35,7 +35,7 @@ Nightmanager implementation queue.
   - Spec: `specs/ready-normalised-points-toggle.md`
   - Scope: Re-score cached historical classifications under the documented current-points rule.
   - Acceptance: Pure tested scoring; coverage labels; no silent backfill; official data unchanged.
-  - Implemented 2026-12-25 in working tree: Archive OFFICIAL/NORMALISED switch, pure `NormalisedPoints`, tests, review passed with notes.
+  - Implemented 2026-12-25; merged in PR #52 (`0a9b403`): Archive OFFICIAL/NORMALISED switch, pure `NormalisedPoints`, tests, review passed with notes; post-merge rank helper covered by tests.
   - Blocked: Windows and Android Ailoha verification and screenshot evidence remain open (see spec Testing Plan).
   - Notes: Decisions 2026-12-25 — 25-18-15-12-10-8-6-4-2-1, no fastest-lap point, cached Grand Prix classifications only (sprints excluded).
 
@@ -44,7 +44,7 @@ Nightmanager implementation queue.
   - Spec: `specs/ready-paddock-season-radar.md`
   - Scope: Show at least three honest axes from cached classifications on the Paddock dossier.
   - Acceptance: No invented axes; unavailable data is omitted; accessible representation.
-  - Implemented 2026-12-25 in working tree: classified finishes, top-10 points-finish rate and position-minus-grid delta from cached rows; tests and review passed with notes.
+  - Implemented 2026-12-25; merged in PR #52 (`0a9b403`): classified finishes, top-10 points-finish rate and position-minus-grid delta from cached rows; tests and review passed with notes.
   - Blocked: Windows and Android Ailoha verification and screenshot evidence remain open (see spec Testing Plan).
 
 - [blocked] Session notifications
@@ -52,7 +52,7 @@ Nightmanager implementation queue.
   - Spec: `specs/ready-session-notifications.md`
   - Scope: Opt-in local reminders 15 minutes before published sessions, with platform permissions.
   - Acceptance: Real times only; denied/revoked permission safe; stale/cancelled reminders removed.
-  - Implemented 2026-12-25 in working tree: Android `AlarmManager` scheduler/restore receiver, Settings opt-in, pure 15-minute calculator and tests; Windows documented unsupported; review compliant.
+  - Implemented 2026-12-25; merged in PR #52 (`0a9b403`): Android `AlarmManager` scheduler/restore receiver, Settings opt-in, pure 15-minute calculator and tests; post-merge Settings-appear status refresh added; Windows documented unsupported; review compliant.
   - Blocked: Android device permission/delivery/restore checks and Windows/Android Ailoha verification with screenshot evidence remain open.
   - Notes: Converted from `docs/plan.md` §5.
 
@@ -61,7 +61,7 @@ Nightmanager implementation queue.
   - Spec: `specs/ready-what-if-championship-calculator.md`
   - Scope: Simulate remaining-round finishing positions over cached standings.
   - Acceptance: Clearly labelled simulated view; pure tested arithmetic; reset; no network or writes.
-  - Implemented 2026-12-25 in working tree: Standings **What if? (simulated)** transient page, pure projection, cached calendar rounds, tests, review compliant.
+  - Implemented 2026-12-25; merged in PR #52 (`0a9b403`): Standings **What if? (simulated)** transient page, pure projection, cached calendar rounds, tests, review compliant.
   - Blocked: Windows and Android Ailoha verification and screenshot evidence remain open (see spec Testing Plan).
   - Notes: Converted from `docs/plan.md` §5.
 
@@ -77,7 +77,7 @@ Nightmanager implementation queue.
   - Spec: `specs/ready-windows-ui-interaction-coverage.md`
   - Scope: Add WinCore Windows tests for Results replay selection and Archive search/segment interactions.
   - Acceptance: Deterministic selectors; no live-provider dependency where avoidable; Android stays green.
-  - Implemented 2026-12-25 in working tree: three Windows interaction flows and test-only AutomationIds; both UI projects compile; review OK with notes.
+  - Implemented 2026-12-25; merged in PR #52 (`0a9b403`): three Windows interaction flows and test-only AutomationIds; post-merge selector hardening; both UI projects compile; review OK with notes.
   - Blocked: Appium on the isolated unlocked desktop and an Android emulator/device were unavailable, so neither UI suite ran; Results replay flow inherently needs a weekend with two completed sessions.
   - Notes: Converted from `docs/agent/tasks.md` UI-lane gap.
 
@@ -89,7 +89,7 @@ Nightmanager implementation queue.
     no stale photo, credit or canvas-triggering notification; busy/status stayed with Monte Carlo. The picker
     guards are unchanged at `8ef3617`; no product change was needed for this case.
   - Still open: [Consistent guards for stale outline, photo and auxiliary completions and errors](specs/ready-track-late-photo-cancellation.md#acceptance-criteria).
-    Implemented 2026-12-25 in working tree: page/view-model generation guards and a stale-outline managed check
+    Implemented 2026-12-25; merged in PR #52 (`0a9b403`): page/view-model generation guards and a stale-outline managed check
     passed; page-level stale behavior remains source-reviewed only, with isolated UI/Ailoha evidence open. The
     controlled probe did not exercise these paths.
 
@@ -101,8 +101,9 @@ Nightmanager implementation queue.
     both saved CSV summaries match the baseline. The probe applied to a disposable copy, and the current benchmark
     project built. The saved 2026-12-20 BenchmarkDotNet log shows 15/15 passed. See the
     [T.8 closeout](docs/agent/findings.md#2026-12-22--replay-tick-evidence-closeout).
-  - Limits: The current BenchmarkDotNet suite run is unverified. No fresh app measurement, frame paint, Android timing,
-    optimisation, or wall-clock CI gate.
+  - Limits: The current BenchmarkDotNet short suite was rerun on 2026-12-25 (`0a9b403`): 15/15 executed, 0 errors, exit 0,
+    184.93 s; allocations match the baseline, while `WriteThenReadHit` wall time was noisy (11,721.1 µs vs 5,044.2 µs
+    baseline, SQLite file I/O). No fresh app measurement, frame paint, Android timing, optimisation, or wall-clock CI gate.
 
 - [blocked] Navigation residual evidence
 

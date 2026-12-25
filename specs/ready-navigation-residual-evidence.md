@@ -1,6 +1,6 @@
 # Spec: Navigation residual evidence
 
-Status: ready
+Status: partially verified; device focus/Season-Back/native-speech evidence open (future-round guard deterministically checked)
 Owner: human
 Created: 2026-12-19
 
@@ -48,7 +48,11 @@ consistent.
   viewport. Ordinary tab navigation and Archive Back did not refocus that action.
 - [ ] Complete the remaining origin focus/scroll evidence for Back from contextual Results/Timing/Map.
 - [ ] Android Season Detail Back returns to the origin with focus/scroll evidence (provider-blocked, HTTP 403).
-- [ ] Future race rows show a visible reason and make zero detail requests.
+- [x] Future race rows show a visible reason and make zero detail requests. `SeasonHubViewModel.TryOpenRaceDetailsAsync`
+  reports `Race details publish after the race starts.` and skips the detail-open callback, so no Race Detail page
+  or detail request runs; `SeasonFutureRaceDetailsShowReasonAndDoNotOpen` in
+  `tests/ResultsSelectionChecks/Program.cs` covers future, started and missing rows. Local deterministic check only; no
+  device/Ailoha capture.
 - [ ] Verify native Narrator and TalkBack focus/order/announcements; Windows keyboard focus is not speech evidence.
 - [x] Android clean-state Season is verified with cached/seed data or the provider limitation is
   recorded explicitly; no fake calendar.
@@ -57,7 +61,10 @@ consistent.
 - [x] Regression tests are added where the existing test seams allow; Windows/Android builds pass.
 
 See the [2026-12-21 follow-up](../docs/agent/findings.md#2026-12-21--contextual-navigation-residual-evidence)
-for screenshots and remaining limits. The Android two-race walkthrough used Weekend, not Season.
+for screenshots and remaining limits. The Android two-race walkthrough used Weekend, not Season. The
+[2026-12-25 reconciliation](../docs/agent/findings.md#2026-12-25--ledger-and-future-round-guard-reconciliation)
+adds the future-row guard check only; origin focus/scroll, Android Season Detail Back and native speech
+remain device/human gates and are not claimed.
 
 ## Edge Cases
 

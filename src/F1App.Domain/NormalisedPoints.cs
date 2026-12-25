@@ -71,6 +71,33 @@ public static class NormalisedPoints
             ? PointsByPosition[position.Value - 1]
             : 0;
 
+    /// <summary>
+    /// Displayed ranks for rows already ordered by <see cref="Build"/>: equal points share a rank and the next
+    /// lower total takes its 1-based row position (for example 1, 1, 3). A display position, not a tie-break.
+    /// </summary>
+    public static ImmutableArray<int> Ranks(ImmutableArray<NormalisedPointsRow> rows)
+    {
+        if (rows.IsDefaultOrEmpty)
+        {
+            return ImmutableArray<int>.Empty;
+        }
+
+        var ranks = ImmutableArray.CreateBuilder<int>(rows.Length);
+        var rank = 1;
+
+        for (var index = 0; index < rows.Length; index++)
+        {
+            if (index > 0 && rows[index].Points < rows[index - 1].Points)
+            {
+                rank = index + 1;
+            }
+
+            ranks.Add(rank);
+        }
+
+        return ranks.ToImmutable();
+    }
+
     /// <summary>Builds driver totals and coverage from cached classification rows, without touching the network.</summary>
     /// <param name="races">Archived races used for the coverage denominator and race matching.</param>
     /// <param name="classifications">Cached Grand Prix classification rows; empty means normalised points are unavailable.</param>

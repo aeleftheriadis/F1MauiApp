@@ -2749,3 +2749,74 @@ items already listed in `TODOs.md`. Review verdicts: Task 1 PASS with notes, Tas
 Task 4 PASS with notes, Task 5 compliant/good, Task 6 compliant/good, Task 7 OK with notes (execution blocked), Task 8 OK
 with notes. A leftover untracked `tests/F1App.UITests.Windows/__pycache__/` from Python verification is ignored by the
 added `.gitignore` pattern and was not deleted (repository deletion approval rule).
+
+## 2026-12-25 — Ledger and future-round guard reconciliation
+
+Detached worktree `wave-ledger-navigation` based on `0a9b403`; documentation and one small test seam, no device or
+Ailoha run.
+
+- **Round-number seam:** existing `CalendarReconciler` remarks on `CalendarMatch`/`CalendarReconciler` state that
+  OpenF1 and Jolpica rounds are independent and joined only by UTC race date, with `MeetingKey` distinct from
+  Jolpica's `Round`. `CalendarReconcilerTests.Reconcile_MatchesOnDateNotOnNameOrMeetingKey` pins a wrong-date
+  candidate whose round equals the meeting key and an unmatched meeting; `ArchiveRaceDetailResolverTests` covers the
+  unique-date, ambiguous, missing and refused resolutions. `specs/ready-round-number-seam.md` was reconciled as done
+  from those existing code comments/tests; no provider or UI behavior changed.
+- **Gate A ledger:** the existing 2026-12-20/2026-12-21 findings already cover all 15 Android and 14 Windows
+  destinations (More is phone-only), the copy fixes and the eight previously blocked Windows screens. The Gate A
+  spec's status and checkboxes were reconciled against that evidence with no new Ailoha run; Gate B (five human cold
+  reads) remains open.
+- **Future-round guard:** extracted the pre-navigation checks from `SeasonHubPage.OpenRaceDetailsAsync` into
+  `SeasonHubViewModel.TryOpenRaceDetailsAsync`, with the page's existing detail-open work passed as a callback. No
+  behavior change: a missing race or a `RaceStart` after the supplied clock sets the same status and skips the
+  callback; a started race runs the same page selection and push. `tests/ResultsSelectionChecks/Program.cs` adds
+  `SeasonFutureRaceDetailsShowReasonAndDoNotOpen`, proving a future row reports `Race details publish after the race
+  starts.` and never invokes the detail opener (zero detail opens/requests), a started row invokes it once, and a
+  missing row reports its reason. This is a local deterministic check, not a device trace or Ailoha capture;
+  `specs/ready-navigation-residual-evidence.md` keeps origin focus/scroll, Android Season Detail Back, device
+  future-row capture and native Narrator/TalkBack open.
+
+**Local verification (2026-12-25):** Telemetry 525/525 passed; Windows and Android Debug and Release app builds
+completed with 0 errors / 0 warnings; `ResultsSelectionChecks` passed 26/28 with the new check passing and the two
+pre-existing `SQLitePCL.raw.SetProvider()` Archive failures; `dotnet format --verify-no-changes` passed for Telemetry,
+Telemetry.Tests and ResultsSelectionChecks; `git diff --check` clean; no staged files.
+
+## 2026-12-25 — Post-merge follow-up wave
+
+After PR #52 merged to `master` at `0a9b403`, six parallel subagents (five workers plus a read-only audit) completed
+the remaining locally actionable follow-ups in detached worktrees; changes were applied to the master working tree
+(uncommitted here; no GUI/device/live-provider run):
+
+- **Archive/Paddock:** `NormalisedPoints.Ranks` now owns the shared displayed-rank logic (ArchiveViewModel just reads it),
+  with `Ranks_EqualPointsShareARankAndTheNextTotalTakesItsRowPosition` covering 43,43,30 → 1,1,3 and empty input;
+  Paddock constants renamed to `GridToFinishDelta*`. Telemetry suite now 526/526.
+- **Session notifications:** `SessionNotificationCoordinator.RefreshStatus()` re-reads `CheckPermission()` from
+  `SettingsPage.OnAppearing` via `SettingsViewModel.RefreshSessionNotificationsStatus()` without prompting, scheduling or
+  fetching; denied/OS-disabled/permission-restored states update the status.
+- **Loading feedback:** `FactsLoadingUiChecks.py` wraps the held single-spinner assertion in `wait_for`; the Facts test
+  transport clears its hold latch after the held refusal and proves a second load is reusable; plan wording corrected to
+  status-bar refresh indicator.
+- **Windows UI selectors:** `InteractionTests` uses WinCore `windows:getValue` and `windows:setFocus`/`expand`/`keys` with
+  guarded fallbacks; flyout destination lookup prefers list items over page titles; probe helpers zero implicit wait and
+  restore it in `finally`; segment cleanup restores RACES and window size best-effort.
+- **Ledger/navigation:** round-number seam and Gate A specs reconciled to existing evidence; `SeasonHubViewModel.TryOpenRaceDetailsAsync`
+  extracted with `SeasonFutureRaceDetailsShowReasonAndDoNotOpen` proving future rows show a reason and open zero detail pages;
+  device focus/Season-Back/native-speech gates remain open.
+- **Local reconciliation:** `SQLitePCL.Batteries_V2.Init()` at `ResultsSelectionChecks` startup (plus existing app-output
+  `SQLitePCLRaw.*` references in the check csproj) fixes the two Archive failures; `DefaultSessionResolver` remark and
+  ADR-007 fallback wording corrected to latest-finished → most-recent-completed → no replay; current BenchmarkDotNet short
+  suite rerun on `0a9b403` executed **15/15, 0 errors, exit 0, 184.93 s** (allocations identical; `WriteThenReadHit` noisy
+  at 11,721.1 µs vs 5,044.2 µs baseline, SQLite file I/O), recorded in `benchmarks/F1App.Benchmarks/BASELINE.md` and the
+  replay-tick spec.
+
+**Correction:** the earlier 25/27 and 26/28 `ResultsSelectionChecks` counts in this file were the pre-fix runner
+limitation; after the SQLitePCL initialization above, the final run passes **28/28**.
+
+**Final verification (2026-12-25 post-merge wave):** Telemetry 526/526 passed; Visuals 27/27 passed;
+`ResultsSelectionChecks` 28/28 passed; Windows Release and Android Release app builds 0 errors / 0 warnings; Windows and
+Android UI test projects build 0 errors / 0 warnings; `dotnet format --verify-no-changes` clean for Domain, Telemetry,
+Visuals, Telemetry.Tests, Visuals.Tests and both UI test projects; `git diff --check` clean; no staged files.
+
+**Still externally blocked, not claimed passed:** Windows/Android Ailoha screenshots and screen-reader checks; Android
+notification permission/delivery/restore device checks; Windows/Android UI suite execution (Appium/isolated desktop and
+emulator unavailable); origin focus/scroll, Android Season Detail Back and native Narrator/TalkBack; Task 4 app-wide
+loading acceptance; live timing capture; owner/hosted/device decisions listed in `TODOs.md`.

@@ -76,6 +76,10 @@ public static class SessionNotificationText
     public const string NotificationsDisabled =
         "Notifications are turned off for this app in Android settings. Turn them on to receive session reminders.";
 
+    /// <summary>Shown when a previously reported permission problem is no longer present.</summary>
+    public const string PermissionGranted =
+        "Notification permission is granted. Turn session reminders off and on to refresh scheduled reminders.";
+
     /// <summary>Shown when no future session in the timetable still has a valid reminder time.</summary>
     public const string NoUpcoming =
         "Enabled, but no upcoming session in the loaded timetable has a reminder time still in the future.";

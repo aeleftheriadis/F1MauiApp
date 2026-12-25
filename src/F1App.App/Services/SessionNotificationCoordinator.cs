@@ -45,6 +45,48 @@ public sealed class SessionNotificationCoordinator
     /// <summary>Raised when enabled state or status may have changed.</summary>
     public event EventHandler? Changed;
 
+    /// <summary>
+    /// Re-reads the current permission and OS notification state without prompting, scheduling or fetching.
+    /// </summary>
+    public void RefreshStatus()
+    {
+        if (!_scheduler.IsSupported)
+        {
+            Publish(SessionNotificationText.Unsupported);
+            return;
+        }
+
+        if (!_settings.SessionNotificationsEnabled)
+        {
+            Publish(SessionNotificationText.Off);
+            return;
+        }
+
+        switch (_scheduler.CheckPermission())
+        {
+            case SessionNotificationPermission.Granted:
+                if (_status == SessionNotificationText.PermissionDenied
+                    || _status.StartsWith(SessionNotificationText.NotificationsDisabled, StringComparison.Ordinal))
+                {
+                    Publish(SessionNotificationText.PermissionGranted);
+                }
+
+                break;
+
+            case SessionNotificationPermission.NotificationsDisabled:
+                Publish(SessionNotificationText.NotificationsDisabled);
+                break;
+
+            case SessionNotificationPermission.Denied:
+                Publish(SessionNotificationText.PermissionDenied);
+                break;
+
+            default:
+                Publish(SessionNotificationText.Unsupported);
+                break;
+        }
+    }
+
     /// <summary>Applies an opt-in or opt-out, requesting notification permission first when enabling.</summary>
     public async Task SetEnabledAsync(bool enabled, CancellationToken cancellationToken)
     {
