@@ -56,6 +56,24 @@ public sealed class CircuitRecordTests
         Assert.Single(handler.Requests);
     }
 
+    [Fact]
+    public void VenueCoordinates_KeepPublishedPrecisionAndRejectMissingOrInvalidValues()
+    {
+        var coordinates = VenueCoordinates.TryCreate(52.0786, -1.01694);
+
+        Assert.NotNull(coordinates);
+        Assert.Equal("52.0786, -1.01694", coordinates.Display);
+        Assert.Equal("latitude 52.0786, longitude -1.01694", coordinates.Accessible);
+        Assert.Equal("0, 0", VenueCoordinates.TryCreate(0, 0)!.Display);
+        Assert.Null(VenueCoordinates.TryCreate(null, 1));
+        Assert.Null(VenueCoordinates.TryCreate(1, null));
+        Assert.Null(VenueCoordinates.TryCreate(91, 0));
+        Assert.Null(VenueCoordinates.TryCreate(0, -181));
+        Assert.Null(VenueCoordinates.TryCreate(double.NaN, 0));
+        Assert.Null(VenueCoordinates.TryCreate(0, double.PositiveInfinity));
+        Assert.Null(VenueCoordinates.FromRecord(new CircuitRecord("x", "X", "", "", null, 1)));
+    }
+
     private static JolpicaClient Calendar(StubHttpHandler handler) =>
         new(new HttpClient(handler), RequestGate.ForRequestsPerMinute(600, TimeProvider.System));
 

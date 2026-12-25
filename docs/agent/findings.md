@@ -3080,3 +3080,35 @@ Branch `work/jolpica-results-fallback` from `master` `aee4e0e`; uncommitted at c
   provider access; existing UI suites do not cover this branch. The Android UI suite on this branch was blocked by a
   fresh-boot `Application Not Responding: com.android.systemui` dialog covering the app (the activity was focused behind
   it; tests could not find tabs and timed out); Android Debug build/install itself succeeded 0 warnings / 0 errors.
+
+## 2026-12-25 — Unblock wave 4: Circuit venue location map (Mapsui + OSM)
+
+- Branch `work/circuit-location-map` from `master` `7baba2c`; planning artifacts `specs/ready-circuit-location-map.md` and
+  the `TODOs.md` queue item added first. Research: `docs/research/2026-12-25-mapsui-circuit-location.md` (primary Mapsui
+  sources + measured OSM request).
+- **Dependency:** `Mapsui.Maui` **5.3.0** (MIT) added to central package management and `F1App.App.csproj`; restored and
+  built for Windows and Android. `MapControl(RenderBackend.Software)` used because the app pins SkiaSharp 4.159.0, which
+  Mapsui warns breaks the default SKGLView GPU backend.
+- **Data/format:** `VenueCoordinates` in `F1App.Telemetry.Facts` validates finite WGS84 coordinates and formats invariant
+  shortest round-trip values (`52.0786, -1.01694`); `CircuitRecordViewModel` exposes `Coordinates`, `HasCoordinates`,
+  `CoordinatesText`, `MapActionDescription` and clears them on `Select`/reload; the venue fact row no longer rounds to F4.
+- **UI:** `CircuitRecordPage` adds an explicit `circuit.open-map` **View on map** button only when coordinates exist,
+  and pushes transient `CircuitLocationMapPage` (registered with `CircuitLocationMapViewModel` and route `circuit-map`).
+  The page uses Mapsui OSM tiles with app User-Agent `f1telemetry/0.1 ...`, a 7-day BruTile `FileCache` under
+  `FileSystem.CacheDirectory`, a red/white point marker + label at `SphericalMercator.FromLonLat`, Zoom in / Zoom out /
+  Centre on pin, exact LAT/LON block, visible `© OpenStreetMap contributors` copyright link + `Surfaces.JolpicaCredit`,
+  and status states driven by `TileLayer.DataChanged` (`Error` / settled). No location permission is requested.
+- **Tests:** Telemetry **529/529** (new `VenueCoordinates` validation/format test); Visuals **27/27**;
+  `ResultsSelectionChecks` **32/32** (new `CircuitVenueChecks`: exact coordinates/map action only with coordinates, and
+  map view-model loading/ready/failure/missing states). Run the checks runner with `ResultsAppBuild` on `PATH` and
+  `ResultsSelectionChecks` built with `-p:ResultsAppBuild=...` (standalone lens analysis lacks that property).
+- **Runtime evidence:** Windows Debug isolated lane (`%TEMP%/f1-map-verify/map9.png`) opened Race Detail → Circuit →
+  View on map for 2026 Abu Dhabi, showing Yas Marina at `24.4672, 54.6031`, rendered OSM tiles, pin/label, controls,
+  attribution and `map ready · OpenStreetMap tiles`. Android Debug install (`%TEMP%/f1-map-verify-android/map.png`) opened
+  Archive → 2026 British Grand Prix → Circuit → View on map, showing Silverstone at `52.0786, -1.01694` with OSM tiles,
+  pin/label, controls, attribution and ready status. A fresh-boot `com.android.systemui` ANR dialog was dismissed via
+  `adb shell input tap` (Wait) before the app was launched; no app failure occurred. Windows build was dark theme,
+  Android screenshot was light theme; live theme toggle and offline tile-failure screenshots remain unexercised.
+- **Builds/checks:** Windows and Android Release builds 0 warnings / 0 errors; Android Debug build/install 0 warnings /
+  0 errors; Domain/Telemetry/Visuals/Telemetry.Tests/Visuals.Tests format checks clean; `git diff --check` clean.
+  OSM tile request measured `200 image/png`, 6,788 bytes, cache headers on 2026-12-25 with the app User-Agent.

@@ -13,6 +13,16 @@ Nightmanager implementation queue.
 
 ## Queue
 
+- [done] Circuit venue location map
+
+  - Spec: `specs/ready-circuit-location-map.md`
+  - Scope: Make the venue coordinates on `CircuitRecordPage` tappable to open a Mapsui interactive map centred on the exact published coordinates, with an OpenStreetMap-attributed tile layer.
+  - Acceptance: Confirm Mapsui/tile-source terms in research first; explicit entry only when coordinates exist; pan/zoom, pin, labels, exact lat/lon display; visible OSM attribution; loading/offline/error states; accessibility and light/dark themes; no invented coordinates and no API key; unit/VM plus Windows and Android Ailoha verification.
+  - Implemented 2026-12-25: Mapsui.Maui 5.3.0 (MIT), OSM standard tiles with app User-Agent and 7-day BruTile cache, `VenueCoordinates` exact invariant formatting, `CircuitRecordPage` **View on map** only with published coordinates, transient `CircuitLocationMapPage` with labelled pin, Zoom in/out/Centre on pin, exact LAT/LON, visible OSM + Jolpica credits and `map ready · OpenStreetMap tiles` status.
+  - Verified: Telemetry 529/529, Visuals 27/27, `ResultsSelectionChecks` 32/32; Windows/Android Release builds and Android Debug build/install 0 warnings/0 errors; Windows dark map screenshot (`%TEMP%/f1-map-verify/map9.png`) and Android light map screenshot (`%TEMP%/f1-map-verify-android/map.png`) at Yas Marina / Silverstone exact coordinates; measured OSM GET 200 PNG with app UA.
+  - Remaining verification: live theme toggle on an open map, offline/airplane-mode tile-failure screenshot, and iOS (blocked without macOS).
+  - Notes: Planning artifacts added 2026-12-25; research at `docs/research/2026-12-25-mapsui-circuit-location.md`; absent coordinates mean no map.
+
 - [done] Archive worm chart
 
   - Spec: `specs/ready-archive-worm-chart.md`

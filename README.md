@@ -4,7 +4,7 @@ A desktop-and-phone Formula 1 companion that replays recorded sessions, shows th
 computes its record book — built entirely on **public, keyless data**, and honest about what that data does and does
 not contain.
 
-**Status: alpha.** `0.3.0-alpha.N`, distributed as a GitHub prerelease (Android APK, Windows folder, optional iOS
+**Status: alpha.** `0.4.0-alpha.N`, distributed as a GitHub prerelease (Android APK, Windows folder, optional iOS
 simulator build). There is no store listing and no stable release yet.
 
 ## Install the private alpha
@@ -202,7 +202,7 @@ They are not part of the test suite: they need the network. CI compiles them so 
 | `release-alpha.yml` | every **push to `master`**, a `v*` tag, or manually | the same tests, then Android APK (signed with the repository keystore), Windows zip (no MSIX), optional iOS simulator build — published as a **prerelease**. A red test publishes nothing |
 
 Every PR to `master` bumps the base version. Workflows derive the published version from it and never hand-edit
-the suffix: `0.3.0-alpha.<run number>`. Details and the known gaps in
+the suffix: `0.4.0-alpha.<run number>`. Details and the known gaps in
 [`docs/deploy/ci.md`](docs/deploy/ci.md).
 
 ### The rules that shape the code
@@ -231,6 +231,7 @@ All 29 decisions, each with its evidence and its cost, are in [`docs/adr.md`](do
 |---|---|---|---|---|
 | [OpenF1](https://openf1.org) | sessions, GPS location, car telemetry, laps, intervals, positions, stints, pit stops, weather, race control | none — **a key is required only while a session is live** | 3 req/s, 30 req/min | 2023 onwards |
 | [Jolpica](https://api.jolpi.ca) (Ergast successor) | calendar, results, qualifying, pit stops, lap times, standings, status, champions | none | 500/hour, burst 4/s | 1950 onwards (qualifying 1994+, pit-stop times 2011+) |
+| [OpenStreetMap tiles](https://tile.openstreetmap.org) | venue map basemap only; exact coordinates come from Jolpica | none | best-effort Tile Usage Policy: identifying User-Agent, visible attribution, ≥7-day cache, no bulk/offline use | worldwide; measured 200 PNG (6,788 bytes) on 2026-12-25 |
 | Formula 1 media | driver portraits, cars, logos, circuit cards, country flags | none | hotlinked, credited, never stored | current assets only |
 | Wikimedia Commons | CC-licensed photos, with author and licence on screen | none | per the licence | wherever a licensed image exists |
 | 9 news feeds | headlines as links only, never article bodies | none | per publisher | current |

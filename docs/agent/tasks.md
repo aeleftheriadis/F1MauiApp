@@ -840,3 +840,19 @@ Branch `work/jolpica-results-fallback` from `master` `aee4e0e`; full evidence:
   altering provider access; existing UI suites do not cover the fallback branch. Android UI suite rerun was blocked by
   a fresh-boot `com.android.systemui` ANR dialog over the focused app; recorded in findings.
 
+## Unblock wave 4 (2026-12-25)
+
+Branch `work/circuit-location-map` from `master` `7baba2c`; evidence in findings and research doc.
+
+- [x] **Circuit venue location map** — added `Mapsui.Maui` 5.3.0, `VenueCoordinates`, exact coordinate display and
+  `circuit.open-map` entry on `CircuitRecordPage`, transient `CircuitLocationMapPage` with OSM tiles (app User-Agent,
+  7-day cache, visible attribution), labelled point, zoom/recenter controls, exact lat/lon and loading/ready/failure/
+  missing states; route `circuit-map` and DI registrations added.
+- [x] **Tests and builds** — Telemetry 529/529, Visuals 27/27, `ResultsSelectionChecks` 32/32; Windows/Android Release
+  builds 0/0; Android Debug build/install 0/0; format and diff checks clean.
+- [x] **Runtime evidence** — Windows dark screenshot at Yas Marina `24.4672, 54.6031`
+  (`%TEMP%/f1-map-verify/map9.png`); Android light screenshot at Silverstone `52.0786, -1.01694`
+  (`%TEMP%/f1-map-verify-android/map.png`); OSM tile request 200 PNG verified with app User-Agent.
+- [ ] Remaining: live theme switch on open map, offline/airplane-mode tile-failure screenshot, iOS blocked on non-macOS
+  host; Android ANR needed one `adb shell input tap` dismiss before launch (emulator-only).
+

@@ -12,6 +12,11 @@ items are marked done as they land).
   SQLite runner fixes, ledger reconciliation and a 15/15 benchmark rerun; see
   [post-merge follow-ups](findings.md#2026-12-25--post-merge-follow-up-wave). Automated checks pass; Ailoha/device/UI-execution
   and owner/hosted decisions remain listed in [tasks](tasks.md#post-merge-follow-up-wave-2026-12-25) and [TODOs](../../TODOs.md).
+- [Unblock wave 4 (2026-12-25)](findings.md#2026-12-25--unblock-wave-4-circuit-venue-location-map-mapsui--osm):
+  added Mapsui.Maui 5.3.0 and a Mapsui + OpenStreetMap venue map opened from `CircuitRecordPage`'s exact-coordinate
+  **View on map** action; `VenueCoordinates`, labelled pin, zoom/recenter controls, visible attribution and exact
+  LAT/LON display. Verified by Telemetry 529/529, Visuals 27/27, `ResultsSelectionChecks` 32/32, clean Windows/Android
+  builds, Windows dark and Android light runtime screenshots. Theme-switch/offline captures and iOS remain open.
 - [Unblock wave 3 (2026-12-25)](findings.md#2026-12-25--unblock-wave-3-jolpica-backed-results-fallback):
   implemented Race-only Jolpica classification fallback when OpenF1 returns `401`: date-verified selected
   `(season, round)`, classification-only fetch, explicit source status, `—` for OpenF1-only columns; Practice/qualifying

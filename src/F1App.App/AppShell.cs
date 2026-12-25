@@ -128,6 +128,7 @@ public sealed partial class AppShell : Shell
         Routing.RegisterRoute("driver", new ServicesRouteFactory(services, typeof(DriverCareerPage)));
         Routing.RegisterRoute("team", new ServicesRouteFactory(services, typeof(TeamCareerPage)));
         Routing.RegisterRoute("circuit", new ServicesRouteFactory(services, typeof(CircuitRecordPage)));
+        Routing.RegisterRoute("circuit-map", new ServicesRouteFactory(services, typeof(CircuitLocationMapPage)));
         Routing.RegisterRoute("race", new ServicesRouteFactory(services, typeof(RacePickerPage)));
     }
 

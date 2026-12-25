@@ -725,7 +725,7 @@ literally: dark canvas, one red accent, condensed numerals for anything timed, e
 | **Lap times** (new, or a tab of the above) | Jolpica `laps` | per-driver lap list with the session best marked |
 | **Standings** (extend Facts) | Jolpica standings | drivers *and* constructors for any season, not only the champion |
 | **Status facts** (extend Facts) | Jolpica `status` | retirements by cause and finishes by status, from one cheap endpoint |
-| **Circuit page** (Plan 4/E) | Jolpica `circuits/{id}`, OpenF1 geometry, Commons aerial | the venue's identity, its winners and its measured lap |
+| **Circuit page** (Plan 4/E) | Jolpica `circuits/{id}`, OpenF1 geometry, Commons aerial, OSM tiles for the Mapsui location map | the venue's identity, its winners and its measured lap |
 | **Driver and Team pages** (Plan E) | Jolpica identity and stats, OpenF1 portrait | only fields a citable source backs |
 | **Sprint classification** | Jolpica sprint, unverified | only if measured to exist |
 
