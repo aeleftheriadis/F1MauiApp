@@ -1,6 +1,6 @@
 # Spec: Windows UI interaction coverage
 
-Status: implemented (tests compiled; Android UI suite 7/7 passed 2026-12-25; Windows suite execution blocked on Appium/isolated desktop)
+Status: implemented (tests compiled; Android UI suite 7/7 passed 2026-12-25, including rerun after honest UA fix; Windows suite execution blocked on isolated Windows profile)
 Owner: human
 Created: 2026-12-19
 
@@ -50,8 +50,10 @@ pattern. Record which checks require a live app/desktop and which are determinis
 - [ ] Full Windows UI suite passes on the available desktop session, and Android stays green.
   (Android `F1App.UITests.Android` ran 2026-12-25 on `emulator-5554` with Appium 4.0.2 and `F1APP_UDID=emulator-5554`:
   first run 6 passed / 1 failed — `WeekendSessionOpensContextualResultsAndReplayLinks` failed after the app log
-  recorded `Session 11429 was rate limited.` — and the rerun passed 7/7. Windows suite execution remains open:
-  no approved isolated desktop/WinCore run in this wave.)
+  recorded `Session 11429 was rate limited.` — and the rerun passed 7/7; rerun after the honest UA fix also passed
+  7/7. Windows suite execution remains open: this host has an interactive console session 4, but the unpackaged app
+  has no app-data override and the owner profile is untouched; the required isolated Windows account/Sandbox is not
+  available without owner/admin action.)
 - [x] `tests/F1App.UITests.Windows` and `tests/F1App.UITests.Android` build without warnings.
 
 ## Edge Cases

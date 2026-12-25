@@ -1,6 +1,6 @@
 # Spec: What-if championship calculator
 
-Status: implemented; Android Ailoha unavailable-state check 2026-12-25; populated simulation and Windows Ailoha open
+Status: implemented; Android populated and unavailable states verified 2026-12-25 (clock caveat); Windows Ailoha open
 Owner: human
 Created: 2026-12-19
 
@@ -72,10 +72,12 @@ results are the only inputs; a missing source/standings state offers an explicit
 - [x] Unit tests cover scoring, ties, incomplete assignments, reset and missing data; Telemetry
   tests and Windows/Android Release builds pass.
 - [ ] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
-  (not run in this offline implementation environment; steps below). Android 2026-12-25 observed the
-  Simulated heading/notice/rule text and the explicit `Simulated unavailable: official standings unavailable
-  for 2026: load Standings first` state; round picker, assignments, projected totals and reset were not
-  exercised because official standings had not loaded. Windows remains open.
+  (Android verified 2026-12-25; Windows blocked on an approved isolated Windows account/Sandbox). Android observed
+  the unavailable state, then with real 2026 Jolpica standings/calendar loaded populated the What-if page: R23 Abu
+  Dhabi picker, Antonelli P1 `442 → 467 (+25)`, Verstappen P2 `341 → 359 (+18)`, partial `2 of 25`, Reset
+  restoring 0 deltas, R22/R23 remaining rounds and per-round assignment persistence. Provenance caveat: official
+  standings were loaded at the real clock, then the emulator clock was moved to 2026-12-05/2026-11-28 so cached
+  remaining rounds existed; no fresh network call succeeded after the clock change (TLS cert not-yet-valid).
 
 ## Edge Cases
 
@@ -172,6 +174,15 @@ rule text, `2026 season · simulated`, and `Simulated unavailable: official stan
 load Standings first` (`whatif-unavailable.png`). No round picker, numeric entry, projected totals/deltas,
 partial/complete assignment, invalid-entry message or reset was observed. Windows Ailoha remains open.
 
+Unblock recheck later on 2026-12-25: after the honest HTTP User-Agent fix, Standings loaded 25 drivers / 11 teams
+and Season cached 23 real 2026 `races` rows. With the emulator clock moved to 2026-12-05 09:00 UTC (process alive,
+cached data only), What-if showed R23 Abu Dhabi; Antonelli assigned P1 moved `442 → 467 (+25)`, Verstappen P2
+`341 → 359 (+18)`, caption `2 of 25` partial; **Reset simulation** restored 0 deltas and `Simulated reset —
+projected totals match official standings; not published standings`. At 2026-11-28 09:00 UTC the picker offered
+R22 Qatar and R23 Abu Dhabi; R23 entry `1` persisted across round switches while R22 showed `no drivers assigned`
+(`unblock-12`–`unblock-20`). Caveat: official standings were fetched at the real clock (final round 23) before the
+clock shift; fresh network calls after the shift failed TLS certificate-not-yet-valid, so only cached data was used.
+
 ## Documentation Updates
 
 The Standings screen carries the **What if? (simulated)** action and the What-if page carries the
@@ -187,8 +198,9 @@ docs untouched.
   fastest-lap point; sprint classifications are not cached and are excluded, stated in UI/legend.
 - **Resolved 2026-12-25:** equal projected totals share a position and stay equal in the data; display
   order is documented as stable, not a tie-break.
-- **Open:** Windows/Android Ailoha UI verification and screenshot evidence remain to be captured;
-  builds and managed tests pass but are not a substitute for the required two-platform UI check.
+- **Open:** Windows Ailoha verification remains blocked on an approved isolated Windows account or Windows
+  Sandbox. Android populated/unavailable What-if states are verified with the clock-shift provenance caveat above;
+  builds/tests are not a substitute for the remaining Windows UI check.
 - The simulation projects only from cached calendar rounds and already-loaded official standings; a
   season whose calendar has never been cached or is complete shows the explicit unavailable reason
   instead of issuing a provider request.

@@ -126,10 +126,10 @@ public static class MauiProgram
         {
             var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
 
-            // Some publishers 403 a non-browser agent; the rest do not care. One header, applied once,
-            // for all of them.
+            // A spoofed Windows browser agent made Jolpica's Cloudflare challenge answer 403 (measured
+            // 2026-12-25); this honest identifier answers 200 on every configured provider and feed.
             http.DefaultRequestHeaders.UserAgent.ParseAdd(
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) f1telemetry/0.1");
+                "f1telemetry/0.1 (F1 Telemetry companion; +https://github.com/aeleftheriadis/F1MauiApp)");
             return http;
         });
 

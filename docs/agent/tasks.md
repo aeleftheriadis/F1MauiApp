@@ -759,8 +759,7 @@ Open items from docs/plan.md (source of truth for detail and status):
   - [x] 2026-12-22: [Windows Season Detail Back](findings.md#2026-12-22--windows-season-detail-back-keyboard-focus)
         restored keyboard focus to the exact China details action without moving the viewport. Ordinary tab and
         Archive Back did not refocus that action.
-  - [~] Android Season Detail Back remains provider-blocked (HTTP 403). The Windows case does not close
-        contextual Back focus/scroll, future-row reason and zero-request evidence, or native screen-reader speech.
+  - [x] 2026-12-25: honest User-Agent fix resolved direct Jolpica 403; Android Season Detail Back returned to Season with R01/R02 bounds preserved (`unblock-21`/`unblock-22`), and future-row device capture (cached 2026 calendar, clock temporarily 2026-03-01) showed `NEXT RACE`/`IN 13d` rows and the `Race details publish after the race starts.` reason without opening details (`unblock-23`/`unblock-24`). Windows origin focus/scroll and native app-specific speech remain open.
   - [ ] 2026-12-22: [Remaining T.8 navigation acceptance plan](../superpowers/plans/2026-12-22-t8-navigation-acceptance.md)
         drafted after PR #49 merged. Owners and prerequisites are recorded by ticket; execution has not started.
   - [x] Journeys 2–5 protocol — done 2026-12-06: four agents prepared the [device checklist](../research/2026-12-06-navigation-device-checklist.md).
@@ -769,4 +768,31 @@ Open items from docs/plan.md (source of truth for detail and status):
         Direct and snapshot DTO paths have regression assertions in the passing suite.
   - [~] Journey 3 native acceptance requires published Standings/career rows on device; data-path assertions pass.
         separately on Windows and Android.
+
+## Unblock wave (2026-12-25)
+
+Full evidence: [findings](findings.md#2026-12-25--unblock-wave-honest-user-agent-populated-android-states-notifications-navigation).
+
+- [x] **Honest HTTP User-Agent fix** (`src/F1App.App/MauiProgram.cs`): replaced spoofed Windows-browser UA that made
+  Jolpica answer 403 with `f1telemetry/0.1 (F1 Telemetry companion; +https://github.com/aeleftheriadis/F1MauiApp)`;
+  measured 200 on Jolpica, OpenF1, Wikimedia API, FIA and all 13 RSS feeds. Corrected the 2026-12-19 403 research note.
+- [x] **Android populated Archive NORMALISED**: 506 real 2026 `season_results` rows cached; coverage 1 of 77 seasons /
+  23 of 1161 races; populated ranks (Antonelli 411, Verstappen 321, Russell 260, Hamilton 256, Norris 251, Leclerc 228).
+- [x] **Android populated Paddock Season profile**: Kimi Antonelli 23 races, 22 of 23 classified (95.7%), 21 of 22
+  points-finish (95.5%), -1.1 places grid-to-finish over 22 classified races.
+- [x] **Android populated What-if**: R23 picker, Antonelli P1 442→467 (+25), Verstappen P2 341→359 (+18), partial 2 of 25,
+  reset restored 0 deltas, R22/R23 assignment persistence; clock-shift provenance caveat documented.
+- [x] **Android notifications**: 3 real alarms, exact/inexact fallback, scheduled delivery at 10:15Z (`Session reminder:
+  Practice 3`), cancellation, changed-timetable removal, reboot restore and timezone restore verified; emulator cleaned
+  and clock restored. OS-disabled-with-permission branch and app-specific TalkBack notification speech remain open.
+- [x] **Android navigation**: Season Detail Back scroll/bounds preserved; future-row device reason and zero-detail-open
+  captured; TalkBack bound/TTS pipeline partially observed.
+- [x] **Android UI suite**: `F1App.UITests.Android` 7/7 passed after the UA fix (and rerun after clearing a stale
+  system-UI ANR dialog left by the TalkBack probe).
+- [ ] **Windows Ailoha/UI**: interactive console session 4 exists, but the unpackaged app has no app-data override and
+  the owner profile was not touched; an owner/admin-created isolated local account or Windows Sandbox is required.
+- [ ] Remaining external/human gates: OS-disabled notification branch, app-specific TalkBack/Narrator speech, Gate B,
+  physical phone, iOS, live timing, owner decisions, optional backfill.
+- [x] **Unused OpenSans fonts removed** with explicit owner approval: `OpenSans-Regular.ttf` and `OpenSans-Semibold.ttf`
+  deleted; `OFL.txt` (Barlow licence) stays; no source references; Release builds and format checks pass.
 
