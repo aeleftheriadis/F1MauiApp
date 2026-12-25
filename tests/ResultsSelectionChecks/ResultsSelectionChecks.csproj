@@ -10,6 +10,6 @@
   </Target>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <Reference Include="$(ResultsAppBuild)/F1App.App.dll;$(ResultsAppBuild)/F1App.Domain.dll;$(ResultsAppBuild)/F1App.Telemetry.dll;$(ResultsAppBuild)/CommunityToolkit.Mvvm.dll;$(ResultsAppBuild)/Microsoft.Maui.Graphics.dll;$(ResultsAppBuild)/Polly.Core.dll" />
+    <Reference Include="$(ResultsAppBuild)/F1App.App.dll;$(ResultsAppBuild)/F1App.Domain.dll;$(ResultsAppBuild)/F1App.Telemetry.dll;$(ResultsAppBuild)/CommunityToolkit.Mvvm.dll;$(ResultsAppBuild)/Microsoft.Maui.Graphics.dll;$(ResultsAppBuild)/Polly.Core.dll;$(ResultsAppBuild)/Microsoft.Data.Sqlite.dll" />
   </ItemGroup>
 </Project>

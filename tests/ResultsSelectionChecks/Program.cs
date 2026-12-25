@@ -27,6 +27,12 @@ var checks = new Func<Task>[]
     PitWallIdleDoesNotReportLoading,
     PitWallLateClassificationFailureKeepsTheReplacementLoading,
     TrackStopsLoadingWhenNeitherDriverHasAnOutline,
+    ArchiveViewModelChecks.ArchiveDoesNotClaimNoMatchesBeforeFirstRead,
+    ArchiveViewModelChecks.ArchiveLoadRejectsReentryFromStartupStatus,
+    ArchiveViewModelChecks.ArchiveInitialReadDefersEmptyStateUntilFiltersHaveData,
+    ArchiveViewModelChecks.ArchiveEmptyVaultOffersDownloadAfterReading,
+    ArchiveViewModelChecks.ArchiveFailedInitialReadCanRecoverOnRetry,
+    ArchiveViewModelChecks.ArchiveDownloadKeepsSeedRowsAndReportsProgressAndRefusal,
 };
 var failures = 0;
 foreach (var check in checks)
