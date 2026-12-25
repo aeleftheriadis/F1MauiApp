@@ -4,6 +4,60 @@
 (T.9 Paddock sprint/selection-load tests, T.9 light/large-text/Android focus-press evidence, T.10 full child-screen/
 state inventory). All three were closed on 2026-12-19; remaining `[~]` items below are external/human/optional, deliberately deferred decisions, or evidence follow-ups on the now-implemented §T.8 Task 3/4 core flows. See [findings](findings.md#2026-12-19--f1db-offline-detail-and-weekend-source-label).
 
+## Backlog follow-through (2026-12-23)
+
+Baseline `93b9e15`; work is isolated under `C:/projects/worktrees/F1MauiApp/`. Evidence lives in
+`D:/F1GatePrTest/backlog-93b9e15/`. The pending T.8 plan and task-list edits in the original `master` checkout
+are separate and were not changed.
+
+- [x] **Current benchmark suite — 2026-12-23:** 15/15 BenchmarkDotNet cases executed on Windows, with zero
+  exit codes for the generated build commands, all 15 children and the outer process (`benchmark.log`). Runtime
+  verification only; not a new MAUI dispatcher measurement or a performance comparison.
+- [x] **Loading inventory and runbooks — 2026-12-23** (`work/remaining-backlog-docs`): fix round 1 addressed all four
+  independent review findings; spec and standards re-review approved `docs-round1.patch`. Per-operation dispositions,
+  Archive cold state, Race Detail live-bound rows, News partial status, CI tag naming, and shared paths were checked
+  against source. Controlled Windows/Android loading acceptance stays open.
+- [x] **Archive cold loading implementation — 2026-12-23** (`work/remaining-backlog-archive`): suppresses false
+  empty/no-match/download states before a successful first read and reuses the existing status bar. Three expected
+  red assertions, then 15/15 managed checks passed; Telemetry 436/436 and Visuals 16/16 (`archive-*.log`). Round 1
+  reproduced two load starts from the status subscriber, then the busy guard order and same-instance retry passed
+  16/16 (`archive-round1-*.log`). Spec and standards re-review approved. See the
+  [loading inventory](findings.md#2026-12-22--load-2-data-loading-inventory).
+- [x] **Archive Android settled states — 2026-12-23**: Android 16 isolated `pixel_7_-_api_36_0`, Debug `0.1.2`, exact
+  `archive-round1.patch` on `93b9e15`. Inspected `archive-ailoha-android-{entry,no-match,restored}.png`: seeded races and
+  attribution survived Jolpica HTTP 403; a no-match filter returned 0 of 1161; clearing restored all 1161. Ailoha set
+  the filter; a System UI dialog held native focus, so native keyboard entry was not verified.
+- [ ] **Archive remaining native acceptance**: first Android screenshot already had the seed; the transient
+  `Reading the archive…` render and indicator count were not observed or forced. Windows awaits the isolated test
+  profile. Screen-reader behavior was not verified on either platform.
+- [x] **Contextual Results request contract — 2026-12-23** (`work/remaining-backlog-managed`): 10/10 baseline and
+  12/12 final managed checks, including `ResultsFixedContextLoadsOnlyTheChosenClassification` and
+  `ResultsKeylessContextDoesNotRequestClassificationOrReplay`. Duplicate-load and wrong-key controls failed at
+  the expected assertion. Spec and standards re-review approved `managed-round1.patch`; see `managed.log`,
+  `managed-efficacy.log`, and `managed-round1.log`. Native tap counts and accessibility remain unverified.
+- [x] **Track stale auxiliary reproduction — 2026-12-23:** Controlled runs twice reproduced three failures at
+  `93b9e15`: late catalogue success replaced the active picker and returned default `0`; late catalogue refusal
+  overwrote status and cleared busy; late calendar agreement overwrote the current headline and returned `0`.
+  The newer Monte Carlo outline was held throughout each stale completion and settled afterward (`track-probe.log`).
+- [x] **Track stale auxiliary guard — 2026-12-23** (`work/remaining-backlog`): protects catalogue success/refusal,
+  agreement headline, next-season default and overlapping season loads. Five expected red assertions, then 16/16
+  managed checks green. Telemetry 436/436, Visuals 16/16, both Release builds and format checks passed
+  (`track-fix-*.log`). Independent review passed for the bounded fix; a mismatched fixture route can still produce a
+  generic test timeout instead of reporting the original failure. Broader Track guard acceptance remains open.
+- [x] **Track Android Ailoha — 2026-12-23**: Android 16 isolated `pixel_7_-_api_36_0`, Debug `0.1.2`, exact Track
+  patch on `93b9e15`. Inspected `track-ailoha-android-{atlas-entry,switch,settled}.png`: Yas Marina → Melbourne removed
+  the old outline while loading, then showed Melbourne's real 316-point GPS outline and cleared the loading message.
+  Jolpica calendar HTTP 403 did not block the switch. No native stale race was reproduced.
+- [ ] **Track Windows Ailoha**: not launched. Default unpackaged Debug identity shares the owner's database and
+  settings, and a process-only `LOCALAPPDATA` override did not redirect the known folder. The user chose an isolated
+  Windows profile; its identity/setup is pending. Do not use the current profile. No Windows screenshot exists for
+  this patch.
+- [x] **Integration — 2026-12-23** (`work/remaining-backlog-integration`): combines the reviewed docs and Track,
+  Results and Archive patches. Windows Debug runner recorded 24/24 named checks, exit 0 (`integration-debug-runner.log`);
+  Telemetry 436/436, Visuals 16/16, both Release builds and both format checks passed (`integration-track-release.log`).
+  Independent review approved the reconciliation, and the worktree reverse-checks against `integration-combined.patch`.
+  This is managed/build verification, not native acceptance.
+
 ## Nightmanager readiness (2026-12-20)
 
 - [x] Audited all six remaining `[ready]` items and consolidated the eight batch refs on

@@ -8,28 +8,32 @@ The workflows live in `.github/workflows/`. Pull-request checks, app releases, a
 
 | Event | Workflow | What runs |
 | --- | --- | --- |
-| A pull request targeting `master` | `ci.yml`, `blacktop-tests.yml` | Build, format, live-check compilation, and both Worker suites. No deployment credentials. |
-| Manual run from `master` | `deploy-workers.yml` | Test and deploy one selected Cloudflare Worker. Does not publish the app. |
-| A push to `master` | `release-alpha.yml` | the same tests, then Android + Windows builds, then a prerelease |
-| A `v*` tag, or a manual run | `release-alpha.yml` | as above, but the version is the tag's own name |
+| A pull request targeting `master`, or manual dispatch | `ci.yml`, `blacktop-tests.yml` | Build, test, format, compile live checks, run benchmarks, and run both Worker suites. No deployment credentials. |
+| Manual run from `master` | `deploy-workers.yml` | Test and deploy one selected Cloudflare Worker on `ubuntu-latest`. Does not publish the app. |
+| A push to `master` | `release-alpha.yml` | Telemetry tests, then Android + Windows builds and a prerelease with a run-number version. |
+| A `v*` tag push | `release-alpha.yml` | Same release pipeline, using the pushed tag. |
+| Manual dispatch | `release-alpha.yml` | Same pipeline; a branch ref uses a run-number version, a tag ref supplies the version for a `v`-prefixed release tag. Optional iOS simulator build. |
 
-A red test on `master` publishes nothing: `android`, `windows` and `ios` all `needs: [version, test]`. That is the reason
-`ci.yml` does not also run on `master` — one commit, one gate.
+A red release test publishes nothing: `android`, `windows` and `ios` all `needs: [version, test]`.
+`ci.yml` is not triggered by pushes to `master` and runs a broader set of checks than the release gate.
 
 ## `ci.yml` — the pull-request gate
 
-| Job | What it proves |
-| --- | --- |
-| `core` | domain and telemetry restore, build in Release, the telemetry suite, and `dotnet format --verify-no-changes` on the four projects that can be format-verified without an Android SDK |
-| `winui` | the renderer's 13 golden-image tests, on Windows. Not on Linux: `libSkiaSharp` is not on the image, and the goldens are pixel comparisons rendered on Windows, so a Linux font stack could not match them honestly |
-| `app-android` | the MAUI app compiled for `net11.0-android` on Linux |
-| `app-windows` | the MAUI app compiled for `net11.0-windows10.0.19041.0`, unpackaged, on Windows |
-| `live-checks` | every `tools/*.cs` still compiles. Those are file-based C# apps that read the real providers; they need the network, so they are compiled here and run by hand |
+| Job | Runner | What it proves |
+| --- | --- | --- |
+| `jolpica-cache` | `ubuntu-latest` | Jolpica Worker tests |
+| `core` | `ubuntu-latest` | builds Domain, Telemetry, Visuals and both test projects in Release; runs the Telemetry suite and checks format on Telemetry, Visuals and their test projects |
+| `winui` | `windows-latest` | Visuals suite: native Skia and the Windows font stack used to render the pixel goldens |
+| `app-android` | `ubuntu-latest` | the MAUI app builds for `net11.0-android` |
+| `app-windows` | `windows-latest` | the MAUI app builds for `net11.0-windows10.0.19041.0`, unpackaged |
+| `benchmarks` | `ubuntu-latest` | benchmarks compile and complete; timing reports are uploaded, not held to a threshold |
+| `live-checks` | `ubuntu-latest` | every `tools/*.cs` compiles; the provider checks themselves are run by hand |
 
-**Corrected 2026-11-29.** This section used to say the MAUI app was *deliberately* not in CI, and that was true of the
-workflow but wrong as a policy: the app is 79 of the files in a typical branch, and `release-alpha.yml` only compiled it
-*after* the merge. The three `app-*` jobs compile it before. They compile rather than package — no signing, no keystore,
-no artifact — which is enough for an `#if WINDOWS` that does not compile or an Android-only API used elsewhere.
+`blacktop-tests.yml` separately runs `blacktop-proxy` on `ubuntu-latest`, covering the Blacktop Worker and the
+Worker deployment helper tests.
+
+**Corrected 2026-11-29.** This section used to say the MAUI app was deliberately not in CI. The two `app-*` jobs now
+build it before merge, without release signing or artifact upload.
 
 Two things that had to change for those jobs to exist at all, both found by their first run:
 
@@ -45,14 +49,9 @@ Two things that had to change for those jobs to exist at all, both found by thei
    committed today, because that is the host this was written on; the others appear the first time CI or a Mac restores,
    and until they exist NuGet simply writes them.
 
-**No iOS job, and that is a third finding, measured the same way.** The iOS compile was written and run: the workload
-band .NET for iOS 27.2 requires **Xcode 27.2**, and `macos-latest` ships Xcode 26.0 through 26.6 — every version below
-the requirement, so `xcode-select` cannot close the gap and the build fails inside the SDK before compiling a line. A
-check that can never pass is worse than no check, so the job is gone from the gate rather than left red; the reason is
-written where the job was. `release-alpha.yml` keeps its iOS build, opt-in, on the same image — it will fail for the same
-reason the first time the box is ticked, loudly, which is the correct place for that discovery. Bringing iOS into this
-gate needs either a pinned workload band whose Xcode requirement the image satisfies (compiling against an older iOS SDK
-than the app ships with), or a runner image with Xcode 27.2.
+**No iOS job in the PR gate.** In the original attempt, .NET for iOS 27.2 required **Xcode 27.2**, while that
+`macos-latest` image had Xcode 26.0 through 26.6, so the build failed in the SDK. `release-alpha.yml` retains an
+opt-in iOS simulator job on `macos-latest`; the current hosted Xcode compatibility is not verified here.
 
 The app project still cannot be format-verified on a machine without the Android SDK, per `AGENTS.md`.
 
@@ -82,25 +81,28 @@ The app project still cannot be format-verified on a machine without the Android
 
 ## `release-alpha.yml` — an alpha prerelease
 
-Triggers: a push to `master`, a tag push (`v*`), or a manual run. It publishes the app and creates a **prerelease**,
-never a stable one. Every merge to `master` therefore publishes an alpha — that is the intended cost of having a release
-pipeline instead of hand-cut builds: the newest APK always matches the tip of `master`.
+Triggers: a push to `master`, a tag push (`v*`), or a manual run. A successful run publishes the app and creates a
+**prerelease**, never a stable release. A merge to `master` starts this pipeline without a separate release step.
 
-| Job | Artifact | Notes |
-| --- | --- | --- |
-| `test` | — | `dotnet test` over Domain + Telemetry: the gate every build job needs |
-| `android` | `*-Signed.apk` | only the signed output is uploaded; package `org.f1telemetry.companion`, version code = run number; fails if the signing secrets or signed APK are absent |
-| `windows` | `F1App-<version>-win-x64.zip` | `WindowsPackageType=None`, so it runs from a folder without an MSIX or a trusted certificate |
-| `ios` | `F1App-<version>-iossimulator.zip` | manual opt-in (`build_ios`): macOS minutes cost ten times Linux on a private repo, and an unsigned simulator build serves few people |
-| `release` | — | `gh release create --prerelease --generate-notes`, attaching what the three builds produced |
+| Job | Runner | Artifact | Notes |
+| --- | --- | --- | --- |
+| `version` | `ubuntu-latest` | — | derives the version from the ref or run number |
+| `test` | `ubuntu-latest` | — | runs `F1App.Telemetry.Tests` in Release; required by every app build |
+| `android` | `ubuntu-latest` | `org.f1telemetry.companion-Signed.apk` | only signed APKs are uploaded; version code = run number; fails if the signing secrets or signed APK are absent |
+| `windows` | `windows-latest` | `F1App-<version>-win-x64.zip` | `WindowsPackageType=None`, so it runs from a folder without an MSIX or a trusted certificate |
+| `ios` | `macos-latest` | `F1App-<version>-iossimulator.zip` | manual opt-in (`build_ios`); unsigned simulator artifact, not a prerelease attachment |
+| `release` | `ubuntu-latest` | — | waits for `version`, `android` and `windows`, then creates the prerelease with the Android APK and Windows ZIP |
 
 ### The version
 
 Every PR we open to `master` bumps the base version first (patch for fixes/chores, minor for user-facing features).
-The published version is derived from it: `0.1.2-alpha.<run number>`.
+The `version` job branches on `GITHUB_REF_TYPE`, not the event name:
 
-* a tag push keeps its own name — `v0.1.1-alpha.7` releases `0.1.1-alpha.7`;
-* anything else derives from the run number, so two manual runs cannot claim the same version and overwrite a release.
+* a tag ref (tag push or manual dispatch on a tag) supplies the build version after stripping a leading `v`, if
+  present. The release step then adds `v` back: `v0.1.1-alpha.7` keeps its release tag, while a manual dispatch on
+  `0.1.1-alpha.7` also releases under `v0.1.1-alpha.7`;
+* a branch ref (`master` push or manual dispatch on a branch) builds with `0.1.2-alpha.<run number>`
+  and releases under `v0.1.2-alpha.<run number>`.
 
 Keep the base version in sync in `env.BASE_VERSION` in both `release-alpha.yml` and `private-alpha.yml`, and in
 `ApplicationDisplayVersion` in the csproj. The rule is in `AGENTS.md`.
