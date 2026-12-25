@@ -1,4 +1,7 @@
+using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
+using System.Web;
 using F1App.Features.Compare;
 using F1App.Features.PitWall;
 using F1App.Features.Results;
@@ -27,6 +30,8 @@ var checks = new Func<Task>[]
     PitWallIdleDoesNotReportLoading,
     PitWallLateClassificationFailureKeepsTheReplacementLoading,
     TrackStopsLoadingWhenNeitherDriverHasAnOutline,
+    ResultsFixedContextLoadsOnlyTheChosenClassification,
+    ResultsKeylessContextDoesNotRequestClassificationOrReplay,
 };
 var failures = 0;
 foreach (var check in checks)
@@ -125,6 +130,70 @@ static async Task ResultsReloadKeepsSameClassificationAndReportsRefusal()
     Check(!fixture.ViewModel.IsBusy && fixture.ViewModel.Rows.Single() == row
         && fixture.ViewModel.Status.Contains(status, StringComparison.Ordinal)
         && fixture.ViewModel.Status.Contains("403", StringComparison.Ordinal), "A did not keep its classification and metadata alongside the refusal");
+}
+
+static async Task ResultsFixedContextLoadsOnlyTheChosenClassification()
+{
+    await using var fixture = new Fixture();
+    await fixture.LoadAAsync();
+    var selection = fixture.Selection.Current!;
+    var schedule = selection.Schedule!;
+    var slot = schedule.Sessions[1] with { Name = "Qualifying", Type = "Qualifying" };
+    schedule = schedule with { Sessions = schedule.Sessions.SetItem(1, slot) };
+    var standalone = fixture.ViewModel;
+    var standaloneRow = standalone.Rows.Single();
+    var standaloneSessions = standalone.SessionNames.ToArray();
+    var standaloneStatus = standalone.Status;
+    var generation = fixture.Runner.State.Generation;
+    var requestOffset = fixture.Transport.Requests.Count;
+    var context = fixture.CreateResultsViewModel();
+
+    context.SetSessionContext(schedule, slot);
+    await context.LoadContextAsync(schedule, slot, default);
+
+    var requests = fixture.Transport.Requests.Skip(requestOffset).ToArray();
+    // Laps starts each classification load; official results, grid and overtakes are separate enrichments.
+    var laps = requests.Where(static request => request.Endpoint == "laps").ToArray();
+    Check(laps.SequenceEqual([("laps", 2)]),
+        $"expected one primary laps request for session 2; got [{string.Join(", ", laps)}]");
+    Check(!requests.Any(static request => request.Endpoint is "sessions" or "meetings"), "context re-fetched a timetable");
+    Check(!requests.Any(static request => request.Endpoint is "location" or "car_data"), "context requested replay telemetry");
+    Check(fixture.Runner.State.Generation == generation && context.ReplayGeneration == 0
+        && !context.HasReplayLinks && context.ReplayStatus.Length == 0, "opening Results changed replay state");
+    Check(context.IsContextual && !context.IsBusy && context.SessionNames.Count == 0
+        && context.Headline == $"{schedule.MeetingName} · {slot.Name}" && context.Rows.SingleOrDefault()?.Code == "BBB",
+        "context did not settle on the fixed qualifying slot");
+    Check(ReferenceEquals(fixture.Selection.Current, selection), "context changed the shared race selection");
+    Check(!standalone.IsContextual && !standalone.IsBusy && ReferenceEquals(standalone.Rows.SingleOrDefault(), standaloneRow)
+        && standalone.Status == standaloneStatus && standalone.SessionNames.SequenceEqual(standaloneSessions),
+        "context changed the standalone Results selection");
+}
+
+static async Task ResultsKeylessContextDoesNotRequestClassificationOrReplay()
+{
+    await using var fixture = new Fixture();
+    await fixture.ViewModel.EnsureScheduleAsync(refresh: false, default);
+    var schedule = fixture.Selection.Current!.Schedule!;
+    var slot = schedule.Sessions[1] with { SessionKey = null, Source = "Blacktop" };
+    schedule = schedule with { Sessions = [slot] };
+    var requestCount = fixture.Transport.Requests.Count;
+    var generation = fixture.Runner.State.Generation;
+    var context = fixture.CreateResultsViewModel();
+
+    context.SetSessionContext(schedule, slot);
+    await context.LoadContextAsync(schedule, slot, default);
+    Check(fixture.Transport.Requests.Count == requestCount && fixture.Runner.State.Generation == generation,
+        "opening keyless Results attempted a request");
+    Check(!context.IsBusy && context.Rows.Count == 0 && !context.CanReplay && context.ReplayStatus.Length == 0
+        && context.Status.Contains(TimetableNotice.TimingsOnly, StringComparison.Ordinal),
+        "keyless Results did not settle with a timings-only reason and no replay attempt");
+
+    var status = context.Status;
+    await context.ReplaySelectedAsync(default);
+    Check(fixture.Transport.Requests.Count == requestCount && fixture.Runner.State.Generation == generation
+        && context.ReplayGeneration == 0 && !context.HasReplayLinks, "the keyless replay guard attempted a request");
+    Check(context.Status == status && context.ReplayStatus.Contains("publishes the timetable, not telemetry", StringComparison.Ordinal),
+        "the keyless replay guard did not explain the missing telemetry separately");
 }
 
 static async Task ReplayReplacementOnlyShowsLoadingForTheCurrentGeneration()
@@ -303,26 +372,29 @@ sealed class Fixture : IAsyncDisposable
     private readonly RaceVaultService _vault;
     private readonly SessionRunner _runner;
     private readonly RequestGate _gate = new(TimeSpan.FromMilliseconds(1), TimeProvider.System, burst: 50);
+    private readonly FixtureClock _time = new();
+    private readonly OpenF1Client _client;
+    private readonly OpenF1SessionTimingLoader _timing;
 
     public Fixture()
     {
         _http = new HttpClient(Transport);
-        var time = new FixtureClock();
-        var client = new OpenF1Client(_http, _gate);
-        var composer = new TimetableComposer(new OpenF1WeekendLoader(client, time), new BlacktopClient(_http, _gate, null), time);
-        _vault = new RaceVaultService(new JolpicaRaceVaultClient(_http, _gate), null, time, NullLogger<RaceVaultService>.Instance);
+        // Bypass the payload cache so a duplicate classification load reaches the transport.
+        _client = new OpenF1Client(_http, _gate);
+        var composer = new TimetableComposer(new OpenF1WeekendLoader(_client, _time), new BlacktopClient(_http, _gate, null), _time);
+        _vault = new RaceVaultService(new JolpicaRaceVaultClient(_http, _gate), null, _time, NullLogger<RaceVaultService>.Instance);
         var store = new TelemetrySnapshotStore();
         var clock = new SystemClock();
-        _runner = new SessionRunner(new OpenF1ReplayLoader(client, new OpenF1TrackOutlineLoader(client)),
-            new DefaultSessionResolver(composer, new OpenF1CircuitCatalogue(client), time), store, time, clock,
+        _runner = new SessionRunner(new OpenF1ReplayLoader(_client, new OpenF1TrackOutlineLoader(_client)),
+            new DefaultSessionResolver(composer, new OpenF1CircuitCatalogue(_client), _time), store, _time, clock,
             NullLogger<SessionRunner>.Instance);
-        Selection = new RaceSelectionService(_vault, composer, _runner, time);
-        var timing = new OpenF1SessionTimingLoader(client);
-        var context = new SessionContextService(client);
-        ViewModel = new ResultsViewModel(Selection, timing, _runner, client, time);
+        Selection = new RaceSelectionService(_vault, composer, _runner, _time);
+        _timing = new OpenF1SessionTimingLoader(_client);
+        var context = new SessionContextService(_client);
+        ViewModel = CreateResultsViewModel();
         Compare = new CompareViewModel(_runner, Selection);
         Timing = new TimingTowerViewModel(_runner, Selection, context);
-        PitWall = new PitWallViewModel(_runner, Selection, timing, client, store, context, clock);
+        PitWall = new PitWallViewModel(_runner, Selection, _timing, _client, store, context, clock);
     }
 
     public ResultsViewModel ViewModel { get; }
@@ -332,6 +404,8 @@ sealed class Fixture : IAsyncDisposable
     public RaceSelectionService Selection { get; }
     public SessionRunner Runner => _runner;
     public ResultsTransport Transport { get; } = new();
+
+    public ResultsViewModel CreateResultsViewModel() => new(Selection, _timing, _runner, _client, _time);
 
     public CircuitMapViewModel Track()
     {
@@ -370,11 +444,13 @@ sealed class Fixture : IAsyncDisposable
 
 sealed class ResultsTransport : HttpMessageHandler
 {
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<int, PendingLaps> _pending = new();
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<int, PendingLaps> _outlines = new();
+    private readonly ConcurrentDictionary<int, PendingLaps> _pending = new();
+    private readonly ConcurrentDictionary<int, PendingLaps> _outlines = new();
+    private readonly ConcurrentQueue<(string Endpoint, int SessionKey)> _requests = new();
     private static readonly string[] Codes = ["", "AAA", "BBB", "CCC"];
     private PendingLaps? _schedule;
 
+    public IReadOnlyCollection<(string Endpoint, int SessionKey)> Requests => _requests;
     public bool PublishReplaySamples { get; set; }
 
     public PendingLaps HoldLaps(int key) => _pending[key] = new PendingLaps();
@@ -393,7 +469,9 @@ sealed class ResultsTransport : HttpMessageHandler
     {
         var uri = request.RequestUri!;
         var endpoint = uri.Segments[^1];
-        var key = uri.Query.StartsWith("?session_key=", StringComparison.Ordinal) ? uri.Query[13] - '0' : 0;
+        var sessionKey = HttpUtility.ParseQueryString(uri.Query)["session_key"];
+        var key = sessionKey is null ? 0 : int.Parse(sessionKey, CultureInfo.InvariantCulture);
+        _requests.Enqueue((endpoint, key));
         if (endpoint is "sessions" or "meetings" && Interlocked.Exchange(ref _schedule, null) is { } schedule)
         {
             schedule.Entered.SetResult();
@@ -423,7 +501,7 @@ sealed class ResultsTransport : HttpMessageHandler
                 $$"""{"meeting_key":1,"session_key":{{i}},"session_name":"Session {{i}}","session_type":"{{(i == 3 ? "Race" : "Practice")}}","year":2026,"circuit_short_name":"Miami","location":"Miami","country_name":"USA","date_start":"2026-05-03T1{{i}}:00:00+00:00","date_end":"2026-05-03T1{{i}}:30:00+00:00"}""")) + "]",
             "meetings" => """[{"meeting_key":1,"meeting_name":"Miami Grand Prix","circuit_short_name":"Miami"}]""",
             "laps" => """[{"driver_number":44,"lap_number":1,"lap_duration":94.0}]""",
-            "drivers" => $$"""[{"driver_number":44,"name_acronym":"{{Codes[key]}}","team_colour":"E8002D"}]""",
+            "drivers" when key > 0 && key < Codes.Length => $$"""[{"driver_number":44,"name_acronym":"{{Codes[key]}}","team_colour":"E8002D"}]""",
             "location" when PublishReplaySamples && key == 3 && uri.Query.Contains("driver_number=44", StringComparison.Ordinal) => Outline(),
             "location" when PublishReplaySamples && key == 3 => """[{"driver_number":44,"date":"2026-05-03T10:00:00+00:00","x":0,"y":0},{"driver_number":44,"date":"2026-05-03T10:00:01+00:00","x":1,"y":0}]""",
             "car_data" when PublishReplaySamples && key == 3 => """[{"driver_number":44,"date":"2026-05-03T10:00:00+00:00","speed":301},{"driver_number":44,"date":"2026-05-03T10:00:01+00:00","speed":302}]""",
