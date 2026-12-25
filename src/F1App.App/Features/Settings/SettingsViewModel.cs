@@ -296,7 +296,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             var started = _timeProvider.GetUtcNow();
 
             // Frames are captured so the next live session yields an offline fixture for the parser.
-            var capturePath = Path.Combine(FileSystem.AppDataDirectory, "live-frames.jsonl");
+            var capturePath = Path.Combine(AppDataDirectory.Current, "live-frames.jsonl");
 
             var observation = await OfficialLiveTimingClient
                 .ObserveAsync(TimeSpan.FromSeconds(8), capturePath, cancellationToken)

@@ -12,6 +12,13 @@ items are marked done as they land).
   SQLite runner fixes, ledger reconciliation and a 15/15 benchmark rerun; see
   [post-merge follow-ups](findings.md#2026-12-25--post-merge-follow-up-wave). Automated checks pass; Ailoha/device/UI-execution
   and owner/hosted decisions remain listed in [tasks](tasks.md#post-merge-follow-up-wave-2026-12-25) and [TODOs](../../TODOs.md).
+- [Unblock wave 2 (2026-12-25)](findings.md#2026-12-25--unblock-wave-2-isolated-windows-lane-android-loadingnavigation-both-ui-suites-green):
+  added a Debug-only `F1APP_DATA_DIR` isolated app-data seam and fixed Windows flyout/tab interaction tests; Windows
+  Appium/WinCore `F1App.UITests.Windows` **7/7** passed and Android `F1App.UITests.Android` **7/7** passed. Windows
+  Ailoha captured populated Position changes, NORMALISED, Paddock profile, complete-season What-if unavailable and
+  Settings reminders unsupported; Android loading/navigation pass captured contextual Back bounds/scroll, ended
+  replay, loading and empty states. Owner Ailoha file log was appended 482 bytes by the first pre-guard launch;
+  later owner snapshots were unchanged. Remaining external/human gates and Track Follow residual remain open.
 - [Unblock wave (2026-12-25)](findings.md#2026-12-25--unblock-wave-honest-user-agent-populated-android-states-notifications-navigation):
   corrected the direct Jolpica 403 root cause (spoofed browser User-Agent; honest `f1telemetry/0.1` returns 200), which
   also unblocked populated Android Archive NORMALISED, Paddock Season profile, What-if, Android Season Detail Back and

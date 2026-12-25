@@ -49,8 +49,10 @@ did not rerun the device probe.
 
 - [x] The controlled late-photo completion did not restore stale art or credit, change loading or status,
   or trigger canvas invalidation after selection changed.
-- [ ] Stale outline, photo and auxiliary completions are all guarded consistently; errors follow the
-  same rule. This remains open beyond the controlled photo check.
+- [x] Stale outline, photo and auxiliary completions are guarded consistently; errors follow the
+  same rule. Implemented 2026-12-25: page/view-model generation guards and a stale-outline managed check passed
+  (`docs/agent/tasks.md`; PR #52). The controlled photo probe did not exercise these paths; page-level runtime
+  evidence remains open (Track Follow residual probe under an approved isolated profile).
 
 ## Not covered by the gated photo probe
 

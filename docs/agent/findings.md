@@ -2990,3 +2990,68 @@ owner-profile data was touched and no Windows app was launched. Ailoha CLI on Wi
 `ailoha broker start --foreground` even for `--help`; killed; direct adb/Appium used for Android instead. The
 researcher brief [`docs/research/2026-12-25-isolated-windows-ui-verification.md`](../research/2026-12-25-isolated-windows-ui-verification.md) and this entry record
 the prerequisites.
+
+## 2026-12-25 — Unblock wave 2: isolated Windows lane, Android loading/navigation, both UI suites green
+
+Branch `work/remaining-all` from `master` `3df3166`; no commit/push. Evidence:
+`C:/Users/eleft/AppData/Local/Temp/f1-win-unblock-evidence/`, `f1-win-verify/`, `f1-android-evidence/`.
+
+### Code changes
+
+- `src/F1App.App/Services/AppDataPath.cs` moved to `src/F1App.Telemetry/AppDataPath.cs` (pure `Resolve`, Debug-only
+  `F1APP_DATA_DIR` override) plus `src/F1App.App/Services/AppDataDirectory.cs`; `MauiProgram` database/logs,
+  `SettingsViewModel` live-frames and `FactsLoadingFixture` now use it. Release ignores the variable. Ailoha file logging
+  is disabled when the override is set because its logger otherwise uses the owner cache directory. Added
+  `AppDataPathTests` (linked via Telemetry project) and removed the linked App-project copy to avoid duplicate symbols.
+- `src/F1App.App/AppShell.cs`: desktop group tab now sets `Title = destination.Title` so the destination tab strip
+  exposes named tabs (WinCore interaction flows need them).
+- `tests/F1App.UITests.Windows/InteractionTests.cs`: flows now click the flyout group then the named destination tab;
+  the replay-selection flow picks the first completed replayable session (Practice 1) rather than the previous
+  entry, because Qualifying/later practices lack a drawable GPS lap.
+
+### Windows UI/Ailoha
+
+- Windows Appium WinCore: **7/7 passed in 29 s** (`uitests-windows-run3.log`) after two earlier failures exposed
+  the outdated flyout/expand selector and the non-replayable previous-session assumption; Debug build 0 warnings/0
+  errors; Telemetry seam tests pass Debug+Release; format checks clean.
+- **Owner-profile caveat (recorded honestly):** the first pre-guard launch (run1) appended 482 bytes to the owner
+  `%LOCALAPPDATA%\User Name\com.companyname.f1mauiapp\Cache\ailoha-logs\log-current.jsonl` via Ailoha's default
+  file logger. App Data/Settings were untouched; after disabling Ailoha file logging under the override, owner
+  snapshots before/after guarded launches and the full Appium run were byte-for-byte unchanged. No owner-profile
+  data was deleted or rewritten.
+- Windows Ailoha (Debug exe, `F1APP_DATA_DIR` temp; agent HTTP 9233; CLI not invoked): Position changes populated
+  (`22 drivers · 605 samples · 0:00–2:24:57`; `f1-win-verify/rd-09-ad85e20f0152.png`), NORMALISED unavailable then
+  populated after Paddock cached 506 rows (`run2-archive-normalised-populated.png`: Antonelli 411, Verstappen 321,
+  Russell 260, Hamilton 256, Norris 251, Leclerc 228; OFFICIAL restore `archive-13-official-restored.png`), Paddock
+  Max Verstappen populated 2026 profile (`paddock-04-max.png`: 19 of 23 classified 82.6%, 19 of 19 points-finish 100%,
+  -3.1 places), What-if complete-season explicit unavailable (`run2-whatif.png`), Settings SESSION REMINDERS disabled
+  unsupported state (`settings-00.png`).
+- Ticket B Windows contextual Back: Timing/Map Back returned to Results with identical link bounds and Weekend row/
+  CollectionView bounds preserved; native UIA focus remained `Open Navigation` rather than the exact replay link
+  (screenshot focus ring on Replay; documented fallback keyboard tab/click). No Narrator speech claim.
+
+### Android loading-feedback and Ticket B (2026-12-25)
+
+- Android Appium suite **7/7 passed** in 1 m 30 s after a healthy boot (`2026-12-25-uitests-android.log`).
+- Facts cold load settled before the first 0.6 s sample (20 real champions, cached 19:43, no `facts.loading`); cached
+  refresh kept rows + compact spinner + `loading champions...` and settled after ~80–90 s paced Jolpica wall to
+  cached 19:46. Season 2025 cold loading showed `season.loading`/`Loading calendar…` then settled in ~2.5 s to 2025
+  24 rounds. Standings loading→settled 25 drivers/11 teams. News cold `fetching feeds`→60 headlines ~11 s; refresh
+  kept rows but was not confirmed settled inside 25 s. Archive populated/empty search/records; Paddock populated
+  roster/profile/unavailable championship rank; Results real unavailable states. Not exercised: Settings live-feed
+  action, Race Detail/Position-changes loading (prior evidence), Archive download, News refused state.
+- Ticket B Android: Weekend Practice 1 `weekend.results.11429` bounds `[88,969][456,1095]` → Results links at
+  `results.replay.timing` `[42,701][1038,827]` / `results.replay.map` `[42,848][1038,974]` → Timing/Map native Back
+  preserved links/bounds and active page; ended replay kept last frame/rows (`t8b-*`). No focused node in touch mode;
+  no TalkBack speech claim.
+- `docs/superpowers/plans/2026-12-20-loading-feedback.md` Tasks 1–3 checked off with existing evidence; Task 4 remains
+  partially verified (above gaps + Windows Facts loading not captured).
+
+### Final branch verification (2026-12-25, `work/remaining-all`)
+
+- Telemetry: **527/527 passed**; Visuals: **27/27 passed**.
+- Windows Debug build (0 warnings/0 errors) and Windows Debug Appium/WinCore: **7/7 passed** (44 s); Release builds Windows
+  and Android: 0 warnings / 0 errors.
+- Android Debug build/install with embedded assemblies: 0 warnings / 0 errors; Android Appium: **7/7 passed**
+  (1 m 26 s).
+- Seven `dotnet format --verify-no-changes` checks clean; `git diff --check` clean.

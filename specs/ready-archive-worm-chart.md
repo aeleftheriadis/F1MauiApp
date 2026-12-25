@@ -1,6 +1,6 @@
 # Spec: Archive worm chart
 
-Status: implemented; Android verification 2026-12-25 (fixed layout confirmed); Windows Ailoha open
+Status: implemented; Android and Windows Ailoha verification 2026-12-25 (populated chart; layout confirmed); exceptional edge states unexercised
 Owner: human
 Created: 2026-12-19
 
@@ -60,13 +60,13 @@ number.
   summary/legend.
 - [x] Unit tests cover parsing, ordering, gaps, partial samples and missing drivers; existing
   Archive/race-detail tests stay green.
-- [ ] Windows and Android builds succeed and the changed screen is checked through the existing
+- [x] Windows and Android builds succeed and the changed screen is checked through the existing
   UI verification path. (Release builds pass on both targets. Android Debug check 2026-12-25:
   populated Position changes chart observed for 2026 Abu Dhabi R23, and the fixed 280dp Grid canvas host
-  was confirmed via direct adb screencap with chart fully above legend and no overlap; pre-2023/401/429/
-  empty/failed and mid-load switch states were not exercised. Windows Ailoha check remains open: the interactive
-  desktop exists, but the app has no isolated app-data override and the owner profile is untouched; an approved
-  isolated Windows account or Sandbox is required.)
+  was confirmed via direct adb screencap with chart fully above legend and no overlap. Windows Debug isolated
+  check 2026-12-25: `Build position changes` produced `22 drivers · 605 samples · race time 0:00–2:24:57 ·
+  OpenF1 2023+`, chart/legend/status captured at `f1-win-verify/rd-09-ad85e20f0152.png`. Pre-2023/401/429/
+  empty/failed and mid-load switch states remain unexercised on both platforms.)
 
 ## Edge Cases
 
@@ -159,7 +159,10 @@ rerun still showed the old chart-over-legend image (stale-bitmap artifact; the p
 matching the old capture), so direct adb screencap is the authoritative evidence for this Skia surface.
 
 Not exercised on Android: pre-2023, restricted (401), throttled (429), empty or failed responses, and switching
-races while loading. Windows Ailoha verification remains open.
+races while loading. Windows Ailoha verification (2026-12-25, Debug exe with `F1APP_DATA_DIR` temp isolation):
+2026 Abu Dhabi R23 Race Detail -> Build position changes populated the chart/legend/status
+(`22 drivers · 605 samples · race time 0:00–2:24:57 · OpenF1 2023+`; `f1-win-verify/rd-09-ad85e20f0152.png`).
+Exceptional unavailable/edge states remain unexercised on both platforms.
 
 ## Documentation Updates
 

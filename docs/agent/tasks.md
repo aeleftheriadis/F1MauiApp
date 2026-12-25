@@ -796,3 +796,30 @@ Full evidence: [findings](findings.md#2026-12-25--unblock-wave-honest-user-agent
 - [x] **Unused OpenSans fonts removed** with explicit owner approval: `OpenSans-Regular.ttf` and `OpenSans-Semibold.ttf`
   deleted; `OFL.txt` (Barlow licence) stays; no source references; Release builds and format checks pass.
 
+## Unblock wave 2 (2026-12-25)
+
+Branch `work/remaining-all` from `master` `3df3166`; full evidence:
+[findings](findings.md#2026-12-25--unblock-wave-2-isolated-windows-lane-android-loadingnavigation-both-ui-suites-green).
+
+- [x] **Windows isolated app-data seam** — moved `AppDataPath` to Telemetry (Debug-only `F1APP_DATA_DIR`), added
+  `AppDataDirectory`, updated DB/logs/live-frames/fixture and disabled Ailoha file logging under the override;
+  `AppDataPathTests` added. Release ignores the override. First pre-guard launch appended 482 bytes to the owner
+  Ailoha log; afterward owner snapshots stayed byte-for-byte unchanged.
+- [x] **Windows UI interaction suite** — fixed desktop tab `Title` and test helper to use flyout group + destination
+  tab and first replayable session; `F1App.UITests.Windows` **7/7 passed in 29 s**.
+- [x] **Windows Ailoha evidence** — populated Position changes, populated NORMALISED (after Paddock cached 506 rows),
+  populated Paddock profile, explicit What-if complete-season unavailable, Settings reminders unsupported; Contextual
+  Back preserves bounds/scroll but native UIA focus stayed `Open Navigation` (keyboard/click fallback; no Narrator claim).
+- [x] **Android loading/navigation pass** — `F1App.UITests.Android` **7/7 passed**; Facts cold/refresh, Season cold,
+  Standings, News, Archive, Paddock, Results states observed; Ticket B Android Back preserves contextual links and
+  Weekend row bounds/scroll; ended replay keeps final frame. Remaining loading gaps: Settings live-feed, Race
+  Detail/Position loading, Archive download, News refused/settled refresh, Windows Facts loading.
+- [x] **Plan/spec reconciliation** — loading-feedback plan Tasks 1–3 checked off; stale replay-tick/session-notification/
+  Track/Windows-UI/TODOs statuses updated; Windows Ailoha evidence recorded for worm chart, normalised, Paddock and
+  What-if (with documented Android clock-shift caveat).
+- [ ] Remaining external/human gates: native Narrator/app-specific TalkBack speech, OS-disabled notification branch,
+  Gate B, physical phone, iOS, live timing, owner decisions, optional backfill; Track Follow residual runtime probe
+  not reproduced.
+- [x] **Final branch verification (2026-12-25):** Telemetry 527/527, Visuals 27/27, Windows Appium 7/7 (44 s),
+  Android Appium 7/7 (1 m 26 s), Windows/Android Release builds 0/0, seven format checks clean, `git diff --check` clean.
+

@@ -1,6 +1,7 @@
 #if DEBUG && FACTS_LOADING_UI_TEST
 using System.Collections.Concurrent;
 using System.Net;
+using F1App.Services;
 
 namespace F1App.Features.Facts;
 
@@ -13,7 +14,7 @@ internal sealed class FactsLoadingFixture : HttpMessageHandler
 
     public FactsLoadingFixture()
     {
-        var root = Path.Combine(FileSystem.AppDataDirectory, "facts-loading-fixture");
+        var root = Path.Combine(AppDataDirectory.Current, "facts-loading-fixture");
         var run = Guid.NewGuid().ToString("N");
         _directory = Path.Combine(root, run);
         Directory.CreateDirectory(_directory);

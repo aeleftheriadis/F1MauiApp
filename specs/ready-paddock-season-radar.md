@@ -1,6 +1,6 @@
 # Spec: Paddock season profile (radar alternative)
 
-Status: implemented; Android populated and unavailable states verified 2026-12-25; Windows Ailoha open
+Status: implemented; Android and Windows populated/unavailable verification 2026-12-25
 Owner: human
 Created: 2026-12-19
 
@@ -85,12 +85,13 @@ driver while a profile read is pending cannot let the stale read overwrite the c
   partial season, grid unavailable, zero/ties, team changes and the no-network/no-backfill path;
   existing Paddock/standings/duel tests stay green; Telemetry tests and Windows/Android Release
   builds pass.
-- [ ] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
-  (Android verified 2026-12-25; Windows blocked on an approved isolated Windows account/Sandbox). Android observed
-  the unavailable state, then after the honest HTTP User-Agent fix populated 2026 rows: Kimi Antonelli profile
-  `23 races ... through round 23`, `22 of 23 (95.7%)` classified finishes, `21 of 22 (95.5%)` points-finish rate,
-  `-1.1 places` grid-to-finish delta (`unblock-04-paddock-profile.png/.xml`). Other unavailable variants (all
-  retirements, grid missing, driver switch/stale-read race) were not exercised.
+- [x] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
+  (Android verified 2026-12-25: unavailable state and populated 2026 Kimi Antonelli profile `23 races ... through
+  round 23`, `22 of 23 (95.7%)` classified finishes, `21 of 22 (95.5%)` points-finish rate, `-1.1 places`
+  grid-to-finish (`unblock-04-paddock-profile.png/.xml`). Windows verified 2026-12-25 in the isolated lane:
+  populated Max Verstappen 2026 profile `23 races ... through round 23 · 23 VER entries`, `19 of 23 (82.6%)`
+  classified, `19 of 19 (100%)` points-finish, `-3.1 places` grid-to-finish (`f1-win-verify/paddock-04-max.png`).
+  Cold/all-retirements/grid-missing and driver-switch/stale-read variants remain unexercised.)
 
 ## Edge Cases
 
@@ -184,7 +185,10 @@ Jolpica returned 200 and Paddock cached 506 real `season_results` rows for 2026 
 for Kimi Antonelli showed populated axes: `23 races in 2026 through round 23 · 23 ANT entries`, classified
 finishes `22 of 23 (95.7%)`, points-finish rate `21 of 22 (95.5%)`, and grid-to-finish `-1.1 places over 22
 classified races` (`%TEMP%/f1-android-evidence/unblock-03-paddock.xml`, `unblock-04-paddock-profile.png/.xml`).
-The unavailable-state and accessible-description evidence above remains valid for a cold cache.
+The unavailable-state and accessible-description evidence above remains valid for a cold cache. Windows isolated-lane
+verification later on 2026-12-25 captured the 2026 Max Verstappen populated profile (`f1-win-verify/paddock-04-max.png`:
+23 races through round 23, 19 of 23 classified 82.6%, 19 of 19 points-finish 100%, -3.1 places grid-to-finish) after
+Paddock cached 506 real 2026 rows; the initial pre-cache unavailable state was also observed (`paddock-00.png`).
 
 ## Documentation Updates
 
@@ -196,6 +200,5 @@ table above is the source of truth for definitions, source and coverage.
 - **Resolved 2026-12-25:** at least three honest axes exist from cached Grand Prix classifications;
   a compact text panel is used instead of a radar, with grid coverage as the limit. A season with no
   cached rows or missing grid data shows the explicit unavailable note by design.
-- Windows Ailoha verification remains blocked on an approved isolated Windows account or Windows Sandbox; the
-  interactive desktop exists but the app has no app-data override and the owner profile is untouched. Android
-  populated/unavailable states are verified; the remaining cold/unavailable variants are listed above.
+- Both platforms now have populated and unavailable Ailoha evidence. Remaining cold/all-retirement/grid-missing and
+  stale-read variants are edge cases, not blockers for the measured 2026 profile.

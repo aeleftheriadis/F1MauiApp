@@ -65,5 +65,13 @@ Use a device session serially on each platform so parallel lanes cannot move eac
 
 ## Closeout
 
+**Execution notes 2026-12-25:** Ticket A Android suite passed 7/7 on emulator-5554 twice (after healthy boot). Ticket B
+Android and Windows isolated-lane contextual Back preserved Results link bounds and Weekend row/CollectionView bounds/scroll;
+Windows native UIA focus stayed `Open Navigation` rather than the exact replay link (documented keyboard/click fallback).
+Ticket C Android Season Detail Back returned with R01/R02 bounds preserved. Ticket D future-row reason/zero detail-open was
+captured on Android with the emulator clock temporarily moved to 2026-03-01 over cached published calendar (not the
+plan's no-clock rule; Windows future-row capture remains open). Ticket E native Narrator/app-specific TalkBack speech
+remains human-pending. Evidence: `docs/agent/findings.md#2026-12-25--unblock-wave-2-isolated-windows-lane-android-loadingnavigation-both-ui-suites-green`.
+
 - [ ] For each result, record commit/build, device, route, evidence paths, and status (`pass`, `fail`, `data blocked`, `environment blocked`, or `human pending`) in [findings](../../agent/findings.md). Update only the supported acceptance boxes in the spec and mirror status in [tasks](../../agent/tasks.md) and §T.8 of [the project plan](../../plan.md). Keep repeatable steps in the walkthrough instead of duplicating them in findings.
 - [ ] If an approved product fix is needed, reproduce red before editing, make the smallest fix on the owning page, and rerun the affected native route. Build Windows and Android and inspect Ailoha screenshots on both; mark any unavailable platform explicitly. Use existing regression seams. No commit, PR, issue closure, or worktree cleanup without the applicable operator instruction.

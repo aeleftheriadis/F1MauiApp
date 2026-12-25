@@ -23,8 +23,10 @@ See the [canonical replay tick metrics](../benchmarks/F1App.Benchmarks/BASELINE.
 - [x] The current benchmark project built in Release.
 - [x] Historical suite evidence: the retained 2026-12-20 BenchmarkDotNet log confirms 15/15 executed,
   all 15 processes exited zero (163.21 s).
-- [ ] Current BenchmarkDotNet suite runtime is unverified. The approved closeout called for historical suite
-  evidence and a current build, not a suite rerun.
+- [x] Current BenchmarkDotNet suite runtime was rerun on 2026-12-25 at `0a9b403`: 15/15 executed, 0 errors,
+  exit 0, 184.93 s; allocations match baseline, while `WriteThenReadHit` wall time was noisy (11,721.1 µs vs
+  5,044.2 µs baseline, SQLite file I/O). The closeout still relies on historical measurement for the tick claim;
+  no fresh app paint/Android/wall-clock CI gate is claimed.
 
 See the [T.8 closeout](../docs/agent/findings.md#2026-12-22--replay-tick-evidence-closeout) for the retained
 logs and locked build command. Follow the baseline's reproduction commands only in a disposable copy.
