@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
 using F1App.Services;
+using F1App.Telemetry.Facts;
 using F1App.Telemetry.Providers;
 using F1App.Telemetry.Timing;
 using F1App.Theme;
@@ -35,6 +36,7 @@ public sealed partial class ResultsViewModel : ObservableObject
     private readonly OpenF1SessionTimingLoader _timingLoader;
     private readonly SessionRunner _runner;
     private readonly OpenF1Client _client;
+    private readonly JolpicaRaceDetailClient _jolpica;
     private readonly TimeProvider _timeProvider;
     private RaceReference? _race;
     private WeekendSchedule? _schedule;
@@ -51,18 +53,21 @@ public sealed partial class ResultsViewModel : ObservableObject
         OpenF1SessionTimingLoader timingLoader,
         SessionRunner runner,
         OpenF1Client client,
+        JolpicaRaceDetailClient jolpica,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(selection);
         ArgumentNullException.ThrowIfNull(timingLoader);
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(jolpica);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _selection = selection;
         _timingLoader = timingLoader;
         _runner = runner;
         _client = client;
+        _jolpica = jolpica;
         _timeProvider = timeProvider;
         _selection.Changed += OnSelectionChanged;
 
@@ -312,6 +317,14 @@ public sealed partial class ResultsViewModel : ObservableObject
 
             if (loaded is not SessionTiming timing)
             {
+                if (loaded is HttpFailure restriction
+                    && OpenF1Access.IsSessionRestriction(restriction)
+                    && TryResolveJolpicaRace(slot, out var race))
+                {
+                    await LoadJolpicaClassificationAsync(slot, race, load, cancellationToken).ConfigureAwait(true);
+                    return;
+                }
+
                 Status = WithClassification(loaded switch
                 {
                     HttpFailure failure when OpenF1Access.IsSessionRestriction(failure) => OpenF1Access.RestrictedDuringSession,
@@ -393,6 +406,124 @@ public sealed partial class ResultsViewModel : ObservableObject
         _classificationStatus = string.Empty;
         OnPropertyChanged(nameof(IsColdLoading));
         OnPropertyChanged(nameof(ShowResults));
+    }
+
+    /// <summary>Maps a restricted OpenF1 race session back to the date-verified Jolpica season/round.</summary>
+    private bool TryResolveJolpicaRace(SessionSlot slot, out RaceReference race)
+    {
+        race = null!;
+        if (!slot.Type.Contains("Race", StringComparison.OrdinalIgnoreCase)
+            || _selection.Current?.Race is not { Round: > 0, Season: >= 1950 } current)
+        {
+            return false;
+        }
+
+        var raceDate = DateOnly.FromDateTime(slot.Start.UtcDateTime);
+        if (current.Season != slot.Start.UtcDateTime.Year
+            || current.Date != raceDate
+            || (_schedule is not null && current.MeetingKey is { } meetingKey && _schedule.MeetingKey != meetingKey))
+        {
+            return false;
+        }
+
+        race = current;
+        return true;
+    }
+
+    /// <summary>Shows Jolpica's classification when OpenF1 refuses a live-session race request.</summary>
+    private async Task LoadJolpicaClassificationAsync(
+        SessionSlot slot,
+        RaceReference race,
+        long load,
+        CancellationToken cancellationToken)
+    {
+        Status = WithClassification($"OpenF1 restricted · loading {slot.Name} classification from Jolpica");
+        var loaded = await _jolpica
+            .GetClassificationAsync(race.Season, race.Round, cancellationToken)
+            .WaitAsync(cancellationToken)
+            .ConfigureAwait(true);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (load != _selectionLoad)
+        {
+            return;
+        }
+
+        if (loaded is not RaceDetail detail || detail.Classification.IsEmpty)
+        {
+            var reason = loaded is RaceDetail
+                ? "no Jolpica classification rows published for this race"
+                : FetchStatus.Describe(loaded, "Jolpica classification");
+            Status = WithClassification($"{OpenF1Access.RestrictedDuringSession} · {reason}", retained: true);
+            return;
+        }
+
+        if (detail.Date != race.Date)
+        {
+            Status = WithClassification(
+                $"{OpenF1Access.RestrictedDuringSession} · Jolpica classification did not match this race date",
+                retained: true);
+            return;
+        }
+
+        Rows.Clear();
+        foreach (var row in detail.Classification)
+        {
+            Rows.Add(ToFallbackRow(row));
+        }
+
+        _classificationStatus = $"{detail.Classification.Length} drivers · {slot.Start.ToLocalTime().ToString("ddd dd MMM HH:mm", Dates.Culture)} · Jolpica classification · OpenF1 restricted";
+        Status = _classificationStatus;
+    }
+
+    private static TimingDisplayRow ToFallbackRow(RaceClassificationRow row)
+    {
+        var neutral = Color.FromArgb("#94A3B8");
+        var position = string.IsNullOrWhiteSpace(row.Position) ? "—" : row.Position;
+        var code = string.IsNullOrWhiteSpace(row.DriverCode) ? row.DriverName : row.DriverCode;
+        var official = DescribeFallbackOfficial(row);
+        var accessible = string.IsNullOrWhiteSpace(official)
+            ? $"{row.DriverName}, position {position}, {row.Constructor}"
+            : $"{row.DriverName}, position {position}, {row.Constructor}, {official}";
+
+        return new TimingDisplayRow(
+            position,
+            code,
+            "—",
+            "—",
+            "—",
+            "—",
+            neutral,
+            neutral,
+            neutral,
+            "—",
+            "—",
+            "—",
+            neutral,
+            accessible,
+            official);
+    }
+
+    private static string DescribeFallbackOfficial(RaceClassificationRow row)
+    {
+        var parts = new List<string>();
+        if (row.Points > 0)
+        {
+            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{row.Points:0.#} pts"));
+        }
+
+        if (!string.IsNullOrWhiteSpace(row.Status))
+        {
+            parts.Add(row.Status);
+        }
+
+        if (row.Grid is { } grid && grid > 0
+            && int.TryParse(row.Position, NumberStyles.Integer, CultureInfo.InvariantCulture, out var finish)
+            && finish > 0)
+        {
+            parts.Add($"places {new PlacesGained(grid, finish).Describe()}");
+        }
+
+        return string.Join(" · ", parts);
     }
 
     private string WithClassification(string message, bool retained = false) => Rows.Count == 0

@@ -12,6 +12,11 @@ items are marked done as they land).
   SQLite runner fixes, ledger reconciliation and a 15/15 benchmark rerun; see
   [post-merge follow-ups](findings.md#2026-12-25--post-merge-follow-up-wave). Automated checks pass; Ailoha/device/UI-execution
   and owner/hosted decisions remain listed in [tasks](tasks.md#post-merge-follow-up-wave-2026-12-25) and [TODOs](../../TODOs.md).
+- [Unblock wave 3 (2026-12-25)](findings.md#2026-12-25--unblock-wave-3-jolpica-backed-results-fallback):
+  implemented Race-only Jolpica classification fallback when OpenF1 returns `401`: date-verified selected
+  `(season, round)`, classification-only fetch, explicit source status, `—` for OpenF1-only columns; Practice/qualifying
+  remain signposted. Verified by Telemetry 528/528, Visuals 27/27 and `ResultsSelectionChecks` 30/30; device fallback
+  capture is blocked because OpenF1 `401` cannot be induced without changing provider access.
 - [Unblock wave 2 (2026-12-25)](findings.md#2026-12-25--unblock-wave-2-isolated-windows-lane-android-loadingnavigation-both-ui-suites-green):
   added a Debug-only `F1APP_DATA_DIR` isolated app-data seam and fixed Windows flyout/tab interaction tests; Windows
   Appium/WinCore `F1App.UITests.Windows` **7/7** passed and Android `F1App.UITests.Android` **7/7** passed. Windows

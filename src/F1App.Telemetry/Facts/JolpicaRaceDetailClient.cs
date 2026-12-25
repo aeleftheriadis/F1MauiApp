@@ -56,8 +56,52 @@ public sealed class JolpicaRaceDetailClient
     public Task<FetchResult<RaceDetail>> GetAsync(int season, int round, CancellationToken cancellationToken) =>
         GetAsync(season, round, onSnapshot: null, cancellationToken);
 
+    /// <summary>Loads only the race classification, without requesting qualifying or pit stops.</summary>
+    public Task<FetchResult<RaceDetail>> GetClassificationAsync(int season, int round, CancellationToken cancellationToken) =>
+        GetClassificationAsync(season, round, onSnapshot: null, cancellationToken);
+
     /// <summary>Opts in to the Worker for classification when a callback is supplied.</summary>
     public async Task<FetchResult<RaceDetail>> GetAsync(
+        int season,
+        int round,
+        Action<DateTimeOffset>? onSnapshot,
+        CancellationToken cancellationToken)
+    {
+        var (result, race) = await ReadClassificationAsync(season, round, onSnapshot, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (result is not RaceDetail detail || race is null)
+        {
+            return result;
+        }
+
+        var qualifying = await ReadOptionalAsync(() => GetQualifyingAsync(season, round, cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
+        var stops = await ReadOptionalAsync(() => GetPitStopsAsync(season, round, Names(race.Results), cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
+
+        return detail with
+        {
+            Qualifying = qualifying.Rows,
+            PitStops = stops.Rows,
+            QualifyingUnavailable = qualifying.Unavailable,
+            PitStopsUnavailable = stops.Unavailable,
+        };
+    }
+
+    /// <summary>Loads only the race classification, optionally through a Worker snapshot.</summary>
+    public async Task<FetchResult<RaceDetail>> GetClassificationAsync(
+        int season,
+        int round,
+        Action<DateTimeOffset>? onSnapshot,
+        CancellationToken cancellationToken)
+    {
+        var (result, _) = await ReadClassificationAsync(season, round, onSnapshot, cancellationToken)
+            .ConfigureAwait(false);
+        return result;
+    }
+
+    private async Task<(FetchResult<RaceDetail> Result, JolpicaRaceDetailRace? Race)> ReadClassificationAsync(
         int season,
         int round,
         Action<DateTimeOffset>? onSnapshot,
@@ -78,39 +122,32 @@ public sealed class JolpicaRaceDetailClient
 
         if (classification is not JolpicaRaceDetailResultsPayload payload)
         {
-            return FetchResultForwarding.ForwardNonValue<JolpicaRaceDetailResultsPayload, RaceDetail>(classification);
+            return (FetchResultForwarding.ForwardNonValue<JolpicaRaceDetailResultsPayload, RaceDetail>(classification), null);
         }
 
         var races = payload.MrData?.RaceTable?.Races;
         if (races is null)
         {
-            return new HttpFailure(502, "Jolpica classification missing the race list");
+            return (new HttpFailure(502, "Jolpica classification missing the race list"), null);
         }
 
         if (races.Count == 0)
         {
-            return new NothingPublished($"no classification published for {season} round {round}");
+            return (new NothingPublished($"no classification published for {season} round {round}"), null);
         }
 
         var race = races[0];
-        var qualifying = await ReadOptionalAsync(() => GetQualifyingAsync(season, round, cancellationToken), cancellationToken)
-            .ConfigureAwait(false);
-        var stops = await ReadOptionalAsync(() => GetPitStopsAsync(season, round, Names(race.Results), cancellationToken), cancellationToken)
-            .ConfigureAwait(false);
-
-        return new RaceDetail(
+        var detail = new RaceDetail(
             Season: season,
             Round: round,
             RaceName: race.RaceName ?? "unknown",
             CircuitName: race.Circuit?.CircuitName ?? "unknown",
             Date: DateOnly.TryParse(race.Date, CultureInfo.InvariantCulture, out var date) ? date : default,
             Classification: (race.Results ?? []).Select(ToClassification).ToImmutableArray(),
-            Qualifying: qualifying.Rows,
-            PitStops: stops.Rows)
-        {
-            QualifyingUnavailable = qualifying.Unavailable,
-            PitStopsUnavailable = stops.Unavailable,
-        };
+            Qualifying: [],
+            PitStops: []);
+
+        return (detail, race);
     }
 
     private async Task<JolpicaRaceDetailResultsPayload?> ReadClassificationSnapshotAsync(
@@ -247,7 +284,10 @@ public sealed class JolpicaRaceDetailClient
             Points: double.TryParse(result.Points, NumberStyles.Float, CultureInfo.InvariantCulture, out var points)
                 ? points
                 : 0d,
-            Status: result.Status ?? string.Empty);
+            Status: result.Status ?? string.Empty)
+        {
+            DriverCode = result.Driver?.Code ?? string.Empty,
+        };
 
     private static string Name(JolpicaDriverRef? driver)
     {

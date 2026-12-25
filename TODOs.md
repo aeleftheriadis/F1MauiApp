@@ -158,12 +158,14 @@ Nightmanager implementation queue.
   - Closeout 2026-12-25: decision is already recorded in `docs/agent/tasks.md` (Plan D): keep Timing/Compare/Pit wall with explicit unavailable states; no empty/simulated replay screens and no deletion.
   - Notes: Reconciled with `docs/plan.md` §D; no code change.
 
-- [blocked] Decide Jolpica-backed Results fallback
+- [done] Decide Jolpica-backed Results fallback
 
   - Spec: —
   - Scope: Decide whether Results should fall back to Jolpica classification when OpenF1 is restricted.
   - Acceptance: Record the product decision; do not duplicate Archive race detail unless approved.
-  - Notes: Source `docs/plan.md` §F and `docs/agent/tasks.md`. Blocked on owner decision. Correction 2026-12-25: direct Jolpica is no longer 403 after the honest User-Agent fix; the decision is now whether Results should optionally use Jolpica when OpenF1 is restricted, not a 403 workaround.
+  - Closeout 2026-12-25: Race-only fallback implemented. When OpenF1 returns `401` for a Race session, Results maps the weekend back to the date-verified selected `(season, round)` and fetches Jolpica classification only (no qualifying/pit-stop requests). Rows show position, driver code, constructor, points, status and places; unavailable timing columns render as `—`; status names `Jolpica classification · OpenF1 restricted`. Practice/qualifying stay on the OpenF1-only signpost. Archive remains the full classification/qualifying/pit-stop detail screen.
+  - Verified: Telemetry 528/528, Visuals 27/27, `ResultsSelectionChecks` 30/30 (including restricted Race fallback and restricted Practice no-fallback), Windows Appium 7/7, Windows/Android builds clean. Device fallback state not captured because OpenF1 401 cannot be induced without altering provider access; Android UI suite rerun was blocked by a fresh-boot system-UI ANR dialog.
+  - Notes: Source `docs/plan.md` §F and `docs/agent/tasks.md`. Correction 2026-12-25: direct Jolpica is no longer 403 after the honest User-Agent fix; the decision is now whether Results should optionally use Jolpica when OpenF1 is restricted, not a 403 workaround.
 
 - [blocked] Decide Worker aggregate adoption
 

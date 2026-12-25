@@ -460,9 +460,7 @@ with no hint that the same race's classification, qualifying and pit stops were 
 say so (`OpenF1Access`, pinned by `OpenF1AccessTests`), and only the `401` case claims it — a `503` is still an
 outage and reads as one.
 
-**Open, deliberately not built:** making Results itself fall back to a Jolpica classification. It would duplicate
-Archive → race detail with fewer columns (no sectors, no tyre age, no intervals) and needs the weekend's OpenF1
-session key mapped back to a `(season, round)` pair. Worth doing only if the signpost proves people miss it.
+**Decided and built 2026-12-25:** making Results itself fall back to a Jolpica race classification. When OpenF1 returns `401` for a Race session, Results maps the weekend back to the date-verified selected `(season, round)` and fetches only `/{season}/{round}/results.json` (no qualifying or pit-stop requests). It shows position, driver code, constructor, points, status and places; columns OpenF1 alone fills (best lap, sectors, gap, tyre, pit count) render as `—`, and the status line names `Jolpica classification · OpenF1 restricted`. Practice and qualifying sessions stay on the OpenF1-only signpost; Archive → race detail remains the full classification/qualifying/pit-stop screen. Device fallback capture remains unexercised because an OpenF1 `401` cannot be induced without altering provider access.
 
 ## G. A backend in front of a keyed source? — DECIDED 2026-11-28, HEADING CORRECTED 2026-11-29
 

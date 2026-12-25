@@ -310,7 +310,11 @@ public sealed record RaceClassificationRow(
     int? Grid,
     int? Laps,
     double Points,
-    string Status);
+    string Status)
+{
+    /// <summary>Three-letter driver code when the provider publishes one; empty when it does not.</summary>
+    public string DriverCode { get; init; } = string.Empty;
+}
 
 /// <summary>One car's qualifying session.</summary>
 /// <param name="Position">Grid slot earned.</param>

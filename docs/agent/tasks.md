@@ -315,10 +315,12 @@ Open items from docs/plan.md (source of truth for detail and status):
       from data already fetched → car/team pages last, since they may have no licit open source. RULE (2026-11-28):
       a screen whose dataset research cannot verify is NOT built — no placeholder screens, no "not available" page.
       The research document records each drop.
-- [~] Provider fallback when OpenF1 is restricted mid-session — 2026-11-28: the capability matrix is measured and
+- [x] Provider fallback when OpenF1 is restricted mid-session — 2026-11-28: the capability matrix is measured and
       written (docs/plan.md §F). Done: the OpenF1-only screens now name the paywall and point at Archive → race
-      detail instead of saying "unavailable" (OpenF1Access + 3 tests). Open, deliberately: a Jolpica-backed Results
-      screen, which would duplicate the existing race detail with fewer columns.
+      detail instead of saying "unavailable" (OpenF1Access + 3 tests). **Jolpica-backed Results fallback done
+      2026-12-25:** Race-only `401` fallback uses the date-verified selected season/round and fetches classification
+      only; timing columns stay `—` and the status line names the source. Practice/qualifying keep the signpost; Archive
+      remains the full race detail. See `docs/agent/findings.md` (Unblock wave 3).
 - [~] Combine OpenF1 + Jolpica + Blacktop — 2026-11-28: seam built and verified live (docs/plan.md §H). Done:
       `SessionSlot` carries an optional key + `Source`, `TimetableComposer` falls back OpenF1 → Blacktop and reports
       `TelemetryAvailable: false`, `BlacktopClient` speaks to either the provider or a personal proxy, and the proxy
@@ -822,4 +824,19 @@ Branch `work/remaining-all` from `master` `3df3166`; full evidence:
   not reproduced.
 - [x] **Final branch verification (2026-12-25):** Telemetry 527/527, Visuals 27/27, Windows Appium 7/7 (44 s),
   Android Appium 7/7 (1 m 26 s), Windows/Android Release builds 0/0, seven format checks clean, `git diff --check` clean.
+
+## Unblock wave 3 (2026-12-25)
+
+Branch `work/jolpica-results-fallback` from `master` `aee4e0e`; full evidence:
+[findings](findings.md#2026-12-25--unblock-wave-3-jolpica-backed-results-fallback).
+
+- [x] **Jolpica-backed Results fallback** — Race-only `401` fallback with date-verified selected season/round;
+  classification-only Jolpica read; position/code/constructor/points/status/places rows; `—` for OpenF1-only columns;
+  explicit `Jolpica classification · OpenF1 restricted` status; Practice/qualifying keep the signpost.
+- [x] **Verification** — Telemetry 528/528, Visuals 27/27, `ResultsSelectionChecks` 30/30; Windows Appium 7/7 (43 s);
+  Windows/Android Release builds and Android Debug build/install 0 warnings/0 errors; Domain/Telemetry/Telemetry.Tests
+  format checks clean; `git diff --check` clean.
+- [ ] Device fallback screenshot/Ailoha state remains unexercised because an OpenF1 `401` cannot be induced without
+  altering provider access; existing UI suites do not cover the fallback branch. Android UI suite rerun was blocked by
+  a fresh-boot `com.android.systemui` ANR dialog over the focused app; recorded in findings.
 

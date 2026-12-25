@@ -38,6 +38,8 @@ var checks = new Func<Task>[]
     TrackStopsLoadingWhenNeitherDriverHasAnOutline,
     ResultsFixedContextLoadsOnlyTheChosenClassification,
     ResultsKeylessContextDoesNotRequestClassificationOrReplay,
+    ResultsRestrictedRaceFallsBackToJolpicaClassification,
+    ResultsRestrictedPracticeDoesNotFallback,
     SeasonFutureRaceDetailsShowReasonAndDoNotOpen,
     CircuitMapViewModelSeasonChecks.TrackObsoleteCatalogueSuccessKeepsActiveAtlasSelection,
     CircuitMapViewModelSeasonChecks.TrackObsoleteCatalogueRefusalKeepsActiveAtlasLoading,
@@ -231,6 +233,73 @@ static async Task ResultsFixedContextLoadsOnlyTheChosenClassification()
     Check(!standalone.IsContextual && !standalone.IsBusy && ReferenceEquals(standalone.Rows.SingleOrDefault(), standaloneRow)
         && standalone.Status == standaloneStatus && standalone.SessionNames.SequenceEqual(standaloneSessions),
         "context changed the standalone Results selection");
+}
+
+static async Task ResultsRestrictedRaceFallsBackToJolpicaClassification()
+{
+    await using var fixture = new Fixture();
+    var race = new RaceReference(
+        2026,
+        1,
+        "Miami Grand Prix",
+        "miami",
+        "Miami",
+        "USA",
+        new DateOnly(2026, 5, 3),
+        MeetingKey: 1);
+    Check(await fixture.Selection.SelectAsync(race, default), "fixture race schedule did not resolve");
+    await fixture.ViewModel.EnsureScheduleAsync(refresh: false, default);
+
+    var held = fixture.Transport.HoldLaps(3);
+    var pending = fixture.ViewModel.SelectSessionAsync(2, default);
+    await held.Entered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+    held.Response.SetResult(HttpStatusCode.Unauthorized);
+    await pending;
+
+    Check(!fixture.ViewModel.IsBusy && fixture.ViewModel.Rows.Count == 2,
+        $"restricted race did not settle on Jolpica rows: busy={fixture.ViewModel.IsBusy}, rows={fixture.ViewModel.Rows.Count}, status='{fixture.ViewModel.Status}'");
+    var first = fixture.ViewModel.Rows[0];
+    Check(first.Position == "1" && first.Code == "NOR" && first.BestLap == "—"
+        && first.Sector1 == "—" && first.Gap == "—" && first.Tyre == "—"
+        && first.Pits == "—" && first.Official.Contains("25 pts", StringComparison.Ordinal)
+        && first.Official.Contains("Finished", StringComparison.Ordinal),
+        $"Jolpica row contains invented or missing data: {first}");
+    Check(fixture.ViewModel.Status.Contains("Jolpica classification", StringComparison.Ordinal)
+        && fixture.ViewModel.Status.Contains("OpenF1 restricted", StringComparison.Ordinal),
+        $"fallback source is not visible: '{fixture.ViewModel.Status}'");
+    var requests = fixture.Transport.Requests;
+    Check(requests.Count(static request => request.Endpoint == "results.json") == 1,
+        "fallback did not fetch the Jolpica classification once");
+    Check(!requests.Any(static request => request.Endpoint is "qualifying.json" or "pitstops.json"),
+        "classification fallback fetched unrelated Jolpica sections");
+}
+
+static async Task ResultsRestrictedPracticeDoesNotFallback()
+{
+    await using var fixture = new Fixture();
+    var race = new RaceReference(
+        2026,
+        1,
+        "Miami Grand Prix",
+        "miami",
+        "Miami",
+        "USA",
+        new DateOnly(2026, 5, 3),
+        MeetingKey: 1);
+    Check(await fixture.Selection.SelectAsync(race, default), "fixture race schedule did not resolve");
+    await fixture.ViewModel.EnsureScheduleAsync(refresh: false, default);
+
+    var held = fixture.Transport.HoldLaps(1);
+    var pending = fixture.ViewModel.SelectSessionAsync(0, default);
+    await held.Entered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+    held.Response.SetResult(HttpStatusCode.Unauthorized);
+    await pending;
+
+    Check(!fixture.ViewModel.IsBusy && fixture.ViewModel.Rows.Count == 0
+        && fixture.ViewModel.Status.Contains("OpenF1 restricts anonymous access", StringComparison.Ordinal),
+        $"restricted practice did not keep the OpenF1-only signpost: '{fixture.ViewModel.Status}'");
+    Check(!fixture.Transport.Requests.Any(static request => request.Endpoint == "results.json"),
+        "practice unexpectedly requested a Jolpica race classification");
 }
 
 static async Task ResultsKeylessContextDoesNotRequestClassificationOrReplay()
@@ -476,6 +545,7 @@ sealed class Fixture : IAsyncDisposable
     private readonly FixtureClock _time = new();
     private readonly OpenF1Client _client;
     private readonly OpenF1SessionTimingLoader _timing;
+    private readonly JolpicaRaceDetailClient _jolpica;
 
     public Fixture(HttpMessageHandler? transport = null)
     {
@@ -491,6 +561,7 @@ sealed class Fixture : IAsyncDisposable
             NullLogger<SessionRunner>.Instance);
         Selection = new RaceSelectionService(_vault, composer, _runner, _time);
         _timing = new OpenF1SessionTimingLoader(_client);
+        _jolpica = new JolpicaRaceDetailClient(_http, _gate, null, _time);
         var context = new SessionContextService(_client);
         ViewModel = CreateResultsViewModel();
         Compare = new CompareViewModel(_runner, Selection);
@@ -506,7 +577,7 @@ sealed class Fixture : IAsyncDisposable
     public SessionRunner Runner => _runner;
     public ResultsTransport Transport { get; } = new();
 
-    public ResultsViewModel CreateResultsViewModel() => new(Selection, _timing, _runner, _client, _time);
+    public ResultsViewModel CreateResultsViewModel() => new(Selection, _timing, _runner, _client, _jolpica, _time);
 
     public CircuitMapViewModel Track()
     {
@@ -675,6 +746,7 @@ sealed class ResultsTransport : HttpMessageHandler
                 $$"""{"meeting_key":1,"session_key":{{i}},"session_name":"Session {{i}}","session_type":"{{(i == 3 ? "Race" : "Practice")}}","year":2026,"circuit_short_name":"Miami","location":"Miami","country_name":"USA","date_start":"2026-05-03T1{{i}}:00:00+00:00","date_end":"2026-05-03T1{{i}}:30:00+00:00"}""")) + "]",
             "meetings" => """[{"meeting_key":1,"meeting_name":"Miami Grand Prix","circuit_short_name":"Miami"}]""",
             "laps" => """[{"driver_number":44,"lap_number":1,"lap_duration":94.0}]""",
+            "results.json" => """{"MRData":{"RaceTable":{"Races":[{"season":"2026","round":"1","raceName":"Miami Grand Prix","date":"2026-05-03","Results":[{"position":"1","positionText":"1","points":"25","laps":"57","grid":"1","status":"Finished","Driver":{"driverId":"norris","givenName":"Lando","familyName":"Norris","code":"NOR"},"Constructor":{"constructorId":"mclaren","name":"McLaren"}},{"position":"2","positionText":"2","points":"18","laps":"57","grid":"2","status":"Finished","Driver":{"driverId":"piastri","givenName":"Oscar","familyName":"Piastri","code":"PIA"},"Constructor":{"constructorId":"mclaren","name":"McLaren"}}]}]}}}""",
             "drivers" when key > 0 && key < Codes.Length => $$"""[{"driver_number":44,"name_acronym":"{{Codes[key]}}","team_colour":"E8002D"}]""",
             "location" when PublishReplaySamples && key == 3 && uri.Query.Contains("driver_number=44", StringComparison.Ordinal) => Outline(),
             "location" when PublishReplaySamples && key == 3 => """[{"driver_number":44,"date":"2026-05-03T10:00:00+00:00","x":0,"y":0},{"driver_number":44,"date":"2026-05-03T10:00:01+00:00","x":1,"y":0}]""",
