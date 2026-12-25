@@ -491,6 +491,7 @@ public sealed class RaceDetailClientTests
         Assert.Equal(2, snapshot.Classification.Length);
         Assert.Equal("R", snapshot.Classification[1].Position);
         Assert.Equal(25, snapshot.Classification[0].Points);
+        Assert.Equal("NOR", snapshot.Classification[0].DriverCode);
         Assert.Equal("Collision", snapshot.Classification[1].Status);
 
         Assert.Single(snapshot.Qualifying);
@@ -515,6 +516,23 @@ public sealed class RaceDetailClientTests
         Assert.Empty(snapshot.Qualifying);
         Assert.Empty(snapshot.PitStops);
         Assert.Equal(2, snapshot.Classification.Length);
+    }
+
+    [Fact]
+    public async Task GetClassificationAsync_ReadsOnlyClassificationAndKeepsMissingSectionsEmpty()
+    {
+        var handler = new StubHttpHandler()
+            .Map("2026/20/results.json", HttpStatusCode.OK, ClassificationPayload);
+
+        var snapshot = UnionAssert.Success(
+            await Client(handler).GetClassificationAsync(2026, 20, CancellationToken.None));
+
+        Assert.Equal(2, snapshot.Classification.Length);
+        Assert.Equal("NOR", snapshot.Classification[0].DriverCode);
+        Assert.Empty(snapshot.Qualifying);
+        Assert.Empty(snapshot.PitStops);
+        Assert.Single(handler.Requests);
+        Assert.Contains("2026/20/results.json", handler.Requests[0].ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

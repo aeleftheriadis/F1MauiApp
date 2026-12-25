@@ -3055,3 +3055,28 @@ Branch `work/remaining-all` from `master` `3df3166`; no commit/push. Evidence:
 - Android Debug build/install with embedded assemblies: 0 warnings / 0 errors; Android Appium: **7/7 passed**
   (1 m 26 s).
 - Seven `dotnet format --verify-no-changes` checks clean; `git diff --check` clean.
+
+## 2026-12-25 — Unblock wave 3: Jolpica-backed Results fallback
+
+Branch `work/jolpica-results-fallback` from `master` `aee4e0e`; uncommitted at capture.
+
+- **Decision implemented:** Results falls back to Jolpica only when OpenF1 answers `HttpFailure 401` for a **Race**
+  session. The weekend maps back to the selected `(season, round)` only when `round > 0`, the slot's UTC date/year match
+  the selected race, and any shared meeting key agrees. `JolpicaRaceDetailClient.GetClassificationAsync` then fetches
+  only `/{season}/{round}/results.json` (no qualifying or pit-stop requests) and verifies the returned date before use.
+- **Rows:** position, driver code (published Jolpica `code`; `RaceClassificationRow.DriverCode`), constructor, and an
+  official column with points, status and places when both grid/finish are numeric. OpenF1-only columns (best lap,
+  sectors, gap, tyre, pit count) render as `—`; no timing value is invented. Status line reports
+  `Jolpica classification · OpenF1 restricted`; the Results intro mentions the fallback source. Practice/qualifying and
+  unresolvable races keep the existing OpenF1-only signpost. Archive → race detail remains the full source.
+- **Tests added:** `RaceDetailClientTests.GetClassificationAsync_ReadsOnlyClassificationAndKeepsMissingSectionsEmpty`
+  (plus DriverCode assertion); `ResultsSelectionChecks` cases `ResultsRestrictedRaceFallsBackToJolpicaClassification` and
+  `ResultsRestrictedPracticeDoesNotFallback`. The fixture transport answers `results.json` with a two-row classification.
+- **Verification:** Telemetry **528/528**, Visuals **27/27**, `ResultsSelectionChecks` **30/30**; Windows and Android
+  Release builds 0 warnings / 0 errors; Windows Debug build 0 warnings / 0 errors and Windows Appium/WinCore **7/7**
+  (43 s); Domain/Telemetry/Telemetry.Tests format checks clean; `git diff --check` clean.
+  `ResultsSelectionChecks` requires the app output directory on `PATH` so `Microsoft.WindowsAppRuntime.dll` resolves.
+- **Not exercised:** device/Ailoha fallback screenshot because an OpenF1 `401` cannot be induced without altering
+  provider access; existing UI suites do not cover this branch. The Android UI suite on this branch was blocked by a
+  fresh-boot `Application Not Responding: com.android.systemui` dialog covering the app (the activity was focused behind
+  it; tests could not find tabs and timed out); Android Debug build/install itself succeeded 0 warnings / 0 errors.
