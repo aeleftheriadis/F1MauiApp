@@ -112,6 +112,37 @@ internal static class CircuitMapViewModelSeasonChecks
             $"Current refusal returned {index} and settled as {after}");
     }
 
+    public static async Task TrackObsoleteOutlineFailureKeepsActiveSelectionLoading()
+    {
+        var transport = new AtlasTransport();
+        await using var fixture = new Fixture(transport);
+        var track = fixture.Track();
+        await LoadCurrentSeasonAsync(track);
+
+        var obsoleteOutline = transport.Hold(Outline);
+        var obsolete = track.SelectAsync(1, default);
+        await obsoleteOutline.Entered.Task;
+
+        var activeOutline = transport.Hold(Outline);
+        var active = track.SelectAsync(1, default);
+        await activeOutline.Entered.Task;
+        var before = ReadState(track);
+        Check(before == new AtlasState(CurrentPicker, 1, CurrentHeadline, Tracing, true, null),
+            $"New selection was not active: {before}");
+
+        obsoleteOutline.Response.SetException(new HttpRequestException("stale outline failure"));
+        await obsolete;
+        var after = ReadState(track);
+        Check(!active.IsCompleted && after == before,
+            $"Obsolete outline failure changed the current selection: {before} -> {after}");
+
+        activeOutline.Release(HttpStatusCode.OK, OutlineResponse());
+        await active;
+        Check(track.SelectedIndex == 1 && !track.IsBusy && track.Status == "" && track.Outline?.Points.Length == 61
+            && track.Facts.StartsWith("Monte Carlo, Monaco", StringComparison.Ordinal),
+            "Current Monte Carlo outline did not settle");
+    }
+
     private static async Task LoadCurrentSeasonAsync(CircuitMapViewModel track) => CheckCurrentSeason(track, await track.LoadSeasonAsync(default));
 
     private static void CheckCurrentSeason(CircuitMapViewModel track, int index)

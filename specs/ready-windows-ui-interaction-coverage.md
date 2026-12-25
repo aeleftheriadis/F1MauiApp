@@ -1,6 +1,6 @@
 # Spec: Windows UI interaction coverage
 
-Status: ready
+Status: implemented (tests compiled; execution blocked on Appium/isolated desktop and Android emulator)
 Owner: human
 Created: 2026-12-19
 
@@ -40,14 +40,18 @@ pattern. Record which checks require a live app/desktop and which are determinis
 
 ## Acceptance Criteria
 
-- [ ] Windows tests cover at least Results replay selection and Archive search/segment
+- [x] Windows tests cover at least Results replay selection and Archive search/segment
   interactions, or record a concrete platform control limitation for any omitted interaction.
-- [ ] Tests use existing `AutomationId`s and do not rely on text that changes with localisation or
-  provider payloads.
-- [ ] No test depends on a real external provider when a cached/fixture path can prove the same UI
-  interaction; blocked environment is reported, not counted as pass.
+- [x] Tests use existing `AutomationId`s and do not rely on text that changes with localisation or
+  provider payloads. (Six test-only AutomationIds added where none existed.)
+- [x] No test depends on a real external provider when a cached/fixture path can prove the same UI
+  interaction; blocked environment is reported, not counted as pass. (Archive uses the bundled F1DB seed;
+  Results replay has no cached fixture path and is documented as provider-dependent.)
 - [ ] Full Windows UI suite passes on the available desktop session, and Android stays green.
-- [ ] `tests/F1App.UITests.Windows` and `tests/F1App.UITests.Android` build without warnings.
+  (Not run 2026-12-25: Appium `127.0.0.1:4723/status` unreachable and no approved isolated desktop;
+  `adb devices -l` showed no devices/emulator. The three Windows interaction flows and two UI project builds
+  were verified, but runtime suite evidence remains open.)
+- [x] `tests/F1App.UITests.Windows` and `tests/F1App.UITests.Android` build without warnings.
 
 ## Edge Cases
 
@@ -73,6 +77,13 @@ dotnet format tests/F1App.UITests.Windows/F1App.UITests.Windows.csproj --verify-
 ```
 
 Record exact test counts and any unavailable Appium/desktop prerequisite in `docs/agent/findings.md`.
+
+Implementation note (2026-12-25): `tests/F1App.UITests.Windows/InteractionTests.cs` adds the three flows above.
+Wide Archive intentionally omits the segment, so the segment flow resizes the window to the narrow layout and
+restores it in `finally`; the search flow asserts the empty state appears for a no-match query and clears it.
+The review's selector-safety fixes are included (null-session `Dispose`, safe `Value`/`Name` reads, RACES reset
+in `finally`, and a visible `archive.races` CollectionView marker). Windows and Android UI suites remain
+unexecuted because Appium/isolated desktop and emulator prerequisites were unavailable.
 
 ## Documentation Updates
 

@@ -13,18 +13,104 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly AppSettings _settings;
     private readonly TimeProvider _timeProvider;
+    private readonly SessionNotificationCoordinator _sessionNotifications;
     private readonly JolpicaEnrollment? _jolpicaEnrollment;
+    private string _sessionNotificationsStatus;
 
-    public SettingsViewModel(AppSettings settings, TimeProvider timeProvider, JolpicaEnrollment? jolpicaEnrollment = null)
+    public SettingsViewModel(
+        AppSettings settings,
+        TimeProvider timeProvider,
+        SessionNotificationCoordinator sessionNotifications,
+        JolpicaEnrollment? jolpicaEnrollment = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(sessionNotifications);
 
         _settings = settings;
         _timeProvider = timeProvider;
+        _sessionNotifications = sessionNotifications;
         _jolpicaEnrollment = jolpicaEnrollment;
+        _sessionNotificationsStatus = sessionNotifications.Status;
+        sessionNotifications.Changed += OnSessionNotificationsChanged;
 
         Observation = string.Empty;
+    }
+
+    /// <summary>Whether this platform build can schedule local reminders (Android only).</summary>
+    public bool IsSessionNotificationsSupported => _sessionNotifications.IsSupported;
+
+    /// <summary>Opt-in to local 15-minute session reminders; turning it on requests permission first.</summary>
+    public bool SessionNotificationsEnabled
+    {
+        get => _sessionNotifications.IsEnabled;
+        set
+        {
+            if (_sessionNotifications.IsEnabled == value)
+            {
+                return;
+            }
+
+            _ = ChangeSessionNotificationsAsync(value);
+        }
+    }
+
+    /// <summary>Plain status sentence for the session-reminder setting.</summary>
+    public string SessionNotificationsStatus
+    {
+        get => _sessionNotificationsStatus;
+        private set
+        {
+            if (string.Equals(_sessionNotificationsStatus, value, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _sessionNotificationsStatus = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SessionNotificationsDescription));
+        }
+    }
+
+    /// <summary>Screen-reader description naming the setting and its current state.</summary>
+    public string SessionNotificationsDescription => _sessionNotifications.IsSupported
+        ? $"Session reminders, {(SessionNotificationsEnabled ? "on" : "off")}. {SessionNotificationsStatus}"
+        : $"Session reminders, unavailable. {SessionNotificationsStatus}";
+
+    private async Task ChangeSessionNotificationsAsync(bool enabled)
+    {
+        try
+        {
+            await _sessionNotifications.SetEnabledAsync(enabled, CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (Exception exception)
+        {
+            Diagnostics.Write("NOTIFY", exception, "settings session reminders toggle");
+        }
+        finally
+        {
+            OnPropertyChanged(nameof(SessionNotificationsEnabled));
+            OnPropertyChanged(nameof(SessionNotificationsDescription));
+        }
+    }
+
+    private void OnSessionNotificationsChanged(object? sender, EventArgs args)
+    {
+        void Apply()
+        {
+            SessionNotificationsStatus = _sessionNotifications.Status;
+            OnPropertyChanged(nameof(SessionNotificationsEnabled));
+            OnPropertyChanged(nameof(SessionNotificationsDescription));
+        }
+
+        if (MainThread.IsMainThread)
+        {
+            Apply();
+        }
+        else
+        {
+            MainThread.BeginInvokeOnMainThread(Apply);
+        }
     }
 
     /// <summary>

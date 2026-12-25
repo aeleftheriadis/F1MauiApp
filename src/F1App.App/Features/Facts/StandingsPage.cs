@@ -13,6 +13,7 @@ public sealed class StandingsPage : ContentPage
     private readonly IServiceProvider _services;
     private readonly Picker _season;
     private readonly Button _loadCauses;
+    private readonly Button _whatIf;
     private bool _loaded;
 
     public StandingsPage(StandingsViewModel viewModel, IServiceProvider services)
@@ -66,6 +67,22 @@ public sealed class StandingsPage : ContentPage
         _loadCauses.SetBinding(IsEnabledProperty, nameof(StandingsViewModel.CanLoadCauses));
         _loadCauses.Clicked += async (_, _) => await LoadCausesAsync();
 
+        _whatIf = new Button
+        {
+            AutomationId = "standings.what-if",
+            Text = "What if? (simulated)",
+            BackgroundColor = Themes.Current.SurfaceRaised,
+            TextColor = Themes.Current.TextPrimary,
+            CornerRadius = 6,
+            MinimumHeightRequest = Tokens.MinTouchTarget,
+            FontSize = 13,
+            HorizontalOptions = LayoutOptions.Fill,
+        };
+        SemanticProperties.SetDescription(
+            _whatIf,
+            "Open the simulated what-if championship calculator for this season's official standings");
+        _whatIf.Clicked += async (_, _) => await OpenWhatIfAsync();
+
         Content = BuildContent();
         A11y.WatchStatus(_viewModel, nameof(StandingsViewModel.Status), () => _viewModel.Status);
         Themes.RebuildOnChange(this, BuildContent);
@@ -82,6 +99,24 @@ public sealed class StandingsPage : ContentPage
 
         _loaded = true;
         _ = LoadAsync();
+    }
+
+    private async Task OpenWhatIfAsync()
+    {
+        try
+        {
+            if (_services.GetService(typeof(WhatIfPage)) is not WhatIfPage page)
+            {
+                return;
+            }
+
+            page.Select(_viewModel.CurrentSeason, _viewModel.OfficialDrivers);
+            await Shell.Current.Navigation.PushAsync(page);
+        }
+        catch (Exception exception)
+        {
+            F1App.Services.Diagnostics.Write("PAGE", exception, "standings -> what-if");
+        }
     }
 
     private async Task LoadCausesAsync()
@@ -103,10 +138,12 @@ public sealed class StandingsPage : ContentPage
 
     private View BuildContent()
     {
-        Surfaces.Detach(_season, _loadCauses);
+        Surfaces.Detach(_season, _loadCauses, _whatIf);
         _season.TextColor = _loadCauses.TextColor = Themes.Current.TextPrimary;
         _season.TitleColor = Themes.Current.TextSecondary;
         _loadCauses.BackgroundColor = Themes.Current.SurfaceRaised;
+        _whatIf.TextColor = Themes.Current.TextPrimary;
+        _whatIf.BackgroundColor = Themes.Current.SurfaceRaised;
 
         var headline = Surfaces.Text("STANDINGS", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true);
         SemanticProperties.SetHeadingLevel(headline, SemanticHeadingLevel.Level1);
@@ -119,6 +156,7 @@ public sealed class StandingsPage : ContentPage
             {
                 headline,
                 _season,
+                _whatIf,
             },
         };
 

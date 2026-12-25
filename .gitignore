@@ -9,6 +9,8 @@ obj/
 
 # OS-generated files
 .DS_Store
+__pycache__/
+*.pyc
 
 # Agent tooling - skills live in the user profile, never in the repository
 .agents/

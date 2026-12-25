@@ -16,6 +16,9 @@ public sealed record RaceVaultSnapshot(
 
     /// <summary>The newest race included in the F1DB seed.</summary>
     public DateOnly? SeedThrough { get; init; }
+
+    /// <summary>Cached Grand Prix classification rows read with the vault, for the normalised-points view.</summary>
+    public ImmutableArray<RaceResultRow> Classifications { get; init; } = [];
 }
 
 /// <summary>Progress of the one-off archive sync, reported per completed season.</summary>
@@ -99,6 +102,7 @@ public sealed class RaceVaultService : IDisposable
         {
             SeedVersion = _seed?.Version,
             SeedThrough = _seed?.Through,
+            Classifications = classifications,
         };
     }
 

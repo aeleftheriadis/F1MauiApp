@@ -13,7 +13,9 @@ public sealed class RaceDetailPage : ContentPage
     private readonly RaceDetailViewModel _viewModel;
     private readonly IServiceProvider _services;
     private readonly LapChartCanvas _lapCanvas;
+    private readonly PositionChartCanvas _positionCanvas;
     private readonly Button _buildChart;
+    private readonly Button _buildPositionChart;
     private bool _loaded;
 
     public RaceDetailPage(RaceDetailViewModel viewModel, IServiceProvider services)
@@ -45,6 +47,24 @@ public sealed class RaceDetailPage : ContentPage
 
         _buildChart.SetBinding(IsEnabledProperty, nameof(RaceDetailViewModel.CanBuildChart));
         _buildChart.Clicked += async (_, _) => await BuildChartAsync();
+
+        _positionCanvas = new PositionChartCanvas();
+        _buildPositionChart = new Button
+        {
+            Text = "Build position changes",
+            BackgroundColor = Themes.Current.SurfaceRaised,
+            TextColor = Themes.Current.TextPrimary,
+            CornerRadius = 6,
+            HeightRequest = 40,
+            FontSize = 13,
+        };
+
+        SemanticProperties.SetDescription(
+            _buildPositionChart,
+            "Build the position changes chart: reads OpenF1 position samples for this race, 2023 onwards");
+
+        _buildPositionChart.SetBinding(IsEnabledProperty, nameof(RaceDetailViewModel.CanBuildPositionChart));
+        _buildPositionChart.Clicked += async (_, _) => await BuildPositionChartAsync();
 
         // The venue is one tap away: the race knows its date, and a date resolves the circuit.
         ToolbarItems.Add(new ToolbarItem("Circuit", "Circuit", async () => await OpenCircuitAsync()));
@@ -111,7 +131,7 @@ public sealed class RaceDetailPage : ContentPage
             },
         };
 
-        Surfaces.Detach(_lapCanvas, _buildChart);
+        Surfaces.Detach(_lapCanvas, _buildChart, _positionCanvas, _buildPositionChart);
 
         var sections = new VerticalStackLayout
         {
@@ -125,6 +145,7 @@ public sealed class RaceDetailPage : ContentPage
                 WeatherSection(),
                 Section("FASTEST LAPS", _viewModel.BestLaps),
                 ChartSection(),
+                PositionSection(),
                 _viewModel.IsBundledDetail ? Surfaces.F1DbCredit() : Surfaces.JolpicaCredit(),
             },
         };
@@ -198,6 +219,45 @@ public sealed class RaceDetailPage : ContentPage
         return Surfaces.Card(body, new Thickness(0, 0, 0, Tokens.Space2));
     }
 
+    /// <summary>
+    /// The position-changes chart: OpenF1 position samples over elapsed race time, loaded on demand.
+    /// </summary>
+    /// <remarks>
+    /// OpenF1 publishes positions from 2023 onwards. The request is separate from the lap chart because it uses a
+    /// different provider and is only meaningful for races that resolve to an OpenF1 race session.
+    /// </remarks>
+    private View PositionSection()
+    {
+        var body = new VerticalStackLayout { Spacing = Tokens.Space1 };
+
+        body.Add(Surfaces.Text("POSITION CHANGES · OpenF1 2023+", Tokens.FontCaption, Themes.Current.TextSecondary, bold: true));
+        body.Add(Surfaces.Text(
+            "OpenF1 publishes position samples from 2023 onwards. The axis is race time from the first sample, not laps.",
+            Tokens.FontCaption,
+            Themes.Current.TextSecondary));
+
+        if (_viewModel.HasPositionChart)
+        {
+            body.Add(_positionCanvas);
+            _positionCanvas.Show(_viewModel.PositionChart, _viewModel.PositionChartLegend);
+
+            var legend = Bind(
+                Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
+                Label.TextProperty,
+                nameof(RaceDetailViewModel.PositionChartLegend));
+            legend.LineBreakMode = LineBreakMode.WordWrap;
+            body.Add(legend);
+        }
+        else
+        {
+            body.Add(_buildPositionChart);
+        }
+
+        body.Add(Surfaces.StatusBar(_viewModel, nameof(RaceDetailViewModel.PositionChartStatus), nameof(RaceDetailViewModel.IsBuildingPositionChart), wrap: true));
+
+        return Surfaces.Card(body, new Thickness(0, 0, 0, Tokens.Space2));
+    }
+
     private async Task OpenCircuitAsync()
     {
         try
@@ -220,6 +280,12 @@ public sealed class RaceDetailPage : ContentPage
     private async Task BuildChartAsync()
     {
         await _viewModel.BuildLapChartAsync(CancellationToken.None);
+        Content = BuildContent();
+    }
+
+    private async Task BuildPositionChartAsync()
+    {
+        await _viewModel.BuildPositionChartAsync(CancellationToken.None);
         Content = BuildContent();
     }
 

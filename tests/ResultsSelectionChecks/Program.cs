@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Net;
 using System.Web;
 using F1App.Features.Compare;
+using F1App.Features.Facts;
 using F1App.Features.PitWall;
 using F1App.Features.Results;
 using F1App.Features.TimingTower;
@@ -24,6 +25,7 @@ var checks = new Func<Task>[]
     ResultsReplacementIgnoresLateCompletion,
     ResultsCancellationIgnoresLateCompletion,
     ResultsReloadKeepsSameClassificationAndReportsRefusal,
+    FactsCachedRefreshKeepsFullRealizedRowsAndSource,
     ReplayReplacementOnlyShowsLoadingForTheCurrentGeneration,
     TimingTreatsScheduleResolutionAsLoading,
     EndedContextualReplayRetainsFinalFrameUntilReplaced,
@@ -38,11 +40,13 @@ var checks = new Func<Task>[]
     CircuitMapViewModelSeasonChecks.TrackObsoleteNextSeasonReturnsNoDefault,
     CircuitMapViewModelSeasonChecks.TrackNewSeasonLoadSupersedesPendingSeasonBeforeSelection,
     CircuitMapViewModelSeasonChecks.TrackCurrentCatalogueRefusalSettles,
+    CircuitMapViewModelSeasonChecks.TrackObsoleteOutlineFailureKeepsActiveSelectionLoading,
     ArchiveViewModelChecks.ArchiveDoesNotClaimNoMatchesBeforeFirstRead,
     ArchiveViewModelChecks.ArchiveLoadRejectsReentryFromStartupStatus,
     ArchiveViewModelChecks.ArchiveInitialReadDefersEmptyStateUntilFiltersHaveData,
     ArchiveViewModelChecks.ArchiveEmptyVaultOffersDownloadAfterReading,
     ArchiveViewModelChecks.ArchiveFailedInitialReadCanRecoverOnRetry,
+    ArchiveViewModelChecks.ArchiveNormalisedToggleUsesCachedReadAndPreservesOfficialRecords,
     ArchiveViewModelChecks.ArchiveDownloadKeepsSeedRowsAndReportsProgressAndRefusal,
 };
 var failures = 0;
@@ -142,6 +146,44 @@ static async Task ResultsReloadKeepsSameClassificationAndReportsRefusal()
     Check(!fixture.ViewModel.IsBusy && fixture.ViewModel.Rows.Single() == row
         && fixture.ViewModel.Status.Contains(status, StringComparison.Ordinal)
         && fixture.ViewModel.Status.Contains("403", StringComparison.Ordinal), "A did not keep its classification and metadata alongside the refusal");
+}
+
+static async Task FactsCachedRefreshKeepsFullRealizedRowsAndSource()
+{
+    var clock = new FactsFixtureClock();
+    var transport = new FactsRefreshTransport();
+    var client = new JolpicaFactsClient(
+        new HttpClient(transport),
+        RequestGate.ForRequestsPerMinute(6000, TimeProvider.System, burst: 20));
+    using var service = new ChampionsService(client, null, clock, NullLogger<ChampionsService>.Instance);
+    var viewModel = new FactsViewModel(service);
+
+    await viewModel.LoadAsync(force: false, default);
+    var rows = viewModel.Champions.ToArray();
+    var source = viewModel.SnapshotSource;
+    Check(rows.Length == 20 && rows.Take(3).Select(static row => row.Driver).Distinct().Count() == 3
+        && rows.Take(3).All(static row => row.Team.Length > 0 && row.Numbers.Length > 0),
+        "fixture did not realize three distinct champions with full values");
+    Check(source.StartsWith("source Jolpica · cached ", StringComparison.Ordinal),
+        $"successful snapshot has no source or age: '{source}'");
+
+    // Cross the cache-age minute boundary so a changed snapshot timestamp would be observable.
+    clock.Now = clock.Now.AddHours(1);
+    var held = transport.HoldRefresh();
+    var pending = viewModel.LoadAsync(force: true, default);
+    await held.Entered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+    Check(viewModel.IsBusy && !viewModel.IsColdLoading && viewModel.Champions.SequenceEqual(rows)
+        && viewModel.FooterStatus.Contains(source, StringComparison.Ordinal),
+        "held refresh hid cached rows or changed their source/time");
+    held.Response.SetResult(HttpStatusCode.Forbidden);
+    await pending;
+
+    Check(!viewModel.IsBusy && viewModel.Champions.SequenceEqual(rows),
+        "refused refresh changed the full cached rows");
+    Check(viewModel.Status.Contains("showing cached champions · champions unavailable: provider blocked the request (HTTP 403)", StringComparison.Ordinal),
+        $"refused refresh status is wrong: '{viewModel.Status}'");
+    Check(viewModel.SnapshotSource == source && viewModel.FooterStatus.Contains(source, StringComparison.Ordinal),
+        $"refused refresh dropped the original source/time: '{viewModel.FooterStatus}'");
 }
 
 static async Task ResultsFixedContextLoadsOnlyTheChosenClassification()
@@ -451,6 +493,72 @@ sealed class Fixture : IAsyncDisposable
     private sealed class FixtureClock : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => new(2026, 5, 3, 10, 0, 0, TimeSpan.Zero);
+    }
+}
+
+sealed class FactsFixtureClock : TimeProvider
+{
+    public DateTimeOffset Now { get; set; } = new(2026, 12, 20, 22, 15, 0, TimeSpan.Zero);
+
+    public override DateTimeOffset GetUtcNow() => Now;
+}
+
+sealed class FactsRefreshTransport : HttpMessageHandler
+{
+    private TaskCompletionSource? _entered;
+    private TaskCompletionSource<HttpStatusCode>? _refresh;
+
+    public (TaskCompletionSource Entered, TaskCompletionSource<HttpStatusCode> Response) HoldRefresh()
+    {
+        _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _refresh = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        return (_entered, _refresh);
+    }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var status = HttpStatusCode.OK;
+        if (_refresh is { } refresh)
+        {
+            _entered?.TrySetResult();
+            status = await refresh.Task.WaitAsync(cancellationToken);
+        }
+
+        if (status != HttpStatusCode.OK)
+        {
+            return new HttpResponseMessage(status);
+        }
+
+        var season = int.Parse(request.RequestUri!.Segments[^3].Trim('/'), CultureInfo.InvariantCulture);
+        var text = season.ToString(CultureInfo.InvariantCulture);
+        var body = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            MRData = new
+            {
+                StandingsTable = new
+                {
+                    StandingsLists = new[]
+                    {
+                        new
+                        {
+                            season = text,
+                            DriverStandings = new[]
+                            {
+                                new
+                                {
+                                    position = "1",
+                                    points = (400 + 2026 - season).ToString(CultureInfo.InvariantCulture),
+                                    wins = (2026 - season + 3).ToString(CultureInfo.InvariantCulture),
+                                    Driver = new { givenName = "Champion", familyName = text },
+                                    Constructors = new[] { new { name = $"Team {text}" } },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        });
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) };
     }
 }
 

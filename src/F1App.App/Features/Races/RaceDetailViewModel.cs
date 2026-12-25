@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
 using F1App.Telemetry.Facts;
 using F1App.Telemetry.Providers;
+using F1App.Visuals;
 
 namespace F1App.Features.Races;
 
@@ -23,15 +24,18 @@ public sealed partial class RaceDetailViewModel : ObservableObject
     private readonly JolpicaRaceDetailClient _client;
     private readonly OpenF1RaceDetailSource _openF1;
     private readonly LapChartService _chartService;
+    private readonly PositionChartService _positionChartService;
     private readonly RaceConditionsClient _conditions;
     private readonly RaceArchiveDetails _archiveDetails;
     private readonly TimeProvider _timeProvider;
     private long _detailLoad;
+    private CancellationTokenSource? _positionCancellation;
 
     public RaceDetailViewModel(
         JolpicaRaceDetailClient client,
         OpenF1RaceDetailSource openF1,
         LapChartService chartService,
+        PositionChartService positionChartService,
         RaceConditionsClient conditions,
         TimeProvider timeProvider,
         RaceArchiveDetails? archiveDetails = null)
@@ -39,12 +43,14 @@ public sealed partial class RaceDetailViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(openF1);
         ArgumentNullException.ThrowIfNull(chartService);
+        ArgumentNullException.ThrowIfNull(positionChartService);
         ArgumentNullException.ThrowIfNull(conditions);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _client = client;
         _openF1 = openF1;
         _chartService = chartService;
+        _positionChartService = positionChartService;
         _conditions = conditions;
         _timeProvider = timeProvider;
         _archiveDetails = archiveDetails ?? RaceArchiveDetails.Empty;
@@ -52,6 +58,8 @@ public sealed partial class RaceDetailViewModel : ObservableObject
         Subhead = string.Empty;
         Status = "loading";
         ChartStatus = "lap chart not built";
+        PositionChartStatus = "position changes not loaded";
+        PositionChartLegend = string.Empty;
         PitStopNote = string.Empty;
         Weather = string.Empty;
     }
@@ -123,6 +131,31 @@ public sealed partial class RaceDetailViewModel : ObservableObject
 
     partial void OnChartChanged(LapChartData? value) => OnPropertyChanged(nameof(HasChart));
 
+    /// <summary>The plotted position changes over race time, null until someone asks for it.</summary>
+    [ObservableProperty]
+    public partial PositionChartData? PositionChart { get; set; }
+
+    /// <summary>Progress, loaded summary or unavailable reason for the position-changes section.</summary>
+    [ObservableProperty]
+    public partial string PositionChartStatus { get; set; }
+
+    /// <summary>Accessible legend rows: one per driver with line style, final place and covered race time.</summary>
+    [ObservableProperty]
+    public partial string PositionChartLegend { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanBuildPositionChart))]
+    public partial bool IsBuildingPositionChart { get; private set; }
+
+    private long _positionLoad;
+
+    public bool CanBuildPositionChart => !IsBuildingPositionChart;
+
+    /// <summary>True when there is a position chart to draw.</summary>
+    public bool HasPositionChart => PositionChart is { IsEmpty: false };
+
+    partial void OnPositionChartChanged(PositionChartData? value) => OnPropertyChanged(nameof(HasPositionChart));
+
     /// <summary>Sets which race to show; the page calls this before loading.</summary>
     public void Select(
         int season,
@@ -133,12 +166,20 @@ public sealed partial class RaceDetailViewModel : ObservableObject
     {
         ++_detailLoad;
         ++_chartLoad;
+        ++_positionLoad;
+        _positionCancellation?.Cancel();
+        _positionCancellation = null;
         Chart = null;
         ChartStatus = "lap chart not built";
+        PositionChart = null;
+        PositionChartLegend = string.Empty;
+        PositionChartStatus = "position changes not loaded";
         BestLaps.Clear();
         IsBuildingChart = false;
+        IsBuildingPositionChart = false;
         Season = season;
         Round = round;
+        RaceDate = default;
         _expectedDate = expectedDate;
         _raceName = raceName;
         _circuitName = circuitName;
@@ -375,6 +416,99 @@ public sealed partial class RaceDetailViewModel : ObservableObject
             ? string.Create(CultureInfo.InvariantCulture, $"{laps} · fastest {FormatLap(best)}")
             : $"{laps} · no fastest lap published";
     }
+
+    /// <summary>
+    /// Reads the race's OpenF1 position samples and builds the position-changes chart on demand. The date resolves the
+    /// OpenF1 race session; pre-2023 races, restricted or empty responses report why there is no chart.
+    /// </summary>
+    public async Task BuildPositionChartAsync(CancellationToken cancellationToken)
+    {
+        if (Season == 0 || Round == 0)
+        {
+            PositionChartStatus = "no race selected";
+            return;
+        }
+
+        if (PositionChart is { IsEmpty: false })
+        {
+            PositionChartStatus = DescribePositionChart(PositionChart);
+            return;
+        }
+
+        if (IsBuildingPositionChart)
+        {
+            return;
+        }
+
+        if (RaceDate == default)
+        {
+            PositionChartStatus = "position changes unavailable: race date is not loaded";
+            return;
+        }
+
+        var load = ++_positionLoad;
+        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _positionCancellation = cancellation;
+        IsBuildingPositionChart = true;
+        PositionChartStatus = "position changes: reading OpenF1 positions";
+
+        try
+        {
+            var chart = await _positionChartService
+                .GetAsync(Season, RaceDate, cancellation.Token)
+                .ConfigureAwait(true);
+
+            if (load != _positionLoad)
+            {
+                return;
+            }
+
+            if (chart is not PositionChartData data)
+            {
+                PositionChartStatus = DescribePositionUnavailable(chart);
+                return;
+            }
+
+            PositionChart = data;
+            PositionChartLegend = PositionChartRenderer.DescribeLegend(data);
+            PositionChartStatus = DescribePositionChart(data);
+        }
+        catch (OperationCanceledException) when (load != _positionLoad)
+        {
+            return;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            if (load == _positionLoad)
+            {
+                PositionChartStatus = $"position changes unavailable: {exception.GetType().Name}";
+            }
+
+            F1App.Services.Diagnostics.Write("PAGE", exception, "position changes");
+        }
+        finally
+        {
+            cancellation.Dispose();
+            if (load == _positionLoad)
+            {
+                IsBuildingPositionChart = false;
+                _positionCancellation = null;
+            }
+        }
+    }
+
+    private static string DescribePositionUnavailable(FetchResult<PositionChartData> result) => result switch
+    {
+        HttpFailure failure when OpenF1Access.IsSessionRestriction(failure) => OpenF1Access.RestrictedDuringSession,
+        NothingPublished missing => missing.Reason,
+        HttpFailure => FetchStatus.Describe(result, "position changes"),
+        RateLimited => $"position changes unavailable: {FetchStatus.Describe(result, "position changes")}",
+        _ => "position changes unavailable",
+    };
+
+    private static string DescribePositionChart(PositionChartData chart) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"position changes: {chart.Traces.Length} drivers · {chart.SampleCount} samples · race time {PositionChartRenderer.FormatRaceTime(0)}–{PositionChartRenderer.FormatRaceTime(chart.DurationSeconds)} · OpenF1 2023+");
 
     private RaceDetailRow ToBestLapRow(BestLap lap)
     {

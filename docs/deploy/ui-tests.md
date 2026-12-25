@@ -1,14 +1,16 @@
 # UI tests (Windows, Appium WinCore)
 
-`tests/F1App.UITests.Windows` holds three Appium smoke flows. **They run, and they have run**: 3/3 passing against a
-Debug unpackaged build on 2026-11-29, in 592 ms.
+`tests/F1App.UITests.Windows` holds four Appium smoke flows and three interaction flows. The smoke flows **run, and
+have run**: 4/4 passing against a Debug unpackaged build on 2026-12-20 (3/3 on 2026-11-29). The interaction flows were
+added on 2026-12-25; both UI test projects build with 0 warnings, but the interaction flows were not executed on that
+host because the Appium WinCore server was not running and the isolated unlocked desktop prerequisite was not met.
 
 The driver is Appium's **WinCore** driver (`appium-wincore-driver`), which automates Windows desktop apps through real UI
 Automation from a server it spawns per session. It needs **no WinAppDriver** — no separate binary, no Developer Mode, no
 `install-wad`, no `APPIUM_WAD_PATH`. Those were requirements of the deprecated `appium-windows-driver`, which proxied
 Microsoft's archived WinAppDriver; an earlier version of this document presented them as unavoidable, which was wrong.
 
-Why only three flows: what the screens *say* is covered by the unit and visual tests for free
+Why only these flows: what the screens *say* is covered by the unit and visual tests for free
 (`docs/research/2026-11-28-testing.md`). Only a real build can prove that a tap reaches the right page and that the
 accessibility tree exposes what the tests assume.
 
@@ -42,13 +44,14 @@ F1APP_EXE="C:/projects/F1MauiApp/src/F1App.App/bin/Debug/net11.0-windows10.0.190
 
 `F1APP_EXE` is optional; without it the fixture uses the default build path.
 
-## The three flows
+## The smoke flows
 
 | Test | Asserts |
 | --- | --- |
 | `TheAppStartsAndShowsAWindow` | a window exists with a title (`F1 Telemetry`) |
 | `TheNavigationPaneOpensAndListsItsGroups` | the flyout opens and exposes `Live`, `Championship`, `Circuit`, `People`, `Media` |
 | `ATapInThePaneReachesAPageWhoseContentIsExposed` | tapping `Pit wall` lands on a page whose timing grid exposes its `DRIVER` column header |
+| `WeekendSessionOpensContextualResultsAndReplayLinks` | `Championship` → Weekend → `View session results` opens contextual Results and accepting replay exposes `results.replay.timing` |
 
 ## What the automation tree actually looks like (measured, not assumed)
 
@@ -71,10 +74,29 @@ existed, was routed and was in DI, and nothing on a desktop could open it. Fixed
 
 ## Known limit, stated rather than hidden
 
-The report form itself is **not** covered by a flow: its flyout entry sits behind an unexpanded group, and the group's
-chevron is not surfaced as a separate element (see above). Options if it becomes worth automating: flatten the desktop
-flyout, propagate per-item `AutomationId`s, or drive `windows: expand` against the group header. Until then the flow
-stops at the pane — and the form is covered by the unit tests (URL building, path scrubbing) and by compiling.
+The report form itself is **not** covered by a flow. Its flyout entry sits behind an unexpanded group; the 2026-12-25 interaction flows expand groups through WinCore's `windows: expand` command, so that group-expansion path exists, but no flow yet drives the report form. Its URL building and path scrubbing remain covered by unit tests, and it compiles.
+
+## Windows interaction coverage (2026-12-25)
+
+`tests/F1App.UITests.Windows/InteractionTests.cs` extends the same shared WinCore session with three interaction flows.
+Each opens the flyout, expands its destination group with WinCore's `windows: expand` command (the first item of each
+group is what the collapsed pane exposes), and then drives the destination through stable `AutomationId`s instead of
+labels or provider payloads.
+
+| Test | Before → after | Prerequisites / data |
+| --- | --- | --- |
+| `ReplayingASelectedSessionFromResultsMovesTheTimingBadgeToIt` | Results picker's default session replayed → `timing.session` names it → picker moves to the previous completed session → replay accepted (`results.replay.timing`) → `timing.session` names the new session, differs from before and is not `unavailable` | Live app/desktop + Appium + an OpenF1 weekend with **at least two completed sessions**. This flow is provider-dependent; no cached fixture path exists on the Results screen. |
+| `SearchingTheArchiveEmptiesTheRaceListAndClearingItBringsItBack` | `archive.search` receives `zzqqxx` → `archive.empty.title` becomes non-empty → `Clear()` empties/hides it again | Live app/desktop + Appium. Reads the bundled F1DB seed, so assertions do not need network; the page's normal background sync may still attempt a fetch. |
+| `TheArchiveSegmentSwapsTheListInNarrowLayout` | window resized to 700×760 → `archive.segment.races` selected shows `archive.races` and hides `archive.official-points` → `archive.segment.records` swaps them → `archive.segment.races` swaps back; window size restored in `finally` | Live app/desktop + Appium with W3C `setWindowRect`. On the default wide desktop layout the Archive intentionally shows races and the record book side by side and omits the RACES/RECORDS segment (`ArchivePage.BuildContent` wide branch), so this segment is only present in the narrow layout. `archive.official-points` belongs to the sibling normalised-points change in this working tree. |
+
+Added test-only `AutomationId`s (no behaviour change): `results.session`, `results.replay`, `archive.segment.races`,
+`archive.segment.records`, `archive.races`, `archive.empty.title`.
+
+**Execution status 2026-12-25:** `dotnet build` for both UI test projects succeeded with 0 warnings / 0 errors, and
+`dotnet format --verify-no-changes` passed for both. Windows interaction tests were **not run**: `127.0.0.1:4723/status`
+was not reachable (Appium server not started), and the host's current owner desktop/app-data profile is not the
+approved isolated desktop for native Windows UI evidence. Android UI tests were **not run**: `adb devices -l` listed no
+device. These are blocked prerequisites, not passing results.
 
 ## Why it is not in CI
 
@@ -86,8 +108,8 @@ non-blocking until it has been green repeatedly.
 
 # Android (working, Appium uiautomator2)
 
-`tests/F1App.UITests.Android` holds six flows — three smoke, three interaction — and **passes 6/6** on an emulator
-(~30 s). On a phone the destinations live in the `More` list, whose rows carry `AutomationId`s — so this lane reaches
+`tests/F1App.UITests.Android` holds seven flows — three smoke, four interaction — and **passed 7/7** on an emulator
+(~30 s; last recorded 2026-12-21). On a phone the destinations live in the `More` list, whose rows carry `AutomationId`s — so this lane reaches
 the report form that the desktop flyout could not.
 
 ## Setup

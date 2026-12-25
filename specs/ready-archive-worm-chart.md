@@ -1,8 +1,16 @@
 # Spec: Archive worm chart
 
-Status: ready
+Status: implemented; Windows/Android Ailoha verification open
 Owner: human
 Created: 2026-12-19
+
+## Placement decision (2026-12-25)
+
+The position-changes chart lives on **Race Detail** as an explicit, on-demand **Position changes** section
+next to the existing lap-chart action. No new top-level screen and no new database schema are added. The
+section resolves the race to a real OpenF1 race session by UTC race date (2023+); a pre-2023 race, a missing
+session, or a failed/restricted/empty response shows a plain unavailable reason with no chart and no invented
+data. Full-series position payloads use the existing OpenF1 client, shared `RequestGate` and payload cache.
 
 ## Problem
 
@@ -34,25 +42,27 @@ full-series cache.
 ## Desired Behavior
 
 For a selected race that has an OpenF1 race session, offer a **Position changes** view from the
-race detail/Archive flow. Load the race session's complete position series through the existing
-provider gate, group by driver, and render one line per driver across lap/time samples. Label the
-season range and missing/partial coverage. Pre-2023 races and failed or restricted loads show a
-plain unavailable reason with no chart.
+Race Detail flow. Load the race session's complete position series through the existing provider gate,
+group by driver, and render one line per driver across elapsed race-time samples. Label the OpenF1 2023+
+coverage era and missing/partial coverage. Pre-2023 races and failed or restricted loads show a plain
+unavailable reason with no chart. The axis is elapsed race time from the first sample, never an inferred lap
+number.
 
 ## Acceptance Criteria
 
-- [ ] A race with OpenF1 position samples renders one labelled line per driver, using the full
+- [x] A race with OpenF1 position samples renders one labelled line per driver, using the full
   returned series rather than only the final sample.
-- [ ] The UI states the OpenF1 coverage era and shows an explicit unavailable state for pre-2023,
+- [x] The UI states the OpenF1 coverage era and shows an explicit unavailable state for pre-2023,
   restricted (`401`), throttled (`429`), empty and failed responses.
-- [ ] Requests use the existing OpenF1 client/gate, cancel cleanly when the race changes, and do
+- [x] Requests use the existing OpenF1 client/gate, cancel cleanly when the race changes, and do
   not bypass the provider's rate limit.
-- [ ] Driver lines are distinguishable without colour alone, and the chart has an accessible
+- [x] Driver lines are distinguishable without colour alone, and the chart has an accessible
   summary/legend.
-- [ ] Unit tests cover parsing, ordering, gaps, partial samples and missing drivers; existing
+- [x] Unit tests cover parsing, ordering, gaps, partial samples and missing drivers; existing
   Archive/race-detail tests stay green.
 - [ ] Windows and Android builds succeed and the changed screen is checked through the existing
-  UI verification path.
+  UI verification path. (Release builds pass on both targets; Ailoha Windows/Android on-device
+  checks and screenshot evidence remain open.)
 
 ## Edge Cases
 
@@ -69,6 +79,12 @@ function in the domain/telemetry layer, and add a SkiaSharp renderer beside the 
 lap-chart surfaces. Cache only the read result if an existing cache pattern fits; do not add a new
 database schema unless the read cannot be bounded.
 
+Implemented as `PositionChartBuilder` / `PositionChartService` in `F1App.Telemetry.Facts`,
+`PositionChartData` / `PositionTrace` / `PositionPoint` in `F1App.Domain`, `PositionChartRenderer` in
+`F1App.Visuals`, and `PositionChartCanvas` plus the Race Detail section in `F1App.App`. The existing
+OpenF1 payload cache keeps the three request keys (`sessions?year=`, `position?session_key=`,
+`drivers?session_key=`), so no new schema or cache table was added.
+
 ## Testing Plan
 
 ```bash
@@ -81,16 +97,53 @@ dotnet format src/F1App.Telemetry/F1App.Telemetry.csproj --verify-no-changes
 dotnet format src/F1App.Visuals/F1App.Visuals.csproj --verify-no-changes
 dotnet format tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj --verify-no-changes
 dotnet format tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj --verify-no-changes
+git diff --check
 ```
+
+### Ailoha UI verification (Windows and Android, screenshot evidence required)
+
+Follow [`docs/deploy/ui-review-walkthrough.md`](../docs/deploy/ui-review-walkthrough.md). Both platforms
+are required; a build alone is not a UI pass. Record platform, scenario, screenshot path and finding in
+the task report/findings, or document the blocked platform and leave the UI acceptance box unchecked.
+
+1. **Android emulator** (`pixel_7_-_api_36_0`, device `emulator-5562`): build/install a Debug build with
+the dev agent, then forward the agent port:
+   ```bash
+export ANDROID_HOME="C:/Program Files (x86)/Android/android-sdk"
+dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Debug -t:Install
+adb -s emulator-5562 forward tcp:9233 tcp:9233
+"$HOME/.ailoha/bin/ailoha.exe" --platform android --agent-port 9233 ui screenshot --output %TEMP%/f1-worm-android.png
+   ```
+2. **Windows desktop**: build and launch the Debug Windows executable, then use the agent port it logs
+   (11233 when free):
+   ```bash
+dotnet build src/F1App.App/F1App.App.csproj -f net11.0-windows10.0.19041.0 -c Debug -p:WindowsPackageType=None
+src/F1App.App/bin/Debug/net11.0-windows10.0.19041.0/win-x64/F1App.App.exe &
+"$HOME/.ailoha/bin/ailoha.exe" --platform maui --agent-port 11233 ui screenshot --output %TEMP%/f1-worm-windows.png
+   ```
+3. On each platform and in both light and dark themes, open **Archive**, select a 2023-or-later race,
+   open **Race Detail**, and capture the **POSITION CHANGES · OpenF1 2023+** section before loading.
+   Tap **Build position changes** and capture the loading/status state, then the populated chart,
+   line styles, driver legend and final positions. Exercise a pre-2023 race (unavailable coverage
+   reason, no chart), and when reachable a restricted (`401`), throttled (`429`), empty and failed
+   response (explicit unavailable reason, no chart). Switch to another race while the section is
+   loading and confirm the old chart/status does not replace the new selection. Capture 1.3× Android
+   text and narrow phone width for the populated and unavailable states.
+4. Save each screenshot under `%TEMP%` (not committed) and record the exact path, platform,
+   scenario and finding in the task report; use the agent's UI tree/API for element state when the CLI
+   `ui tree` returns empty.
 
 ## Documentation Updates
 
 Update `docs/plan.md` §2 and `docs/agent/tasks.md` only after the behaviour and coverage are
-verified. Mention the OpenF1 2023 coverage boundary in the screen copy and any README screen list.
+verified (including the open UI check above); this task left them untouched for the parent to
+reconcile. The OpenF1 2023 coverage boundary is stated in the Race Detail screen copy and legend
+text; update any README screen list when the remaining documentation is reconciled.
 
 ## Risks / Open Questions
 
-- The full position series may be large; confirm request count and memory before choosing a cache
-  or pagination strategy.
-- Confirm whether the chart belongs on Race Detail or as a shared Archive/Facts surface before
-  building navigation.
+- **Resolved 2026-12-25:** placement is Race Detail as an explicit on-demand Position changes section;
+  see Placement decision above.
+- The full position series may be large. The implementation makes one `position?session_key=` request
+  through the existing payload cache (7-day lifetime) and one `drivers?session_key=` request; the live
+  payload size and memory cost were not measured in this offline environment.

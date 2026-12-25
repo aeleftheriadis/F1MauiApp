@@ -59,10 +59,11 @@ did not rerun the device probe.
   while browsing the atlas were not injected. Stale Commons cache writes may still complete
   under their circuit key; they are not current selection mutations.
 - Season catalogue/agreement and follow-race errors are not covered by the picker proof.
-  `NoteNextSeasonAsync` guards its status write, but the calendar-agreement headline and the
-  initial catalogue failure/default exits are not generation-checked. The page-level
-  follow-race exception handler also writes status without a generation check. These are source
-  observations, not reproduced defects or claims of full auxiliary coverage.
+  `LoadSeasonAsync`, `NoteCalendarAgreementAsync`, `NoteNextSeasonAsync`, and the page-level
+  follow/atlas load paths now guard success and exception writes with their selection/load
+  generations; the managed regression checks cover the view-model stale-error path. The page-level
+  guard is source-reviewed but not runtime-exercised (the disposable page probe was not launched,
+  and the isolated Windows/Android UI pass is still unrun).
 
 ## Build and regression commands
 

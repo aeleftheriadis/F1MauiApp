@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -89,8 +90,15 @@ public sealed partial class StandingsViewModel : ObservableObject
     private long _causeLoad;
     private int _tablesSeason;
     private string _tablesCaption = string.Empty;
+    private ImmutableArray<StandingRow> _officialDrivers = [];
 
     private int Season => int.Parse(Seasons[Math.Clamp(SelectedSeason, 0, Seasons.Count - 1)], CultureInfo.InvariantCulture);
+
+    /// <summary>Season currently shown; screens pushed from Standings simulate this season.</summary>
+    public int CurrentSeason => Season;
+
+    /// <summary>Official drivers' standings last loaded for <see cref="CurrentSeason"/>; empty when not loaded.</summary>
+    public ImmutableArray<StandingRow> OfficialDrivers => _officialDrivers;
 
     /// <summary>Loads the chosen season's tables. The status history is loaded once.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken)
@@ -107,6 +115,7 @@ public sealed partial class StandingsViewModel : ObservableObject
             Causes.Clear();
             CauseHeadline = string.Empty;
             IsLoadingCauses = false;
+            _officialDrivers = [];
         }
 
         IsBusy = true;
@@ -124,6 +133,7 @@ public sealed partial class StandingsViewModel : ObservableObject
             switch (standings)
             {
                 case SeasonStandings tables:
+                    _officialDrivers = tables.Drivers;
                     Fill(Drivers, tables.Drivers.Select(ToRow));
                     Fill(Constructors, tables.Constructors.Select(ToRow));
                     _tablesCaption = string.Create(

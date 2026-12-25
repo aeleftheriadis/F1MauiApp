@@ -5,6 +5,11 @@ Data-source rules and per-source limits live in `AGENTS.md` (project root); arch
 decisions in `docs/adr.md`, the value-ordered work list in `docs/plan.md` (that file is the execution ledger:
 items are marked done as they land).
 
+- [Remaining work sweep (2026-12-25)](findings.md#2026-12-25--remaining-work-sweep): eight reviewed implementations
+  landed on `work/combined-remaining-worktrees` (Track guards, Race Detail position changes, Archive normalised
+  points, Paddock season profile, Android session reminders, What-if calculator, Windows UI interaction tests,
+  loading-feedback reconciliation). Automated checks pass; Ailoha/device/UI-execution/open acceptance items remain
+  listed in [tasks](tasks.md#remaining-work-sweep-2026-12-25) and [TODOs](../../TODOs.md).
 - [Backlog integration and open native checks](tasks.md#backlog-follow-through-2026-12-23): reviewed Track and Archive
   fixes, Results request checks, and loading inventory. Evidence and the isolated Windows-profile blocker are in the ledger.
 - Alpha release: [Android signing recovered on hosted run 19](findings.md#2026-12-20--master-alpha-android-signing-failure).

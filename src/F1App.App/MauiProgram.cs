@@ -168,6 +168,7 @@ public static class MauiProgram
             jolpicaGate));
         builder.Services.AddSingleton(sp => new SessionContextService(sp.GetRequiredService<OpenF1Client>()));
         builder.Services.AddSingleton(sp => new RaceConditionsClient(sp.GetRequiredService<OpenF1Client>()));
+        builder.Services.AddSingleton(sp => new PositionChartService(sp.GetRequiredService<OpenF1Client>()));
         builder.Services.AddSingleton(sp => new SeasonRecordsBackfill(
             sp.GetRequiredService<JolpicaSeasonResultsClient>(),
             sp.GetService<SqliteFactsCache>(),
@@ -199,6 +200,7 @@ public static class MauiProgram
             sp.GetService<JolpicaSeasonPolesClient>(),
             RaceArchiveSeed.LoadBundled()));
         builder.Services.AddSingleton<TeammateDuelService>();
+        builder.Services.AddSingleton(sp => new DriverSeasonProfileService(sp.GetService<SqliteFactsCache>()));
 
         builder.Services.AddSingleton(sp => new SqliteRaceCalendarStore(
             databasePath,
@@ -250,6 +252,12 @@ public static class MauiProgram
             sp.GetRequiredService<TimeProvider>()));
 
         builder.Services.AddSingleton<AppSettings>();
+#if ANDROID
+        builder.Services.AddSingleton<ISessionNotificationScheduler, Platforms.Android.AndroidSessionNotificationScheduler>();
+#else
+        builder.Services.AddSingleton<ISessionNotificationScheduler, UnsupportedSessionNotificationScheduler>();
+#endif
+        builder.Services.AddSingleton<SessionNotificationCoordinator>();
         builder.Services.AddTransient<TimingTowerViewModel>();
         builder.Services.AddTransient<TimingTowerPage>();
         builder.Services.AddTransient<CircuitMapViewModel>();
@@ -290,6 +298,8 @@ public static class MauiProgram
         builder.Services.AddTransient<RaceDetailPage>();
         builder.Services.AddTransient<StandingsViewModel>();
         builder.Services.AddTransient<StandingsPage>();
+        builder.Services.AddTransient<WhatIfViewModel>();
+        builder.Services.AddTransient<WhatIfPage>();
         builder.Services.AddTransient<DriverCareerViewModel>();
         builder.Services.AddTransient<DriverCareerPage>();
         builder.Services.AddTransient<TeamCareerViewModel>();

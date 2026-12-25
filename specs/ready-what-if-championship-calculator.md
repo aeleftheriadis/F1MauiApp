@@ -1,8 +1,32 @@
 # Spec: What-if championship calculator
 
-Status: draft
+Status: implemented; Windows/Android Ailoha verification open
 Owner: human
 Created: 2026-12-19
+
+## Decisions (2026-12-25)
+
+- **Entry interaction:** an on-demand **What if? (simulated)** button on Standings pushes a transient
+  `WhatIfPage` (`whatif` route). It shows one remaining Grand Prix round at a time through a round picker and one
+  row per driver from the official standings already loaded, with a numeric finishing-position entry (blank =
+  unassigned). Blank entries score 0 and mark the round partial; no official order is inferred or filled in.
+  **Reset simulation** clears all local assignments and restores the official totals. Leaving and re-entering
+  creates fresh local state and never mutates cached or official data.
+- **Remaining rounds:** read from the cached calendar only
+  (`SqliteRaceCalendarStore.ReadCachedSeasonAsync`, no provider request) where `RaceStart > now`, as Grand Prix
+  race rounds only. A missing cached calendar, a season with no future race, or missing official standings shows
+  an explicit **Simulated unavailable** reason.
+- **Scoring:** the same current-points rule as the normalised-points spec: 25, 18, 15, 12, 10, 8, 6, 4, 2, 1 for
+  classified P1–P10; classified non-finishers outside the top 10, blank/unassigned entries and DNS/DNQ/DSQ/other
+  non-classified statuses score 0; **no fastest-lap point**. Cached sprint classifications do not exist, so
+  sprints are excluded and the limitation is stated in the visible rule text and screen-reader text.
+- **Ordering and ties:** the pure builder returns rows by projected points descending, then official position,
+  driver display name and driver id ordinal; that is a documented stable display order, not a championship
+  tie-break. Equal projected totals remain equal and share one projected position. The UI keeps official standings
+  order for the input rows and shows the simulated position, projected points and delta.
+- **Simulated labels:** the page heading, notice, rule text, row summaries, row and entry accessible text, round
+  caption and status line all say **Simulated** / **not published standings**. No write-back to standings or cache,
+  no new package, and no provider call occurs while opening, editing or resetting the simulation.
 
 ## Problem
 
@@ -37,16 +61,18 @@ results are the only inputs; a missing source/standings state offers an explicit
 
 ## Acceptance Criteria
 
-- [ ] A pure simulation function takes the official standings, remaining rounds and assigned
-  positions and returns projected totals and deltas.
-- [ ] Points scoring, ties and non-finishers/blank assignments are tested and documented; no
+- [x] A pure simulation function takes the official standings, remaining rounds and assigned
+  positions and returns projected totals and deltas (`WhatIfChampionship.Build` in `F1App.Domain`).
+- [x] Points scoring, ties and non-finishers/blank assignments are tested and documented; no
   hidden tie-break or invented classification is added.
-- [ ] UI text and screen-reader labels say **Simulated** and make the difference from published
+- [x] UI text and screen-reader labels say **Simulated** and make the difference from published
   standings obvious.
-- [ ] Reset restores the official view; leaving/re-entering does not mutate cached data.
-- [ ] A season without cached standings or remaining rounds has an explicit unavailable state.
-- [ ] Unit tests cover scoring, ties, incomplete assignments, reset and missing data; Telemetry
-  tests and Windows/Android builds pass.
+- [x] Reset restores the official view; leaving/re-entering does not mutate cached data.
+- [x] A season without cached standings or remaining rounds has an explicit unavailable state.
+- [x] Unit tests cover scoring, ties, incomplete assignments, reset and missing data; Telemetry
+  tests and Windows/Android Release builds pass.
+- [ ] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
+  (not run in this offline implementation environment; steps below).
 
 ## Edge Cases
 
@@ -57,27 +83,98 @@ results are the only inputs; a missing source/standings state offers an explicit
 
 ## Suggested Approach
 
-Implement the scoring/projection in `F1App.Domain` as immutable records, reuse the existing selected
-season/standings view model, and keep assignment state local to the page. Reuse the current-points
-rule from the normalised-points spec if both are built; otherwise name and test the rule here.
+Implemented as:
+
+- `WhatIfChampionship`, `WhatIfRound`, `WhatIfAssignment`, `WhatIfRoundCoverage`,
+  `WhatIfProjectedRow` and `WhatIfProjection` in `src/F1App.Domain/WhatIfChampionship.cs`: pure
+  scoring/projection over immutable inputs, reusing `NormalisedPoints.Score` and the current-points
+  table; `RemainingRounds` filters a cached calendar by `RaceStart > now`.
+- `SqliteRaceCalendarStore.ReadCachedSeasonAsync`: local cached-only calendar read, never asking the
+  provider.
+- `WhatIfViewModel` / `WhatIfPage` in `src/F1App.App/Features/Facts`, pushed from the Standings
+  screen's **What if? (simulated)** action (`standings.what-if`, route `whatif`). Official standings
+  are handed over from `StandingsViewModel.OfficialDrivers` (already loaded); no request is made by
+  the simulation. Assignment state is local to the transient view model; **Reset simulation**
+  (`whatif.reset`) restores official totals. Entry rows keep official standings order and show
+  simulated position, projected points and delta; per-round partial/complete assignment caption is
+  shown above the rows.
+- `tests/F1App.Telemetry.Tests/WhatIfChampionshipTests.cs` and a cached-read test in
+  `SqliteRaceCalendarStoreTests.cs` cover scoring, ties, blank/partial assignments,
+  non-finishers/DNS/DNQ/DSQ, reset/no mutation, deterministic order, missing standings/rounds and
+  sprint-exclusion documentation.
 
 ## Testing Plan
 
 ```bash
 dotnet restore tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj
 dotnet test tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj -c Release --logger "console;verbosity=normal"
+dotnet test tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj -c Release --logger "console;verbosity=normal"
 dotnet build src/F1App.App/F1App.App.csproj -f net11.0-windows10.0.19041.0 -c Release -p:WindowsPackageType=None
 dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Release
 dotnet format src/F1App.Telemetry/F1App.Telemetry.csproj --verify-no-changes
+dotnet format src/F1App.Visuals/F1App.Visuals.csproj --verify-no-changes
 dotnet format tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj --verify-no-changes
+dotnet format tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj --verify-no-changes
+git diff --check
 ```
+
+### Ailoha UI verification (Windows and Android, screenshot evidence required)
+
+Follow [`docs/deploy/ui-review-walkthrough.md`](../docs/deploy/ui-review-walkthrough.md). Both platforms
+are required; a build alone is not a UI pass. Record platform, scenario, screenshot path and finding in
+the task report/findings, or document the blocked platform and leave the UI acceptance note open.
+
+1. **Android emulator** (device/emulator available in the environment): install a Debug build with the dev
+   agent, forward the agent port, then capture the Standings and What-if surfaces:
+   ```bash
+export ANDROID_HOME="C:/Program Files (x86)/Android/android-sdk"
+cd C:/projects/F1MauiApp
+dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Debug -t:Install
+adb devices
+adb -s <device> forward tcp:9233 tcp:9233
+"$HOME/.ailoha/bin/ailoha.exe" --platform android --agent-port 9233 ui screenshot --output %TEMP%/f1-whatif-android.png
+   ```
+2. **Windows desktop**: build and launch the Debug Windows executable, then use the agent port it logs
+   (11233 when free):
+   ```bash
+dotnet build src/F1App.App/F1App.App.csproj -f net11.0-windows10.0.19041.0 -c Debug -p:WindowsPackageType=None
+src/F1App.App/bin/Debug/net11.0-windows10.0.19041.0/win-x64/F1App.App.exe &
+"$HOME/.ailoha/bin/ailoha.exe" --platform maui --agent-port 11233 ui screenshot --output %TEMP%/f1-whatif-windows.png
+   ```
+3. On each platform and in both light and dark themes, open **Facts → Standings**, wait for the season's official
+   tables, then tap **What if? (simulated)** (`standings.what-if`). Capture the simulated heading, notice, rule text
+   and round picker. Select a remaining round, enter a numeric position for a driver and capture the projected
+   points, delta and simulated position; capture blank rows marked **partial assignment** (blank drivers score 0),
+   a complete assignment, and an invalid-entry message. Switch rounds with the picker and confirm each round keeps
+   its own local assignments. Tap **Reset simulation** (`whatif.reset`) and confirm entries clear, deltas return to
+   0 and projected totals match official points. Go back and re-open to confirm local state starts fresh and the
+   official Standings tables are unchanged. With a cold app-data cache (no cached calendar) or a complete season,
+   capture the explicit **Simulated unavailable** reason; with Standings not loaded, capture the unavailable
+   reason too. Confirm the screen-reader descriptions include **Simulated** / **not published standings**, verify
+   no provider request fires while opening/editing/resetting (offline or network log), and capture narrow phone
+   width and 1.3× Android text.
+4. Save each screenshot under `%TEMP%` (not committed) and record the exact path, platform, scenario and
+   finding in the task report; use the agent's UI tree/API for element state when the CLI `ui tree` returns
+   empty. Windows and Android Ailoha verification was not run in this offline implementation environment
+   (no connected device/agent session); that evidence remains required and open.
 
 ## Documentation Updates
 
-Update `docs/plan.md` §5 and the Weekend/Standings help text with the simulated-state explanation.
+The Standings screen carries the **What if? (simulated)** action and the What-if page carries the
+simulated notice, current-points rule and sprint limitation. `docs/plan.md` §5 and the parent's
+Weekend/Standings help text reconciliation remain for the parent sweep; this task left those shared
+docs untouched.
 
 ## Risks / Open Questions
 
-- Confirm the interaction for assigning positions (list reorder, selects or numeric entry) before
-  building the screen.
-- The points rule and sprint treatment must match the official data policy; document the choice.
+- **Resolved 2026-12-25:** entry interaction is numeric position entry per official standings row,
+  one cached remaining Grand Prix round at a time, with a round picker and explicit **Reset simulation**.
+- **Resolved 2026-12-25:** scoring reuses the normalised-points current-points rule with no
+  fastest-lap point; sprint classifications are not cached and are excluded, stated in UI/legend.
+- **Resolved 2026-12-25:** equal projected totals share a position and stay equal in the data; display
+  order is documented as stable, not a tie-break.
+- **Open:** Windows/Android Ailoha UI verification and screenshot evidence remain to be captured;
+  builds and managed tests pass but are not a substitute for the required two-platform UI check.
+- The simulation projects only from cached calendar rounds and already-loaded official standings; a
+  season whose calendar has never been cached or is complete shows the explicit unavailable reason
+  instead of issuing a provider request.

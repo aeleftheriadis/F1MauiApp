@@ -23,6 +23,7 @@ public sealed class SettingsPage : ContentPage
         Themes.RebuildOnChange(this, BuildContent);
         A11y.WatchStatus(_viewModel, nameof(SettingsViewModel.Observation), () => _viewModel.Observation);
         A11y.WatchStatus(_viewModel, nameof(SettingsViewModel.JolpicaKeyStatus), () => _viewModel.JolpicaKeyStatus);
+        A11y.WatchStatus(_viewModel, nameof(SettingsViewModel.SessionNotificationsStatus), () => _viewModel.SessionNotificationsStatus);
     }
 
     protected override void OnAppearing()
@@ -107,6 +108,7 @@ public sealed class SettingsPage : ContentPage
                         "Choose a theme or review news feeds and experimental connections."),
                     Section("APPEARANCE"),
                     Surfaces.Field(themePicker, Tokens.MinTouchTarget),
+                    SessionNotificationsSection(_viewModel),
                     Section("LIVE FEED (EXPERIMENTAL)"),
                     new Label
                     {
@@ -131,6 +133,54 @@ public sealed class SettingsPage : ContentPage
                         TextColor = Themes.Current.TextSecondary,
                     },
                 },
+            },
+        };
+    }
+
+    /// <summary>
+    /// Opt-in for local 15-minute session reminders. The switch is disabled on platforms without a
+    /// scheduler (Windows in this build) and its description carries the current state for screen readers.
+    /// </summary>
+    private static View SessionNotificationsSection(SettingsViewModel viewModel)
+    {
+        var toggle = new Switch
+        {
+            AutomationId = "SessionNotificationsToggle",
+            OnColor = Themes.Current.Live,
+            ThumbColor = Themes.Current.TextPrimary,
+            HorizontalOptions = LayoutOptions.End,
+            HeightRequest = Tokens.MinTouchTarget,
+            WidthRequest = Tokens.MinTouchTarget + 8,
+        };
+        toggle.SetBinding(Switch.IsToggledProperty, nameof(SettingsViewModel.SessionNotificationsEnabled), BindingMode.TwoWay);
+        toggle.SetBinding(IsEnabledProperty, nameof(SettingsViewModel.IsSessionNotificationsSupported));
+        toggle.SetBinding(SemanticProperties.DescriptionProperty, nameof(SettingsViewModel.SessionNotificationsDescription));
+
+        var status = new Label
+        {
+            AutomationId = "SessionNotificationsStatus",
+            FontSize = Tokens.FontCaption,
+            TextColor = Themes.Current.TextSecondary,
+            LineBreakMode = LineBreakMode.WordWrap,
+        };
+        status.SetBinding(Label.TextProperty, nameof(SettingsViewModel.SessionNotificationsStatus));
+
+        return new VerticalStackLayout
+        {
+            Spacing = Tokens.Space2,
+            Children =
+            {
+                Section("SESSION REMINDERS"),
+                new Label
+                {
+                    Text = "Get a local notification 15 minutes before each published session in the loaded " +
+                           "timetable. Android only: Windows desktop notifications are not supported in this " +
+                           "build. No server or background fetch is used; unknown or cancelled sessions are skipped.",
+                    FontSize = Tokens.FontCaption,
+                    TextColor = Themes.Current.TextSecondary,
+                },
+                SwitchRow("Notify 15 minutes before a session", toggle),
+                status,
             },
         };
     }

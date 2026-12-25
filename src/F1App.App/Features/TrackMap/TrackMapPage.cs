@@ -38,6 +38,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
     private readonly Label _mapCaption;
     private readonly Picker _picker;
     private bool _loaded;
+    private long _loadGeneration;
     private long _offeredReplayGeneration = -1;
     private long? _expectedGeneration;
     private ReplayState? _paintedState;
@@ -113,6 +114,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
     public void SetReplayContext(long expectedGeneration)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(expectedGeneration);
+        _loadGeneration++;
         _expectedGeneration = expectedGeneration;
         _loaded = true;
         Title = "Replay map";
@@ -169,9 +171,15 @@ public sealed class TrackMapPage : ContentPage, IDisposable
 
     private async Task LoadSelectedRaceAsync()
     {
+        var generation = ++_loadGeneration;
         try
         {
             await _selection.EnsureInitializedAsync(CancellationToken.None);
+            if (generation != _loadGeneration)
+            {
+                return;
+            }
+
             if (_selection.Current is not { } snapshot)
             {
                 return;
@@ -180,11 +188,18 @@ public sealed class TrackMapPage : ContentPage, IDisposable
             _raceTitle.Text = snapshot.Title;
             _offeredReplayGeneration = -1;
             await _viewModel.LoadSelectedRaceAsync(snapshot, CancellationToken.None);
-            _canvas.InvalidateSurface();
+            if (generation == _loadGeneration)
+            {
+                _canvas.InvalidateSurface();
+            }
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"could not load selected race: {exception.GetType().Name}";
+            if (generation == _loadGeneration)
+            {
+                _viewModel.Status = $"could not load selected race: {exception.GetType().Name}";
+            }
+
             Diagnostics.Write("PAGE", exception, "track selected race");
         }
     }
@@ -212,9 +227,14 @@ public sealed class TrackMapPage : ContentPage, IDisposable
 
     private async Task LoadAsync()
     {
+        var generation = ++_loadGeneration;
         try
         {
             var index = await _viewModel.LoadSeasonAsync(CancellationToken.None);
+            if (generation != _loadGeneration)
+            {
+                return;
+            }
 
             if (index >= 0 && _viewModel.SelectedIndex < 0)
             {
@@ -227,7 +247,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         }
         catch (Exception exception)
         {
-            if (_picker.SelectedIndex < 0)
+            if (generation == _loadGeneration && _picker.SelectedIndex < 0)
             {
                 _viewModel.Status = $"could not load circuits: {exception.GetType().Name}";
                 _viewModel.IsBusy = false;

@@ -58,3 +58,14 @@
 - [ ] Run non-MAUI suites and both UI suites using [the UI runbook](../../deploy/ui-tests.md). Build Windows unpackaged Debug and Android Debug with embedded assemblies. Check changed-file diagnostics and run `git diff --check`; retain exact summaries and distinguish unavailable LSP/platform coverage from a clean result.
 - [ ] Run the [Ailoha walkthrough](../../deploy/ui-review-walkthrough.md) on Windows and Android for all changed surfaces. Inspect captured cold, sunny-day, refused, and cached refresh states where applicable; check light/dark, narrow Android at 1.3×, and semantic status access. Record any blocked state or native speech not exercised.
 - [ ] Put the inventory and screenshot evidence in `docs/agent/findings.md`; update `docs/agent/context.md` and `docs/agent/tasks.md` to reflect what is verified and what remains open. Leave Gate B and unrelated Gate A chrome fixes out of scope.
+
+## Verification notes
+
+- 2026-12-25 (Task 8 reconciliation): the Task 2 final Ailoha logs timed out before `laps-1.2` because the fixture
+  timetable lacked a Race session slot; the fixture fix landed after those runs and Ailoha was not rerun (Windows
+  rebuild hit a running-app DLL lock; live GUI checks hang in the current environment and no Android target is
+  attached). Not an app defect. Task 2 final Ailoha/independent review and Task 4 app-wide acceptance remain open.
+- 2026-12-25 deterministic checks: `FactsCachedRefreshKeepsFullRealizedRowsAndSource` passes in
+  `ResultsSelectionChecks` (25/27 checks; two pre-existing SQLitePCL runner failures); `FactsLoadingUiChecks.py` now
+  compares full values of three realized rows and requires exactly one toolbar-refresh spinner while held. Windows
+  Debug build clean; Telemetry 525/525; Visuals 27/27. No Ailoha or native speech pass is claimed.

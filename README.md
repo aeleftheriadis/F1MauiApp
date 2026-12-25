@@ -4,7 +4,7 @@ A desktop-and-phone Formula 1 companion that replays recorded sessions, shows th
 computes its record book — built entirely on **public, keyless data**, and honest about what that data does and does
 not contain.
 
-**Status: alpha.** `0.1.3-alpha.N`, distributed as a GitHub prerelease (Android APK, Windows folder, optional iOS
+**Status: alpha.** `0.2.0-alpha.N`, distributed as a GitHub prerelease (Android APK, Windows folder, optional iOS
 simulator build). There is no store listing and no stable release yet.
 
 ## Install the private alpha
@@ -75,16 +75,16 @@ Two things make it different from most F1 apps:
 | **Weekend** | The current (or next) race weekend: every session with its real times, and where the weekend is right now |
 | **Timing** | A replay of a recorded session as a timing tower, with conditions and race-control messages |
 | **Pit wall** | The dense timing screen: gaps, intervals, tyres, sectors, live speed and gear, with the session's race-control strip |
-| **Paddock** | The session's driver roster, and a dossier per driver with a freely licensed photo |
+| **Paddock** | The session's driver roster, and a dossier per driver with a freely licensed photo and cached season profile |
 | **Track** | The circuit drawn from a car's real GPS loop, with the winner history of that venue |
 | **Results** | The session's classification, with grid changes, overtake counts and tyre data |
 | **Strategy** | Tyre stints as strips, so you can see who ran what and when |
 | **Compare** | Two drivers' speed traces over the same window |
-| **Archive** | Every race since 1950 with its winner, plus the record book: wins, poles, podiums, fastest laps |
-| **Standings** | Drivers' and constructors' tables for any season, and retirements by cause |
+| **Archive** | Every race since 1950 with its winner, plus the record book: wins, poles, podiums, fastest laps, normalised points and Race Detail position changes |
+| **Standings** | Drivers' and constructors' tables for any season, retirements by cause, and a Simulated What-if calculator |
 | **Facts** | The champions wall, and behind it the driver, team and circuit pages |
 | **News** | Headlines as links — the app never republishes an article |
-| **Settings** | The one experimental toggle (F1's own live-timing hub, off by default) |
+| **Settings** | Live-timing hub opt-in (off by default) and Android session reminders opt-in |
 | **Report a problem** | A bug report or enhancement request, prefilled into a GitHub issue |
 
 The bundled Archive race list and wins work offline. Full race detail (classification, qualifying, pit stops,
@@ -202,7 +202,7 @@ They are not part of the test suite: they need the network. CI compiles them so 
 | `release-alpha.yml` | every **push to `master`**, a `v*` tag, or manually | the same tests, then Android APK (signed with the repository keystore), Windows zip (no MSIX), optional iOS simulator build — published as a **prerelease**. A red test publishes nothing |
 
 Every PR to `master` bumps the base version. Workflows derive the published version from it and never hand-edit
-the suffix: `0.1.3-alpha.<run number>`. Details and the known gaps in
+the suffix: `0.2.0-alpha.<run number>`. Details and the known gaps in
 [`docs/deploy/ci.md`](docs/deploy/ci.md).
 
 ### The rules that shape the code
