@@ -5,6 +5,8 @@ Data-source rules and per-source limits live in `AGENTS.md` (project root); arch
 decisions in `docs/adr.md`, the value-ordered work list in `docs/plan.md` (that file is the execution ledger:
 items are marked done as they land).
 
+- [Backlog integration and open native checks](tasks.md#backlog-follow-through-2026-12-23): reviewed Track and Archive
+  fixes, Results request checks, and loading inventory. Evidence and the isolated Windows-profile blocker are in the ledger.
 - Alpha release: [Android signing recovered on hosted run 19](findings.md#2026-12-20--master-alpha-android-signing-failure).
   Use `org.f1telemetry.companion-Signed.apk`; the extra APK attachment is tracked in [tasks](tasks.md#master-alpha-release-recovery-2026-12-20).
 - Nightmanager: [readiness audit and consolidated branch](findings.md#2026-12-20--nightmanager-readiness-and-branch-consolidation).

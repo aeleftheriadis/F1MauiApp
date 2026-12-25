@@ -215,14 +215,18 @@ public sealed partial class CircuitMapViewModel : ObservableObject
     }
 
     /// <summary>Loads the season list and notes whether the next season is published yet.</summary>
-    /// <returns>The index to select by default.</returns>
+    /// <returns>The index to select by default, or -1 if unavailable or superseded.</returns>
     public async Task<int> LoadSeasonAsync(CancellationToken cancellationToken)
     {
-        var generation = _selectionGeneration;
+        var generation = ++_selectionGeneration;
         IsBusy = true;
         var year = _timeProvider.GetUtcNow().Year;
 
         var loaded = await _catalogue.LoadSeasonAsync(year, cancellationToken).ConfigureAwait(true);
+        if (generation != _selectionGeneration)
+        {
+            return -1;
+        }
 
         switch (loaded)
         {
@@ -236,15 +240,16 @@ public sealed partial class CircuitMapViewModel : ObservableObject
                 }
 
                 Headline = string.Create(CultureInfo.InvariantCulture, $"{year} season · {entries.Length} circuits");
-                await NoteCalendarAgreementAsync(year, entries, cancellationToken).ConfigureAwait(true);
-                if (generation == _selectionGeneration)
+                await NoteCalendarAgreementAsync(year, entries, generation, cancellationToken).ConfigureAwait(true);
+                if (generation != _selectionGeneration)
                 {
-                    Status = "pick a circuit";
-                    IsBusy = false;
+                    return -1;
                 }
 
+                Status = "pick a circuit";
+                IsBusy = false;
                 await NoteNextSeasonAsync(year + 1, generation, cancellationToken).ConfigureAwait(true);
-                return 0;
+                return generation == _selectionGeneration ? 0 : -1;
 
             case NothingPublished or HttpFailure or RateLimited:
                 Status = loaded is HttpFailure failure && OpenF1Access.IsSessionRestriction(failure)
@@ -376,11 +381,12 @@ public sealed partial class CircuitMapViewModel : ObservableObject
     private async Task NoteCalendarAgreementAsync(
         int year,
         ImmutableArray<CircuitEntry> entries,
+        long generation,
         CancellationToken cancellationToken)
     {
         var jolpica = await _calendar.GetSeasonAsync(year, cancellationToken).ConfigureAwait(true);
 
-        if (jolpica is not ImmutableArray<RaceWeekend> races || races.Length == 0)
+        if (generation != _selectionGeneration || jolpica is not ImmutableArray<RaceWeekend> races || races.Length == 0)
         {
             return;
         }

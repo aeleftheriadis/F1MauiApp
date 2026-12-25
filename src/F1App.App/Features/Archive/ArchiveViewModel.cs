@@ -40,6 +40,7 @@ public sealed partial class ArchiveViewModel : ObservableObject
     private readonly SeasonRecordsBackfill? _backfill;
     private readonly TimeProvider _timeProvider;
     private IReadOnlyList<ArchivedRace> _all = [];
+    private bool _hasReadVault;
     private Progress<VaultSyncProgress>? _progress;
 
     public ArchiveViewModel(RaceVaultService service, SeasonRecordsBackfill? backfill, TimeProvider timeProvider)
@@ -119,16 +120,9 @@ public sealed partial class ArchiveViewModel : ObservableObject
 
     /// <summary>Heading over the empty list.</summary>
     [ObservableProperty]
-    public partial string EmptyTitle { get; set; } = "No races match";
+    public partial string EmptyTitle { get; set; } = string.Empty;
 
-    /// <summary>
-    /// What the empty list means: nothing has been downloaded, a download is running, or the filters excluded
-    /// everything.
-    /// </summary>
-    /// <remarks>
-    /// A fresh install showed "no races match" over an empty archive, which describes a filter result that never
-    /// happened — the first thing a new reader sees, and the wrong thing to tell them.
-    /// </remarks>
+    /// <summary>Explains a confirmed empty vault or filters that excluded all its races.</summary>
     [ObservableProperty]
     public partial string EmptyMessage { get; set; } = string.Empty;
 
@@ -144,7 +138,7 @@ public sealed partial class ArchiveViewModel : ObservableObject
     [ObservableProperty]
     public partial string SyncCaption { get; set; } = string.Empty;
 
-    /// <summary>True when the empty list can offer the download: nothing is stored and nothing is running.</summary>
+    /// <summary>True when the read confirmed an empty vault and no download is running.</summary>
     [ObservableProperty]
     public partial bool CanDownload { get; set; }
 
@@ -165,6 +159,11 @@ public sealed partial class ArchiveViewModel : ObservableObject
 
         try
         {
+            if (!_hasReadVault)
+            {
+                Status = "Reading the archive…";
+            }
+
             _progress = new Progress<VaultSyncProgress>(p =>
             {
                 SyncFraction = p.SeasonsTotal > 0 ? (double)p.SeasonsDone / p.SeasonsTotal : 0;
@@ -202,9 +201,13 @@ public sealed partial class ArchiveViewModel : ObservableObject
         }
     }
 
-    /// <summary>Chooses what the empty list says: downloading, never downloaded, or nothing matches.</summary>
     private void RefreshEmptyState()
     {
+        if (!_hasReadVault)
+        {
+            return;
+        }
+
         CanDownload = _all.Count == 0 && !IsSyncing;
 
         if (_all.Count == 0 && IsSyncing)
@@ -281,6 +284,7 @@ public sealed partial class ArchiveViewModel : ObservableObject
     private void Render(RaceVaultSnapshot snapshot)
     {
         _all = snapshot.Races;
+        _hasReadVault = true;
         SeedCredit = snapshot.SeedThrough is { } through
             ? $"F1DB {snapshot.SeedVersion} · CC BY 4.0\nAdapted race index · through {Dates.Day(through)}"
             : string.Empty;
@@ -365,6 +369,11 @@ public sealed partial class ArchiveViewModel : ObservableObject
 
     private void Filter()
     {
+        if (!_hasReadVault)
+        {
+            return;
+        }
+
         var decade = DecadeIndex > 0 && DecadeIndex < Decades.Count
             && int.TryParse(Decades[DecadeIndex].TrimEnd('s'), CultureInfo.InvariantCulture, out var parsed)
                 ? parsed
