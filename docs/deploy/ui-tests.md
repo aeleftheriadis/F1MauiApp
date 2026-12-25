@@ -97,27 +97,35 @@ the report form that the desktop flyout could not.
 | SDK | `C:\Program Files (x86)\Android\android-sdk` — **`ANDROID_HOME` on this machine points at a path that does not exist**, so `appium` and `adb` must both be started with it overridden |
 | Emulator | AVD `pixel_7_-_api_36_0`, Android 16, `sdk_gphone64_x86_64`, booted headless (`-no-window -gpu swiftshader_indirect`); ≈2.5 min to `sys.boot_completed` |
 | Driver | `appium driver install uiautomator2` → 10.4.1. **Restart the Appium server afterwards**, or it answers *"Could not find a driver for automationName 'UiAutomator2'"* |
-| App | `dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Debug -t:Install` |
+| App | Standard `org.f1telemetry.companion` build; embed the managed assemblies when installing a Debug APK with `adb` |
 
 ```bash
 export ANDROID_HOME="C:/Program Files (x86)/Android/android-sdk"
 "$ANDROID_HOME/emulator/emulator" -avd pixel_7_-_api_36_0 -no-window -no-audio -gpu swiftshader_indirect &
+# Wait for the target to boot and check its serial with adb devices.
+export F1APP_UDID=emulator-5554
+dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Debug -p:EmbedAssembliesIntoApk=true
+adb -s "$F1APP_UDID" install -r src/F1App.App/bin/Debug/net11.0-android/org.f1telemetry.companion-Signed.apk
 appium &                                   # started AFTER the driver install
-F1APP_UDID=emulator-5554 dotnet test tests/F1App.UITests.Android
+dotnet test tests/F1App.UITests.Android
 ```
+
+The fixture passes `F1APP_UDID` as `appium:udid`; `deviceName` is not a device selector. The separate
+Debug `-p:FactsLoadingUiTest=true` build deliberately uses `org.f1telemetry.factsuitest` for isolated test data;
+it is not the package expected by these Appium smoke and interaction flows.
 
 ## The trap that cost an hour: Fast Deployment
 
-A Debug APK installed with a bare `adb install` **does not contain the managed assemblies** — the build pushes them into
-the app's data directory. Installed that way, the app aborts before any MAUI code runs:
+With Fast Deployment enabled, the Debug APK **does not contain the managed assemblies** — the build deploys them
+separately. Installing that APK alone with `adb install` can abort before any MAUI code runs:
 
 ```
 F monodroid: Abort at host.cc:452:4 … Runtime_initInternal
 F DEBUG: Abort message: 'Failed to initialize CoreCLR. Error code: 80070002'
 ```
 
-That looks exactly like a broken emulator, and it is not: `-t:Install` (or `apk` from a Release build) fixes it. The
-session therefore uses `noReset: true` so the driver does not wipe what was deployed.
+That looks exactly like a broken emulator, and it is not. Use an APK with embedded assemblies, as in the setup above.
+The session uses `noReset: true` so the driver does not wipe the installed app's data.
 
 **An earlier version of this document concluded from that abort that the environment could not run any `net11.0-android`
 app.** That conclusion was wrong — the cause was Fast Deployment, not the platform. Corrected here because it sent a
@@ -137,7 +145,7 @@ did not take on an incremental build (the APK came out with no assembly store at
 
 ```bash
 dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Release    # embeds lib/x86_64/libassembly-store.so
-adb install -r src/F1App.App/bin/Release/net11.0-android/com.companyname.f1mauiapp-Signed.apk
+adb -s "$F1APP_UDID" install -r src/F1App.App/bin/Release/net11.0-android/org.f1telemetry.companion-Signed.apk
 ```
 
 Verify the APK actually carries `lib/<abi>/libassembly-store.so` before blaming anything else — 45 MB with a store, versus
@@ -148,10 +156,10 @@ a 153 MB APK with none is the signature of the broken case.
 | What | How to find it | Note |
 | --- | --- | --- |
 | A bottom tab | `MobileBy.AccessibilityId("More")` | the tab's accessible name |
-| A page control | `MobileBy.Id("com.companyname.f1mauiapp:id/report.title")` | a MAUI `AutomationId` surfaces as the **resource-id**, fully qualified — *not* as an accessibility id |
-| A `More` row | `MobileBy.Id("…:id/more.report")` | the row `Grid` reports `clickable="false"` yet still responds to `Click()` |
+| A page control | `MobileBy.Id("org.f1telemetry.companion:id/report.title")` | a MAUI `AutomationId` surfaces as the **resource-id**, fully qualified — *not* as an accessibility id |
+| A `More` row | `MobileBy.Id("org.f1telemetry.companion:id/more.report")` | the row `Grid` reports `clickable="false"` yet still responds to `Click()` |
 | A MAUI `Picker` | `MobileBy.ClassName("android.widget.EditText")` | its text is the selected item, its `hint` is the `Title`; the list it opens is `android:id/text1` rows |
-| The timing tower's session | `MobileBy.Id("com.companyname.f1mauiapp:id/timing.session")` | the badge `AutomationId`; its `.Text` is the session label |
+| The timing tower's session | `MobileBy.Id("org.f1telemetry.companion:id/timing.session")` | the badge `AutomationId`; its `.Text` is the session label |
 | A pushed page's back arrow | `MobileBy.AccessibilityId("Navigate up")` | **on a pushed page the tab bar is drawn but swallows taps** — pop first, then switch tabs |
 
 **uiautomator waits for the window to be idle, and two screens never are.** The timing tower rewrites its status

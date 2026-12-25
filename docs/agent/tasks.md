@@ -4,6 +4,52 @@
 (T.9 Paddock sprint/selection-load tests, T.9 light/large-text/Android focus-press evidence, T.10 full child-screen/
 state inventory). All three were closed on 2026-12-19; remaining `[~]` items below are external/human/optional, deliberately deferred decisions, or evidence follow-ups on the now-implemented §T.8 Task 3/4 core flows. See [findings](findings.md#2026-12-19--f1db-offline-detail-and-weekend-source-label).
 
+## Backlog follow-through (2026-12-23)
+
+Candidate: `work/remaining-backlog-integration`, based on `93b9e15`. Logs, patches and screenshots are under
+`D:/F1GatePrTest/backlog-93b9e15/`. The pending T.8 plan and task-list edits in the original `master` checkout
+are separate and were not changed.
+
+- [x] **Benchmark runtime and loading inventory:** 15/15 BenchmarkDotNet cases ran (`benchmark.log`), not a new
+  MAUI dispatcher measurement. Independent review approved the [loading inventory](findings.md#2026-12-22--load-2-data-loading-inventory)
+  and the CI/UI-test runbook corrections. Controlled loading acceptance remains open.
+- [x] **Contextual Results request contract:** verifies the full session key, exactly one primary classification
+  request and no classification or replay for keyless context. Duplicate-load and wrong-key controls failed at the
+  intended assertions (`managed-efficacy.log`, `managed-round1.log`). Native tap counts and speech are not covered.
+- [x] **Track season-loader guard:** protects catalogue success/refusal, agreement headline, next-season default and
+  overlapping season loads. Five expected red assertions, then 16/16 managed checks passed (`track-fix-*.log`).
+  Review approved the bounded fix; a mismatched fixture route can still produce a generic timeout.
+- [x] **Archive first local read:** no false empty-vault, no-match or Download state before the first snapshot.
+  The existing status bar reports the read. The busy guard precedes the status notification and retry after first-read
+  failure was verified on the same view model. Re-review approved; 16/16 checks passed (`archive-round1-*.log`).
+- [x] **Combined candidate:** independent integration review approved; 24/24 named managed checks, 436/436 Telemetry
+  tests, 16/16 Visuals tests, both Release builds and both requested format checks passed (`integration-debug-runner.log`,
+  `integration-track-release.log`). The 0.1.3 PR gate on 2026-12-25 repeated all 476 checks, both Release builds,
+  the Windows Debug build, and all four CI format checks (`pr-gate.FtdmJZ/`).
+- [x] **Android Track, scoped build:** Ailoha observed Yas Marina → Melbourne, old outline cleared while loading,
+  then a real 316-point GPS outline and settled status (`track-ailoha-android-{atlas-entry,switch,settled}.png`).
+  No stale-completion race was reproduced on-device.
+- [x] **Android Archive, scoped build:** Ailoha observed seeded results and attribution surviving Jolpica HTTP 403,
+  a no-match filter returning zero, and clearing it restoring 1,161 races (`archive-ailoha-android-{entry,no-match,restored}.png`).
+  The first screenshot already had the seed; the transient local-read label, indicator count, native keyboard entry
+  and screen-reader behavior were not verified.
+- [ ] **Native evidence:** Windows Track and Archive await an isolated desktop. Host preflight found Windows Sandbox
+  disabled; the [Windows runbook](../research/2026-12-25-isolated-windows-ui-verification.md) recommends a dedicated
+  standard local account on this host. The owner must designate or create it and sign in interactively. Do not launch
+  against the owner's app data. Archive's transient reading render and accessibility remain open on Android as well.
+  The owner accepted these gaps for opening the PR on 2026-12-25; the checks remain unverified.
+- [ ] **Track residual guard spec — 2026-12-25:** source trace identifies an unguarded page-level Follow exception
+  after Atlas takes ownership. A disposable MAUI probe holds the two requests and awaits the actual page callback;
+  it built on Windows Debug with zero warnings and errors but was not run. No runtime reproduction or product change.
+  Launch only under the approved isolated profile; see `track-follow-probe-evidence/HANDOFF.md`. The initial Follow
+  await and post-await redraw are separate residuals, not established failures.
+- [ ] **Android navigation residual — 2026-12-25:** identical embedded Debug APK built, but SDK startup copied the
+  owner's ADB identity into the scratch home. The worker stopped its private helper and disposable emulator before
+  APK installation; the shared ADB server was left running. No native focus evidence, screenshot, or Appium result.
+  Use an independently verified ADB identity before the next boot. Smoke also requires approval for UiAutomator2's
+  temporary guest hidden-API policy change. See `navigation-residual-android-result.log`. With explicit approval,
+  only the two scratch key copies were removed on 2026-12-25; the originals and evidence were left untouched.
+
 ## Nightmanager readiness (2026-12-20)
 
 - [x] Audited all six remaining `[ready]` items and consolidated the eight batch refs on
