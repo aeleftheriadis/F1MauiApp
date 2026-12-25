@@ -55,6 +55,8 @@ var checks = new Func<Task>[]
     ArchiveViewModelChecks.ArchiveFailedInitialReadCanRecoverOnRetry,
     ArchiveViewModelChecks.ArchiveNormalisedToggleUsesCachedReadAndPreservesOfficialRecords,
     ArchiveViewModelChecks.ArchiveDownloadKeepsSeedRowsAndReportsProgressAndRefusal,
+    CircuitVenueChecks.VenueExposesMapOnlyWithPublishedCoordinates,
+    CircuitVenueChecks.MapViewModelReportsLoadingReadyFailureAndMissingStates,
 };
 var failures = 0;
 foreach (var check in checks)

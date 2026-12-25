@@ -12,6 +12,7 @@
   <ItemGroup Label="Rendering">
     <!-- Same version as the views package: the renderer draws into a canvas that MAUI's SKCanvasView supplies. -->
     <PackageVersion Include="SkiaSharp" Version="4.159.0" />
+    <PackageVersion Include="Mapsui.Maui" Version="5.3.0" />
   </ItemGroup>
 
   <ItemGroup Label="MAUI">

@@ -44,7 +44,12 @@ public sealed partial class CircuitRecordViewModel : ObservableObject
     public ObservableCollection<CareerFactRow> Winners { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MapActionDescription))]
     public partial string Headline { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCoordinates), nameof(CoordinatesText), nameof(MapActionDescription))]
+    public partial VenueCoordinates? Coordinates { get; private set; }
 
     [ObservableProperty]
     public partial string Subhead { get; set; }
@@ -61,6 +66,14 @@ public sealed partial class CircuitRecordViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsLoadingWinners { get; private set; }
 
+    public bool HasCoordinates => Coordinates is not null;
+
+    public string CoordinatesText => Coordinates?.Display ?? string.Empty;
+
+    public string MapActionDescription => Coordinates is { } coordinates
+        ? $"Open map for {Headline} at {coordinates.Accessible}"
+        : string.Empty;
+
     /// <summary>Sets which race's venue to show; the page calls this before loading.</summary>
     public void Select(int season, DateOnly raceDate, string displayName)
     {
@@ -68,6 +81,7 @@ public sealed partial class CircuitRecordViewModel : ObservableObject
         RaceDate = raceDate;
         Headline = displayName;
         Subhead = string.Empty;
+        Coordinates = null;
         Facts.Clear();
         Winners.Clear();
         Status = string.Empty;
@@ -84,6 +98,7 @@ public sealed partial class CircuitRecordViewModel : ObservableObject
         }
 
         IsBusy = true;
+        Coordinates = null;
         Status = "reading venue";
 
         try
@@ -106,6 +121,7 @@ public sealed partial class CircuitRecordViewModel : ObservableObject
             Subhead = string.Join(
                 " · ",
                 new[] { record.Locality, record.Country }.Where(static part => !string.IsNullOrWhiteSpace(part)));
+            Coordinates = VenueCoordinates.FromRecord(record);
             Fill(record);
 
             Status = string.Create(
@@ -178,9 +194,9 @@ public sealed partial class CircuitRecordViewModel : ObservableObject
             Add("country", record.Country);
         }
 
-        if (record.Latitude is { } lat && record.Longitude is { } lng)
+        if (Coordinates is { } coordinates)
         {
-            Add("coordinates", string.Create(CultureInfo.InvariantCulture, $"{lat:F4}, {lng:F4}"));
+            Add("coordinates", coordinates.Display);
         }
 
         Add("first raced", string.Create(CultureInfo.InvariantCulture, $"{Season}"));

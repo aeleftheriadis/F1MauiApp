@@ -324,6 +324,8 @@ public static class MauiProgram
         builder.Services.AddTransient<RegulationsPage>();
         builder.Services.AddTransient<CircuitRecordViewModel>();
         builder.Services.AddTransient<CircuitRecordPage>();
+        builder.Services.AddTransient<CircuitLocationMapViewModel>();
+        builder.Services.AddTransient<CircuitLocationMapPage>();
         builder.Services.AddSingleton<MorePage>();
         // Commons asks clients to be conservative: its own bucket, two at a time, not the F1 providers' gates.
         var commonsGate = RequestGate.ForRequestsPerMinute(30, TimeProvider.System, burst: 2);

@@ -1,3 +1,4 @@
+using F1App.Services;
 using F1App.Theme;
 
 namespace F1App.Features.Facts;
@@ -6,13 +7,17 @@ namespace F1App.Features.Facts;
 public sealed class CircuitRecordPage : ContentPage
 {
     private readonly CircuitRecordViewModel _viewModel;
+    private readonly IServiceProvider _services;
     private bool _loaded;
+    private bool _openingMap;
 
-    public CircuitRecordPage(CircuitRecordViewModel viewModel)
+    public CircuitRecordPage(CircuitRecordViewModel viewModel, IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
+        ArgumentNullException.ThrowIfNull(services);
 
         _viewModel = viewModel;
+        _services = services;
         BindingContext = viewModel;
         Title = "Circuit";
         BackgroundColor = Themes.Current.Background;
@@ -84,6 +89,22 @@ public sealed class CircuitRecordPage : ContentPage
         BindableLayout.SetItemsSource(winners, _viewModel.Winners);
         BindableLayout.SetItemTemplate(winners, new DataTemplate(BuildFactRow));
 
+        var mapButton = new Button
+        {
+            Text = "View on map",
+            AutomationId = "circuit.open-map",
+            BackgroundColor = Themes.Current.SurfaceRaised,
+            TextColor = Themes.Current.TextPrimary,
+            CornerRadius = 6,
+            MinimumHeightRequest = Tokens.MinTouchTarget,
+            FontSize = 13,
+            Margin = new Thickness(0, Tokens.Space2, 0, 0),
+        };
+        mapButton.SetBinding(IsVisibleProperty, nameof(CircuitRecordViewModel.HasCoordinates));
+        mapButton.SetBinding(SemanticProperties.DescriptionProperty, nameof(CircuitRecordViewModel.MapActionDescription));
+        SemanticProperties.SetHint(mapButton, "Opens an interactive map centred on the published venue coordinates");
+        mapButton.Clicked += async (_, _) => await OpenMapAsync();
+
         var facts = new VerticalStackLayout { Spacing = 0 };
         BindableLayout.SetItemsSource(facts, _viewModel.Facts);
         BindableLayout.SetItemTemplate(facts, new DataTemplate(BuildFactRow));
@@ -117,6 +138,7 @@ public sealed class CircuitRecordPage : ContentPage
                                 {
                                     Surfaces.Mono("VENUE", Tokens.FontCaption, Themes.Current.TextSecondary),
                                     facts,
+                                    mapButton,
                                 },
                             },
                             Thickness.Zero),
@@ -144,6 +166,32 @@ public sealed class CircuitRecordPage : ContentPage
             2);
 
         return layout;
+    }
+
+    private async Task OpenMapAsync()
+    {
+        if (_openingMap
+            || _viewModel.Coordinates is not { } coordinates
+            || _services.GetService(typeof(CircuitLocationMapPage)) is not CircuitLocationMapPage page)
+        {
+            return;
+        }
+
+        _openingMap = true;
+        try
+        {
+            page.Select(_viewModel.Headline, _viewModel.Subhead, coordinates);
+            await Shell.Current.Navigation.PushAsync(page);
+        }
+        catch (Exception exception)
+        {
+            _viewModel.Status = $"map unavailable: {exception.GetType().Name}";
+            Diagnostics.Write("PAGE", exception, "circuit map");
+        }
+        finally
+        {
+            _openingMap = false;
+        }
     }
 
     private static T Bind<T>(T target, BindableProperty property, string path)
