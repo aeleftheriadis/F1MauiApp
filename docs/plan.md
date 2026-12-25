@@ -255,12 +255,11 @@ computed from cached data:
 
 ## D. Replay: no hardcoded fallback
 
-**Done in this change.** `SessionRunner` no longer falls back to a hardcoded Bahrain 2024 window. When nothing
+**Decided 2026-12-25.** `SessionRunner` no longer falls back to a hardcoded Bahrain 2024 window. When nothing
 resolves, the replay does not start and the dependent screens report "no finished session available to replay".
-
-**Open question for the user:** if the replay cannot be loaded, should the replay-only screens (Timing, Compare,
-and the live columns of Pit wall) be *removed from navigation entirely*, or kept and allowed to show their empty
-state? Removing them is a five-screen deletion and needs an explicit yes.
+The replay-only screens (Timing and Compare; Pit wall also carries News/Media) are kept with their explicit
+unavailable states rather than removed from navigation; no empty/simulated replay screens and no deletion. See
+`docs/agent/tasks.md` (Plan D) and `TODOs.md`.
 
 ---
 
@@ -595,14 +594,16 @@ session, and a stale timetable is worth more than an apology during a race.
 second call `x-cache: HIT`; `/v1/calendar?year=2026` → Jolpica, 23 rounds; `/v1/race?year=2026&round=21` → Las Vegas,
 22 rows, while round 22 (Qatar, running at the time) correctly answered with no classification yet.
 
-**Deployment is deliberately not done**: the exact commands, the KV namespace step, the two secrets, rollback and
-delete are in `docs/deploy/blacktop-proxy.md`, waiting for the point where the app is ready to point at it.
+**Deployment completed later:** the personal gateway is deployed and HTTP-verified (health anonymous 200;
+protected routes anonymous 401; authenticated timetable/aggregate checks recorded in `docs/agent/tasks.md` and
+`docs/deploy/blacktop-proxy.md`). Public access and app aggregate adoption remain explicit owner/architecture
+decisions; commands, KV/secret setup and rollback remain in `docs/deploy/blacktop-proxy.md`.
 
 **Duplication to watch:** the meeting-selection rule now exists twice — `TimetableComposer.PickMeeting` in C# (used
 when the app has no gateway) and `pickMeeting` in the Worker (used when it has one). Both are tested; if one changes,
 the other must.
 
-## J. Record book, part two: poles — DONE 2026-11-28; podiums and fastest laps still open
+## J. Record book, part two: poles, podiums and fastest laps — DONE 2026-11-28/29
 
 **Measured before writing code** (2026-11-28): Jolpica publishes qualifying from **1994** onwards and nothing before
 (1991, 1992 and 1993 all answered with zero rows), the endpoint paginates at 100 rows and ignores a larger `limit`
@@ -1067,7 +1068,7 @@ an alarm: the likely outcome is "nothing identifying is in there, the scrubber s
 
 **How.**
 
-1. Produce one real native crash: `adb shell kill -11 $(adb shell pidof com.companyname.f1mauiapp)` → tombstone.
+1. Produce one real native crash: `adb shell kill -11 $(adb shell pidof org.f1telemetry.companion)` → tombstone.
 2. Read what the client would have sent (`SENTRY_DSN` unset, so read the payload from the log/Sentry test hook rather than
    the wire).
 3. Decide per field — `debug_meta.images[].code_file`, `contexts.android`, `tags`, `extra` — whether it identifies the

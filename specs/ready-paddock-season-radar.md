@@ -1,6 +1,6 @@
 # Spec: Paddock season profile (radar alternative)
 
-Status: active; Windows/Android Ailoha verification open
+Status: implemented; Android Ailoha unavailable-state check 2026-12-25; populated panel and Windows Ailoha open
 Owner: human
 Created: 2026-12-19
 
@@ -86,7 +86,9 @@ driver while a profile read is pending cannot let the stale read overwrite the c
   existing Paddock/standings/duel tests stay green; Telemetry tests and Windows/Android Release
   builds pass.
 - [ ] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
-  (not run in this environment; steps below).
+  (not run in this environment; steps below). Android 2026-12-25 observed the Season profile section with
+  cached-coverage and explicit unavailable reason for a device cache with no 2026 classifications; populated
+  axes and the other unavailable variants were not exercised. Windows remains open.
 
 ## Edge Cases
 
@@ -164,6 +166,16 @@ src/F1App.App/bin/Debug/net11.0-windows10.0.19041.0/win-x64/F1App.App.exe &
    screen-reader/TalkBack or Narrator output uses the axis accessible labels and that colour is not
    the only distinction. Save screenshots under `%TEMP%` (not committed) and record the exact path,
    platform, scenario and finding in the task report.
+
+### Android evidence (2026-12-25)
+
+Debug APK built/installed with `-p:EmbedAssembliesIntoApk=true -t:Install` on `emulator-5554`; Ailoha agent
+on `tcp:9233`. Paddock showed Abu Dhabi Grand Prix · 2026 · 22 drivers with Lando Norris selected
+(`%TEMP%/f1-android-evidence/paddock-entry.png`). The dossier showed `Season profile · 2026`, coverage
+`Cached classifications: none for 2026`, and the explicit reason `Season profile unavailable: no cached Grand
+Prix classifications for 2026.`; the card's accessible description repeated the section title, coverage and
+reason. No populated three-axis profile, grid-missing omission, all-retirements driver, driver switch or
+stale-read race was exercised. Windows Ailoha remains open.
 
 ## Documentation Updates
 

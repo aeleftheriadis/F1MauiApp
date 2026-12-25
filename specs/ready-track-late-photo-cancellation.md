@@ -64,6 +64,11 @@ did not rerun the device probe.
   generations; the managed regression checks cover the view-model stale-error path. The page-level
   guard is source-reviewed but not runtime-exercised (the disposable page probe was not launched,
   and the isolated Windows/Android UI pass is still unrun).
+- 2026-12-25 Android entry-only observation (`emulator-5554`): Track opened the selected Abu Dhabi 2026
+  replay-ended Yas Marina outline (335 GPS points, 5 sessions) and switching to Circuit atlas showed
+  `2026 season · 25 circuits` with the Yas Marina circuit picker (`%TEMP%/f1-android-evidence/track-atlas-entry.png`,
+  `track-atlas-mode.png`). No delayed/stale completion was injected and no race was changed mid-load; this is
+  not stale-guard proof and the broader guard acceptance remains open.
 
 ## Build and regression commands
 

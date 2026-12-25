@@ -1,6 +1,6 @@
 # Spec: Session notifications
 
-Status: implemented (Android code + automated checks); Android device permission path and Windows/Android Ailoha verification open
+Status: implemented (Android code + automated checks); Android permission/status paths partially exercised 2026-12-25; device delivery/restore/exact-alarm and Windows Ailoha open
 Owner: human
 Created: 2026-12-19
 
@@ -68,11 +68,14 @@ fully usable and explains how to enable it later.
   sessions and respects the selected timezone. (Unit tests: 15-minute boundary, unknown/cancelled,
   offsets, deduplication, timetable conversion, stale reconciliation.)
 - [ ] Opt-in requests permission; denial, revocation and unsupported platforms produce a plain
-  status with no crash. (Implemented behind `ISessionNotificationScheduler`; permission prompt and
-  revocation paths are not yet exercised on an Android device/emulator.)
+  status with no crash. (Implemented behind `ISessionNotificationScheduler`; on 2026-12-25 Android
+  emulator-5554 exercised the permission prompt, denial, grant and post-revocation status after relaunch.
+  Unsupported-platform UI was not rechecked on Windows, and OS-level notification disablement was not
+  exercised.)
 - [ ] Enabling schedules upcoming sessions once; disabling cancels them; a changed timetable
-  removes stale reminders. (Implemented and unit-tested at the pure reconcile seam; on-device alarm
-  behaviour is not yet recorded.)
+  removes stale reminders. (Implemented and unit-tested at the pure reconcile seam; on 2026-12-25 Android
+  emulator-5554 observed enable/disable status and an empty app alarm list, but the loaded timetable had no
+  upcoming session, so no alarm was scheduled and delivery was not observed.)
 - [x] Only published session names/times are shown; no simulated notification or invented time.
 - [x] Unit tests cover the 15-minute boundary, past sessions, cancelled sessions, timezone and
   deduplication; Windows/Android builds pass. The device permission path remains open and unverified.
@@ -80,7 +83,10 @@ fully usable and explains how to enable it later.
   (Bound switch description and announced status line; on-device screen-reader pass not run.)
 - [ ] Android device permission/notification-delivery checks and Windows/Android Ailoha UI
   verification with screenshot evidence pass on both platforms (see Testing Plan; not run in this
-  offline implementation environment).
+  offline implementation environment). Android 2026-12-25 observed Settings SESSION REMINDERS off/on/off,
+  the system permission prompt, denial, grant, post-revocation relaunch status and empty app alarms; future-session
+  alarm delivery, OS-level disabled notifications, exact-alarm fallback, reboot/timezone restore and Windows
+  Ailoha remain open.
 
 ## Edge Cases
 
@@ -182,6 +188,32 @@ Debug APK with `-p:EmbedAssembliesIntoApk=true` so fast deployment does not brea
    confirm the notification text contains the published session name and start time in device local
    time, that tapping it opens the app, and that screen-reader text announces the same. Capture the
    notification shade screenshot. Do not mark this passed from a build alone.
+
+### Android evidence (2026-12-25)
+
+Debug APK built/installed with `-p:EmbedAssembliesIntoApk=true -t:Install` on `emulator-5554`; Ailoha agent
+on `tcp:9233`; evidence in `%TEMP%/f1-android-evidence/`.
+
+- Initial Settings **SESSION REMINDERS**: switch off, description `Session reminders, off. Session reminders are
+off.`, status `Session reminders are off.` (`settings-entry.png`).
+- POST_NOTIFICATIONS was `granted=false`. Toggling on raised the system dialog `Allow F1MauiApp to send you
+notifications?` (`notifications-permission-prompt-adb.png`; Ailoha's app-window screenshot did not include the
+system dialog, and `notifications-prompt-dump.txt` holds the uiautomator dump). Denying left the switch off with
+`Notification permission is not granted. Allow notifications for this app in Android settings, then turn session
+reminders on again.`, app alive, no app alarms (`notifications-denied.png`).
+- `pm grant ... POST_NOTIFICATIONS`, then toggling on gave switch on and `Enabled, but no upcoming session in the
+loaded timetable has a reminder time still in the future.`; `dumpsys alarm | grep org.f1telemetry` was empty
+(`notifications-granted-toggle-on.png`). Toggling off gave `Session reminders are off. Scheduled reminders were
+cancelled.` and no app alarms (`notifications-disabled.png`).
+- `pm revoke ... POST_NOTIFICATIONS` while enabled made Android kill the app process (`Killing 8004 ... permissions
+revoked` in logcat); after relaunch Settings showed the persisted switch **on** with status `Notification
+permission is not granted. ...` (`notifications-revoked-relaunch.png`). A later prompt/deny left the switch off;
+`notifications-denied-second.png`.
+
+Not observed: a future-session alarm, notification delivery/shade, OS-level notification disablement, exact-alarm
+fallback, reboot/timezone restore, changed-timetable stale-reminder removal, or screen-reader announcement of a
+notification. The loaded timetable was a completed Abu Dhabi 2026 weekend; no time was faked. Windows Ailoha
+remains open.
 
 ### Ailoha UI verification (Windows and Android, screenshot evidence required)
 

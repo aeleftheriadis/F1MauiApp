@@ -2820,3 +2820,89 @@ Visuals, Telemetry.Tests, Visuals.Tests and both UI test projects; `git diff --c
 notification permission/delivery/restore device checks; Windows/Android UI suite execution (Appium/isolated desktop and
 emulator unavailable); origin focus/scroll, Android Season Detail Back and native Narrator/TalkBack; Task 4 app-wide
 loading acceptance; live timing capture; owner/hosted/device decisions listed in `TODOs.md`.
+
+## 2026-12-25 — Android verification (emulator-5554, Debug APK)
+
+Detached worktree `wave-android-verify` at `5fb1e1b`; no source or test edits, no commit/push, no staged files.
+Host emulator AVD `pixel_7_-_api_36_0` (`emulator-5554`, boot completed) and Appium 4.0.2 on `127.0.0.1:4723`
+were already running and were left running; emulator/Appium were not restarted. Evidence directory:
+`%TEMP%/f1-android-evidence/` (`C:/Users/eleft/AppData/Local/Temp/f1-android-evidence/`). Ailoha CLI worked for
+`ui screenshot`, `ui navigate` and `ui status`, while `ui query` returned empty and `ui tree` timed out on this
+Android app; screen interaction used `adb shell uiautomator dump` plus `adb shell input tap`.
+
+### Build and Android UI suite
+
+- Commands: `export ANDROID_HOME='C:/Program Files (x86)/Android/android-sdk'`;
+  `dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Debug -p:EmbedAssembliesIntoApk=true -t:Install`;
+  `adb -s emulator-5554 forward tcp:9233 tcp:9233`; app launched with `adb shell monkey -p org.f1telemetry.companion -c android.intent.category.LAUNCHER 1`.
+  Build/install: 0 warnings, 0 errors, 4 m 45 s; package `org.f1telemetry.companion` version 0.2.1; app log
+  `[Ailoha.Agent] HTTP server started on port 9233`.
+- `F1APP_UDID=emulator-5554 dotnet test tests/F1App.UITests.Android/F1App.UITests.Android.csproj --logger "console;verbosity=normal"`:
+  first run **6 passed, 1 failed** in 3.8 min — `WeekendSessionOpensContextualResultsAndReplayLinks` failed with
+  `the accepted replay did not expose a timing link`. App logs recorded `Session 11429 was rate limited.` for
+  the Weekend Practice 1 replay (OpenF1 429), not a product assertion defect; logs `uitests-first.log`.
+  Rerun of the same command: **7 passed, 0 failed, 0 skipped** in 1.63 min (`uitests-rerun.log`). No test or app
+  change was made. Season also showed `calendar unavailable: provider blocked the request (HTTP 403)` in this
+  run, matching the earlier provider-blocked Android note.
+
+### Ailoha Android observations
+
+| Scenario | Observed result and evidence |
+| --- | --- |
+| Archive OFFICIAL/NORMALISED | Archive → RECORDS showed `classifications cover 0 of 77 seasons`, `Fill in the rest`, `F1DB v2026.23.0 · CC BY 4.0`, `1161 races`, and the official `ALL-TIME WINS · DRIVERS` record book (`archive-records-official.png`). **NORMALISED** showed the current-points/no-fastest-lap/Grand-Prix-only rule and `normalised points unavailable: no cached Grand Prix classifications · 0 of 77 seasons covered` (`archive-records-normalised-unavailable.png`). **OFFICIAL** restored the record book unchanged (`archive-records-official-back.png`). Populated totals were not observed; no network log was captured. |
+| Standings What-if (simulated) | Facts → toolbar **More options** → Standings showed `loading 2026` with empty drivers/constructors tables (`standings-loading.png`, `standings-settled.png`). **What if? (simulated)** opened `Simulated what-if` with `SIMULATED WHAT-IF`, `Simulated championship — not published standings`, the rule text (blank=unassigned scores 0; sprints excluded), `2026 season · simulated`, and `Simulated unavailable: official standings unavailable for 2026: load Standings first` (`whatif-unavailable.png`). No round picker, numeric assignment, totals/deltas or reset was exercised. |
+| Paddock season profile | Paddock showed Abu Dhabi Grand Prix · 2026 · 22 drivers with Lando Norris selected. The dossier showed `Season profile · 2026`, `Cached classifications: none for 2026`, and `Season profile unavailable: no cached Grand Prix classifications for 2026.`; the container accessible description repeated title, coverage and reason (`paddock-entry.png`). No populated axes or driver/race switch race was exercised. |
+| Race Detail Position changes | Archive → RACES → 2026 Abu Dhabi GP (R23) → Race Detail scrolled to `POSITION CHANGES · OpenF1 2023+` with `position changes not loaded` (`archive-racedetail-position-section.png`). **Build position changes** produced a populated chart and 22-driver legend (line styles, final P, race time range and sample counts) with status `position changes: 22 drivers · 605 samples · race time 0:00–2:24:57 · OpenF1 2023+` (`archive-racedetail-position-mid.png`, `archive-racedetail-position-populated-bottom.png`, dump `archive-racedetail-position-populated.txt`). Pre-2023/401/429/empty/failed and mid-load race-switch states were not exercised. The initial Ailoha screenshot showed chart lines over legend text; after the fixed 280dp Grid canvas host was rebuilt/installed, direct adb screencap showed the chart fully above the legend with no overlap (see follow-up below), while Ailoha PNGs still served the old overlap bitmap. |
+| Settings SESSION REMINDERS | Initial off state: switch off, `Session reminders are off.`, description `Session reminders, off. Session reminders are off.` (`settings-entry.png`). With `POST_NOTIFICATIONS granted=false`, toggling on raised `Allow F1MauiApp to send you notifications?` (system dialog captured via adb screencap `notifications-permission-prompt-adb.png`; Ailoha app-surface screenshot omitted the system dialog; dump `notifications-prompt-dump.txt`). Denial left switch off, status `Notification permission is not granted. Allow notifications for this app in Android settings, then turn session reminders on again.`, app alive, no app alarms (`notifications-denied.png`). After `pm grant ... POST_NOTIFICATIONS`, toggling on showed switch on and `Enabled, but no upcoming session in the loaded timetable has a reminder time still in the future.` with empty `dumpsys alarm` app list (`notifications-granted-toggle-on.png`); toggling off showed `Session reminders are off. Scheduled reminders were cancelled.` and no app alarms (`notifications-disabled.png`). `pm revoke` while enabled made Android kill the process (`Killing 8004 ... permissions revoked`); relaunch showed the persisted switch **on** with the denied-permission status (`notifications-revoked-relaunch.png`). A later prompt/deny left switch off (`notifications-denied-second.png`). No future session existed in the loaded completed Abu Dhabi weekend; no alarm was scheduled and no time was faked. Not observed: delivery, OS-level notification disablement, exact-alarm fallback, reboot/timezone restore, timetable-change removal, screen-reader notification announcement. |
+| Track atlas / Race Detail entry | Track showed `Replay ended · Yas Marina Circuit Race`, `Yas Marina ... 335 GPS points ... 5 sessions`, and a **Circuit atlas** button (`track-atlas-entry.png`); tapping it showed `2026 season · 25 circuits` and the Yas Marina circuit picker with `Yas Marina, United Arab Emirates (Permanent) · 5.21 km measured · 335 GPS points · 5 sessions · race Sun 06 Dec 15:00` (`track-atlas-mode.png`). No delayed/stale completion was injected and no race was changed mid-load; no stale-guard proof is claimed. |
+| Loading-feedback smoke | Facts showed `facts.loading` placeholder `Loading champions…` with the page intro visible (`facts-entry.png`, `facts-loading-again.png`) and was still in that state after ~22 s (`facts-after-wait.png`, `facts-after-wait.txt`); no second spinner was present in the dump, but the request did not settle in the observation window. Standings showed status `loading 2026` with empty tables (`standings-loading.png`, `standings-settled.png`). Full Task 4 loading-feedback acceptance is not claimed. |
+
+Remaining blockers after this wave: Windows Ailoha and Windows UI suite execution (isolated desktop/owner profile not touched);
+populated Normalised points, Paddock season profile and What-if states (device cache had 0 cached Grand Prix
+classifications/standings and provider 403/loading prevented population); future-session Android reminder alarms,
+delivery, OS-disabled state, exact-alarm fallback and reboot/timezone restore; Position changes unavailable/provider
+error states; Track stale-guard race reproduction; full app-wide loading acceptance. Ailoha's app-window screenshot
+omitting Android system dialogs and its empty `ui query`/timed-out `ui tree` should be noted for future Android
+runs. The app was left running with Settings switch off and POST_NOTIFICATIONS denied; emulator and Appium remained running.
+
+### Position-changes legend overlap re-check (2026-12-25, main checkout)
+
+In `C:/projects/F1MauiApp` (branch `work/remaining-followups-2`, based on `5fb1e1b`), `RaceDetailPage.PositionSection`
+wraps `_positionCanvas` in a fixed-height 280 `Grid`. Rebuilt/installed the Debug Android APK with
+`dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Debug -p:EmbedAssembliesIntoApk=true -t:Install`
+(0 warnings, 0 errors, 1 m 56 s; package update 17:28:22) and relaunched (PID 10489). Repeated Archive → RACES →
+2026 Abu Dhabi Grand Prix (R23) → Race Detail → **Build position changes**. The populated state stayed
+`position changes: 22 drivers · 605 samples · race time 0:00–2:24:57 · OpenF1 2023+` with the 22-driver legend.
+The UI dump places the canvas `View` at (67,814)–(1015,1549) and the legend `TextView` at (67,1560)–(1015,2068).
+Direct `adb -s emulator-5554 exec-out screencap -p` screenshots (`%TEMP%/f1-android-evidence/position-fixed-adb-mid.png`,
+`position-fixed-adb-bottom.png`; also the parent's `current-screencap.png`) show the chart fully above the legend
+with no overlap. Ailoha CLI PNG screenshots from the same rerun (`position-fixed-populated.png`,
+`position-fixed-mid-up.png`) still showed the old chart-over-legend image because Ailoha served a stale bitmap
+(the parent measured the PNG md5 matching the old capture), so direct adb screencap is authoritative for this Skia
+surface. Android position-changes verification stands; Windows Ailoha remains open. No other doc edits, no
+commit/push; emulator left running.
+
+## 2026-12-25 — Hosted metadata verification and blocked-decision briefs
+
+Read-only follow-ups on `5fb1e1b`; no secrets printed, no workflow triggered, no values read:
+
+- **GitHub Actions metadata verified (names/locations only):** `JOLPICA_ALPHA_KEY` in `private-alpha`,
+  `JOLPICA_WRITER_KEY` in `jolpica-refresh`, `PRIVATE_ALPHA_AGE_RECIPIENT` and
+  `JOLPICA_ACTIONS_REFRESH_ENABLED` repo variables, `CLOUDFLARE_ACCOUNT_ID`/`CLOUDFLARE_API_TOKEN` in both
+  deployment environments, `SENTRY_DSN` repo secret; `JOLPICA_CACHE_ORIGIN` intentionally absent. Repo-level
+  `PROXY_TOKEN`, `JOLPICA_ALPHA_KEY_DIGESTS` and duplicate repo `CLOUDFLARE_*` exist despite docs saying
+  Cloudflare/owner-only — flagged for owner review, not deleted. Latest `private-alpha` run 50879808148 succeeded
+  (`2026-12-21`, unexpired android/windows/enrollment artifacts); `release-alpha` 51801688733 succeeded
+  (`2026-12-25`); `jolpica-refresh` 51760023561 succeeded (`2026-12-25`). Cloudflare/local values and
+  authenticated/enrolled checks remain unverified.
+- **Public boundary recheck:** `f1app-jolpica-cache.f1mauiapp.workers.dev/v1/2026/calendar` returned 401 anonymously; Blacktop proxy `/health` returned 200 and
+  `/v1/weekend` + `/f1/events` returned 401 `unauthorized`, matching the documented anonymous boundary. Hosted
+  staging/outage/stale-age/TalkBack/private-Release/quota checks remain owner-only.
+- **Decision briefs prepared:** replay-only navigation already had a recorded decision (`tasks.md` Plan D: keep
+  explicit unavailable states) and was reconciled in `TODOs.md`/`docs/plan.md` §D; Jolpica-backed Results fallback
+  recommendation remains keep-signpost unless owner chooses optional Race-only fallback; Worker aggregate adoption
+  recommendation remains direct+personal gateway until public access/identity is decided; public Worker 403 policy
+  recommendation remains visible 403 + offline F1DB; production app identity needs owner choice of publisher and
+  migration; exact unused-font deletion proposal is two TTFs only. These are documented for owner decision rather than
+  inventing product choices. Docs corrected: `docs/plan.md` §D decision, §I deployed-gateway status, §J record-book
+  heading, §S.2 Android package id (`org.f1telemetry.companion`).

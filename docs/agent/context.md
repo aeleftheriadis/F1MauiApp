@@ -12,6 +12,12 @@ items are marked done as they land).
   SQLite runner fixes, ledger reconciliation and a 15/15 benchmark rerun; see
   [post-merge follow-ups](findings.md#2026-12-25--post-merge-follow-up-wave). Automated checks pass; Ailoha/device/UI-execution
   and owner/hosted decisions remain listed in [tasks](tasks.md#post-merge-follow-up-wave-2026-12-25) and [TODOs](../../TODOs.md).
+- [Android verification wave (2026-12-25)](findings.md#2026-12-25--android-verification-emulator-5554-debug-apk):
+  emulator-5554 + Appium unblocked the Android UI suite (7/7) and real Ailoha/adb evidence for the new features,
+  settings notifications permission/status paths, Track atlas and loading states; the Position-changes overlap found
+  there was fixed and confirmed via direct adb screencap. Windows Ailoha/UI execution, populated cached-data views,
+  future-session notification delivery and native speech remain open. Hosted metadata/boundary checks and owner
+  decision briefs are in [findings](findings.md#2026-12-25--hosted-metadata-verification-and-blocked-decision-briefs).
 - [Backlog integration and open native checks](tasks.md#backlog-follow-through-2026-12-23): reviewed Track and Archive
   fixes, Results request checks, and loading inventory. Evidence and the isolated Windows-profile blocker are in the ledger.
 - Alpha release: [Android signing recovered on hosted run 19](findings.md#2026-12-20--master-alpha-android-signing-failure).

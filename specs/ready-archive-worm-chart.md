@@ -1,6 +1,6 @@
 # Spec: Archive worm chart
 
-Status: implemented; Windows/Android Ailoha verification open
+Status: implemented; Android verification 2026-12-25 (fixed layout confirmed); Windows Ailoha open
 Owner: human
 Created: 2026-12-19
 
@@ -61,8 +61,10 @@ number.
 - [x] Unit tests cover parsing, ordering, gaps, partial samples and missing drivers; existing
   Archive/race-detail tests stay green.
 - [ ] Windows and Android builds succeed and the changed screen is checked through the existing
-  UI verification path. (Release builds pass on both targets; Ailoha Windows/Android on-device
-  checks and screenshot evidence remain open.)
+  UI verification path. (Release builds pass on both targets. Android Debug check 2026-12-25:
+  populated Position changes chart observed for 2026 Abu Dhabi R23, and the fixed 280dp Grid canvas host
+  was confirmed via direct adb screencap with chart fully above legend and no overlap; pre-2023/401/429/
+  empty/failed and mid-load switch states were not exercised. Windows Ailoha check remains open.)
 
 ## Edge Cases
 
@@ -132,6 +134,30 @@ src/F1App.App/bin/Debug/net11.0-windows10.0.19041.0/win-x64/F1App.App.exe &
 4. Save each screenshot under `%TEMP%` (not committed) and record the exact path, platform,
    scenario and finding in the task report; use the agent's UI tree/API for element state when the CLI
    `ui tree` returns empty.
+
+### Android evidence (2026-12-25)
+
+Debug APK built/installed with `dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Debug
+-p:EmbedAssembliesIntoApk=true -t:Install` on AVD `pixel_7_-_api_36_0`, serial `emulator-5554` (0 warnings,
+0 errors); Ailoha agent forwarded on `tcp:9233`. Screenshots and UI dumps are in `%TEMP%/f1-android-evidence/`.
+
+Archive, RACES, 2026 Abu Dhabi Grand Prix (R23) → Race Detail: the section showed
+`POSITION CHANGES · OpenF1 2023+`, its race-time copy and `position changes not loaded`
+(`archive-racedetail-position-section.png`). Tapping **Build position changes** produced the populated chart
+and 22-driver legend (line style, final position, race time range and sample count) with status
+`position changes: 22 drivers · 605 samples · race time 0:00–2:24:57 · OpenF1 2023+`.
+
+Layout re-check after the fixed 280dp Grid canvas host (main checkout `C:/projects/F1MauiApp`, branch
+`work/remaining-followups-2`): rebuilt/installed the same Debug command (0 warnings, 0 errors, 1 m 56 s),
+relaunched, and repeated the same scenario. Direct `adb -s emulator-5554 exec-out screencap -p`
+(`position-fixed-adb-mid.png`, `position-fixed-adb-bottom.png`) shows the chart fully above the legend with no
+overlap; the UI dump places the canvas View at (67,814)–(1015,1549) and the legend TextView at
+(67,1560)–(1015,2068), with the same `22 drivers · 605 samples` status. Ailoha CLI PNG screenshots from this
+rerun still showed the old chart-over-legend image (stale-bitmap artifact; the parent measured the PNG md5
+matching the old capture), so direct adb screencap is the authoritative evidence for this Skia surface.
+
+Not exercised on Android: pre-2023, restricted (401), throttled (429), empty or failed responses, and switching
+races while loading. Windows Ailoha verification remains open.
 
 ## Documentation Updates
 
