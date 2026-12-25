@@ -102,8 +102,25 @@ class FactsChecks:
         seasons = {node["text"] for node in self.visible() if re.fullmatch(r"[0-9]{4}", node.get("text") or "")}
         return sorted(seasons, reverse=True)[:3]
 
+    def realized_rows(self):
+        # Ailoha can expose extra realized rows outside the viewport; compare the leading complete rows.
+        texts = [node["text"] for node in self.visible() if (node.get("text") or "").strip()]
+        rows = []
+        for index, text in enumerate(texts):
+            if not re.fullmatch(r"[0-9]{4}", text):
+                continue
+            values = texts[index + 1:index + 4]
+            if len(values) == 3 and not any(re.fullmatch(r"[0-9]{4}", value) for value in values):
+                rows.append((text, *values))
+            if len(rows) == 3:
+                break
+        return rows
+
+    def spinners(self):
+        return [node for node in self.visible() if node["type"] == "ActivityIndicator"]
+
     def spinner(self):
-        return any(node["type"] == "ActivityIndicator" for node in self.visible())
+        return bool(self.spinners())
 
     def capture(self, name):
         (self.output / f"{name}.json").write_text(json.dumps(self.visible(), indent=2))
@@ -121,7 +138,7 @@ class FactsChecks:
         assert not self.latest_seasons(), "champions appeared before the cold request settled"
         assert self.skeleton(), "facts.loading is missing while the cold HTTP request is held"
         assert self.text("World champions by season from Jolpica. More records are in the toolbar menu."), "Facts intro is hidden"
-        assert not self.spinner(), "duplicate cold spinner"
+        assert not self.spinners(), "duplicate cold spinner"
         self.release(1, "403")
         wait_for(lambda: self.text(FORBIDDEN) and not self.skeleton(), "cold load did not settle to the HTTP 403")
         assert not self.latest_seasons(), "champions appeared after the cold HTTP 403"
@@ -133,8 +150,8 @@ class FactsChecks:
         self.refresh()
         self.hold(2)
         self.release(2, SUCCESS)
-        rows = wait_for(lambda: self.latest_seasons() if self.text(DRIVER) else [], "successful retry did not populate champions")
-        assert len(rows) == 3, f"expected three leading champions, found {rows}"
+        rows = wait_for(lambda: self.realized_rows() if self.text(DRIVER) else [], "successful retry did not populate champions")
+        assert len(rows) == 3 and len({row[0] for row in rows}) == 3, f"expected three leading champions, found {rows}"
         source_prefix = "source Jolpica · cached "
         source = wait_for(lambda: self.containing_text(source_prefix), "successful snapshot has no source or age")
         original_source = source[source.index(source_prefix):]
@@ -143,14 +160,14 @@ class FactsChecks:
         time.sleep(61 - time.time() % 60)
         self.refresh()
         self.hold(3)
-        assert not self.skeleton() and self.latest_seasons() == rows and self.text(DRIVER), "held refresh hid cached rows"
-        assert self.spinner(), "compact refresh indicator is missing"
+        assert not self.skeleton() and self.realized_rows() == rows and self.text(DRIVER), "held refresh hid cached rows"
+        assert len(self.spinners()) == 1, f"expected one compact refresh indicator, found {len(self.spinners())}"
         held_source = self.containing_text(original_source)
         self.capture("cached-held")
         self.release(3, "403")
         wait_for(lambda: self.containing_text(f"showing cached champions · {FORBIDDEN}"), "cached HTTP 403 status is missing")
-        assert not self.skeleton() and self.latest_seasons() == rows and self.text(DRIVER), "refused refresh changed cached rows"
-        assert not self.spinner(), "compact refresh indicator did not stop"
+        assert not self.skeleton() and self.realized_rows() == rows and self.text(DRIVER), "refused refresh changed cached rows"
+        assert not self.spinners(), "compact refresh indicator did not stop"
         refused_source = self.containing_text(original_source)
         self.capture("cached-refused")
         assert held_source and refused_source, (

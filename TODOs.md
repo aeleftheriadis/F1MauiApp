@@ -16,42 +16,44 @@ Nightmanager implementation queue.
 - [blocked] Archive worm chart
 
   - Spec: `specs/ready-archive-worm-chart.md`
-  - Scope: OpenF1 position-series read, grouping and accessible Archive chart.
+  - Scope: OpenF1 position-series read, grouping and accessible Race Detail **Position changes** chart.
   - Acceptance: Real samples only; 2023+ coverage label; unavailable states; focused tests and both builds.
-  - Blocked: The spec must choose Race Detail or a shared Archive/Facts surface and add explicit Windows and
-    Android Ailoha verification steps and screenshot evidence requirements to its Testing Plan.
-  - Notes: Converted from `docs/plan.md` §2 and `docs/agent/tasks.md`.
+  - Implemented 2026-12-25 in working tree: Race Detail section, pure series/renderer, tests, review passed with notes.
+  - Blocked: Windows and Android Ailoha verification and screenshot evidence remain open (see spec Testing Plan).
+  - Notes: Converted from `docs/plan.md` §2 and `docs/agent/tasks.md`; placement decision 2026-12-25.
 
-- [blocked] Decide Archive stint matrix
+- [done] Decide Archive stint matrix
 
   - Spec: `specs/draft-archive-stint-matrix.md`
   - Scope: Decide whether Strategy's existing stint strips make an Archive matrix duplicate work.
   - Acceptance: Record the owner decision; only build the matrix if approved.
-  - Notes: Blocked on product/design decision; see `docs/plan.md` §2.
+  - Closeout 2026-12-25: Strategy remains the single home for stint strips; no Archive matrix is added.
+  - Notes: Blocked decision closed; see `docs/plan.md` §2.
 
 - [blocked] Normalised points toggle
 
   - Spec: `specs/ready-normalised-points-toggle.md`
-  - Scope: Re-score cached historical classifications under a documented current-points rule.
+  - Scope: Re-score cached historical classifications under the documented current-points rule.
   - Acceptance: Pure tested scoring; coverage labels; no silent backfill; official data unchanged.
-  - Blocked: The spec must name the approved scoring rule, including sprint and fastest-lap points, and list Windows
-    and Android Ailoha verification steps and screenshot evidence in its Testing Plan.
-  - Notes: Converted from `docs/plan.md` §2/§C; confirm points/fastest-lap rule before promotion.
+  - Implemented 2026-12-25 in working tree: Archive OFFICIAL/NORMALISED switch, pure `NormalisedPoints`, tests, review passed with notes.
+  - Blocked: Windows and Android Ailoha verification and screenshot evidence remain open (see spec Testing Plan).
+  - Notes: Decisions 2026-12-25 — 25-18-15-12-10-8-6-4-2-1, no fastest-lap point, cached Grand Prix classifications only (sprints excluded).
 
-- [blocked] Decide Paddock season radar axes
+- [blocked] Paddock season profile (was season radar)
 
-  - Spec: `specs/draft-paddock-season-radar.md`
-  - Scope: Agree at least three honest axes from existing data, or defer the screen.
+  - Spec: `specs/ready-paddock-season-radar.md`
+  - Scope: Show at least three honest axes from cached classifications on the Paddock dossier.
   - Acceptance: No invented axes; unavailable data is omitted; accessible representation.
-  - Notes: Blocked on axis/product approval; see `docs/plan.md` §3.
+  - Implemented 2026-12-25 in working tree: classified finishes, top-10 points-finish rate and position-minus-grid delta from cached rows; tests and review passed with notes.
+  - Blocked: Windows and Android Ailoha verification and screenshot evidence remain open (see spec Testing Plan).
 
 - [blocked] Session notifications
 
   - Spec: `specs/ready-session-notifications.md`
   - Scope: Opt-in local reminders 15 minutes before published sessions, with platform permissions.
   - Acceptance: Real times only; denied/revoked permission safe; stale/cancelled reminders removed.
-  - Blocked: Confirm the scope of Windows notifications (or explicitly document them as unsupported). Add Android
-    device permission checks and Windows/Android Ailoha steps with screenshot evidence to the Testing Plan.
+  - Implemented 2026-12-25 in working tree: Android `AlarmManager` scheduler/restore receiver, Settings opt-in, pure 15-minute calculator and tests; Windows documented unsupported; review compliant.
+  - Blocked: Android device permission/delivery/restore checks and Windows/Android Ailoha verification with screenshot evidence remain open.
   - Notes: Converted from `docs/plan.md` §5.
 
 - [blocked] What-if championship calculator
@@ -59,8 +61,8 @@ Nightmanager implementation queue.
   - Spec: `specs/ready-what-if-championship-calculator.md`
   - Scope: Simulate remaining-round finishing positions over cached standings.
   - Acceptance: Clearly labelled simulated view; pure tested arithmetic; reset; no network or writes.
-  - Blocked: The linked spec exists but still says `Status: draft`. Confirm position entry, scoring and sprint treatment,
-    and add Windows/Android Ailoha steps with screenshot evidence to the Testing Plan before promotion.
+  - Implemented 2026-12-25 in working tree: Standings **What if? (simulated)** transient page, pure projection, cached calendar rounds, tests, review compliant.
+  - Blocked: Windows and Android Ailoha verification and screenshot evidence remain open (see spec Testing Plan).
   - Notes: Converted from `docs/plan.md` §5.
 
 - [blocked] Live timing capture and parser decision
@@ -75,9 +77,8 @@ Nightmanager implementation queue.
   - Spec: `specs/ready-windows-ui-interaction-coverage.md`
   - Scope: Add WinCore Windows tests for Results replay selection and Archive search/segment interactions.
   - Acceptance: Deterministic selectors; no live-provider dependency where avoidable; Android stays green.
-  - Blocked: The earlier replay-link failure did not recur on the current Debug APK (Android 7/7; Windows baseline
-    4/4). The new Windows interactions still need stable selectors and a published/cached or isolated data path;
-    the existing pass does not validate those additions.
+  - Implemented 2026-12-25 in working tree: three Windows interaction flows and test-only AutomationIds; both UI projects compile; review OK with notes.
+  - Blocked: Appium on the isolated unlocked desktop and an Android emulator/device were unavailable, so neither UI suite ran; Results replay flow inherently needs a weekend with two completed sessions.
   - Notes: Converted from `docs/agent/tasks.md` UI-lane gap.
 
 - [done] Controlled Track late-photo evidence
@@ -88,8 +89,9 @@ Nightmanager implementation queue.
     no stale photo, credit or canvas-triggering notification; busy/status stayed with Monte Carlo. The picker
     guards are unchanged at `8ef3617`; no product change was needed for this case.
   - Still open: [Consistent guards for stale outline, photo and auxiliary completions and errors](specs/ready-track-late-photo-cancellation.md#acceptance-criteria).
-    Source review found unguarded catalogue/agreement writes and a page-level follow-race exception status write;
-    the controlled probe did not exercise these paths.
+    Implemented 2026-12-25 in working tree: page/view-model generation guards and a stale-outline managed check
+    passed; page-level stale behavior remains source-reviewed only, with isolated UI/Ailoha evidence open. The
+    controlled probe did not exercise these paths.
 
 - [done] Replay tick benchmark
 

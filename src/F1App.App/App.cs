@@ -14,6 +14,10 @@ public sealed class App : Application
         _services = services;
         _runner = runner;
 
+        // Resolving the singleton subscribes to the shared timetable before the shell starts loading it, so
+        // an opt-in restored from the previous run is re-applied to the first loaded timetable.
+        _ = services.GetRequiredService<SessionNotificationCoordinator>();
+
         // Application.Current exists from here on, which UserAppTheme needs. Doing it before the shell is
         // built means every page is constructed against the palette the user chose.
         Themes.Initialize();

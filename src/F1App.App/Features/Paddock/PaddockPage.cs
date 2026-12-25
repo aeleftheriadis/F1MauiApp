@@ -1,3 +1,4 @@
+using F1App.Domain;
 using F1App.Services;
 using F1App.Theme;
 
@@ -183,6 +184,7 @@ public sealed class PaddockPage : ContentPage
         var driverStatistics = Surfaces.StatusBar(_viewModel, nameof(PaddockViewModel.DossierDataStatus),
             nameof(PaddockViewModel.IsLoadingDossierData), wrap: true);
         driverStatistics.SetBinding(IsVisibleProperty, new Binding(nameof(PaddockViewModel.DossierDataStatus), converter: new NotNullOrEmptyConverter()));
+        var seasonProfile = BuildSeasonProfile();
         var dossier = Surfaces.Card(
             new VerticalStackLayout
             {
@@ -211,6 +213,7 @@ public sealed class PaddockPage : ContentPage
                         Label.TextProperty, nameof(PaddockViewModel.DuelLine)),
                     Bind(Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TeleCyan),
                         Label.TextProperty, nameof(PaddockViewModel.ChampionshipLine)),
+                    seasonProfile,
                     driverStatistics,
                     PhotoFrame(),
                     _carCard,
@@ -298,6 +301,72 @@ public sealed class PaddockPage : ContentPage
             _viewModel.Status = $"dossier unavailable: {exception.GetType().Name}";
             Diagnostics.Write("PAGE", exception, "paddock");
         }
+    }
+
+    /// <summary>Compact season-profile panel: honest cached axes, coverage, or an explicit unavailable note.</summary>
+    private View BuildSeasonProfile()
+    {
+        var axes = new VerticalStackLayout { Spacing = Tokens.Space2 };
+        BindableLayout.SetItemsSource(axes, _viewModel.SeasonProfileAxes);
+        BindableLayout.SetItemTemplate(axes, new DataTemplate(BuildSeasonProfileAxis));
+        axes.SetBinding(IsVisibleProperty, nameof(PaddockViewModel.HasSeasonProfile));
+
+        var coverage = Bind(
+            Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
+            Label.TextProperty,
+            nameof(PaddockViewModel.SeasonProfileCoverage));
+        var note = Bind(
+            Surfaces.Text(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
+            Label.TextProperty,
+            nameof(PaddockViewModel.SeasonProfileNote));
+        note.LineBreakMode = LineBreakMode.WordWrap;
+        note.SetBinding(IsVisibleProperty, new Binding(
+            nameof(PaddockViewModel.SeasonProfileNote),
+            converter: new NotNullOrEmptyConverter()));
+
+        var profile = new VerticalStackLayout
+        {
+            Spacing = Tokens.Space1,
+            Children =
+            {
+                Bind(
+                    Surfaces.Mono("Season profile", Tokens.FontCaption, Themes.Current.TextSecondary),
+                    Label.TextProperty,
+                    nameof(PaddockViewModel.SeasonProfileTitle)),
+                coverage,
+                axes,
+                note,
+            },
+        };
+        profile.SetBinding(
+            SemanticProperties.DescriptionProperty,
+            nameof(PaddockViewModel.SeasonProfileAccessibleText));
+        return profile;
+    }
+
+    private static View BuildSeasonProfileAxis()
+    {
+        var name = Bind(
+            Surfaces.Text(string.Empty, Tokens.FontBody, Themes.Current.TextPrimary, bold: true),
+            Label.TextProperty,
+            nameof(SeasonProfileAxis.Name));
+        var value = Bind(
+            Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TeleCyan),
+            Label.TextProperty,
+            nameof(SeasonProfileAxis.Value));
+        var definition = Bind(
+            Surfaces.Text(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary),
+            Label.TextProperty,
+            nameof(SeasonProfileAxis.Definition));
+        definition.LineBreakMode = LineBreakMode.WordWrap;
+
+        var row = new VerticalStackLayout
+        {
+            Spacing = 0,
+            Children = { name, value, definition },
+        };
+        row.SetBinding(SemanticProperties.DescriptionProperty, nameof(SeasonProfileAxis.AccessibleText));
+        return row;
     }
 
     private static View BuildRow()

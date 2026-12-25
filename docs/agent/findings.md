@@ -2709,3 +2709,43 @@ source ordering, not what either device paints while weather is pending.
 Controlled Task 2 cold, populated same-selection refresh, unpublished/refused results, in-flight Archive seed/download,
 and settled zero-match cases remain open on Windows and Android. Prior captures do not cover all transitions. Task 1 Facts
 pilot and Task 3 replay/Pit Wall/Track/Settings have their own evidence above; static More/Report and local actions need no loaders.
+
+## 2026-12-25 — Remaining work sweep
+
+Branch `work/combined-remaining-worktrees` (uncommitted working tree). Nightmanager queue items were inventoried under
+`.superpowers/sdd/2026-12-25-remaining-sweep/` and implemented in eight reviewed tasks:
+
+- **Track stale guards** — page/view-model generation guards; managed stale-outline regression passes. Page-level
+  runtime evidence and Ailoha remain open.
+- **Race Detail position changes** — on-demand OpenF1 full position series for 2023+ races; no invented samples.
+- **Archive normalised points** — OFFICIAL/NORMALISED switch over cached Grand Prix classifications; 25-18-15-12-10-8-6-4-2-1,
+  no fastest-lap point, sprints excluded, no network or official mutation.
+- **Paddock season profile** — three cached-data axes (classified finishes, top-10 points-finish rate,
+  position-minus-grid delta); missing axes omitted, no invented overtaking data.
+- **Session notifications** — Android opt-in 15-minute reminders from the loaded timetable with permission/restore
+  handling and pure calculator tests; Windows documented unsupported in the unpackaged build.
+- **What-if championship calculator** — Standings opens a Simulated transient page over cached remaining Grand Prix
+  rounds with numeric positions, blank=unassigned, reset and cached-only calendar; no write-back.
+- **Windows UI interaction coverage** — three WinCore flows and six test-only AutomationIds compile in both UI projects;
+  execution blocked on Appium/isolated desktop and emulator.
+- **Loading-feedback reconciliation** — proved the final Task 2 Ailoha timeout came from the pre-fix fixture timetable lacking
+  a Race session slot (not an app defect); added full-row and single-spinner regression checks. Live Ailoha and Task 4
+  app-wide acceptance remain open.
+- **Stint matrix decision** — Strategy remains the single home; no Archive matrix.
+
+**Verification (2026-12-25 final sweep):** Telemetry 525/525 passed; Visuals 27/27 passed; Windows Release and Android
+Release app builds 0 errors/0 warnings; Windows and Android UI test projects build 0 errors/0 warnings; `dotnet format
+--verify-no-changes` passed for Domain, Telemetry, Visuals, Telemetry.Tests, Visuals.Tests, and both UI test projects;
+`git diff --check` clean; no staged files. `ResultsSelectionChecks` passed 25/27 locally: the new
+`FactsCachedRefreshKeepsFullRealizedRowsAndSource` and all Track/Results checks passed, while
+`ArchiveFailedInitialReadCanRecoverOnRetry` and `ArchiveDownloadKeepsSeedRowsAndReportsProgressAndRefusal` failed with the
+pre-existing runner-environment `SQLitePCL.raw.SetProvider()` limitation (not caused by this sweep).
+
+**Blocked, not claimed as passed:** Windows/Android Ailoha screenshots and screen-reader checks for the new/changed
+surfaces; Android device permission, delivery and restore checks for session notifications; Windows UI suite execution
+(Appium `127.0.0.1:4723/status` unreachable and no approved isolated desktop); Android UI suite execution (`adb devices -l`
+empty); Task 4 loading-feedback app-wide acceptance; live timing capture until a real live session; owner/hosted/device
+items already listed in `TODOs.md`. Review verdicts: Task 1 PASS with notes, Task 2 PASS with notes, Task 3 PASS with notes,
+Task 4 PASS with notes, Task 5 compliant/good, Task 6 compliant/good, Task 7 OK with notes (execution blocked), Task 8 OK
+with notes. A leftover untracked `tests/F1App.UITests.Windows/__pycache__/` from Python verification is ignored by the
+added `.gitignore` pattern and was not deleted (repository deletion approval rule).

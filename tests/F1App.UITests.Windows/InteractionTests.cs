@@ -1,0 +1,337 @@
+using OpenQA.Selenium;
+using OpenQA.Selenium.Appium;
+using OpenQA.Selenium.Appium.Windows;
+using OpenQA.Selenium.Interactions;
+
+namespace F1App.UITests.Windows;
+
+/// <summary>
+/// Windows interaction flows: replaying a selected session from Results changes the Timing badge, and the Archive
+/// search and narrow-layout RACES/RECORDS segment change what the list shows.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The desktop flyout is a WinUI <c>NavigationView</c>: only the first destination of each group is in the tree
+/// until that group is expanded. These flows open the flyout, expand the group through WinCore's
+/// <c>windows: expand</c> command, and then click the destination by its stable name. The Results replay flow
+/// still needs the selected weekend's recorded OpenF1 sessions; the Archive flows read the bundled F1DB seed the
+/// app already ships, so they do not depend on a provider response.
+/// </para>
+/// <para>
+/// On a wide desktop the Archive shows races and the record book side by side and intentionally omits the
+/// RACES/RECORDS segment. The segment flow resizes the app window below <c>Responsive.Breakpoint</c> (900 pt) for the
+/// duration of that check and restores the original size afterwards.
+/// </para>
+/// </remarks>
+[Collection(AppiumCollection.Name)]
+public sealed class InteractionTests : IDisposable
+{
+    private static readonly TimeSpan Patience = TimeSpan.FromMinutes(2);
+
+    public void Dispose()
+    {
+        if (AppiumSession.Driver is null)
+        {
+            return;
+        }
+
+        // The session is shared: leave the next flow on the same root page the smoke flows expect.
+        try
+        {
+            OpenNavigation();
+            FindByNameOrNull("Pit wall")?.Click();
+        }
+        catch (WebDriverException)
+        {
+            // Best-effort reset only; the next flow reports the page it actually lands on.
+        }
+    }
+
+    [Fact]
+    public void ReplayingASelectedSessionFromResultsMovesTheTimingBadgeToIt()
+    {
+        OpenDestination("Championship", "Results");
+        var picker = AwaitById("results.session");
+        Assert.True(picker is not null, "the Results screen did not expose its session picker");
+        var defaultLabel = AwaitText("results.session", static text => text.Length > 0);
+        Assert.True(defaultLabel is not null, "the Results session picker listed no selected session");
+        var defaultName = SessionName(defaultLabel!);
+        Assert.False(string.IsNullOrEmpty(defaultName), "the Results session picker did not name its session");
+
+        PressReplay();
+
+        var before = ReadTimingBadgeContaining(defaultName);
+
+        OpenDestination("Championship", "Results");
+        var currentLabel = AwaitText("results.session", static text => text.Length > 0);
+        Assert.True(currentLabel is not null, "the Results session picker lost its selected session");
+        var selectedLabel = ChoosePreviousSession("results.session", currentLabel!);
+        var selectedName = SessionName(selectedLabel);
+        Assert.NotEqual(defaultName, selectedName);
+
+        PressReplay();
+
+        var after = ReadTimingBadgeContaining(selectedName);
+
+        Assert.NotEqual(before, after);
+        Assert.Contains(selectedName, after, StringComparison.Ordinal);
+        Assert.False(after.Contains("unavailable", StringComparison.OrdinalIgnoreCase),
+            $"the replay of '{selectedName}' did not load: the Timing badge reports '{after}'");
+    }
+
+    [Fact]
+    public void SearchingTheArchiveEmptiesTheRaceListAndClearingItBringsItBack()
+    {
+        OpenDestination("Championship", "Archive");
+        var search = AwaitById("archive.search");
+        Assert.True(search is not null, "the Archive screen did not expose its search field");
+        Assert.True(AwaitEmptyStateTitle(static title => title.Length == 0),
+            "the Archive search empty state was already showing before a query");
+
+        search!.SendKeys("zzqqxx");
+        Assert.True(AwaitEmptyStateTitle(static title => title.Length > 0),
+            "a query that matches no race did not show the empty state");
+
+        search.Clear();
+        Assert.True(AwaitEmptyStateTitle(static title => title.Length == 0),
+            "clearing the query did not bring the races back");
+    }
+
+    [Fact]
+    public void TheArchiveSegmentSwapsTheListInNarrowLayout()
+    {
+        var driver = Require();
+        var originalSize = driver.Manage().Window.Size;
+        try
+        {
+            OpenDestination("Championship", "Archive");
+            Assert.True(AwaitById("archive.search") is not null, "the Archive screen did not open");
+
+            driver.Manage().Window.Size = new System.Drawing.Size(700, 760);
+
+            Assert.True(AwaitById("archive.segment.records") is not null,
+                "the narrow Archive layout did not expose the RACES/RECORDS segment");
+            Assert.True(FindOrNullById("archive.segment.races") is not null, "the RACES segment is missing");
+            FindById("archive.segment.races").Click();
+            Assert.True(AwaitById("archive.races") is not null,
+                "the RACES segment did not show the race list");
+            Assert.False(PresentById("archive.official-points"),
+                "the record book was on screen under the RACES segment");
+
+            FindById("archive.segment.records").Click();
+            Assert.True(AwaitById("archive.official-points") is not null,
+                "the RECORDS segment did not show the record book");
+            Assert.False(PresentById("archive.races"),
+                "the race list stayed on screen under the RECORDS segment");
+
+            FindById("archive.segment.races").Click();
+            Assert.True(AwaitById("archive.races") is not null,
+                "going back to RACES did not show the race list");
+            Assert.False(PresentById("archive.official-points"),
+                "the record book stayed on screen under the RACES segment");
+        }
+        finally
+        {
+            FindOrNullById("archive.segment.races")?.Click();
+            driver.Manage().Window.Size = originalSize;
+            Thread.Sleep(TimeSpan.FromMilliseconds(500));
+        }
+    }
+
+    /// <summary>Opens a flyout destination, expanding its group when the desktop pane has it collapsed.</summary>
+    private static void OpenDestination(string group, string destination)
+    {
+        OpenNavigation();
+
+        if (FindByNameOrNull(destination) is null)
+        {
+            ExpandGroup(group);
+        }
+
+        var item = AwaitByName(destination);
+        Assert.True(item is not null, $"the navigation pane did not expose '{destination}' under '{group}'");
+        item!.Click();
+        Thread.Sleep(TimeSpan.FromMilliseconds(500));
+    }
+
+    private static void ExpandGroup(string group)
+    {
+        var header = AwaitByName(group);
+        Assert.True(header is not null, $"the navigation pane did not list the '{group}' group");
+
+        try
+        {
+            ((IJavaScriptExecutor)Require()).ExecuteScript(
+                "windows: expand",
+                new Dictionary<string, object> { ["elementId"] = header!.Id });
+        }
+        catch (WebDriverException)
+        {
+            // Already expanded, or no ExpandCollapse pattern; the following lookup reports which.
+        }
+
+        Thread.Sleep(TimeSpan.FromMilliseconds(400));
+    }
+
+    private static void PressReplay()
+    {
+        var replay = AwaitById("results.replay");
+        Assert.True(replay is not null, "the Results screen did not expose its replay action");
+        replay!.Click();
+        Assert.True(AwaitById("results.replay.timing") is not null,
+            "the accepted replay did not expose a timing link");
+    }
+
+    private static string ChoosePreviousSession(string id, string currentLabel)
+    {
+        var picker = AwaitById(id);
+        Assert.True(picker is not null, "the Results screen did not expose its session picker");
+
+        picker!.Click();
+        Thread.Sleep(TimeSpan.FromMilliseconds(400));
+
+        // The default selection is the latest completed session, so the previous entry is another completed one.
+        new Actions(Require()).SendKeys(Keys.ArrowUp).SendKeys(Keys.Enter).Perform();
+
+        var selected = AwaitText(id, text =>
+            text.Length > 0 && !string.Equals(text, currentLabel, StringComparison.Ordinal));
+        Assert.True(selected is not null,
+            "the Results session picker did not move to an earlier session; the weekend needs two completed sessions");
+        return selected!;
+    }
+
+    private static string ReadTimingBadgeContaining(string session)
+    {
+        OpenDestination("Circuit", "Timing");
+        Assert.True(AwaitById("timing.session") is not null, "the Timing screen did not expose its session badge");
+        var badge = AwaitText("timing.session", text => text.Contains(session, StringComparison.Ordinal));
+        Assert.True(badge is not null,
+            $"the Timing session badge never named '{session}' (last read: '{TextOfId("timing.session")}')");
+        return badge!;
+    }
+
+    private static string SessionName(string label) => label.Split('·')[0].Trim();
+
+    private static void OpenNavigation()
+    {
+        if (FindByNameOrNull("Open Navigation") is { } toggle)
+        {
+            toggle.Click();
+            Thread.Sleep(TimeSpan.FromMilliseconds(300));
+        }
+    }
+
+    private static bool AwaitEmptyStateTitle(Func<string, bool> predicate)
+    {
+        var deadline = DateTime.UtcNow + Patience;
+        while (DateTime.UtcNow < deadline)
+        {
+            var title = FindOrNullById("archive.empty.title");
+            if (predicate(title is null ? string.Empty : TextOf(title)))
+            {
+                return true;
+            }
+
+            Thread.Sleep(TimeSpan.FromMilliseconds(500));
+        }
+
+        return false;
+    }
+
+    private static AppiumElement? AwaitByName(string name)
+    {
+        var deadline = DateTime.UtcNow + Patience;
+        while (DateTime.UtcNow < deadline)
+        {
+            if (FindByNameOrNull(name) is { } found)
+            {
+                return found;
+            }
+
+            Thread.Sleep(TimeSpan.FromMilliseconds(500));
+        }
+
+        return null;
+    }
+
+    private static AppiumElement? AwaitById(string id)
+    {
+        var deadline = DateTime.UtcNow + Patience;
+        while (DateTime.UtcNow < deadline)
+        {
+            if (FindOrNullById(id) is { } found)
+            {
+                return found;
+            }
+
+            Thread.Sleep(TimeSpan.FromMilliseconds(500));
+        }
+
+        return null;
+    }
+
+    private static string? AwaitText(string id, Func<string, bool> matches)
+    {
+        var deadline = DateTime.UtcNow + Patience;
+        while (DateTime.UtcNow < deadline)
+        {
+            if (FindOrNullById(id) is { } element)
+            {
+                var text = TextOf(element);
+                if (matches(text))
+                {
+                    return text;
+                }
+            }
+
+            Thread.Sleep(TimeSpan.FromMilliseconds(500));
+        }
+
+        return null;
+    }
+
+    private static string TextOfId(string id) =>
+        FindOrNullById(id) is { } element ? TextOf(element) : string.Empty;
+
+    private static string TextOf(AppiumElement element)
+    {
+        try
+        {
+            var value = element.GetAttribute("Value");
+            if (!string.IsNullOrEmpty(value))
+            {
+                return value;
+            }
+        }
+        catch (WebDriverException)
+        {
+            // Some WinUI controls do not expose a Value property; fall back to Name.
+        }
+
+        return element.GetAttribute("Name") ?? string.Empty;
+    }
+
+    private static bool PresentById(string id) => FindOrNullById(id) is not null;
+
+    private static AppiumElement? FindOrNullById(string id) =>
+        Require().FindElements(MobileBy.AccessibilityId(id))
+            .FirstOrDefault(static element => element.Displayed);
+
+    private static AppiumElement? FindByNameOrNull(string name) =>
+        Require().FindElements(MobileBy.Name(name))
+            .Concat(Require().FindElements(MobileBy.AccessibilityId(name)))
+            .FirstOrDefault(static element => element.Displayed);
+
+    private static AppiumElement FindById(string id) => Require().FindElement(MobileBy.AccessibilityId(id));
+
+    private static WindowsDriver Require()
+    {
+        if (AppiumSession.Driver is { } driver)
+        {
+            return driver;
+        }
+
+        Assert.Fail("no Appium session — see docs/deploy/ui-tests.md for the setup");
+        throw new InvalidOperationException("Assert.Fail always throws");
+    }
+}

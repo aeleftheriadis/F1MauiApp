@@ -163,6 +163,36 @@ internal static class ArchiveViewModelChecks
         CheckSeedRows(archive, seed);
     }
 
+    public static async Task ArchiveNormalisedToggleUsesCachedReadAndPreservesOfficialRecords()
+    {
+        var seed = RaceArchiveSeed.LoadBundled() ?? throw new InvalidOperationException("Missing bundled archive seed");
+        var transport = new ResultsTransport();
+        using var http = new HttpClient(transport);
+        using var vault = Vault(http, seed);
+        var archive = new ArchiveViewModel(vault, null, TimeProvider.System) { IsNormalisedPoints = true };
+
+        Check(archive.NormalisedCoverageCaption == "normalised points unavailable until the archive is read",
+            $"Normalised mode claimed a state before the first read: '{archive.NormalisedCoverageCaption}'");
+
+        await archive.LoadAsync(default);
+
+        var official = archive.Records.ToArray();
+        Check(official.Any(static row => !row.IsSection) && transport.Requests.Count == 0,
+            "The archive read or normalised toggle issued an unexpected request");
+        Check(archive.IsNormalisedPoints && archive.NormalisedRecords.Count == 0
+            && archive.NormalisedCoverageCaption.Contains("unavailable", StringComparison.Ordinal)
+            && archive.NormalisedCoverageCaption.Contains("Grand Prix classifications", StringComparison.Ordinal),
+            $"Missing cached classifications did not show the explicit unavailable state: '{archive.NormalisedCoverageCaption}'");
+
+        archive.IsNormalisedPoints = false;
+        archive.IsNormalisedPoints = true;
+
+        Check(archive.Records.SequenceEqual(official), "Toggling normalised points changed the official record book");
+        Check(transport.Requests.Count == 0, "Toggling normalised points issued a provider request");
+        Check(archive.NormalisedRuleCaption.Contains("no fastest-lap point", StringComparison.Ordinal),
+            "Normalised mode did not state the rule");
+    }
+
     private static RaceVaultService Vault(HttpClient http, RaceArchiveSeed? seed = null,
         SqliteFactsCache? cache = null, TimeProvider? time = null) => new(
         new JolpicaRaceVaultClient(http, new RequestGate(TimeSpan.FromMilliseconds(1), TimeProvider.System, burst: 2)),

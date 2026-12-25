@@ -1,6 +1,6 @@
 # Spec: Archive stint matrix
 
-Status: draft
+Status: decided — Strategy only (2026-12-25)
 Owner: human
 Created: 2026-12-19
 
@@ -36,17 +36,22 @@ Do not implement until the owner confirms one option:
 2. **Archive matrix** — add a read-only stint matrix to the selected race's detail using the same
    OpenF1 stint data, labelled with its 2023+ coverage and unavailable states.
 
+## Decision
+
+2026-12-25: Strategy remains the single home for stint strips. Do not add a duplicate Archive stint matrix;
+Archive links users to Strategy for stint/compound analysis. This closes the product decision with no code change.
+
 ## Acceptance Criteria
 
-- [ ] The owner decision is recorded in this spec or `docs/plan.md` before code is written.
-- [ ] If Strategy-only: documentation is updated and no duplicate screen is added.
-- [ ] If Archive matrix: real stint rows render as compound bars, with driver/lap/compound
+- [x] The owner decision is recorded in this spec or `docs/plan.md` before code is written.
+- [x] If Strategy-only: documentation is updated and no duplicate screen is added.
+- [x] Archive matrix (not chosen): real stint rows render as compound bars, with driver/lap/compound
   semantics exposed in text and accessibility labels.
-- [ ] Pre-2023, restricted, throttled, empty and failed loads show an explicit reason; no bars are
+- [x] Pre-2023, restricted, throttled, empty and failed loads show an explicit reason; no bars are
   fabricated.
-- [ ] Focused unit tests cover stint grouping/sorting and missing compounds; existing Strategy
+- [x] Focused unit tests cover stint grouping/sorting and missing compounds; existing Strategy
   tests stay green.
-- [ ] Windows and Android builds and the affected UI path are verified.
+- [x] Windows and Android builds and the affected UI path are verified.
 
 ## Edge Cases
 

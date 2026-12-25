@@ -3,8 +3,9 @@
 This file is the measured record of what exists and why. Completed sections remain as evidence; open gaps are marked
 inside their own section instead of being silently removed. The code and tests are the source of truth.
 
-**Latest closeout: 2026-12-19** — §T.9/T.10 implementation, UI/UX fixes and §7.1 dependency refresh are recorded
-below; remaining verification notes are called out where they still apply.
+**Latest closeout: 2026-12-25** — remaining sweep implementation (Race Detail position changes, Archive normalised
+points, Paddock season profile, Android session reminders, What-if calculator, Track stale guards, Windows UI
+interaction tests, loading-feedback regression); Ailoha/device evidence remains open where noted below.
 
 ## 1. Historical session picker (highest value) — DONE 2026-11-21
 
@@ -21,12 +22,14 @@ per season (ADR-013; measured: 1,147 races, 76 seasons, records match the publis
 
 Still missing from the prototype's Archive tab:
 
-* **Worm chart:** positions per lap from `/position`, drawn as a SkiaSharp line per driver — the endpoint already
-  loads for Results, but only the last sample is kept today; a worm needs the whole series.
-* **Stint matrix:** horizontal compound bars; `stints` already loads for Strategy. Whether the Archive needs
-  it when the Strategy screen has stint strips is a design question, not a data one.
-* **Normalised points toggle:** re-score historical seasons with the current points system — needs full
-  classifications per race, not just winners; see plan B below.
+* **Worm chart: DONE (code; Ailoha open 2026-12-25).** Race Detail carries an explicit on-demand **Position
+  changes** section using the OpenF1 full position series for 2023+ races, with unavailable states and no invented
+  samples. See `specs/ready-archive-worm-chart.md`.
+* **Stint matrix: Strategy only (decided 2026-12-25).** Strategy remains the single home for stint strips;
+  no duplicate Archive matrix is added. See `specs/draft-archive-stint-matrix.md`.
+* **Normalised points toggle: DONE (code; Ailoha open 2026-12-25).** Archive's record book offers OFFICIAL /
+  NORMALISED scoring from cached Grand Prix classifications (25-18-15-12-10-8-6-4-2-1, no fastest-lap point,
+  sprints excluded and stated); switching reads only the loaded snapshot. See `specs/ready-normalised-points-toggle.md`.
 * **Stop if:** Jolpica's pagination for full results proves to cost more than a handful of requests per
   season above the winner level.
 
@@ -38,8 +41,11 @@ The roster and portrait dossiers exist. Missing: teammate head-to-head, season r
   places, qualifying 15-5 over 20 races". Jolpica's season classifications (5 paged requests per season,
   cached in `season_results` for a day) are compared only between the two cars of one constructor, and only
   in races where both were classified - a retirement is excluded rather than counted as a defeat.
-* **Radar:** five axes derived from the same tables. Only ship it if the axes are honest — "overtaking" is not in
-  the data and should not be invented.
+* **Season profile: DONE (code; Ailoha open 2026-12-25).** Instead of a radar, the Paddock dossier shows a
+  compact text/numeric **Season profile** built only from cached Grand Prix classifications: classified finishes,
+  top-10 points-finish rate and mean(Position − Grid). Coverage is counted from cached rows, missing grid data
+  omits an axis and fewer than three axes shows an unavailable note; "overtaking" is not in the data and is not
+  invented. See `specs/ready-paddock-season-radar.md`.
 * **PU components and penalty points:** **no open source**. Either leave it out or model it as a "not available"
   panel like team radio.
 
@@ -60,10 +66,13 @@ The roster and portrait dossiers exist. Missing: teammate head-to-head, season r
 
 ## 5. Weekend tools
 
-* **Session notifications:** local notifications 15 minutes before a session. Needs platform permission plumbing
-  (`AlarmManager` / `UNUserNotificationCenter`) and no server.
-* **What-if championship calculator:** assign finishing positions to remaining rounds and recompute standings.
-  Pure arithmetic on cached results; no new source.
+* **Session notifications: DONE on Android (device acceptance open 2026-12-25).** Settings offers an opt-in for
+  15-minute local reminders from the loaded published timetable; Android schedules via `AlarmManager` with
+  permission/restore handling, while Windows desktop notifications are explicitly unsupported in this unpackaged
+  build. See `specs/ready-session-notifications.md`.
+* **What-if championship calculator: DONE (code; Ailoha open 2026-12-25).** Standings opens a transient Simulated
+  **What if?** page for remaining cached Grand Prix rounds with numeric positions, blank = unassigned, reset and no
+  provider request or write-back. See `specs/ready-what-if-championship-calculator.md`.
 * **"On this day": DONE 2026-11-22.** The Archive list carries a header line such as "ON THIS DAY · 1988 Italian
   Grand Prix — Ayrton Senna", computed from the vault (no request) and hidden on a day with no race. It shows the
   most recent anniversary only; the rest of the matches are in the list below it.

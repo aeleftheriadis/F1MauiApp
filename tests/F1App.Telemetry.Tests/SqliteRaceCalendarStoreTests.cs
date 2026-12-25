@@ -120,6 +120,25 @@ public sealed class SqliteRaceCalendarStoreTests : IDisposable
         Assert.Single(handler.Requests);
     }
 
+    [Fact]
+    public async Task ReadCachedSeasonAsync_NeverCallsProviderAndReturnsEmptyWhenNotCached()
+    {
+        var handler = new StubHttpHandler();
+        handler.Enqueue(HttpStatusCode.OK, OneRacePayload);
+        var store = new SqliteRaceCalendarStore(_databasePath, new JolpicaClient(
+            new HttpClient(handler), new RequestGate(TimeSpan.FromMilliseconds(1), TimeProvider.System)));
+
+        var empty = await store.ReadCachedSeasonAsync(2024, CancellationToken.None);
+        Assert.Empty(empty);
+        Assert.Empty(handler.Requests);
+
+        await store.GetSeasonAsync(2024, refresh: true, CancellationToken.None);
+        var cached = await store.ReadCachedSeasonAsync(2024, CancellationToken.None);
+
+        Assert.Single(cached);
+        Assert.Single(handler.Requests);
+    }
+
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

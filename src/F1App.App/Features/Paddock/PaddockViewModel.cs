@@ -43,8 +43,10 @@ public sealed partial class PaddockViewModel : ObservableObject
     private readonly WikimediaImageClient _images;
     private readonly SqliteMediaCache _cache;
     private readonly TeammateDuelService _duels;
+    private readonly DriverSeasonProfileService _seasonProfiles;
     private readonly OpenF1Client _client;
     private readonly TimeProvider _timeProvider;
+    private long _seasonProfileLoad;
     private ImmutableDictionary<string, TeammateDuel> _duelsByDriver = ImmutableDictionary<string, TeammateDuel>.Empty;
     private ImmutableDictionary<int, ChampionshipSwing> _swings = ImmutableDictionary<int, ChampionshipSwing>.Empty;
     private ImmutableDictionary<string, StandingRow> _priorByCode = ImmutableDictionary<string, StandingRow>.Empty;
@@ -61,6 +63,7 @@ public sealed partial class PaddockViewModel : ObservableObject
         WikimediaImageClient images,
         SqliteMediaCache cache,
         TeammateDuelService duels,
+        DriverSeasonProfileService seasonProfiles,
         OpenF1Client client,
         TimeProvider timeProvider)
     {
@@ -71,6 +74,7 @@ public sealed partial class PaddockViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(images);
         ArgumentNullException.ThrowIfNull(cache);
         ArgumentNullException.ThrowIfNull(duels);
+        ArgumentNullException.ThrowIfNull(seasonProfiles);
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
@@ -81,6 +85,7 @@ public sealed partial class PaddockViewModel : ObservableObject
         _images = images;
         _cache = cache;
         _duels = duels;
+        _seasonProfiles = seasonProfiles;
         _client = client;
         _timeProvider = timeProvider;
         _selection.Changed += (_, _) =>
@@ -108,6 +113,13 @@ public sealed partial class PaddockViewModel : ObservableObject
             _swings = ImmutableDictionary<int, ChampionshipSwing>.Empty;
             _priorByCode = ImmutableDictionary<string, StandingRow>.Empty;
             _duelsByDriver = ImmutableDictionary<string, TeammateDuel>.Empty;
+            _seasonProfileLoad++;
+            SeasonProfileAxes.Clear();
+            SeasonProfileTitle = "Season profile";
+            SeasonProfileCoverage = string.Empty;
+            SeasonProfileNote = string.Empty;
+            SeasonProfileAccessibleText = string.Empty;
+            HasSeasonProfile = false;
             _standingsBasis = string.Empty;
             _priorBasis = string.Empty;
             _roster.Clear();
@@ -139,6 +151,9 @@ public sealed partial class PaddockViewModel : ObservableObject
         DuelLine = string.Empty;
         ChampionshipLine = string.Empty;
     }
+
+    /// <summary>Honest season-profile axes for the selected driver, built from cached classifications only.</summary>
+    public ObservableCollection<SeasonProfileAxis> SeasonProfileAxes { get; } = [];
 
     /// <summary>Drivers of the current session.</summary>
     public ObservableCollection<PaddockDriver> Drivers { get; } = [];
@@ -192,6 +207,26 @@ public sealed partial class PaddockViewModel : ObservableObject
     /// <summary>Teammate head-to-head for this driver, or empty when the season has none.</summary>
     [ObservableProperty]
     public partial string DuelLine { get; set; }
+
+    /// <summary>Heading above the season profile, e.g. "Season profile · 2026".</summary>
+    [ObservableProperty]
+    public partial string SeasonProfileTitle { get; set; } = "Season profile";
+
+    /// <summary>Cached-classification coverage for the selected driver-season.</summary>
+    [ObservableProperty]
+    public partial string SeasonProfileCoverage { get; set; } = string.Empty;
+
+    /// <summary>Explicit unavailable reason, or empty when the profile is shown.</summary>
+    [ObservableProperty]
+    public partial string SeasonProfileNote { get; set; } = string.Empty;
+
+    /// <summary>Screen-reader summary of the season profile section.</summary>
+    [ObservableProperty]
+    public partial string SeasonProfileAccessibleText { get; set; } = string.Empty;
+
+    /// <summary>True when all three honest axes are supported by cached classifications.</summary>
+    [ObservableProperty]
+    public partial bool HasSeasonProfile { get; set; }
 
     /// <summary>True when the subject was looked up and has no freely licensed picture.</summary>
     [ObservableProperty]
@@ -566,10 +601,39 @@ public sealed partial class PaddockViewModel : ObservableObject
         IsBusy = false;
         ApplyDuel();
         ApplyChampionship();
+        ClearSeasonProfile();
 
         bool IsStillSelected() =>
             _selection.Current?.Revision == revision
             && string.Equals(_selectedCode, driverCode, StringComparison.Ordinal);
+
+        var season = _selection.Current?.Race.Season ?? 0;
+        var profileLoad = ++_seasonProfileLoad;
+        if (season > 0)
+        {
+            try
+            {
+                var profile = await _seasonProfiles
+                    .GetAsync(season, driverCode, cancellationToken)
+                    .ConfigureAwait(true);
+
+                if (profileLoad == _seasonProfileLoad && IsStillSelected())
+                {
+                    ApplySeasonProfile(profile);
+                }
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                if (profileLoad == _seasonProfileLoad && IsStillSelected())
+                {
+                    SeasonProfileTitle = $"Season profile · {season}";
+                    SeasonProfileNote = $"season profile unavailable: {exception.GetType().Name}";
+                    SeasonProfileAccessibleText = $"{SeasonProfileTitle}. {SeasonProfileNote}";
+                }
+
+                F1App.Services.Diagnostics.Write("PAGE", exception, "paddock season profile");
+            }
+        }
 
         // F1's own cutout first, then the provider's headshot, then Commons. All three are hotlinked and
         // credited; only the last one carries a licence that needs naming on screen.
@@ -658,6 +722,40 @@ public sealed partial class PaddockViewModel : ObservableObject
         {
             IsBusy = false;
         }
+    }
+
+    private void ApplySeasonProfile(DriverSeasonProfile profile)
+    {
+        SeasonProfileAxes.Clear();
+        SeasonProfileTitle = string.Create(CultureInfo.InvariantCulture, $"Season profile · {profile.Season}");
+        SeasonProfileCoverage = profile.Coverage;
+        SeasonProfileNote = profile.UnavailableReason;
+        HasSeasonProfile = profile.IsAvailable;
+
+        if (profile.IsAvailable)
+        {
+            foreach (var axis in profile.Axes)
+            {
+                SeasonProfileAxes.Add(axis);
+            }
+
+            SeasonProfileAccessibleText =
+                $"{SeasonProfileTitle}. {SeasonProfileCoverage}. "
+                + string.Join(" ", profile.Axes.Select(static axis => axis.AccessibleText));
+            return;
+        }
+
+        SeasonProfileAccessibleText = $"{SeasonProfileTitle}. {SeasonProfileCoverage}. {SeasonProfileNote}";
+    }
+
+    private void ClearSeasonProfile()
+    {
+        SeasonProfileAxes.Clear();
+        SeasonProfileTitle = "Season profile";
+        SeasonProfileCoverage = string.Empty;
+        SeasonProfileNote = string.Empty;
+        SeasonProfileAccessibleText = string.Empty;
+        HasSeasonProfile = false;
     }
 
     private void Apply(PaddockDriver driver, OpenImage image)

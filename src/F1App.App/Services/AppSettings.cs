@@ -10,6 +10,7 @@ namespace F1App.Services;
 public sealed class AppSettings
 {
     private const string LiveFeedKey = "official_live_feed_enabled";
+    private const string SessionNotificationsKey = "session_notifications_enabled";
     private const string CrashReportsKey = "crash_reports_enabled";
     private const string GatewayAddressKey = "blacktop_gateway_address";
     private const string GatewayTokenKey = "blacktop_gateway_token";
@@ -21,6 +22,16 @@ public sealed class AppSettings
     {
         get => Preferences.Get(LiveFeedKey, false);
         set => Preferences.Set(LiveFeedKey, value);
+    }
+
+    /// <summary>
+    /// Whether the reader opted in to local reminders 15 minutes before published sessions. Off by default;
+    /// the coordinator schedules only from the loaded timetable and cancels everything when turned off.
+    /// </summary>
+    public bool SessionNotificationsEnabled
+    {
+        get => Preferences.Get(SessionNotificationsKey, false);
+        set => Preferences.Set(SessionNotificationsKey, value);
     }
 
     /// <summary>Whether an unhandled exception may be sent to the build's crash-reporting project.</summary>

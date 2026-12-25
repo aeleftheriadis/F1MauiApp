@@ -4,6 +4,33 @@
 (T.9 Paddock sprint/selection-load tests, T.9 light/large-text/Android focus-press evidence, T.10 full child-screen/
 state inventory). All three were closed on 2026-12-19; remaining `[~]` items below are external/human/optional, deliberately deferred decisions, or evidence follow-ups on the now-implemented §T.8 Task 3/4 core flows. See [findings](findings.md#2026-12-19--f1db-offline-detail-and-weekend-source-label).
 
+## Remaining-work sweep (2026-12-25)
+
+Implemented on `work/combined-remaining-worktrees` in the working tree; review verdicts and exact verification are in
+[findings](findings.md#2026-12-25--remaining-work-sweep).
+
+- [x] **Track stale completion/error guards** — page and view-model generations guard stale catalogue/agreement,
+  outline, photo, follow-race and replay-context work; managed stale-outline regression passes. Page-level runtime
+  evidence remains open.
+- [x] **Race Detail position changes** — explicit on-demand OpenF1 position-series chart for 2023+ races with
+  unavailable states and tests; Windows/Android Ailoha open.
+- [x] **Archive normalised points** — OFFICIAL/NORMALISED switch from cached Grand Prix classifications, pure
+  scoring/tests, no network or official mutation; Ailoha open.
+- [x] **Paddock season profile** — three cached-data axes (classified finishes, top-10 points-finish rate,
+  position-minus-grid delta), missing axes omitted; Ailoha open.
+- [x] **Session notifications** — Android opt-in 15-minute reminders with permission/restore handling and pure
+  calculator tests; Windows documented unsupported; device/Ailoha open.
+- [x] **What-if championship calculator** — Standings opens a Simulated transient page over cached remaining rounds
+  with numeric positions, reset and tests; Ailoha open.
+- [x] **Windows UI interaction coverage** — three WinCore flows and test-only AutomationIds compile; Windows/Android
+  UI suites remain blocked on Appium/isolated desktop and emulator.
+- [x] **Loading-feedback fixture/review reconciliation** — fixture Race-slot root cause documented; deterministic
+  full-row/single-spinner checks added; live Ailoha/Task 4 app-wide acceptance open.
+- [x] **Stint matrix decision** — Strategy remains the only stint strip surface; no Archive matrix.
+- [ ] External follow-ups remain: Ailoha screenshots on both platforms for the new/changed surfaces, Android device
+  permission/delivery/restore, Windows/Android UI suite execution, Task 4 loading acceptance, live timing capture,
+  and the owner/hosted/device decisions already listed in `TODOs.md`.
+
 ## Backlog follow-through (2026-12-23)
 
 Candidate: `work/remaining-backlog-integration`, based on `93b9e15`. Logs, patches and screenshots are under
@@ -554,8 +581,11 @@ Open items from docs/plan.md (source of truth for detail and status):
       The initial loading-feedback PR (#43) merged; the verification and rollout items below remain open.
   - [x] 2026-12-20: Facts pilot passed focused Ailoha checks on Windows and Android; re-review confirmed cached rows,
         source, and timestamps remain visible through failed refresh. See [evidence](findings.md#2026-12-20--facts-loading-pilot).
-  - [ ] Calendar, list, Archive and detail-page changes are in place. The final Windows and Android Ailoha runs
-        did not reach the second fixture refresh request; reconcile the fixture and complete independent review.
+  - [x] Calendar, list, Archive and detail-page changes are in place. 2026-12-25 reconciliation proved the final
+        fixture timeout was caused by the pre-fix fixture timetable lacking a Race session slot; the fixture was
+        fixed, `FactsCachedRefreshKeepsFullRealizedRowsAndSource` and the strengthened UI script passed locally,
+        and independent review approved. Final live Ailoha re-run remains open.
+        [Sweep evidence](findings.md#2026-12-25--remaining-work-sweep).
   - [x] 2026-12-21: Task 3 replay, Pit Wall, Track, and Settings loading implemented on `fix/replay-loading-feedback`;
         10 regression checks and focused Ailoha on both platforms. See [evidence](findings.md#2026-12-21--windows-launch-recovery-and-replay-loading-feedback).
   - [x] 2026-12-21: Android Appium device targeting corrected (`appium:udid`); final suite passed 7/7 on `emulator-5564`.
@@ -626,10 +656,10 @@ Open items from docs/plan.md (source of truth for detail and status):
         Monte Carlo (generation 2 → 3) on Windows and the Android emulator: no stale photo, credit or notification;
         busy/status stayed with Monte Carlo. The atlas picker guards are unchanged at `8ef3617`.
         [Probe evidence](findings.md#2026-12-20--track-late-photo-acceptance).
-  - [ ] Track stale outline, photo and auxiliary completions and errors still need consistent guards.
+  - [~] Track stale outline, photo and auxiliary completions and errors: page/view-model guards implemented
+        2026-12-25; managed stale-outline regression passes. Page-level runtime evidence and Ailoha remain open.
         [Source review](../../specs/ready-track-late-photo-cancellation.md#not-covered-by-the-gated-photo-probe)
-        identifies unguarded catalogue/agreement writes and a page-level follow-race exception status write;
-        overlapping switches and independent winners/Commons paths remain unverified.
+        and [sweep evidence](findings.md#2026-12-25--remaining-work-sweep).
   - [~] Track atlas/replay: Ailoha verified Yas Marina → Jeddah 404 on both platforms and a delayed real Melbourne
         outline on Windows. Native contextual entry via Task 3 remains a follow-up.
         [Track evidence](findings.md#2026-12-19--t8-track-atlas-selection).
@@ -649,6 +679,8 @@ Open items from docs/plan.md (source of truth for detail and status):
         Archive Back did not refocus that action.
   - [~] Android Season Detail Back remains provider-blocked (HTTP 403). The Windows case does not close
         contextual Back focus/scroll, future-row reason and zero-request evidence, or native screen-reader speech.
+  - [ ] 2026-12-22: [Remaining T.8 navigation acceptance plan](../superpowers/plans/2026-12-22-t8-navigation-acceptance.md)
+        drafted after PR #49 merged. Owners and prerequisites are recorded by ticket; execution has not started.
   - [x] Journeys 2–5 protocol — done 2026-12-06: four agents prepared the [device checklist](../research/2026-12-06-navigation-device-checklist.md).
   - [~] Journeys 2–5 serial device run remains human/external; later Ailoha passes cover parts.
   - [x] Journey 3 prerequisite mapping — 2026-12-19: `JolpicaStandingsClient` keeps the driver's published `SubjectId`.

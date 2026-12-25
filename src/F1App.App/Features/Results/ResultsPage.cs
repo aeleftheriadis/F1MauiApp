@@ -36,6 +36,7 @@ public sealed class ResultsPage : ContentPage
 
         _picker = new Picker
         {
+            AutomationId = "results.session",
             Title = "Session",
             ItemsSource = viewModel.SessionNames,
             TextColor = Themes.Current.TextPrimary,
@@ -54,6 +55,7 @@ public sealed class ResultsPage : ContentPage
 
         var replay = new Button
         {
+            AutomationId = "results.replay",
             Text = "Replay this session",
             BackgroundColor = Themes.Current.SurfaceMuted,
             TextColor = Themes.Current.TextPrimary,

@@ -65,6 +65,9 @@ public sealed partial class ArchiveViewModel : ObservableObject
     /// <summary>The record book: section titles and win tables, one scroll.</summary>
     public ObservableCollection<RecordRow> Records { get; } = [];
 
+    /// <summary>Driver totals under the current-points rule, built from cached classifications only.</summary>
+    public ObservableCollection<RecordRow> NormalisedRecords { get; } = [];
+
     /// <summary>Starts the archive download, for the empty state's button.</summary>
     public Command DownloadCommand { get; }
 
@@ -85,6 +88,19 @@ public sealed partial class ArchiveViewModel : ObservableObject
     /// <summary>True when there are vault seasons whose classifications are not stored.</summary>
     [ObservableProperty]
     public partial bool HasMissingClassifications { get; set; }
+
+    /// <summary>True when the record book shows normalised points instead of the official tables.</summary>
+    [ObservableProperty]
+    public partial bool IsNormalisedPoints { get; set; }
+
+    /// <summary>The current-points rule and coverage limit shown with the normalised view.</summary>
+    public string NormalisedRuleCaption => NormalisedPoints.RuleDescription;
+
+    /// <summary>
+    /// Which seasons and races the normalised totals cover, or the explicit unavailable reason.
+    /// </summary>
+    [ObservableProperty]
+    public partial string NormalisedCoverageCaption { get; set; } = "normalised points unavailable until the archive is read";
 
     /// <summary>True while the classification backfill runs.</summary>
     [ObservableProperty]
@@ -243,6 +259,65 @@ public sealed partial class ArchiveViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Rebuilds the normalised totals from the snapshot's cached rows only; the official record book stays untouched.
+    /// </summary>
+    private void RenderNormalised(RaceVaultSnapshot snapshot)
+    {
+        var table = NormalisedPoints.Build(snapshot.Races, snapshot.Classifications);
+
+        NormalisedRecords.Clear();
+        var rank = 1;
+
+        for (var index = 0; index < table.Rows.Length; index++)
+        {
+            var row = table.Rows[index];
+
+            // Equal points share a rank: the sort key below is deterministic, not a championship tie-break.
+            if (index > 0 && row.Points < table.Rows[index - 1].Points)
+            {
+                rank = index + 1;
+            }
+
+            var numbers = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{row.Points} pts · {SeasonSummary.Count(row.ClassifiedFinishes, "classified finish", "classified finishes")}");
+
+            NormalisedRecords.Add(new RecordRow(
+                string.Create(CultureInfo.InvariantCulture, $"{rank}"),
+                row.DriverName,
+                numbers,
+                $"{row.DriverName}: {row.Points} normalised points from "
+                    + $"{SeasonSummary.Count(row.ClassifiedFinishes, "classified finish", "classified finishes")}. Not official.",
+                IsSection: false));
+        }
+
+        NormalisedCoverageCaption = DescribeNormalisedCoverage(table);
+    }
+
+    private static string DescribeNormalisedCoverage(NormalisedPointsTable table)
+    {
+        if (!table.IsAvailable)
+        {
+            return table.TotalRaces == 0
+                ? "normalised points unavailable: no archived races loaded"
+                : string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"normalised points unavailable: no cached Grand Prix classifications · 0 of {table.TotalSeasons} seasons covered");
+        }
+
+        var coverage = string.Create(
+            CultureInfo.InvariantCulture,
+            $"covers {table.CoveredSeasons} of {table.TotalSeasons} seasons · {table.CoveredRaces} of {table.TotalRaces} races");
+
+        return table.MissingSeasons == 0 && table.MissingRaces == 0
+            ? coverage
+            : string.Create(
+                CultureInfo.InvariantCulture,
+                $"{coverage} · {SeasonSummary.Count(table.MissingSeasons, "season")} and "
+                    + $"{SeasonSummary.Count(table.MissingRaces, "race")} have no cached classification");
+    }
+
+    /// <summary>
     /// Fetches the missing classifications, one season at a time, saying what it is doing.
     /// </summary>
     /// <remarks>
@@ -325,6 +400,7 @@ public sealed partial class ArchiveViewModel : ObservableObject
         }
 
         UpdateCoverage(snapshot.Records);
+        RenderNormalised(snapshot);
 
         if (!snapshot.Records.FastestLapRecords.IsEmpty)
         {

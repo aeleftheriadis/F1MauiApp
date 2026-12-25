@@ -1,8 +1,29 @@
 # Spec: Normalised points toggle
 
-Status: ready
+Status: implemented; Windows/Android Ailoha verification open
 Owner: human
 Created: 2026-12-19
+
+## Decisions (2026-12-25)
+
+- **Points rule:** Formula 1 Grand Prix points **25, 18, 15, 12, 10, 8, 6, 4, 2, 1** for classified positions
+  P1–P10. A row is classified when the existing `StatusClassifier.IsFinish` accepts the published status
+  (`Finished`, `Lapped`, `+N Lap(s)`) and a positive position is published. Non-classified entries (DNS/DNQ/DSQ/DNF
+  with no classification) score 0, and a driver with only non-classified rows still appears at 0 points. There is
+  **no fastest-lap bonus** because the current F1 rule awards none.
+- **Coverage limit:** sprint results are not in the cached `season_results` data used by the Archive. Normalised
+  totals cover cached **Grand Prix classifications only** and the screen states that limitation. Missing seasons or
+  races are reported as partial coverage; with no cached classifications the view shows an explicit unavailable
+  state. No network backfill is triggered.
+- **Placement:** the view lives in the Archive records/record-book surface behind an explicit **OFFICIAL /
+  NORMALISED** mode switch. The official record book and cached `season_results` rows remain unchanged; switching
+  modes reads only the snapshot already in memory.
+- **Ordering:** points descending, then driver display name and driver id ordinal. This is a deterministic display
+  order, not a championship tie-break; equal points remain equal in the data and share a displayed rank.
+- **Shared drives:** cached rows carry no car identity for deduplication, so each driver's published classification
+  row is scored as published; no car-level points split or deduplication is invented.
+- **Documented limit:** no schema migration, no new provider request, no simulated results, no write-back to
+  official data.
 
 ## Problem
 
@@ -39,17 +60,20 @@ The calculation never writes over official points.
 
 ## Acceptance Criteria
 
-- [ ] A pure scoring function/results builder computes points from finishing positions and status,
+- [x] A pure scoring function/results builder computes points from finishing positions and status,
   with explicit handling for ties, non-classified entries and special results.
-- [ ] The current-points rule is documented in code and tests, including the current fastest-lap
+- [x] The current-points rule is documented in code and tests, including the current fastest-lap
   point policy if applicable.
-- [ ] The UI distinguishes **Official** from **Normalised** points and states which seasons/races
+- [x] The UI distinguishes **Official** from **Normalised** points and states which seasons/races
   are covered.
-- [ ] Missing cached classifications reduce coverage visibly; no network request is triggered by
+- [x] Missing cached classifications reduce coverage visibly; no network request is triggered by
   opening the toggle.
-- [ ] Official standings and stored rows are unchanged by the normalised view.
-- [ ] Unit tests cover a known historical season, missing races, ties and non-finishers; the full
-  Telemetry suite and Windows/Android builds pass.
+- [x] Official standings and stored rows are unchanged by the normalised view.
+- [x] Unit tests cover a known historical season, missing races, ties and non-finishers; the full
+  Telemetry suite and Windows/Android builds pass. (Automated checks and Release builds pass; Windows/Android
+  Ailoha on-device verification and screenshot evidence remain open.)
+- [ ] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
+  (not run in this offline environment).
 
 ## Edge Cases
 
@@ -65,6 +89,13 @@ classification reads, and keep the view model responsible only for selection and
 existing coverage-count pattern from the record book. Do not trigger `SeasonRecordsBackfill` from the
 toggle.
 
+Implemented as `NormalisedPoints` / `NormalisedPointsRow` / `NormalisedPointsTable` in `F1App.Domain`,
+with the cached classification rows exposed on `RaceVaultSnapshot` for the Archive view model. The
+Archive records pane adds the **OFFICIAL / NORMALISED** switch, rule text, coverage/unavailable caption and
+a separate normalised row list; the existing official `Records` collection, coverage panel and backfill
+button are untouched, and `SeasonRecordsBackfill` is never called by the toggle. The normalised table is
+built from the snapshot's cached rows in memory during the existing archive read refresh.
+
 ## Testing Plan
 
 ```bash
@@ -73,16 +104,63 @@ dotnet test tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj -c Release 
 dotnet build src/F1App.App/F1App.App.csproj -f net11.0-windows10.0.19041.0 -c Release -p:WindowsPackageType=None
 dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Release
 dotnet format src/F1App.Telemetry/F1App.Telemetry.csproj --verify-no-changes
+dotnet format src/F1App.Visuals/F1App.Visuals.csproj --verify-no-changes
 dotnet format tests/F1App.Telemetry.Tests/F1App.Telemetry.Tests.csproj --verify-no-changes
-```
+dotnet format tests/F1App.Visuals.Tests/F1App.Visuals.Tests.csproj --verify-no-changes
+git diff --check
+ ```
+
+### Ailoha UI verification (Windows and Android, screenshot evidence required)
+
+Follow [`docs/deploy/ui-review-walkthrough.md`](../docs/deploy/ui-review-walkthrough.md). Both platforms
+are required; a build alone is not a UI pass. Record platform, scenario, screenshot path and finding in
+the task report/findings, or document the blocked platform and leave the UI acceptance note open.
+
+1. **Android emulator** (device/emulator available in the environment): install a Debug build with the dev
+   agent, forward the agent port, then capture the Archive records view:
+   ```bash
+export ANDROID_HOME="C:/Program Files (x86)/Android/android-sdk"
+cd C:/projects/F1MauiApp
+dotnet build src/F1App.App/F1App.App.csproj -f net11.0-android -c Debug -t:Install
+adb devices
+adb -s <device> forward tcp:9233 tcp:9233
+"$HOME/.ailoha/bin/ailoha.exe" --platform android --agent-port 9233 ui screenshot --output %TEMP%/f1-normalised-android.png
+   ```
+2. **Windows desktop**: build and launch the Debug Windows executable, then use the agent port it logs
+   (11233 when free):
+   ```bash
+dotnet build src/F1App.App/F1App.App.csproj -f net11.0-windows10.0.19041.0 -c Debug -p:WindowsPackageType=None
+src/F1App.App/bin/Debug/net11.0-windows10.0.19041.0/win-x64/F1App.App.exe &
+"$HOME/.ailoha/bin/ailoha.exe" --platform maui --agent-port 11233 ui screenshot --output %TEMP%/f1-normalised-windows.png
+   ```
+3. On each platform and in both light and dark themes, open **Archive**, select **RECORDS**, and capture the
+   **OFFICIAL** record book with the **OFFICIAL / NORMALISED** switch visible. Tap **NORMALISED** and capture
+   the current-points rule text, the Grand Prix-only / no-sprint coverage note, and the unavailable state when
+   no cached classifications exist. In a cache with at least one synced season, capture the populated totals,
+   covered seasons/races counts, ties/zero-point drivers if present, and partial-coverage text. Tap **OFFICIAL**
+   and confirm the official record book returns unchanged. Confirm opening/toggling issues no provider request
+   (offline or network log) and that **Fill in the rest** remains an explicit separate action. Exercise the
+   toggle while the archive is still reading (no false populated state), and capture 1.3× Android text and
+   narrow phone width for both modes.
+4. Save each screenshot under `%TEMP%` (not committed) and record the exact path, platform, scenario and
+   finding in the task report; use the agent's UI tree/API for element state when the CLI `ui tree` returns
+   empty. Windows and Android Ailoha verification was not run in this offline implementation environment
+   (no connected device/agent session); that evidence remains required and open.
 
 ## Documentation Updates
 
 Update `docs/plan.md` §2/§C and the records/standings screen documentation once the rule and
-coverage behaviour are settled.
+coverage behaviour are settled (including the open Ailoha evidence); this task left those files
+untouched for the parent to reconcile. The Archive records copy names the current-points rule, the
+no-fastest-lap policy, the Grand Prix-only / no-sprint limitation and the covered seasons/races.
 
 ## Risks / Open Questions
 
-- Confirm the exact current-points rule and whether sprint points/fastest-lap points belong in the
-  normalised comparison. The spec must name the rule before implementation.
-- Large seasons can make an all-time aggregate expensive; measure before adding a cache.
+- **Resolved 2026-12-25:** the current-points rule is named above; no fastest-lap bonus; sprint results
+  are not cached and stay outside coverage.
+- **Resolved 2026-12-25:** placement is the Archive records surface with an explicit Official/Normalised
+  switch; the toggle never triggers a backfill.
+- **Open:** Windows/Android Ailoha UI verification and screenshot evidence remain to be captured; the
+  builds and managed tests pass but are not a substitute for the required two-platform UI check.
+- Large seasons can make an all-time aggregate expensive; the builder is a single linear pass over cached
+  rows with no new cache, and the full 77-season live cache was not loaded in this offline environment.

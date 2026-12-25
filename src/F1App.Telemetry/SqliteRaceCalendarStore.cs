@@ -41,6 +41,13 @@ public sealed class SqliteRaceCalendarStore : IRaceCalendarStore
         bool refresh,
         CancellationToken cancellationToken) => GetSeasonAsync(season, refresh, onSnapshot: null, cancellationToken);
 
+    /// <summary>Reads the cached calendar for <paramref name="season"/> only, never asking the provider.</summary>
+    /// <param name="season">Season whose cached races are read.</param>
+    /// <param name="cancellationToken">Cancels the local SQLite read.</param>
+    /// <returns>The cached races in round order, or empty when the season is not cached.</returns>
+    public Task<ImmutableArray<RaceWeekend>> ReadCachedSeasonAsync(int season, CancellationToken cancellationToken) =>
+        ReadAsync(season, cancellationToken);
+
     /// <summary>Optionally reads a Worker snapshot without overwriting durable local data.</summary>
     public async Task<FetchResult<ImmutableArray<RaceWeekend>>> GetSeasonAsync(
         int season,

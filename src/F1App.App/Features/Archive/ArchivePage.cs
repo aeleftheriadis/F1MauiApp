@@ -116,6 +116,7 @@ public sealed class ArchivePage : ContentPage
 
         var races = new CollectionView
         {
+            AutomationId = "archive.races",
             ItemsSource = _viewModel.Races,
             Header = new VerticalStackLayout
             {
@@ -133,13 +134,7 @@ public sealed class ArchivePage : ContentPage
         };
         races.SetBinding(IsVisibleProperty, nameof(ArchiveViewModel.ShowRaces));
 
-        var records = new CollectionView
-        {
-            ItemsSource = _viewModel.Records,
-            ItemTemplate = new RecordRowTemplate(BuildRecordRow, BuildSectionHeader),
-            SelectionMode = SelectionMode.None,
-            BackgroundColor = Themes.Current.Background,
-        };
+        var records = RecordsPane();
         records.SetBinding(
             IsVisibleProperty,
             new Binding(nameof(ArchiveViewModel.ShowRaces), converter: new InverseBoolConverter()));
@@ -269,6 +264,7 @@ public sealed class ArchivePage : ContentPage
     private View EmptyState()
     {
         var title = Surfaces.Text(string.Empty, Tokens.FontSubtitle, Themes.Current.TextPrimary, bold: true);
+        title.AutomationId = "archive.empty.title";
         title.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.EmptyTitle));
         title.HorizontalTextAlignment = TextAlignment.Center;
 
@@ -429,11 +425,104 @@ public sealed class ArchivePage : ContentPage
         return new VerticalStackLayout { Children = { intro, credit, status } };
     }
 
+    /// <summary>
+    /// The record book with its official/normalised mode switch; normalised rows come from cached classifications only.
+    /// </summary>
+    private View RecordsPane()
+    {
+        var official = new CollectionView
+        {
+            ItemsSource = _viewModel.Records,
+            ItemTemplate = new RecordRowTemplate(BuildRecordRow, BuildSectionHeader),
+            SelectionMode = SelectionMode.None,
+            BackgroundColor = Themes.Current.Background,
+        };
+        official.SetBinding(
+            IsVisibleProperty,
+            new Binding(nameof(ArchiveViewModel.IsNormalisedPoints), converter: new InverseBoolConverter()));
+
+        var normalised = new CollectionView
+        {
+            ItemsSource = _viewModel.NormalisedRecords,
+            ItemTemplate = new RecordRowTemplate(BuildRecordRow, BuildSectionHeader),
+            SelectionMode = SelectionMode.None,
+            BackgroundColor = Themes.Current.Background,
+        };
+        normalised.SetBinding(IsVisibleProperty, nameof(ArchiveViewModel.IsNormalisedPoints));
+
+        var rule = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
+        rule.LineBreakMode = LineBreakMode.WordWrap;
+        rule.Padding = new Thickness(Tokens.Space4, Tokens.Space1, Tokens.Space4, 0);
+        rule.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.NormalisedRuleCaption));
+        rule.SetBinding(IsVisibleProperty, nameof(ArchiveViewModel.IsNormalisedPoints));
+
+        var coverage = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
+        coverage.LineBreakMode = LineBreakMode.WordWrap;
+        coverage.Padding = new Thickness(Tokens.Space4, Tokens.Space1, Tokens.Space4, Tokens.Space2);
+        coverage.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.NormalisedCoverageCaption));
+        coverage.SetBinding(IsVisibleProperty, nameof(ArchiveViewModel.IsNormalisedPoints));
+
+        var lists = new Grid
+        {
+            BackgroundColor = Themes.Current.Background,
+            Children = { official, normalised },
+        };
+
+        var header = new VerticalStackLayout
+        {
+            Spacing = 0,
+            Children = { NormalisedMode(), rule, coverage },
+        };
+
+        var pane = new Grid
+        {
+            RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) },
+            BackgroundColor = Themes.Current.Background,
+        };
+        pane.Add(header, 0, 0);
+        pane.Add(lists, 0, 1);
+        return pane;
+    }
+
+    /// <summary>Official record book versus normalised current-points totals.</summary>
+    private View NormalisedMode()
+    {
+        var official = SegmentButton("OFFICIAL", selected: true);
+        official.AutomationId = "archive.official-points";
+        official.SetBinding(
+            Button.BackgroundColorProperty,
+            new Binding(
+                nameof(ArchiveViewModel.IsNormalisedPoints),
+                converter: new SegmentSelectedConverter(),
+                converterParameter: "inverse"));
+        official.Clicked += (_, _) => _viewModel.IsNormalisedPoints = false;
+        SemanticProperties.SetDescription(official, "Show the official record book");
+
+        var normalised = SegmentButton("NORMALISED", selected: false);
+        normalised.AutomationId = "archive.normalised-points";
+        normalised.SetBinding(
+            Button.BackgroundColorProperty,
+            new Binding(
+                nameof(ArchiveViewModel.IsNormalisedPoints),
+                converter: new SegmentSelectedConverter()));
+        normalised.Clicked += (_, _) => _viewModel.IsNormalisedPoints = true;
+        SemanticProperties.SetDescription(normalised, "Show normalised points from cached Grand Prix classifications");
+
+        return new HorizontalStackLayout
+        {
+            Spacing = Tokens.Space1,
+            Padding = new Thickness(Tokens.Space4, Tokens.Space2, Tokens.Space4, 0),
+            Children = { official, normalised },
+        };
+    }
+
     /// <summary>The two views: the races vault and the record book.</summary>
     private View Segment()
     {
         var racesButton = SegmentButton("RACES", selected: true);
+        racesButton.AutomationId = "archive.segment.races";
         var recordsButton = SegmentButton("RECORDS", selected: false);
+        recordsButton.AutomationId = "archive.segment.records";
 
         racesButton.SetBinding(
             Button.BackgroundColorProperty,
