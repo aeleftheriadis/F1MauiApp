@@ -57,7 +57,7 @@ public sealed class DriverSeasonProfileTests : IDisposable
             {
                 DriverSeasonProfileBuilder.ClassifiedFinishesName,
                 DriverSeasonProfileBuilder.PointsFinishRateName,
-                DriverSeasonProfileBuilder.GridToFinishGainName,
+                DriverSeasonProfileBuilder.GridToFinishDeltaName,
             },
             profile.Axes.Select(static axis => axis.Name));
         Assert.Equal("3 of 5 (60%)", profile.Axes[0].Value);
@@ -138,7 +138,7 @@ public sealed class DriverSeasonProfileTests : IDisposable
         Assert.Equal(0, profile.GridClassifiedRaces);
         Assert.Null(profile.MeanPositionMinusGrid);
         Assert.Equal(2, profile.Axes.Length);
-        Assert.DoesNotContain(profile.Axes, static axis => axis.Name == DriverSeasonProfileBuilder.GridToFinishGainName);
+        Assert.DoesNotContain(profile.Axes, static axis => axis.Name == DriverSeasonProfileBuilder.GridToFinishDeltaName);
         Assert.False(profile.IsAvailable);
         Assert.Contains("fewer than 3 honest axes", profile.UnavailableReason, StringComparison.Ordinal);
         Assert.Contains("grid-to-finish gain", profile.UnavailableReason, StringComparison.Ordinal);

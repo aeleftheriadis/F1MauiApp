@@ -6,7 +6,7 @@ state inventory). All three were closed on 2026-12-19; remaining `[~]` items bel
 
 ## Remaining-work sweep (2026-12-25)
 
-Implemented on `work/combined-remaining-worktrees` in the working tree; review verdicts and exact verification are in
+Implemented in PR #52 (`0a9b403`) and followed by the post-merge wave below; review verdicts and exact verification are in
 [findings](findings.md#2026-12-25--remaining-work-sweep).
 
 - [x] **Track stale completion/error guards** — page and view-model generations guard stale catalogue/agreement,
@@ -30,6 +30,49 @@ Implemented on `work/combined-remaining-worktrees` in the working tree; review v
 - [ ] External follow-ups remain: Ailoha screenshots on both platforms for the new/changed surfaces, Android device
   permission/delivery/restore, Windows/Android UI suite execution, Task 4 loading acceptance, live timing capture,
   and the owner/hosted/device decisions already listed in `TODOs.md`.
+
+## Ledger reconciliation (2026-12-25)
+
+Detached worktree `wave-ledger-navigation` (base `0a9b403`); local verification only, no device/Ailoha run. Evidence:
+[findings](findings.md#2026-12-25--ledger-and-future-round-guard-reconciliation).
+
+- [x] **Round-number seam:** verified `CalendarReconciler` remarks and
+  `CalendarReconcilerTests.Reconcile_MatchesOnDateNotOnNameOrMeetingKey` already satisfy
+  [the spec](../../specs/ready-round-number-seam.md#acceptance-criteria); Telemetry 525/525, Windows/Android Debug and
+  Release builds 0/0, and Telemetry/Telemetry.Tests format checks passed.
+- [x] **Gate A ledger:** reconciled [the Gate A spec](../../specs/ready-self-explanatory-gate-a.md) to the 2026-12-20/21
+  evidence; no new Ailoha run. Gate B remains human-only and open.
+- [x] **Future-round guard:** extracted `SeasonHubViewModel.TryOpenRaceDetailsAsync` from `SeasonHubPage.OpenRaceDetailsAsync`
+  (no behavior change) and added `SeasonFutureRaceDetailsShowReasonAndDoNotOpen` in
+  `tests/ResultsSelectionChecks/Program.cs`. It passed; the full runner now passes 28/28 after the post-merge SQLitePCL
+  initialization fix (the earlier 26/28 count was the pre-fix runner limitation). No device/Ailoha/TalkBack claim; those boxes remain open.
+
+## Post-merge follow-up wave (2026-12-25)
+
+Based on merged `master` `0a9b403`, six parallel workers completed the remaining locally actionable review and audit items
+in detached worktrees, then changes were applied to the working tree (uncommitted; no Ailoha/device run):
+
+- [x] **Archive/Paddock quality:** shared normalised rank helper moved to `F1App.Domain.NormalisedPoints.Ranks` with an
+  equal-points (1,1,3) test; Paddock grid-to-finish constants renamed to `GridToFinishDelta*`. Telemetry 526/526.
+- [x] **Session notifications:** `SettingsPage.OnAppearing` re-reads permission/OS notification status through
+  `SessionNotificationCoordinator.RefreshStatus()` without prompting, scheduling or fetching; spec reconciled; device/Ailoha open.
+- [x] **Loading-feedback follow-ups:** held-spinner UI check wrapped in `wait_for`; Facts test transport reusable after hold;
+  plan wording corrected to status-bar indicator.
+- [x] **Windows UI selector hardening:** WinCore `windows:getValue`/`windows:keys` picker path with fallback, flyout-item preference
+  to avoid page-title matches, zero implicit wait during probes with restore, best-effort segment cleanup; UI projects build clean.
+  Windows/Android UI suites remain unexecuted (no Appium/isolated desktop/emulator).
+- [x] **Ledger/navigation reconciliation:** round-number seam and Gate A specs reconciled to existing evidence; extracted
+  `SeasonHubViewModel.TryOpenRaceDetailsAsync` with `SeasonFutureRaceDetailsShowReasonAndDoNotOpen` proving future rows report a
+  reason and open zero detail pages; device focus/Season-Back/native-speech gates remain open.
+- [x] **Local reconciliation and benchmark:** `SQLitePCL.Batteries_V2.Init()` at `ResultsSelectionChecks` startup fixes the two
+  Archive runner failures; `DefaultSessionResolver` remark and ADR-007 fallback wording reconciled; current BenchmarkDotNet short
+  suite rerun **15/15, 0 errors, exit 0, 184.93 s** and recorded in `BASELINE.md` / replay-tick spec.
+- [x] **Final verification:** Telemetry 526/526, Visuals 27/27, ResultsSelectionChecks 28/28, Windows + Android Release app builds
+  0/0, Windows + Android UI test projects build 0/0, seven `dotnet format --verify-no-changes` checks clean, `git diff --check`
+  clean. No staged files.
+
+- [ ] Remaining external follow-ups are unchanged: Windows/Android Ailoha captures, Android notification device checks, Windows/Android
+  UI suite execution, device focus/Season-Back/native speech, live timing capture, and owner/hosted/device decisions in `TODOs.md`.
 
 ## Backlog follow-through (2026-12-23)
 
@@ -666,8 +709,8 @@ Open items from docs/plan.md (source of truth for detail and status):
   - [x] 2026-12-20: Measured the real Pit Wall replay tick on Windows Release (128 ticks each playing and ended).
         [Baseline and repeat steps](../../benchmarks/F1App.Benchmarks/BASELINE.md#maui-pit-wall-replay-tick--2026-12-20).
   - [x] [Replay tick evidence closeout](findings.md#2026-12-22--replay-tick-evidence-closeout) (`1aa0559`):
-        current Release build passed; suite evidence is historical (2026-12-20, 15/15). Current suite runtime
-        remains unverified and was outside the closeout scope.
+        current Release build passed; suite evidence was historical (2026-12-20, 15/15) until the 2026-12-25 rerun on `0a9b403`
+        recorded 15/15, 0 errors, exit 0, 184.93 s in `benchmarks/F1App.Benchmarks/BASELINE.md`.
   - [~] Task 3 contextual Weekend → Results → Timing/Map handoff: **implemented core 2026-12-19** — typed Weekend context, `View session results`, contextual fixed Results without entry replay, transient pages, generation-bound replay links and replaced-state Timing; Android Ailoha verified Weekend → Practice 1 → Replay → Timing/Map. Android UI smoke covers Weekend → Results → replay link → Back (**7/7**), and Windows UI smoke covers Weekend → Results → replay link (**4/4**). The 2026-12-21 follow-up verified forced replacement on both platforms; native focus/speech remains open.
   - [~] Task 4 Season race-detail/replay split: **implemented core 2026-12-19** — Season rows carry `RaceWeekend`, separate `Open race details`/`Replay race` actions, row season/round identity, future-detail guard; Windows verified Australian GP detail (F1DB 22/19/30). Android clean-state Season had no calendar (direct 403), so device check was Windows-only.
   - [x] 2026-12-20: [Residual navigation evidence](findings.md#2026-12-20--navigation-residual-evidence-on-windows-and-android): contextual Timing/Map Back returned to Results and then Weekend on both platforms. Windows China Race Detail Back preserved the viewport; China and Australia recorded Timing loaded, while Japan showed unavailable without stale rows. Builds clean; Appium Windows 4/4 and Android 7/7.

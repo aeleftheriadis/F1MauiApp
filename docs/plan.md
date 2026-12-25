@@ -5,7 +5,8 @@ inside their own section instead of being silently removed. The code and tests a
 
 **Latest closeout: 2026-12-25** — remaining sweep implementation (Race Detail position changes, Archive normalised
 points, Paddock season profile, Android session reminders, What-if calculator, Track stale guards, Windows UI
-interaction tests, loading-feedback regression); Ailoha/device evidence remains open where noted below.
+interaction tests, loading-feedback regression) merged in PR #52 (`0a9b403`); post-merge follow-up wave added rank/
+selector/status-refresh hardening, deterministic future-row and SQLite runner fixes, and a 15/15 benchmark rerun. Ailoha/device evidence remains open where noted below.
 
 ## 1. Historical session picker (highest value) — DONE 2026-11-21
 
@@ -1151,8 +1152,11 @@ from "my filter missed it".
 ### T.6 Self-explanatory screens — Gate A audited; Gate B open
 
 [Gate A evidence and copy fixes](agent/findings.md#2026-12-20--gate-a-first-screen-comprehension) cover all 15
-Android destinations and all 14 corresponding Windows destinations. Provider-limited states, narrow Android
-chrome issues and unverified native speech are called out separately. The research defines two gates:
+Android destinations and all 14 corresponding Windows destinations; the
+[2026-12-21 Windows recovery](agent/findings.md#2026-12-21--windows-launch-recovery-and-replay-loading-feedback)
+recaptured the eight previously blocked Windows screens. Provider-limited states, narrow Android
+chrome issues and unverified native speech are called out separately. The [Gate A spec](../specs/ready-self-explanatory-gate-a.md)
+records the reconciled status; no new Ailoha run was made for that reconciliation. The research defines two gates:
 
 - **Gate A** (mechanical, ~15 minutes on one phone): for each of the fifteen destinations, answer three questions
   without scrolling — *what is this, where does the data come from, where do I go next* — and pass only if the intro
@@ -1168,6 +1172,7 @@ Run Gate A after any intro change. **Gate B needs people**, like TalkBack does.
   the OpenF1 meeting key (not a round) and supplies Jolpica's round only on a UTC race-date match within the season;
   otherwise it reports no match and round 0. `CalendarReconcilerTests` covers both a wrong-date candidate whose
   round equals the meeting key and an unmatched meeting. Archive race-detail resolution and timetable loading are unchanged.
+  The [round-number spec](../specs/ready-round-number-seam.md) is reconciled as done from these 2026-12-25 checks.
 - **The Debug APK cannot run.** A plain `adb install` of the Debug build dies with *"Failed to load
   System.Private.CoreLib.dll"* — fast deployment keeps the assemblies out of the APK. Two reproduction attempts were
   wasted on it on 2026-11-30 before switching to Release. **Test on Release, or use `dotnet build -t:Run`.**
@@ -1199,7 +1204,11 @@ verified contextual Back, forced replacement without stale Timing/Map data, and 
 Weekend because Season still reported HTTP 403. At that checkpoint Windows Season Detail Back retained the viewport,
 not row focus. The [2026-12-22 Windows fix](agent/findings.md#2026-12-22--windows-season-detail-back-keyboard-focus)
 restored keyboard focus to the same race action without moving the viewport. Android Season Detail Back remains
-blocked by HTTP 403; future-row zero-request evidence, contextual focus and native screen-reader speech remain open.
+blocked by HTTP 403. The future-round guard (`SeasonHubViewModel.TryOpenRaceDetailsAsync`) is covered deterministically
+by `SeasonFutureRaceDetailsShowReasonAndDoNotOpen` in `tests/ResultsSelectionChecks/Program.cs` (visible reason, zero
+detail opens); on-device future-row capture, contextual focus and native screen-reader speech remain open. See the
+[2026-12-25 reconciliation](agent/findings.md#2026-12-25--ledger-and-future-round-guard-reconciliation) and the
+[navigation spec](../specs/ready-navigation-residual-evidence.md).
 
 ### T.9 Critical UX and race context
 

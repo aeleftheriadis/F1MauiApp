@@ -1,6 +1,6 @@
 # Spec: Self-explanatory Gate A audit
 
-Status: ready
+Status: Gate A audited (2026-12-20/21 evidence); Gate B open (human-only)
 Owner: human
 Created: 2026-12-19
 
@@ -41,15 +41,23 @@ build or a source-only inspection.
 
 ## Acceptance Criteria
 
-- [ ] All 15 destinations are listed with platform, scenario, pass/fail for the three questions
-  and screenshot/evidence path, or an explicit blocked reason.
-- [ ] Any failing destination has a minimal fix and a rerun capture; no new screen or provider is
-  added just to answer a question.
-- [ ] Source/data-origin copy is truthful for seeded/offline, cached/stale, timetable-only and
-  unavailable states.
-- [ ] Windows and Android requirements are respected: both platforms are checked where available;
-  unavailable platform is reported blocked.
-- [ ] `docs/plan.md` §T.6 and `docs/agent/tasks.md` reflect what was actually observed; Gate B
+- [x] All 15 destinations are listed with platform, scenario, pass/fail for the three questions
+  and screenshot/evidence path, or an explicit blocked reason. See the 15-destination table in the
+  [2026-12-20 Gate A findings](../docs/agent/findings.md#2026-12-20--gate-a-first-screen-comprehension)
+  (15 Android; 14 Windows because More is phone-only) and the
+  [2026-12-21 Windows recovery](../docs/agent/findings.md#2026-12-21--windows-launch-recovery-and-replay-loading-feedback).
+- [x] Any failing destination has a minimal fix and a rerun capture; no new screen or provider is
+  added just to answer a question. The `*-after-*` captures and the 2026-12-21 Windows recheck cover
+  the intro/status copy fixes (Archive header, Results, Strategy, Timing, Settings, Report, Season, Facts).
+- [x] Source/data-origin copy is truthful for seeded/offline, cached/stale, timetable-only and
+  unavailable states. Evidence: the Gate A table (F1DB seed credit beside Jolpica refusal; Season/Facts
+  HTTP 403; no false season-complete) plus the [Facts loading pilot](../docs/agent/findings.md#2026-12-20--facts-loading-pilot)
+  for retained cached rows/source/time; timetable-only copy is pinned by `TimetableNotice` and
+  `ResultsKeylessContextDoesNotRequestClassificationOrReplay`, and its on-device fallback remains unobserved.
+- [x] Windows and Android requirements are respected: both platforms are checked where available;
+  unavailable platform is reported blocked. Windows has no More destination; eight Windows screens
+  blocked on 2026-12-20 were recaptured on 2026-12-21.
+- [x] `docs/plan.md` §T.6 and `docs/agent/tasks.md` reflect what was actually observed; Gate B
   remains open.
 
 ## Edge Cases
@@ -87,3 +95,9 @@ Update `docs/agent/findings.md`, `docs/plan.md` §T.6 and `docs/agent/tasks.md`.
 - Gate A is a UX audit, not a unit-testable code gate; the deliverable is evidence plus minimal
   copy fixes.
 - Gate B remains external/human and must not be silently marked complete.
+
+## Status reconciliation (2026-12-25)
+
+Reconciled against the recorded 2026-12-20/2026-12-21 evidence only; no new Ailoha run was performed.
+Raw captures remain in `%TEMP%/f1-gate-a.CGxYI6/` and `D:/F1GatePrTest/ailoha/`. Gate B (five human cold
+reads) and the separate native-speech/narrow-chrome notes remain open.

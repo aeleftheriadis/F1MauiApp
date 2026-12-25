@@ -64,7 +64,7 @@ All of this came from dumping a live session's source, and each line cost a fail
   `AutomationId` (that is how `report.title` is found).
 * **A group lists only its first item until expanded**, and clicking the group's *name* navigates to that first item
   rather than expanding it. So `Media` → News, and `Settings` / `Report a problem` are not in the tree at that point.
-* **The pane starts collapsed** and needs ~1 s to animate; the fixture sets a 5 s implicit wait.
+* **The pane starts collapsed** and needs ~1 s to animate; the fixture sets a 5 s implicit wait, while the interaction probe helpers lower it to zero during a lookup and restore it in `finally`.
 
 ## The bug this lane found before a person did
 
@@ -80,8 +80,10 @@ The report form itself is **not** covered by a flow. Its flyout entry sits behin
 
 `tests/F1App.UITests.Windows/InteractionTests.cs` extends the same shared WinCore session with three interaction flows.
 Each opens the flyout, expands its destination group with WinCore's `windows: expand` command (the first item of each
-group is what the collapsed pane exposes), and then drives the destination through stable `AutomationId`s instead of
-labels or provider payloads.
+group is what the collapsed pane exposes), and then opens the destination by its visible name, preferring the pane's
+list item when a page title shares that name; controls inside each screen are driven through stable `AutomationId`s
+instead of labels or provider payloads. The Results picker uses WinCore's `windows: setFocus`, `windows: expand` and
+`windows: keys` commands to move to the previous session, with the existing click and arrow-key input as fallback.
 
 | Test | Before → after | Prerequisites / data |
 | --- | --- | --- |

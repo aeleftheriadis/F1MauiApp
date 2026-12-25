@@ -2,10 +2,12 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Web;
+using F1App.Domain;
 using F1App.Features.Compare;
 using F1App.Features.Facts;
 using F1App.Features.PitWall;
 using F1App.Features.Results;
+using F1App.Features.Season;
 using F1App.Features.TimingTower;
 using F1App.Features.TrackMap;
 using F1App.Services;
@@ -18,6 +20,8 @@ using F1App.Telemetry.Replay;
 using F1App.Telemetry.Timing;
 using F1App.Telemetry.Weekend;
 using Microsoft.Extensions.Logging.Abstractions;
+
+SQLitePCL.Batteries_V2.Init();
 
 var checks = new Func<Task>[]
 {
@@ -34,6 +38,7 @@ var checks = new Func<Task>[]
     TrackStopsLoadingWhenNeitherDriverHasAnOutline,
     ResultsFixedContextLoadsOnlyTheChosenClassification,
     ResultsKeylessContextDoesNotRequestClassificationOrReplay,
+    SeasonFutureRaceDetailsShowReasonAndDoNotOpen,
     CircuitMapViewModelSeasonChecks.TrackObsoleteCatalogueSuccessKeepsActiveAtlasSelection,
     CircuitMapViewModelSeasonChecks.TrackObsoleteCatalogueRefusalKeepsActiveAtlasLoading,
     CircuitMapViewModelSeasonChecks.TrackObsoleteCalendarAgreementKeepsActiveAtlasHeadline,
@@ -177,6 +182,7 @@ static async Task FactsCachedRefreshKeepsFullRealizedRowsAndSource()
         "held refresh hid cached rows or changed their source/time");
     held.Response.SetResult(HttpStatusCode.Forbidden);
     await pending;
+    transport.ClearHold();
 
     Check(!viewModel.IsBusy && viewModel.Champions.SequenceEqual(rows),
         "refused refresh changed the full cached rows");
@@ -184,6 +190,10 @@ static async Task FactsCachedRefreshKeepsFullRealizedRowsAndSource()
         $"refused refresh status is wrong: '{viewModel.Status}'");
     Check(viewModel.SnapshotSource == source && viewModel.FooterStatus.Contains(source, StringComparison.Ordinal),
         $"refused refresh dropped the original source/time: '{viewModel.FooterStatus}'");
+
+    await viewModel.LoadAsync(force: true, default);
+    Check(!viewModel.IsBusy && viewModel.Champions.SequenceEqual(rows),
+        "transport was not reusable after the held refusal");
 }
 
 static async Task ResultsFixedContextLoadsOnlyTheChosenClassification()
@@ -248,6 +258,43 @@ static async Task ResultsKeylessContextDoesNotRequestClassificationOrReplay()
         && context.ReplayGeneration == 0 && !context.HasReplayLinks, "the keyless replay guard attempted a request");
     Check(context.Status == status && context.ReplayStatus.Contains("publishes the timetable, not telemetry", StringComparison.Ordinal),
         "the keyless replay guard did not explain the missing telemetry separately");
+}
+
+static async Task SeasonFutureRaceDetailsShowReasonAndDoNotOpen()
+{
+    var now = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
+    var circuit = new Circuit("future", "FUT", "Future Circuit", "Nowhere");
+    var future = new RaceWeekend(99, 2027, 1, circuit, "Future Grand Prix", now.AddDays(7));
+    var past = future with { MeetingKey = 1, Season = 2026, Round = 1, Name = "Past Grand Prix", RaceStart = now.AddDays(-7) };
+    var opened = 0;
+    RaceWeekend? openedRace = null;
+    var status = string.Empty;
+
+    var futureOpened = await SeasonHubViewModel.TryOpenRaceDetailsAsync(
+        future,
+        now,
+        race => { opened++; openedRace = race; return Task.CompletedTask; },
+        reason => status = reason);
+    Check(!futureOpened && opened == 0 && openedRace is null
+        && status == "Race details publish after the race starts.",
+        $"A future race row opened details or did not explain the reason: opened={opened}, status='{status}'");
+
+    status = string.Empty;
+    var pastOpened = await SeasonHubViewModel.TryOpenRaceDetailsAsync(
+        past,
+        now,
+        race => { opened++; openedRace = race; return Task.CompletedTask; },
+        reason => status = reason);
+    Check(pastOpened && opened == 1 && ReferenceEquals(openedRace, past) && status.Length == 0,
+        "A started race row did not open its details");
+
+    var missingOpened = await SeasonHubViewModel.TryOpenRaceDetailsAsync(
+        null,
+        now,
+        _ => { opened++; return Task.CompletedTask; },
+        reason => status = reason);
+    Check(!missingOpened && opened == 1 && status == "Race details are unavailable for this round.",
+        $"A missing race row did not report its reason: opened={opened}, status='{status}'");
 }
 
 static async Task ReplayReplacementOnlyShowsLoadingForTheCurrentGeneration()
@@ -513,6 +560,13 @@ sealed class FactsRefreshTransport : HttpMessageHandler
         _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _refresh = new(TaskCreationOptions.RunContinuationsAsynchronously);
         return (_entered, _refresh);
+    }
+
+    // One refresh fans out per season, so clear the refusal latch only after the whole load settles.
+    public void ClearHold()
+    {
+        _refresh = null;
+        _entered = null;
     }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

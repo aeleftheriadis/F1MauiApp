@@ -266,24 +266,17 @@ public sealed partial class ArchiveViewModel : ObservableObject
         var table = NormalisedPoints.Build(snapshot.Races, snapshot.Classifications);
 
         NormalisedRecords.Clear();
-        var rank = 1;
+        var ranks = NormalisedPoints.Ranks(table.Rows);
 
         for (var index = 0; index < table.Rows.Length; index++)
         {
             var row = table.Rows[index];
-
-            // Equal points share a rank: the sort key below is deterministic, not a championship tie-break.
-            if (index > 0 && row.Points < table.Rows[index - 1].Points)
-            {
-                rank = index + 1;
-            }
-
             var numbers = string.Create(
                 CultureInfo.InvariantCulture,
                 $"{row.Points} pts · {SeasonSummary.Count(row.ClassifiedFinishes, "classified finish", "classified finishes")}");
 
             NormalisedRecords.Add(new RecordRow(
-                string.Create(CultureInfo.InvariantCulture, $"{rank}"),
+                string.Create(CultureInfo.InvariantCulture, $"{ranks[index]}"),
                 row.DriverName,
                 numbers,
                 $"{row.DriverName}: {row.Points} normalised points from "

@@ -129,6 +129,25 @@ public sealed class NormalisedPointsTests : IDisposable
     }
 
     [Fact]
+    public void Ranks_EqualPointsShareARankAndTheNextTotalTakesItsRowPosition()
+    {
+        var table = NormalisedPoints.Build(
+            [Race(2024, 1), Race(2024, 2)],
+            [
+                Row(2024, 1, "alpha", "Alpha Driver", 1, "Finished"),
+                Row(2024, 1, "beta", "Beta Driver", 2, "Finished"),
+                Row(2024, 1, "gamma", "Gamma Driver", 3, "Finished"),
+                Row(2024, 2, "beta", "Beta Driver", 1, "Finished"),
+                Row(2024, 2, "alpha", "Alpha Driver", 2, "Finished"),
+                Row(2024, 2, "gamma", "Gamma Driver", 3, "Finished"),
+            ]);
+
+        Assert.Equal(new[] { 43, 43, 30 }, table.Rows.Select(static row => row.Points));
+        Assert.Equal(new[] { 1, 1, 3 }, NormalisedPoints.Ranks(table.Rows));
+        Assert.Empty(NormalisedPoints.Ranks([]));
+    }
+
+    [Fact]
     public void Build_OrdersEqualPointsByDisplayNameThenIdWithoutInventingATieBreak()
     {
         var races = new[] { Race(2024, 1), Race(2024, 2), Race(2024, 3) };

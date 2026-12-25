@@ -161,7 +161,8 @@ class FactsChecks:
         self.refresh()
         self.hold(3)
         assert not self.skeleton() and self.realized_rows() == rows and self.text(DRIVER), "held refresh hid cached rows"
-        assert len(self.spinners()) == 1, f"expected one compact refresh indicator, found {len(self.spinners())}"
+        wait_for(lambda: len(self.spinners()) == 1,
+                 "expected one compact refresh indicator while the refresh is held")
         held_source = self.containing_text(original_source)
         self.capture("cached-held")
         self.release(3, "403")

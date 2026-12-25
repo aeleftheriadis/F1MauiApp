@@ -29,6 +29,7 @@ public sealed class SettingsPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        _viewModel.RefreshSessionNotificationsStatus();
         if (_viewModel.HasJolpicaEnrollment)
         {
             _viewModel.RefreshJolpicaKeyStatusCommand.Execute(null);

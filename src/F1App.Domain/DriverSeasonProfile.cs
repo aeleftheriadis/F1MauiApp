@@ -133,7 +133,7 @@ public static class DriverSeasonProfileBuilder
     public const string PointsFinishRateName = "Points-finish rate";
 
     /// <summary>Grid-to-finish delta axis name.</summary>
-    public const string GridToFinishGainName = "Grid-to-finish delta";
+    public const string GridToFinishDeltaName = "Grid-to-finish delta";
 
     /// <summary>Definition shown for the classified finishes axis.</summary>
     public const string ClassifiedFinishesDefinition =
@@ -146,7 +146,7 @@ public static class DriverSeasonProfileBuilder
         + "source: cached Jolpica Grand Prix classifications)";
 
     /// <summary>Definition shown for the grid-to-finish delta axis.</summary>
-    public const string GridToFinishGainDefinition =
+    public const string GridToFinishDeltaDefinition =
         "Mean(Position − Grid) over classified races with both a positive grid slot and position; "
         + "positive means places lost, negative means places gained (source: cached Jolpica Grand Prix classifications)";
 
@@ -243,13 +243,13 @@ public static class DriverSeasonProfileBuilder
         {
             var formatted = average.ToString("+0.0;-0.0;0.0", CultureInfo.InvariantCulture);
             axes.Add(new SeasonProfileAxis(
-                GridToFinishGainName,
-                GridToFinishGainDefinition,
+                GridToFinishDeltaName,
+                GridToFinishDeltaDefinition,
                 string.Create(CultureInfo.InvariantCulture, $"{formatted} places"),
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"{GridToFinishGainName}: {formatted} places over {gridCount} classified races with grid data. "
-                    + $"{GridToFinishGainDefinition}.")));
+                    $"{GridToFinishDeltaName}: {formatted} places over {gridCount} classified races with grid data. "
+                    + $"{GridToFinishDeltaDefinition}.")));
         }
 
         var lastRound = rounds.Count == 0 ? 0 : rounds.Max();
