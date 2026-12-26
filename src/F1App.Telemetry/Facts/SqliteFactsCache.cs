@@ -68,6 +68,37 @@ public sealed class SqliteFactsCache
         return builder.ToImmutable();
     }
 
+    /// <summary>Reads every cached champion with the time the list was fetched, whatever its age.</summary>
+    public async Task<(ImmutableArray<SeasonChampion> Champions, DateTimeOffset FetchedAt)> ReadChampionsAsync(
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureSchemaAsync(connection, cancellationToken).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT season, driver, constructor, points, wins, fetched_at
+            FROM champions
+            ORDER BY season
+            """;
+
+        var builder = ImmutableArray.CreateBuilder<SeasonChampion>(20);
+        var fetchedAt = DateTimeOffset.MinValue;
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            builder.Add(new SeasonChampion(
+                reader.GetInt32(0),
+                reader.GetString(1), reader.GetString(2), reader.GetDouble(3), reader.GetInt32(4)));
+            fetchedAt = DateTimeOffset.Parse(reader.GetString(5), CultureInfo.InvariantCulture);
+        }
+
+        return (builder.ToImmutable(), fetchedAt);
+    }
+
     /// <summary>Replaces the cached champions.</summary>
     public async Task WriteChampionsAsync(
         ImmutableArray<SeasonChampion> champions,

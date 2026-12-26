@@ -201,9 +201,73 @@ public sealed class ChampionsServiceTests
 
         var after = await service.GetAsync(force: true, CancellationToken.None);
 
-        Assert.Equal(before.Champions, after.Champions);
+        // ImmutableArray compares by reference, so compare the champions themselves.
+        Assert.True(before.Champions.SequenceEqual(after.Champions), "seasons the provider refused were dropped from the cache");
         Assert.Equal(before.FetchedAt, after.FetchedAt);
         Assert.Equal("showing cached champions · no champions found in that range", after.Problem);
+    }
+
+    [Fact]
+    public async Task GetAsync_PartialRefreshKeepsCachedChampionsAndTheirAgeInMemoryAndOnDisk()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"f1app-champions-{Guid.NewGuid():N}.db");
+        var handler = new SeasonHandler();
+        var client = new JolpicaFactsClient(new HttpClient(handler),
+            RequestGate.ForRequestsPerMinute(6000, TimeProvider.System, burst: 20));
+        var clock = new FixedTime { Now = new DateTimeOffset(2026, 12, 26, 0, 0, 0, TimeSpan.Zero) };
+        using var service = new ChampionsService(client, new SqliteFactsCache(path), clock, NullLogger<ChampionsService>.Instance);
+        var before = await service.GetAsync(force: true, CancellationToken.None);
+        Assert.Equal(20, before.Champions.Length);
+        handler.Refusing = true;
+        clock.Now = clock.Now.AddDays(2);
+
+        var after = await service.GetAsync(force: true, CancellationToken.None);
+
+        // ImmutableArray compares by reference, so compare the champions themselves.
+        Assert.True(before.Champions.SequenceEqual(after.Champions), "seasons the provider refused were dropped from the cache");
+        Assert.Equal(before.FetchedAt, after.FetchedAt);
+        Assert.Equal("showing cached champions · 1 of 20 seasons refreshed", after.Problem);
+        var stored = await new SqliteFactsCache(path).ReadChampionsAsync(clock.Now, TimeSpan.FromDays(3650), CancellationToken.None);
+        Assert.Equal(20, stored.Length);
+    }
+
+    [Fact]
+    public async Task GetAsync_PartialRefreshKeepsStaleChampionsPersistedByAnEarlierRun()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"f1app-champions-{Guid.NewGuid():N}.db");
+        var handler = new SeasonHandler();
+        var client = new JolpicaFactsClient(new HttpClient(handler),
+            RequestGate.ForRequestsPerMinute(6000, TimeProvider.System, burst: 20));
+        var clock = new FixedTime { Now = new DateTimeOffset(2026, 12, 26, 0, 0, 0, TimeSpan.Zero) };
+        using (var first = new ChampionsService(client, new SqliteFactsCache(path), clock, NullLogger<ChampionsService>.Instance))
+        {
+            Assert.Equal(20, (await first.GetAsync(force: true, CancellationToken.None)).Champions.Length);
+        }
+
+        handler.Refusing = true;
+        clock.Now = clock.Now.AddDays(2);
+        using var second = new ChampionsService(client, new SqliteFactsCache(path), clock, NullLogger<ChampionsService>.Instance);
+
+        var after = await second.GetAsync(force: false, CancellationToken.None);
+
+        Assert.Equal(20, after.Champions.Length);
+        Assert.Equal(2026, after.Champions[^1].Season);
+        Assert.Equal(new DateTimeOffset(2026, 12, 26, 0, 0, 0, TimeSpan.Zero), after.FetchedAt);
+        Assert.Equal("showing cached champions · 1 of 20 seasons refreshed", after.Problem);
+    }
+
+    /// <summary>Answers each season with its own champion until <see cref="Refusing"/> is set.</summary>
+    private sealed class SeasonHandler : HttpMessageHandler
+    {
+        public bool Refusing { get; set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var season = request.RequestUri!.Segments[^3].TrimEnd('/');
+            return Task.FromResult(Refusing && season != "2024"
+                ? new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent("blocked") }
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(OneSeason.Replace("\"2024\"", $"\"{season}\"", StringComparison.Ordinal)) });
+        }
     }
 
     private sealed class FixedTime : TimeProvider
