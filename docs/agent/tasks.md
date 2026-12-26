@@ -17,9 +17,14 @@ locally actionable work; everything blocked in `TODOs.md` stays there.
 - [x] Spec Kit clarify, plan and tasks for spec 001: plan written; no requirement needed clarification; no separate
   Spec Kit tasks file was generated (the plan's task list was worked from directly).
 - [x] Implement spec 001 on this branch: Track page generation guards and Results return focus (stories 1 and 2).
-  Story 3 (app-wide loading acceptance) not run: Python Appium client missing. Evidence in
-  [findings](findings.md#2026-12-26--spec-kit-feature-001-remaining-local-follow-ups).
-- [ ] Story 3 loading run on Windows and Android; the focused-element check for Results on Windows.
+  Story 3, Windows part: `FactsLoadingUiChecks.py` passed on the fixture build (cold refusal, cached refresh,
+  refused refresh). Corrected 2026-12-26: the script uses only the Python standard library and the `ailoha` CLI,
+  not a Python Appium package. Evidence in
+  [findings](findings.md#2026-12-26--spec-kit-feature-001-remaining-local-follow-ups) and the correction below it.
+- [x] Windows focus check: measured with the Wincore `HasKeyboardFocus` property (True with the fix, False without
+  it). Android UI suite: 7/7 on emulator-5576 with the current Debug APK. Evidence in
+  [findings](findings.md#follow-up-on-the-two-unverified-items--2026-12-26-evening).
+- [ ] Story 3 Android walkthrough, both themes and Android 1.3x text.
 - [x] Committed, bumped to 0.4.3, opened PR [#61](https://github.com/aeleftheriadis/F1MauiApp/pull/61).
 
 - [x] Inventory (controller + independent reviewer): checked the queue, project plan, specs, Superpowers plans,

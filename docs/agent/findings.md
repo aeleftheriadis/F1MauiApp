@@ -3233,3 +3233,37 @@ window of the app"; a second run on the warmed folder passes), `ResultsSelection
 (after making the Results focus field Windows-only, which the Android build had rejected as an unused field).
 Appium 4.0.2 was started locally for the run (`appium --relaxed-security`, default base path; Git Bash rewrites a
 `--base-path /wd/hub` argument into a Windows path, so do not pass it from Git Bash).
+
+### Correction and Windows loading run — 2026-12-26
+
+**Correction:** the two entries above said the loading walkthrough was not run because
+`FactsLoadingUiChecks.py` needs "the Python Appium client". That was wrong: the script imports only the Python
+standard library (`urllib` for Ailoha's HTTP API, `subprocess` for the `ailoha` CLI and `adb`) and never needed
+a Python Appium package. The owner pointed this out; the entry below records the run it unblocked.
+
+- **Windows, fixture build (`-p:FactsLoadingUiTest=true`, separate `--artifacts-path`, package
+  `org.f1telemetry.factsuitest`).** The build needed its own `dotnet restore --locked-mode --artifacts-path` first.
+  The started app's Ailoha agent listened on `127.0.0.1:9233` (not the documented 11233; the port was read from
+  `netstat`). Run: `py tests/F1App.UITests.Windows/FactsLoadingUiChecks.py --port 9233 --output <dir>`; exit 0.
+  - `PASS FactsColdLoadReplacesSkeletonWithProviderFailure`: the skeleton is shown while the cold request is held
+    and replaced by the real refusal with Refresh reachable.
+  - `PASS FactsRefreshKeepsCachedChampionsVisible (source Jolpica · cached Sat 26 Dec · 19:34)`: a successful
+    retry fills three leading rows; a held refresh keeps them with one compact indicator; a refused refresh keeps
+    the rows, drops the indicator, says `showing cached champions · ...` and keeps the original timestamp.
+  - Captures (five states, JSON tree and PNG each) in a temp folder created by `mktemp`, not kept in the repo.
+- **Still open for story 3:** Android run of the same walkthrough (emulator-5576 is up), both themes, and Android
+  1.3x text.
+
+### Follow-up on the two unverified items — 2026-12-26 (evening)
+
+- **Results return focus, now measured on Windows.** The earlier note said the focused element could not be read;
+  the Wincore driver exposes the UIA property `HasKeyboardFocus` on the element. The test now asserts it directly on
+  the Timing link after Back: with the focus restore, `HasKeyboardFocus='True'`; with `origin.Link.Focus()` removed
+  and the app rebuilt, the same test fails with `HasKeyboardFocus='false'` (red), then passes again restored. The
+  guarded attribute read from the morning was removed; the previous claim "focus rests on the Season Hub pattern"
+  is superseded by this measurement. Windows UI suite: **9/9**.
+- **Android UI suite for these changes: run.** Built the Debug APK with embedded assemblies from the branch
+  (`-p:EmbedAssembliesIntoApk=true`, 0 warnings/0 errors), installed it on `emulator-5576` (the emulator running
+  today, not 5554) and ran `F1APP_UDID=emulator-5576 dotnet test tests/F1App.UITests.Android`: **7/7 passed**
+  (3 SmokeTests, 4 InteractionTests). The Android Track page does not use the Windows-only focus code; the shared
+  `TrackMapPage` generation guards are compiled and exercised by the existing Track atlas flow.
