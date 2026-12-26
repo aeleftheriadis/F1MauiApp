@@ -11,7 +11,7 @@ Branch `002-loading-acceptance-completion` from `2315094`. Spec, plan and tasks 
 - [x] Android fixture walkthrough passed (light, dark, 1.3x text) on `emulator-5576`.
 - [x] Track page-level race: no deterministic seam; recorded what covers it instead (view-model checks and the
   Windows UI mode-switch flow).
-- [ ] Commit, bump to 0.4.4, open the PR.
+- [x] Committed, bumped to 0.4.4, opened PR [#62](https://github.com/aeleftheriadis/F1MauiApp/pull/62).
 
 Branch `work/remaining-everything-2026-12-26`, base `ea8b561` (PR #58). This section and [the queue](../../TODOs.md)
 supersede historical checkpoints below. Keep device, managed-test and human evidence distinct. PR: [#59](https://github.com/aeleftheriadis/F1MauiApp/pull/59).
