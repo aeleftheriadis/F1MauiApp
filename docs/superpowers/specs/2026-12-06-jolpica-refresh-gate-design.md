@@ -2,6 +2,8 @@
 
 **Status:** Local design approved 2026-12-06. No approval to provision, deploy, enable a schedule, or alter alpha routing. Extends the [pilot design](2026-12-06-jolpica-alpha-cache-design.md).
 
+> **Production update:** The anonymous reader and Worker schedule below describe the original pilot. [Actions now refreshes the private cache through a separate writer](../plans/2026-12-17-jolpica-actions-cutover.md); the reader cron was removed.
+
 ## Decision
 
 Keep anonymous snapshot reads in KV. Put only scheduled refresh coordination in one internal, SQLite-backed Cloudflare Durable Object per environment, with a stable name across restarts and deployments. Continue using the same fixed Jolpica endpoints and bounds: at most six sequential requests per hourly run, at least one second apart, with the same 72 h snapshot expiry. No public refresh, status or unlock route; no app or provider change.

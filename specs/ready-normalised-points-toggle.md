@@ -45,7 +45,7 @@ normalised scoring view does. Source: [`docs/plan.md` §2 and §C](../docs/plan.
 - No change to official standings or original points stored in the cache.
 - No invented results for races without cached classifications.
 
-## Current Behavior
+## Before implementation
 
 Official standings and record-book tables use cached Jolpica results. The records view reports
 classification coverage and offers a resumable **Fill in the rest** action. A normalised-points
@@ -70,11 +70,10 @@ The calculation never writes over official points.
   opening the toggle.
 - [x] Official standings and stored rows are unchanged by the normalised view.
 - [x] Unit tests cover a known historical season, missing races, ties and non-finishers; the full
-  Telemetry suite and Windows/Android builds pass. (Automated checks and Release builds pass; Android populated and
-  unavailable Ailoha states verified 2026-12-25; Windows Ailoha remains open.)
-- [x] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
-  (Android verified 2026-12-25: OFFICIAL/NORMALISED switch, rule, unavailable state (0 of 77 seasons cached),
-  OFFICIAL restore, and populated totals from 506 cached `season_results` rows — coverage `1 of 77 seasons ·
+  Telemetry suite and Windows/Android Release builds pass.
+- [ ] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
+  (Android Ailoha 2026-12-25: OFFICIAL/NORMALISED switch, rule, unavailable state (0 of 77 seasons cached),
+  OFFICIAL restore, then populated totals via adb/Appium from 506 cached `season_results` rows — coverage `1 of 77 seasons ·
   23 of 1161 races`, ranks Antonelli 411, Verstappen 321, Russell 260, Hamilton 256, Norris 251, Leclerc 228,
   `unblock-07-archive-normalised.png/.xml`. Windows verified 2026-12-25 in the isolated lane: explicit
   unavailable state and OFFICIAL restore (`archive-12-normalised.png`, `archive-13-official-restored.png`), then
@@ -150,8 +149,7 @@ src/F1App.App/bin/Debug/net11.0-windows10.0.19041.0/win-x64/F1App.App.exe &
    narrow phone width for both modes.
 4. Save each screenshot under `%TEMP%` (not committed) and record the exact path, platform, scenario and
    finding in the task report; use the agent's UI tree/API for element state when the CLI `ui tree` returns
-   empty. Windows and Android Ailoha verification was not run in this offline implementation environment
-   (no connected device/agent session); that evidence remains required and open.
+   empty. See the 2026-12-25 observations below for the states covered on each platform.
 
 ### Android evidence (2026-12-25)
 
@@ -165,7 +163,7 @@ Archive → RECORDS showed `classifications cover 0 of 77 seasons`, `Fill in the
 classifications only, sprints not included` and `normalised points unavailable: no cached Grand Prix
 classifications · 0 of 77 seasons covered` (`archive-records-normalised-unavailable.png`). Tapping **OFFICIAL**
 restored the record book unchanged (`archive-records-official-back.png`). No populated normalised totals, ties
-or zero-point drivers were observed, and no network log was captured; Windows Ailoha remains open.
+or zero-point drivers were observed in that first run, and no network log was captured.
 
 Unblock recheck later on 2026-12-25: the 403 was caused by the app's spoofed Windows-browser User-Agent;
 `MauiProgram` now sends the honest `f1telemetry/0.1 (...)` identifier and Jolpica returns 200. With real 2026
@@ -192,7 +190,7 @@ no-fastest-lap policy, the Grand Prix-only / no-sprint limitation and the covere
   are not cached and stay outside coverage.
 - **Resolved 2026-12-25:** placement is the Archive records surface with an explicit Official/Normalised
   switch; the toggle never triggers a backfill.
-- **Open:** narrow/1.3× text and toggle-while-loading states were not exercised; both platforms now have populated
-  and unavailable Ailoha evidence and builds/tests are clean.
+- **Open:** narrow/1.3× text and toggle-while-loading states were not exercised. The populated Android
+  [unblock run](../docs/agent/findings.md#2026-12-25--unblock-wave-honest-user-agent-populated-android-states-notifications-navigation) used adb/Appium, not Ailoha.
 - Large seasons can make an all-time aggregate expensive; the builder is a single linear pass over cached
   rows with no new cache, and the full 77-season live cache was not loaded in this offline environment.

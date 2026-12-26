@@ -1,14 +1,14 @@
 # Spec: Navigation residual evidence
 
-Status: verified on both platforms except native screen-reader speech and Windows exact replay-link focus (fallback documented)
+Status: partial — Back viewports verified; Windows exact replay-link focus, real-clock future-row traces and native speech open
 Owner: human
 Created: 2026-12-19
 
 ## Problem
 
 The Weekend/Season navigation core (T.8 Tasks 3/4) is implemented, but acceptance evidence is still
-needed for contextual Back focus/scroll, Android Season Detail Back, future rows and native
-screen-reader speech. Source: [`docs/plan.md` §T.8](../docs/plan.md),
+needed for exact contextual focus, future-row network traffic and native screen-reader speech.
+Source: [`docs/plan.md` §T.8](../docs/plan.md),
 [`docs/superpowers/plans/2026-12-06-weekend-season-navigation.md`](../docs/superpowers/plans/2026-12-06-weekend-season-navigation.md).
 
 ## Goals
@@ -47,7 +47,7 @@ consistent.
 - [x] [Windows Season Detail Back](../docs/agent/findings.md#2026-12-22--windows-season-detail-back-keyboard-focus):
   returning from the Chinese GP details restored keyboard focus to `season.details.R02` without moving the
   viewport. Ordinary tab navigation and Archive Back did not refocus that action.
-- [x] Complete the remaining origin focus/scroll evidence for Back from contextual Results/Timing/Map. Android
+- [ ] Complete the remaining origin focus/scroll evidence for Back from contextual Results/Timing/Map. Android
   2026-12-25: Weekend Practice 1 (`weekend.results.11429`, bounds `[88,969][456,1095]`) -> Results -> Timing -> Back
   and Map -> Back preserved link bounds `[42,701][1038,827]` / `[42,848][1038,974]` and Weekend row bounds; no focused node
   in touch mode (`t8b-*`). Windows isolated lane 2026-12-25: Timing/Map Back returned to Results with both replay links
@@ -57,13 +57,15 @@ consistent.
 - [x] Android Season Detail Back returns to the origin with scroll evidence: from cached 2026 Season, opening
   Chinese GP details (`season.details.R02`) then Back returned to Season with R01/R02 at the same bounds and no
   focused node in touch mode (`unblock-21-season-detail.xml`, `unblock-22-season-back.xml`).
-- [x] Future race rows show a visible reason and make zero detail requests. `SeasonHubViewModel.TryOpenRaceDetailsAsync`
-  reports `Race details publish after the race starts.` and skips the detail-open callback, so no Race Detail page
-  or detail request runs; `SeasonFutureRaceDetailsShowReasonAndDoNotOpen` in
-  `tests/ResultsSelectionChecks/Program.cs` covers future, started and missing rows. Android device capture
-  2026-12-25 (cached 2026 calendar, emulator clock temporarily 2026-03-01): Season showed `NEXT RACE`/`IN 13d` rows;
+- [ ] Future race rows show a visible reason and make zero detail requests on device. `SeasonHubViewModel.TryOpenRaceDetailsAsync`
+  reports `Race details publish after the race starts.` and skips the detail-open callback in the managed check
+  `SeasonFutureRaceDetailsShowReasonAndDoNotOpen` (`tests/ResultsSelectionChecks/Program.cs`; future, started
+  and missing rows). Android device capture 2026-12-25 (cached 2026 calendar, emulator clock temporarily
+  2026-03-01): Season showed `NEXT RACE`/`IN 13d` rows;
   tapping Australian GP details stayed on Season and showed `Race details publish after the race starts.`
-  (`unblock-23-future-season.xml`, `unblock-24-future-row-tap.xml/.png`).
+  (`unblock-23-future-season.xml`, `unblock-24-future-row-tap.xml/.png`). Neither result proves zero HTTP requests.
+  [Ticket D](../docs/superpowers/plans/2026-12-22-t8-navigation-acceptance.md#ticket-d-prove-a-future-round-makes-zero-detail-requests)
+  requires an unmodified clock and a positive-control request trace on each platform.
 - [ ] Verify native Narrator and TalkBack focus/order/announcements; Windows keyboard focus is not speech evidence.
   Android TalkBack bound (`FEEDBACK_SPOKEN`, touch exploration) and its TTS/SpeechController pipeline logged native
   utterances, but app-specific TalkBack control speech was blocked by TalkBack's own notification-permission dialog
@@ -118,7 +120,7 @@ walkthrough with the evidence and any remaining limits.
 ## Risks / Open Questions
 
 - Some TalkBack/focus restoration behaviour requires a human/device and cannot be automated; keep
-  those gates separate from code fixes. Android Season Detail Back, future-row capture and Android contextual Back
+  those gates separate from code fixes. Android Season Detail Back, clock-shifted future-row reason and Android contextual Back
   bounds/scroll are verified; Windows contextual Back preserves bounds/scroll but exact replay-link focus needs the
   documented fallback; native Narrator/app-specific TalkBack speech remains open.
 - The earlier Android Season 403 was a client User-Agent defect, not a provider block: the app now sends

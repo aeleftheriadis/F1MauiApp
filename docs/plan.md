@@ -3,7 +3,11 @@
 This file is the measured record of what exists and why. Completed sections remain as evidence; open gaps are marked
 inside their own section instead of being silently removed. The code and tests are the source of truth.
 
-**Latest closeout: 2026-12-25** — remaining sweep implementation (Race Detail position changes, Archive normalised
+**2026-12-26 reconciliation:** PR #57 added race-only Jolpica fallback for restricted OpenF1 classification;
+PR #58 added the venue map. Historical sections below record the state at measurement, not a second implementation
+queue. See [current tasks](agent/tasks.md#remaining-work-review--2026-12-26) for cross-platform limits.
+
+**Previous closeout: 2026-12-25** — remaining sweep implementation (Race Detail position changes, Archive normalised
 points, Paddock season profile, Android session reminders, What-if calculator, Track stale guards, Windows UI
 interaction tests, loading-feedback regression) merged in PR #52 (`0a9b403`); post-merge follow-up waves added
 rank/selector/status-refresh hardening, deterministic future-row and SQLite runner fixes, a 15/15 benchmark rerun,
@@ -21,20 +25,20 @@ card switches the replay to that round's race via `SessionRunner.SwitchToAsync` 
 `From = race start + 10 min`). Rounds without published telemetry report so instead of switching. No new
 data source, no new screen.
 
-## 2. Archive tab — implemented; Windows Ailoha evidence open 2026-12-25
+## 2. Archive tab — implemented; Windows and Android populated states observed 2026-12-25
 
 The Archive screen exists: every WC race since 1950 (search, decade filter) plus the all-time win record
 book for drivers and constructors, all from one `race_vault` SQLite table synced with one Jolpica request
 per season (ADR-013; measured: 1,147 races, 76 seasons, records match the published numbers).
 
-Still missing from the prototype's Archive tab:
+Prototype items and their disposition:
 
-* **Worm chart: DONE (code; Ailoha open 2026-12-25).** Race Detail carries an explicit on-demand **Position
+* **Worm chart: implemented.** Race Detail carries an explicit on-demand **Position
   changes** section using the OpenF1 full position series for 2023+ races, with unavailable states and no invented
   samples. See `specs/ready-archive-worm-chart.md`.
 * **Stint matrix: Strategy only (decided 2026-12-25).** Strategy remains the single home for stint strips;
   no duplicate Archive matrix is added. See `specs/draft-archive-stint-matrix.md`.
-* **Normalised points toggle: DONE (code; Ailoha open 2026-12-25).** Archive's record book offers OFFICIAL /
+* **Normalised points toggle: implemented.** Archive's record book offers OFFICIAL /
   NORMALISED scoring from cached Grand Prix classifications (25-18-15-12-10-8-6-4-2-1, no fastest-lap point,
   sprints excluded and stated); switching reads only the loaded snapshot. See `specs/ready-normalised-points-toggle.md`.
 * **Stop if:** Jolpica's pagination for full results proves to cost more than a handful of requests per
@@ -42,21 +46,23 @@ Still missing from the prototype's Archive tab:
 
 ## 3. Paddock depth
 
-The roster and portrait dossiers exist. Missing: teammate head-to-head, season radar, penalty/PU tracker.
+The roster and portrait dossiers include teammate comparison and a cached season profile.
 
 * **Head-to-head: DONE 2026-11-21.** The Paddock dossier now carries "vs teammate: races 16-4, average +1.7
   places, qualifying 15-5 over 20 races". Jolpica's season classifications (5 paged requests per season,
   cached in `season_results` for a day) are compared only between the two cars of one constructor, and only
   in races where both were classified - a retirement is excluded rather than counted as a defeat.
-* **Season profile: DONE (code; Ailoha open 2026-12-25).** Instead of a radar, the Paddock dossier shows a
+* **Season profile: populated on Windows and Android 2026-12-25.** Instead of a radar, the Paddock dossier shows a
   compact text/numeric **Season profile** built only from cached Grand Prix classifications: classified finishes,
   top-10 points-finish rate and mean(Position − Grid). Coverage is counted from cached rows, missing grid data
   omits an axis and fewer than three axes shows an unavailable note; "overtaking" is not in the data and is not
   invented. See `specs/ready-paddock-season-radar.md`.
-* **PU components and penalty points:** **no open source**. Either leave it out or model it as a "not available"
-  panel like team radio.
+* **PU components and penalty points:** no verified open dataset. No placeholder panel.
 
-## 4. Circuit encyclopedia — PARTLY DONE 2026-11-28
+## 4. Circuit encyclopedia — venue map added in PR #58
+
+Circuit Record opens a Mapsui map only for published coordinates. The pin identifies a venue, not the Track
+replay outline. See the [map spec](../specs/ready-circuit-location-map.md) for remaining acceptance scenarios.
 
 * Corner names and DRS zones are not in any open feed. Available open data: geometry (already used), measured lap
   length, race date, winner history (already used).
@@ -73,11 +79,11 @@ The roster and portrait dossiers exist. Missing: teammate head-to-head, season r
 
 ## 5. Weekend tools
 
-* **Session notifications: DONE on Android (device acceptance open 2026-12-25).** Settings offers an opt-in for
+* **Session notifications: Android delivery and restore verified; OS-disabled and speech checks open.** Settings offers an opt-in for
   15-minute local reminders from the loaded published timetable; Android schedules via `AlarmManager` with
   permission/restore handling, while Windows desktop notifications are explicitly unsupported in this unpackaged
   build. See `specs/ready-session-notifications.md`.
-* **What-if championship calculator: DONE (code; Ailoha open 2026-12-25).** Standings opens a transient Simulated
+* **What-if championship calculator: populated on Android with a shifted clock; completed-season state on Windows.** Standings opens a transient Simulated
   **What if?** page for remaining cached Grand Prix rounds with numeric positions, blank = unassigned, reset and no
   provider request or write-back. See `specs/ready-what-if-championship-calculator.md`.
 * **"On this day": DONE 2026-11-22.** The Archive list carries a header line such as "ON THIS DAY · 1988 Italian
@@ -95,7 +101,7 @@ Still blocked by ADR-009: the transport works, the payload is unverified. The fi
   suite now pass on this host (`org.f1telemetry.companion`, embedded assemblies for Debug installs).
 * **No visual verification.** — historical note only; Windows and Android Ailoha/emulator visual evidence now exists
   for the main screens and several new features, with the remaining Windows/device gaps recorded in `TODOs.md`.
-* **iOS compiles, never runs.** No Mac or device has been used.
+* **iOS build and runtime unverified here.** This Windows host has neither macOS nor Xcode.
 * **Calendar counts disagree** (OpenF1 25 vs Jolpica 23 for 2026) — reconciled in the UI, not in the sources.
 * **`Resources/Fonts/OpenSans-*.ttf` removed 2026-12-25** — unused since the switch to system fonts; the two
   files were deleted with owner approval and `OFL.txt` (Barlow licence) remains.
@@ -126,12 +132,9 @@ Still blocked by ADR-009: the transport works, the payload is unverified. The fi
 
 ---
 
-# Requested additions (not implemented yet)
+# Requested additions and outcomes
 
-These came from review of the prototype iterations. Each states what exists today, so nothing here reads as
-already done.
-
-## A. Native look and feel — IN PROGRESS (steps 1–2 done 2026-11-21)
+## A. Native look and feel — implemented; human feel checks remain
 
 **Request.** The current screens read as a custom HUD, not as iOS/Android apps. The dark pit-wall styling was
 translated literally; native conventions were not.
@@ -238,26 +241,24 @@ deliberate flattening, recorded here so nobody "restores" the old tint.
   (lap, stop number, stationary time) - from three Jolpica requests, cached in SQLite so a second open costs
   nothing. The bulk alternative (77 seasons x 24 races x 3 endpoints) stays rejected: it is ~5 500 requests for
   data almost nobody opens, and every race is reachable on demand instead.
-* **What the detail screen does not show:** fastest-lap data beyond the classification's `FastestLap` block and
-  lap charts. Those need per-lap endpoints at one request per race each and are still open.
+* **Correction 2026-12-26:** the bundled F1DB detail now covers classification, qualifying and stops for
+  seeded races. Lap charts are implemented on demand via paged Jolpica reads (§K); they are not a single request.
 * **What "all details" cannot mean:** lap-by-lap telemetry (`car_data`, `location`) exists only from 2023 (OpenF1).
   For 1950–2022 the archive can show classification, grid, points, fastest lap and pit stops — not telemetry.
   Any screen implying otherwise would be fabricating.
-* **Known gap:** Jolpica's own 2026 calendar is two races short of OpenF1's (measured: 2026-04-12, 2026-04-19).
+* **Calendar reconciliation:** the two additional OpenF1 dates (2026-04-12 and 2026-04-19) were cancelled,
+  not omissions from Jolpica's calendar.
 
 ## C. Dedicated Facts section — RECORD BOOK DONE 2026-11-21
 
 **Request.** A separate section for F1 facts, not a single champions list.
 
-Today `FactsPage` shows the champions wall (Jolpica standings, persisted). The Archive screen now carries the
-record book (all-time wins per driver and per constructor, computed from the vault). Still planned, all
-computed from cached data:
+Facts carries the champions wall. Archive has driver and constructor wins, poles, podiums, fastest laps,
+normalised scoring and “On this day”. Circuit Record already lists winners for a selected venue.
 
-* Deeper records: poles, podiums, fastest laps, starts — needs full classifications, not winners only.
-* Circuit records: most wins at each venue (data already fetched for the Track screen).
-* Season records: biggest points margin, most wins in a season, rookie seasons.
-* Milestones and streaks; ~~"on this day"~~ (done - it lives on the Archive, where the vault already is).
-* All-time tables with a normalised-points toggle, so pre-2010 seasons compare sensibly.
+**Product proposals, not approved implementation tasks:** starts, cross-venue leaderboards, season records
+(points margins, wins and rookie seasons), milestones and streaks. Define eligibility, ties and minimum cache
+coverage before adding another table. The §T.3 Facts label candidate also awaits a navigation decision.
 
 ## D. Replay: no hardcoded fallback
 
@@ -269,7 +270,7 @@ unavailable states rather than removed from navigation; no empty/simulated repla
 
 ---
 
-# OpenF1 endpoint inventory — every documented feature, none of it built yet
+# OpenF1 endpoint inventory — historical 2026-11-22 baseline; see §K for outcomes
 
 Source: <https://openf1.org/docs/> (read 2026-11-22). Probes below were made against the live API with the
 2026 Las Vegas meeting (`meeting_key` 1300; race session 11420, qualifying 11416) - keyless, no account.
@@ -285,7 +286,7 @@ Source: <https://openf1.org/docs/> (read 2026-11-22). Probes below were made aga
 | Endpoint | Measured (session 11420) | What it would enable | Cost / risk |
 | --- | --- | --- | --- |
 | ~~`weather`~~ **done 2026-11-22** | **148 rows** (air/track temp, humidity, pressure, rainfall, wind) | The Pit wall header now shows "air 27.8 °C · track 52.5 °C · 58% humidity · wind 2.4 m/s · dry" from the session's latest sample | One request per session; the latest sample is what a screen shows, so the history is fetched and discarded. Extending it to Timing is still open |
-| ~~`race_control`~~ **done 2026-11-22** | **110 rows** (SessionStatus, CarEvent, Flag, SafetyCar, DRS; message, lap, scope, sector) | The Pit wall shows the four most recent messages above the table ("lap 61 · SafetyCar · SAFETY CAR DEPLOYED"), verbatim and trimmed | One request per session. Not yet filtered by category, so a busy session can fill all four slots with car events - a flag-first sort is the obvious next step |
+| ~~`race_control`~~ **done 2026-11-22** | **110 rows** (SessionStatus, CarEvent, Flag, SafetyCar, DRS; message, lap, scope, sector) | The Pit wall shows the four most recent messages above the table ("lap 61 · SafetyCar · SAFETY CAR DEPLOYED"), verbatim and trimmed | One request per session. `SessionContextService` now prioritises meaningful flags (not CLEAR) on Timing and Pit wall |
 | ~~`session_result`~~ **done 2026-11-22** | **22 rows** (position, duration, gap, laps, **points**, dnf/dns/dsq) | Results now carries an OFFICIAL column: points and DNF/DNS/DSQ from the FIA classification, joined to the derived table by driver number | Additive, not a replacement - the derived table keeps sectors, tyres and pits. Published a few minutes after the session, so the column is empty until then and the status line says so |
 | ~~`overtakes`~~ **done 2026-11-22** | **361 rows** (overtaker, overtaken, position, date) | The Results OFFICIAL column ends with "4 made, 2 lost" per driver | Counted as overtakes, never "on-track passes": the provider mixes in pit-stop and penalty position changes, and warns the list may be incomplete |
 | ~~`starting_grid`~~ **done 2026-11-22** | **empty for the race (11420), 20 rows for qualifying (11416)** | Results appends "places +2" to the OFFICIAL column: grid vs finish, only where both are known | **Keyed by the qualifying session, not the race** - the Results screen resolves the sibling qualifying slot from the weekend schedule before asking. A race weekend with no qualifying session gets no delta at all |
@@ -333,7 +334,7 @@ standings the app already shows, and the delta between the two fields is the in-
    exactly, so a delta (points_current - points_start) is a real in-race swing and not a competing truth.
 6. `team_radio` - last, and only if the licensing question is answered; it is F1-hosted audio, not open data.
 
-## E. Dossiers: drivers, teams, cars, pit stops, regulations — PLANNED 2026-11-28, NOT STARTED
+## E. Dossiers: drivers, teams, cars, pit stops, regulations — field decisions and implementation record
 
 **Request (2026-11-28).** More stats and detail about drivers and teams; fastest pit stops; details of each car;
 how the cars changed through a season; the FIA regulations. Images only where the licence allows. Research and
@@ -654,7 +655,7 @@ one race saw a "MOST PODIUMS" table computed from one season, labelled as if it 
   because a ranked table over part of the sport must never read as the record book of all of it. The section headers say
   the count of seasons rather than a start year, since the synced seasons are whichever were opened, not a run.
 
-## K. Full coverage: every endpoint of all three providers, each with the screen it earns — PLANNED 2026-11-28
+## K. Full coverage: every endpoint of all three providers, each with the screen it earns — steps 1–6 complete
 
 **Request.** Research and use every endpoint of OpenF1, Jolpica and Blacktop; add the screens the data needs; match
 F1.com's UI/UX; do it with this harness's skills.
@@ -1213,7 +1214,9 @@ not row focus. The [2026-12-22 Windows fix](agent/findings.md#2026-12-22--window
 restored keyboard focus to the same race action without moving the viewport. Android Season Detail Back was initially
 blocked by HTTP 403; the 2026-12-25 honest User-Agent fix resolved direct Jolpica access and Android Season Detail Back
 returned with scroll/bounds preserved, future rows showed `Race details publish after the race starts.`, and TalkBack
-pipeline evidence was partial. Windows origin focus/scroll and native app-specific speech remain open. The future-round
+pipeline evidence was partial. Windows contextual Back preserved the viewport but left focus on Open Navigation;
+keyboard traversal is a fallback, not restored focus or speech. The clock-shifted Android observation does not
+satisfy Ticket D's no-clock-change and positive request-trace requirements. The future-round
 guard (`SeasonHubViewModel.TryOpenRaceDetailsAsync`) is covered deterministically by
 `SeasonFutureRaceDetailsShowReasonAndDoNotOpen` in `tests/ResultsSelectionChecks/Program.cs` (visible reason, zero
 detail opens). See the [2026-12-25 reconciliation](agent/findings.md#2026-12-25--ledger-and-future-round-guard-reconciliation)

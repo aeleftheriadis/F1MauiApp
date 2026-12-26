@@ -1,6 +1,6 @@
 # Spec: Track late-photo cancellation
 
-Status: controlled late-photo evidence complete; broader guard acceptance open
+Status: controlled late-photo evidence complete; page and view-model guards implemented; page-level race verification open
 Owner: human
 Created: 2026-12-19
 
@@ -26,7 +26,7 @@ original Ailoha screenshots and records the then-passing Release builds, Telemet
 Visuals (16/16), and format checks. Both Release builds also passed at `8ef3617`; this closeout
 did not rerun the device probe.
 
-## Current source review (`49f8f90` → `8ef3617`)
+## Source review at the controlled probe (`49f8f90` → `8ef3617`)
 
 - `SelectAsync` increments the generation and clears the previous outline, photo, credits, and
   winners. `LoadSelectionAsync` checks generation and cancellation after the outline await and
@@ -51,8 +51,7 @@ did not rerun the device probe.
   or trigger canvas invalidation after selection changed.
 - [x] Stale outline, photo and auxiliary completions are guarded consistently; errors follow the
   same rule. Implemented 2026-12-25: page/view-model generation guards and a stale-outline managed check passed
-  (`docs/agent/tasks.md`; PR #52). The controlled photo probe did not exercise these paths; page-level runtime
-  evidence remains open (Track Follow residual probe under an approved isolated profile).
+  ([PR #52 sweep](../docs/agent/findings.md#2026-12-25--remaining-work-sweep)). The controlled photo probe did not exercise these paths.
 
 ## Not covered by the gated photo probe
 
@@ -63,9 +62,11 @@ did not rerun the device probe.
 - Season catalogue/agreement and follow-race errors are not covered by the picker proof.
   `LoadSeasonAsync`, `NoteCalendarAgreementAsync`, `NoteNextSeasonAsync`, and the page-level
   follow/atlas load paths now guard success and exception writes with their selection/load
-  generations; the managed regression checks cover the view-model stale-error path. The page-level
-  guard is source-reviewed but not runtime-exercised (the disposable page probe was not launched,
-  and the isolated Windows/Android UI pass is still unrun).
+  generations; the managed regression checks cover the view-model stale-error path. At `ea8b561`,
+  `TrackMapPage.LoadSelectedRaceAsync` checks `_loadGeneration` after initialization, before redraw
+  and before writing an error. Atlas loads and `SetReplayContext` advance that generation. The `93b9e15`
+  unguarded-Follow probe was built, not run; it does not establish a current failure. A controlled
+  Follow → Atlas race on the guarded page remains unverified on Windows and Android.
 - 2026-12-25 Android entry-only observation (`emulator-5554`): Track opened the selected Abu Dhabi 2026
   replay-ended Yas Marina outline (335 GPS points, 5 sessions) and switching to Circuit atlas showed
   `2026 season · 25 circuits` with the Yas Marina circuit picker (`%TEMP%/f1-android-evidence/track-atlas-entry.png`,

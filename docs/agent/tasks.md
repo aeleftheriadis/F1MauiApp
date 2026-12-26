@@ -1,5 +1,27 @@
 # Tasks
 
+## Remaining work review — 2026-12-26
+
+Branch `work/remaining-everything-2026-12-26`, base `ea8b561` (PR #58). This section and [the queue](../../TODOs.md)
+supersede historical checkpoints below. Keep device, managed-test and human evidence distinct.
+
+- [x] Inventory (controller + independent reviewer): checked the queue, project plan, specs, Superpowers plans,
+  research checklists, source task markers and GitHub issues. #2 is Renovate's dashboard, not approval to reopen
+  nine closed updates. Do not replay historical implementation checklists or promote draft features.
+- [x] Operator checks (controller): release 36 publishes only the signed APK and Windows ZIP. Private run 4 APK
+  verified against the stable signing certificate. Rechecked GitHub names/locations and anonymous Worker HTTP
+  boundaries; 67 local Node and 5 archive-generator tests passed. No credential values or remote mutations.
+- [x] Engineering 2026-12-26: action pins verified and SHA-pinned in `ci.yml` and `release-alpha.yml`; six
+  Position changes edge checks added to `ResultsSelectionChecks`; two reviewer regressions reproduced and fixed
+  (Facts partial refresh, Track atlas refusal) and the map tile claim not reproduced. See
+  [findings](findings.md#2026-12-26--reviewer-regression-claims-two-confirmed-and-fixed-one-not-reproduced).
+  Open: Ailoha capture of the two new status strings (cannot be induced without a provider refusal).
+- [ ] Device operators: remaining map, loading and navigation checks, one session per platform. Native speech,
+  five-person Gate B, physical phone and iOS require separate evidence.
+- [ ] Owner: Worker access/aggregate and recovery decisions, secret duplication review, Windows identity/migration,
+  optional backfill budget and unscoped record/label proposals. Live capture requires an actual permitted session.
+- [ ] Controller + reviewer: integrate the evidence and verify the combined unstaged diff.
+
 **Plan closeout corrected 2026-12-19:** independent review reopened three narrow verification gates in `docs/plan.md`
 (T.9 Paddock sprint/selection-load tests, T.9 light/large-text/Android focus-press evidence, T.10 full child-screen/
 state inventory). All three were closed on 2026-12-19; remaining `[~]` items below are external/human/optional, deliberately deferred decisions, or evidence follow-ups on the now-implemented §T.8 Task 3/4 core flows. See [findings](findings.md#2026-12-19--f1db-offline-detail-and-weekend-source-label).
@@ -27,9 +49,8 @@ Implemented in PR #52 (`0a9b403`) and followed by the post-merge wave below; rev
 - [x] **Loading-feedback fixture/review reconciliation** — fixture Race-slot root cause documented; deterministic
   full-row/single-spinner checks added; live Ailoha/Task 4 app-wide acceptance open.
 - [x] **Stint matrix decision** — Strategy remains the only stint strip surface; no Archive matrix.
-- [ ] External follow-ups remain: Ailoha screenshots on both platforms for the new/changed surfaces, Android device
-  permission/delivery/restore, Windows/Android UI suite execution, Task 4 loading acceptance, live timing capture,
-  and the owner/hosted/device decisions already listed in `TODOs.md`.
+- [x] 2026-12-26 correction: the Unblock and Unblock 2 entries below supersede the original open UI-suite,
+  populated-screen and Android alarm checks. Remaining scenarios are tracked separately in `TODOs.md` and Task 4.
 
 ## Android verification wave (2026-12-25)
 
@@ -48,14 +69,13 @@ on `127.0.0.1:4723` were used without restarting and left running. Evidence/scre
   Race Detail Position changes populated for 2026 Abu Dhabi (22 drivers, 605 samples, legend/status); Settings SESSION
   REMINDERS off, permission prompt (system dialog via adb screencap), denial, grant/enable-no-upcoming-session, disable
   and post-revocation relaunch status with empty app alarms; Track atlas entry; Facts/Standings loading states.
-- [ ] Windows Ailoha and Windows UI suite execution remain open (isolated desktop/owner profile not touched).
-- [ ] Populated Normalised points, Paddock season profile and What-if states remain unobserved/blocked on this device:
-  no cached Grand Prix classifications/standings and provider 403/loading prevented population. Do not count
-  unavailable states as feature success for populated views.
-- [ ] Android future-session reminder alarms/delivery, OS-level notification disablement, exact-alarm fallback,
-  reboot/timezone restore and changed-timetable reconciliation remain open; loaded timetable was a completed
-  Abu Dhabi 2026 weekend, so no alarm was scheduled and no time was faked. Post-revocation relaunch showed the
-  persisted switch on with denied-permission status (recorded, not fixed).
+- [x] Windows Ailoha and Windows suite: subsequently exercised with the Debug override (Unblock wave 2).
+- [x] Android populated Normalised, Paddock profile and What-if: the initial provider 403 was resolved by the
+  honest User-Agent (Unblock wave); What-if evidence used a shifted emulator clock.
+- [x] Android reminder delivery, exact-alarm fallback, reboot/timezone restore and timetable reconciliation were
+  subsequently exercised (Unblock wave). The initial completed weekend had no alarms to schedule.
+- [ ] OS-disabled with permission and TalkBack speech still need separate evidence. Post-revocation relaunch
+  showed the persisted switch on with denied-permission status.
 - [ ] Position changes pre-2023/401/429/empty/failed and mid-load race switch remain unexercised. The initial
   bottom-scroll canvas/legend overlap was fixed by a fixed-height 280 `Grid` host and confirmed with direct adb
   screencap (`position-fixed-adb-*.png`); Ailoha PNGs served a stale bitmap for that surface. Track stale-guard race
@@ -102,8 +122,8 @@ in detached worktrees, then changes were applied to the working tree (uncommitte
   0/0, Windows + Android UI test projects build 0/0, seven `dotnet format --verify-no-changes` checks clean, `git diff --check`
   clean. No staged files.
 
-- [ ] Remaining external follow-ups are unchanged: Windows/Android Ailoha captures, Android notification device checks, Windows/Android
-  UI suite execution, device focus/Season-Back/native speech, live timing capture, and owner/hosted/device decisions in `TODOs.md`.
+- [x] 2026-12-26 correction: later waves exercised both UI suites, Android alarm delivery and Season Back;
+  the remaining focus, speech, live timing, hosted and device gates are in `TODOs.md`.
 
 ## Backlog follow-through (2026-12-23)
 
@@ -134,17 +154,15 @@ are separate and were not changed.
   a no-match filter returning zero, and clearing it restoring 1,161 races (`archive-ailoha-android-{entry,no-match,restored}.png`).
   The first screenshot already had the seed; the transient local-read label, indicator count, native keyboard entry
   and screen-reader behavior were not verified.
-- [ ] **Native evidence:** Windows Track and Archive await an isolated desktop. Host preflight found Windows Sandbox
-  disabled; the [Windows runbook](../research/2026-12-25-isolated-windows-ui-verification.md) recommends a dedicated
-  standard local account on this host. The owner must designate or create it and sign in interactively. Do not launch
-  against the owner's app data. Archive's transient reading render and accessibility remain open on Android as well.
-  The owner accepted these gaps for opening the PR on 2026-12-25; the checks remain unverified.
-- [ ] **Track residual guard spec — 2026-12-25:** source trace identifies an unguarded page-level Follow exception
-  after Atlas takes ownership. A disposable MAUI probe holds the two requests and awaits the actual page callback;
-  it built on Windows Debug with zero warnings and errors but was not run. No runtime reproduction or product change.
-  Launch only under the approved isolated profile; see `track-follow-probe-evidence/HANDOFF.md`. The initial Follow
-  await and post-await redraw are separate residuals, not established failures.
-- [ ] **Android navigation residual — 2026-12-25:** identical embedded Debug APK built, but SDK startup copied the
+- [ ] **Native evidence:** the [original preflight](../research/2026-12-25-isolated-windows-ui-verification.md)
+  predates the Debug app-data override. Use isolated storage only; the override alone does not isolate every
+  platform preference or cache. Archive first-read rendering and native accessibility still need evidence.
+- [ ] **Track Follow runtime evidence** — correction 2026-12-26: the disposable probe's hypothesis concerns
+  `93b9e15`, not current code. Since #52 the page checks `_loadGeneration` after initialization, after the
+  outline await and in the exception path. The historical Windows binary is not proof of the current guard;
+  use a current isolated build to hold Follow, start Atlas and fault Follow before releasing Atlas.
+- **Historical Android scratch lane — 2026-12-25:** superseded by the later emulator UI/Back runs; do not
+  retry this scratch setup. Identical embedded Debug APK built, but SDK startup copied the
   owner's ADB identity into the scratch home. The worker stopped its private helper and disposable emulator before
   APK installation; the shared ADB server was left running. No native focus evidence, screenshot, or Appium result.
   Use an independently verified ADB identity before the next boot. Smoke also requires approval for UiAutomator2's
@@ -158,9 +176,8 @@ are separate and were not changed.
 - [x] 2026-12-20: Published the consolidated readiness notes at `886ba1b` and completed the round-number seam
   batch on `ready-round-number-seam`. All 435 Telemetry tests, both Release builds and both format checks passed.
   The existing date join is unchanged; see [§T.7](../plan.md#t7-smaller-items-recorded-not-scheduled).
-- [ ] Windows interaction batch: Android emulator and Appium are running, but the contextual replay test fails
-  on the current APK (6 passed, 1 failed). Diagnose the missing Timing link before resuming the batch.
-  See [validation evidence](findings.md#2026-12-20--nightmanager-windows-interaction-android-gate-blocked).
+- [x] The [initial Android 6/7](findings.md#2026-12-20--nightmanager-windows-interaction-android-gate-blocked)
+  no longer blocks Windows interactions: both suites passed 7/7 in Unblock wave 2.
 
 ## Master alpha release recovery (2026-12-20)
 
@@ -170,28 +187,28 @@ are separate and were not changed.
   `v0.1.1-alpha.19`, and the downloaded signed APK matches the stable certificate. Older runs were not retried.
 - [x] 2026-12-20: Narrowed release packaging locally to `*-Signed.apk`. The artifact-selection check reproduced the
   unsigned attachment before the change and passed afterwards, including unsigned-only output. Historical prerelease
-  attachments were not changed; verify the new policy on the next release.
+  attachments were not changed. Confirmed on 2026-12-26: `v0.4.0-alpha.36` has no unsigned APK.
 
-## GitHub Actions secrets to add later (owner-provided, 2026-12-19)
+## GitHub Actions configuration (owner-provided, 2026-12-19)
+
+2026-12-26: checks below mean name/location or waiver only, not verified contents. Do not add duplicates.
 
 The owner can copy the locally available user-secret values into GitHub when a hosted keyed run is wanted. Never
 paste values into this repository; use environment-scoped GitHub secrets/variables, not repository secrets, where
 possible.
 
-- [ ] `JOLPICA_ALPHA_KEY` → `private-alpha` environment secret. Recorded as already set on 2026-12-18; verify before
-      adding again. Required by `private-alpha.yml` for the Worker preflight and encrypted packages.
-- [ ] `PRIVATE_ALPHA_AGE_RECIPIENT` → repository variable (recorded as existing); age recipient, not a private key.
-- [ ] `JOLPICA_WRITER_KEY` → `jolpica-refresh` environment secret. Needed for the scheduled cache refresh that fixes
-      the stale-snapshot preflight; not present in the local VS user-secrets store. Also require
-      `JOLPICA_ACTIONS_REFRESH_ENABLED=true`.
+- [x] `JOLPICA_ALPHA_KEY` → `private-alpha` environment secret for preflight and encrypted packages.
+- [x] `PRIVATE_ALPHA_AGE_RECIPIENT` → repository variable; age recipient, not a private key.
+- [x] `JOLPICA_WRITER_KEY` → `jolpica-refresh` environment secret. `JOLPICA_ACTIONS_REFRESH_ENABLED`
+      exists as a repository variable; scheduled run `51868483524` succeeded.
 - [ ] Keep Blacktop gateway keys (`BLACKTOP_KEY`, `PROXY_TOKEN`) in the owner's Visual Studio user secrets for local
       acceptance runs and in Cloudflare Worker secrets for the deployed gateway. Do not add them to GitHub or the deploy
       documentation.
-- [ ] `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` → `blacktop-proxy` and `f1app-jolpica-cache` environments,
+- [x] `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` → `blacktop-proxy` and `f1app-jolpica-cache` environments,
       deployment only (`deploy-workers.yml`); already configured, not needed for tests.
 - [ ] Keep `JOLPICA_ALPHA_KEY_DIGESTS` as a Cloudflare Worker secret. Do not copy the digests list into GitHub just for
       tests.
-- [ ] `SENTRY_DSN` is not in the local user-secrets store and is not required by the test plan (delivery waived).
+- [x] `SENTRY_DSN` exists at repository scope; delivery waived. Local store not rechecked.
 
 Local user secrets live only in memory during checks; no value or digest was printed or written. Copying a key alone
 will not clear the 72-hour preflight freshness gate: a successful `jolpica-refresh` publication is required first.
@@ -763,7 +780,8 @@ Open items from docs/plan.md (source of truth for detail and status):
         Archive Back did not refocus that action.
   - [x] 2026-12-25: honest User-Agent fix resolved direct Jolpica 403; Android Season Detail Back returned to Season with R01/R02 bounds preserved (`unblock-21`/`unblock-22`), and future-row device capture (cached 2026 calendar, clock temporarily 2026-03-01) showed `NEXT RACE`/`IN 13d` rows and the `Race details publish after the race starts.` reason without opening details (`unblock-23`/`unblock-24`). Windows origin focus/scroll and native app-specific speech remain open.
   - [ ] 2026-12-22: [Remaining T.8 navigation acceptance plan](../superpowers/plans/2026-12-22-t8-navigation-acceptance.md)
-        drafted after PR #49 merged. Owners and prerequisites are recorded by ticket; execution has not started.
+        started after PR #49. A–C have device evidence, with a Windows focus fallback. D still needs a real
+        future round without clock changes and a positive trace control; E requires native reader observation.
   - [x] Journeys 2–5 protocol — done 2026-12-06: four agents prepared the [device checklist](../research/2026-12-06-navigation-device-checklist.md).
   - [~] Journeys 2–5 serial device run remains human/external; later Ailoha passes cover parts.
   - [x] Journey 3 prerequisite mapping — 2026-12-19: `JolpicaStandingsClient` keeps the driver's published `SubjectId`.
@@ -791,8 +809,7 @@ Full evidence: [findings](findings.md#2026-12-25--unblock-wave-honest-user-agent
   captured; TalkBack bound/TTS pipeline partially observed.
 - [x] **Android UI suite**: `F1App.UITests.Android` 7/7 passed after the UA fix (and rerun after clearing a stale
   system-UI ANR dialog left by the TalkBack probe).
-- [ ] **Windows Ailoha/UI**: interactive console session 4 exists, but the unpackaged app has no app-data override and
-  the owner profile was not touched; an owner/admin-created isolated local account or Windows Sandbox is required.
+- [x] **Windows Ailoha/UI**: this wave's missing app-data override was addressed in Unblock wave 2 below.
 - [ ] Remaining external/human gates: OS-disabled notification branch, app-specific TalkBack/Narrator speech, Gate B,
   physical phone, iOS, live timing, owner decisions, optional backfill.
 - [x] **Unused OpenSans fonts removed** with explicit owner approval: `OpenSans-Regular.ttf` and `OpenSans-Semibold.ttf`

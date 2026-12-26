@@ -7,7 +7,7 @@ Created: 2026-12-19
 ## Problem
 
 The Archive prototype calls for a stint matrix with horizontal compound bars. The Strategy screen
-already shows stint strips, so this is currently a product/design question as much as a data task.
+already shows stint strips. The decision below keeps them there.
 Source: [`docs/plan.md` §2](../docs/plan.md).
 
 ## Goals
@@ -25,12 +25,11 @@ Source: [`docs/plan.md` §2](../docs/plan.md).
 ## Current Behavior
 
 Strategy loads stints and draws compound bars. Archive has race list, records, detail and seed data,
-but no stint matrix. The plan records the design question as open: "Whether the Archive needs it
-when the Strategy screen has stint strips is a design question, not a data one."
+but no stint matrix.
 
 ## Desired Behavior
 
-Do not implement until the owner confirms one option:
+Options considered (option 1 selected):
 
 1. **Strategy only** — close the plan item and point Archive users to Strategy; or
 2. **Archive matrix** — add a read-only stint matrix to the selected race's detail using the same
@@ -38,20 +37,23 @@ Do not implement until the owner confirms one option:
 
 ## Decision
 
-2026-12-25: Strategy remains the single home for stint strips. Do not add a duplicate Archive stint matrix;
-Archive links users to Strategy for stint/compound analysis. This closes the product decision with no code change.
+2026-12-25: Strategy remains the single home for stint strips. Do not add a duplicate Archive stint matrix.
+The [decision](../docs/agent/findings.md#2026-12-25--remaining-work-sweep) required no code change.
 
 ## Acceptance Criteria
 
 - [x] The owner decision is recorded in this spec or `docs/plan.md` before code is written.
 - [x] If Strategy-only: documentation is updated and no duplicate screen is added.
-- [x] Archive matrix (not chosen): real stint rows render as compound bars, with driver/lap/compound
+
+**N/A — Archive matrix not chosen.** These criteria were not implemented or tested:
+
+- Real stint rows render as compound bars, with driver/lap/compound
   semantics exposed in text and accessibility labels.
-- [x] Pre-2023, restricted, throttled, empty and failed loads show an explicit reason; no bars are
+- Pre-2023, restricted, throttled, empty and failed loads show an explicit reason; no bars are
   fabricated.
-- [x] Focused unit tests cover stint grouping/sorting and missing compounds; existing Strategy
+- Focused unit tests cover stint grouping/sorting and missing compounds; existing Strategy
   tests stay green.
-- [x] Windows and Android builds and the affected UI path are verified.
+- Windows and Android builds and the affected UI path are verified.
 
 ## Edge Cases
 
@@ -78,4 +80,4 @@ Update `docs/plan.md` §2 and `docs/agent/tasks.md` with the chosen option.
 
 ## Risks / Open Questions
 
-- This item is blocked on a product decision: does duplicating Strategy justify a second stint view?
+- Decision closed: Strategy only. No Archive implementation is queued.

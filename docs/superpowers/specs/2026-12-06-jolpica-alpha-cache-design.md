@@ -2,6 +2,8 @@
 
 **Status:** Design approved 2026-12-06 for all alpha users. See the [implementation plan](../plans/2026-12-06-jolpica-alpha-cache.md). This is not approval to deploy or enable routing.
 
+> **Rollout update:** The all-alpha pilot below was superseded by [private enrollment](../plans/2026-12-13-jolpica-private-alpha-access.md) and [Actions refresh](../plans/2026-12-17-jolpica-actions-cutover.md). Public `JOLPICA_CACHE_ORIGIN` stays unset; anonymous Worker reads return `401`.
+
 ## Goal and scope
 
 Keep selected Jolpica calendars, race classifications and driver/constructor standings available through short upstream outages, with no account or credential for app users. Pilot the current season's calendar and standings and a bounded set of recent published classifications. Use the existing direct path for other seasons, rounds and endpoints. No OpenF1, Blacktop, F1 artwork, archive backfill or lap chart traffic goes through this Worker.

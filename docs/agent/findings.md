@@ -3112,3 +3112,78 @@ Branch `work/jolpica-results-fallback` from `master` `aee4e0e`; uncommitted at c
 - **Builds/checks:** Windows and Android Release builds 0 warnings / 0 errors; Android Debug build/install 0 warnings /
   0 errors; Domain/Telemetry/Visuals/Telemetry.Tests/Visuals.Tests format checks clean; `git diff --check` clean.
   OSM tile request measured `200 image/png`, 6,788 bytes, cache headers on 2026-12-25 with the app User-Agent.
+
+## 2026-12-26 — Latest private-alpha artifacts decrypted locally
+
+Run `50879808148` ("Encrypted private alpha", master, dispatched 2026-12-21T19:23:29Z, conclusion success) is the
+latest and still inside the 7-day artifact window (expires 2026-12-28). All three artifacts downloaded with
+`gh run download` and decrypted with the checkout's ignored `.private-alpha/age.exe` + `private-alpha.agekey`
+(identity verified first against the older 2026-12-18 ciphertext) into
+`~/Downloads/f1app-private-50879808148/out/`, outside the repo. Checks: APK `unzip -t` clean (48,553,066 bytes,
+arm64 libs dated 2026-12-21), `F1App-private-win-x64.zip` `unzip -t` clean with `F1App.App.exe` present
+(149,293,825 bytes), `jolpica-enrollment.txt` one 43-character line. Not verified: APK signer identity (no
+`apksigner`/`aapt2` run) and the assembled `ApplicationDisplayVersion` inside the package.
+
+
+## 2026-12-26 — Global and project agent skills refreshed
+
+- Refreshed 191 installed global skill folders from current upstream checkouts: `dotnet/skills` `33c0c74`,
+  `microsoft/azure-skills` `0d4ddd4`, `mattpocock/skills` `688f28b`, `nextlevelbuilder/ui-ux-pro-max-skill` `05005b8`,
+  `microsoft/aspire-skills` `e529b60`, `herdrdev/herdr` `fc0f99a`, `cloudflare/security-audit-skill` `ff8913c`,
+  `richlander/dotnet-inspect` `44c2ec7`, `microsoft/skills` `a50fc3f`. `find-skills` was updated separately through the
+  Skills CLI (`vercel-labs/skills`, `6cb3668`). `pi-lens` was updated 4.8.0 -> 4.9.0; the other Pi skill bundles and git
+  packages (`ponytail` `c018488`, `superpowers` `522986d`) were already current. Ailoha CLI 0.2.4 and its four MAUI project
+  skills were already up to date.
+- Per the owner's approval, 29 retired/renamed global folders were moved out of discovery (24 consolidated .NET testing
+  skills, 2 removed experimental testing skills, `chief-of-staff` -> `ea`, `setup-pre-commit`,
+  `python-appservice-deploy` -> `azure-appservice-deploy`). Installed replacements: `dotnet-test-runner`, `test-authoring`,
+  `test-review`, `test-evidence`, `dotnet-testability`, `ea`, `azure-appservice-deploy`. The retired archive, old refresh
+  copies, and pi-lens 4.8.0 backup were then deleted at the owner's later request; no rollback archive remains.
+- Restored the 12 missing `microsoft/skills` targets under the git-ignored project `.agents/skills/` so all 12 existing
+  global junctions resolve. Validation: 192 real global skill dirs and 12 links, zero content differences against current
+  upstream, all 12 project targets and links resolve, 204 `SKILL.md` frontmatter checks passed, `skills check -g` clean,
+  Pi standalone `find-skills`/`herdr`/`security-audit` copies match global copies, `npm outdated --json` empty for Pi npm
+  packages. Skills CLI emitted a Snyk advisory on `find-skills` (overwrite/third-party metadata warnings); the diff was
+  reviewed before syncing.
+- Cleanup later on 2026-12-26 at the owner's request: deleted the retired/old skill archive, stale v2
+  `~/.agents/skills-lock.json`, stale `~/.claude/plugins/{installed_plugins,known_marketplaces}.json` (all 34 plugin and 5
+  marketplace paths were nonexistent), and the temporary refresh backup directory. Kept current
+  `~/.agents/.skill-lock.json`; active counts stayed 192 real global skill dirs + 12 links and 12 restored project targets,
+  and `skills check -g` stayed clean.
+- Left untouched: bespoke `~/.gemini/config/skills/{dotnet-init,sec-hunter-verifier}` (adapted locally, no upstream).
+  No application source or workflow files were changed by this task.
+
+## 2026-12-26 — Reviewer regression claims: two confirmed and fixed, one not reproduced
+
+An independent reviewer (OpenAI) read `ea8b561` and gave a BLOCK verdict on two P1 claims. Each was reproduced
+with a failing check before any fix; the remaining OpenAI workers then stopped on a subscription usage limit,
+so the controller finished the checks in-session.
+
+- **Facts partial refresh (confirmed, fixed).** `JolpicaFactsClient` returns the seasons that answered and drops
+  the recorded HTTP failure whenever one season succeeds; `ChampionsService` then replaced the cached list and
+  `SqliteFactsCache.WriteChampionsAsync` deleted the rows. Red: a 20-season cache refreshed with 19 refusals
+  became one season, in memory and on disk. Fix: rows for seasons the provider refused are kept, the list keeps
+  the age of its oldest row (so a partly refused refresh stays stale and is retried), the disk copy keeps the same
+  age, and the status reads `showing cached champions · 1 of 20 seasons refreshed`. A cold partial fetch is unchanged
+  (`showing 1 of 20 seasons`). `SqliteFactsCache.ReadChampionsAsync(CancellationToken)` is a new overload that
+  returns rows of any age with their fetch time. Tests:
+  `GetAsync_PartialRefreshKeepsCachedChampionsAndTheirAgeInMemoryAndOnDisk`,
+  `GetAsync_PartialRefreshKeepsStaleChampionsPersistedByAnEarlierRun`. Not surfaced: the HTTP reason of the
+  refused seasons (the client's result type cannot carry it beside a partial list).
+- **Track atlas after a refused catalogue (partly confirmed, fixed).** `CircuitMapViewModel.LoadSeasonAsync` on
+  failure already kept the picker, selection, outline and facts; what was missing is the loading-feedback rule
+  that a still-visible earlier result is named separately from the failed refresh. Red:
+  `TrackCatalogueRefusalKeepsTheLoadedCircuitAndNamesIt` (`tests/ResultsSelectionChecks`). Fix: status reads
+  `showing the previously loaded circuit · <reason>` when an outline is on screen, unchanged otherwise.
+- **Map tiles failure-then-idle (not reproduced).** Read Mapsui `5.3.0` source (`Mapsui.Tiling/Fetcher/TileFetchPlanner.cs`,
+  `Mapsui.Tiling/Layers/TileLayer.cs`): `DataChanged` is raised once per completed tile with that tile's exception,
+  and `CircuitLocationMapPage` reports `map ready` only for an error-free completion. No fix made. Unverified at
+  runtime: the offline/airplane-mode tile-failure capture stays open.
+
+Verification: Telemetry **531/531** (was 529), `dotnet format --verify-no-changes` clean for the two Telemetry
+projects, Windows Debug app build 0 warnings/0 errors, `ResultsSelectionChecks` **39/39** (38 existing plus the
+new Track check; run from the app output directory because the runner needs `Microsoft.WindowsAppRuntime.dll`
+beside it); Android Debug build 0 warnings/0 errors). Not verified on a device: neither state can be induced on Windows or Android without a provider
+refusal (OpenF1 `401` only during a live session; a partial Jolpica refusal cannot be forced), so the Ailoha
+evidence for the two new status strings is open. The reviewer's P2 items (narrower Follow/Atlas race with
+disposal, Results return focus, loading Task 4) are unchanged and open.

@@ -1,6 +1,8 @@
 # GitHub Actions Jolpica refresh — production writer cutover
 
-**Status:** [local implementation](../plans/2026-12-14-jolpica-actions-writer.md) and a [one-off hosted staging rehearsal](../plans/2026-12-14-jolpica-actions-hosted-rehearsal.md) passed. The rehearsal is closed. Recurring production hosting and cutover remain unapproved; GitHub's published terms do not clear recurring production refresh. The canonical preflight at 18:35 UTC still returned anonymous `401`, enrolled `404`.
+**At design time (2026-12-14):** [local implementation](../plans/2026-12-14-jolpica-actions-writer.md) and a [one-off hosted staging rehearsal](../plans/2026-12-14-jolpica-actions-hosted-rehearsal.md) passed. The rehearsal is closed. Recurring production hosting and cutover remain unapproved; GitHub's published terms do not clear recurring production refresh. The canonical preflight at 18:35 UTC still returned anonymous `401`, enrolled `404`.
+
+> **Production update:** The owner subsequently reported GitHub confirmation. The [cutover](../plans/2026-12-17-jolpica-actions-cutover.md) was verified 2026-12-18: Actions active, reader cron removed, enrolled reads `200`, anonymous `401`. The 90-minute preflight below was [replaced by 72 hours](../../agent/findings.md#2026-12-19--preflight-freshness-window-aligned-with-schedule).
 
 ## What changes and what stays
 

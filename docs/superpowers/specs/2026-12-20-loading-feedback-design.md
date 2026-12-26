@@ -2,7 +2,7 @@
 
 Status: approved 2026-12-20. The owner selected **Replace with error** for a failed load.
 
-[Implementation plan](../plans/2026-12-20-loading-feedback.md).
+Tasks 1–3 implemented; [Task 4 app-wide acceptance](../plans/2026-12-20-loading-feedback.md#task-4-verification-and-handoff) remains partial (2026-12-25).
 
 ## Goal and scope
 
