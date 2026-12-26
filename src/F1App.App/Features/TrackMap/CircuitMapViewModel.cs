@@ -252,9 +252,11 @@ public sealed partial class CircuitMapViewModel : ObservableObject
                 return generation == _selectionGeneration ? 0 : -1;
 
             case NothingPublished or HttpFailure or RateLimited:
-                Status = loaded is HttpFailure failure && OpenF1Access.IsSessionRestriction(failure)
+                var reason = loaded is HttpFailure failure && OpenF1Access.IsSessionRestriction(failure)
                     ? OpenF1Access.RestrictedDuringSession
                     : FetchStatus.Describe(loaded, "season");
+                // A still-visible earlier result is named separately from the failed refresh (loading-feedback design).
+                Status = Outline is null ? reason : $"showing the previously loaded circuit · {reason}";
                 IsBusy = false;
                 return -1;
             default:
