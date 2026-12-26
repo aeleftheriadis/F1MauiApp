@@ -47,7 +47,7 @@ not exist. Source: [`docs/plan.md` §5](../docs/plan.md).
 - No write-back to official standings or cached race results.
 - No claim that a simulation is likely or official.
 
-## Current Behavior
+## Before implementation
 
 Standings and season results are available from cached Jolpica data. There is no simulation or
 what-if control.
@@ -71,8 +71,8 @@ results are the only inputs; a missing source/standings state offers an explicit
 - [x] A season without cached standings or remaining rounds has an explicit unavailable state.
 - [x] Unit tests cover scoring, ties, incomplete assignments, reset and missing data; Telemetry
   tests and Windows/Android Release builds pass.
-- [x] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
-  (Android verified 2026-12-25: unavailable state, then with real 2026 Jolpica standings/calendar populated R23
+- [ ] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
+  (Android 2026-12-25: Ailoha unavailable-state capture, then adb/Appium with real 2026 Jolpica data populated R23
   Abu Dhabi picker, Antonelli P1 `442 → 467 (+25)`, Verstappen P2 `341 → 359 (+18)`, partial `2 of 25`, Reset
   restoring 0 deltas, R22/R23 remaining rounds and per-round assignment persistence. Provenance caveat: official
   standings were loaded at the real clock, then the emulator clock was moved to 2026-12-05/2026-11-28 so cached
@@ -163,8 +163,7 @@ src/F1App.App/bin/Debug/net11.0-windows10.0.19041.0/win-x64/F1App.App.exe &
    width and 1.3× Android text.
 4. Save each screenshot under `%TEMP%` (not committed) and record the exact path, platform, scenario and
    finding in the task report; use the agent's UI tree/API for element state when the CLI `ui tree` returns
-   empty. Windows and Android Ailoha verification was not run in this offline implementation environment
-   (no connected device/agent session); that evidence remains required and open.
+   empty. See the 2026-12-25 observations below for the states covered on each platform.
 
 ### Android evidence (2026-12-25)
 
@@ -175,7 +174,7 @@ and the **What if? (simulated)** action (`%TEMP%/f1-android-evidence/standings-l
 `Simulated championship — not published standings`, the current-points/no-fastest-lap/blank=0/sprint-exclusion
 rule text, `2026 season · simulated`, and `Simulated unavailable: official standings unavailable for 2026:
 load Standings first` (`whatif-unavailable.png`). No round picker, numeric entry, projected totals/deltas,
-partial/complete assignment, invalid-entry message or reset was observed. Windows Ailoha remains open.
+partial/complete assignment, invalid-entry message or reset was observed in this first run.
 
 Unblock recheck later on 2026-12-25: after the honest HTTP User-Agent fix, Standings loaded 25 drivers / 11 teams
 and Season cached 23 real 2026 `races` rows. With the emulator clock moved to 2026-12-05 09:00 UTC (process alive,
@@ -207,7 +206,7 @@ docs untouched.
   fastest-lap point; sprint classifications are not cached and are excluded, stated in UI/legend.
 - **Resolved 2026-12-25:** equal projected totals share a position and stay equal in the data; display
   order is documented as stable, not a tie-break.
-- Both platforms now have Ailoha evidence. Android covers populated assignments/reset with the clock-shift caveat;
+- Both platforms have Ailoha evidence for unavailable states. The [populated Android recheck](../docs/agent/findings.md#2026-12-25--unblock-wave-honest-user-agent-populated-android-states-notifications-navigation) used adb/Appium with the clock-shift caveat;
   Windows covers the legitimate complete-season unavailable state. A Windows remaining-round populated state needs a
   future cached calendar or a clock shift.
 - The simulation projects only from cached calendar rounds and already-loaded official standings; a

@@ -43,7 +43,7 @@
 - [x] Inventory Season calendar, Weekend timetable, Results classification, Strategy stints, Archive browsing/download/records, Paddock roster and driver detail, News, RacePicker, RaceDetail, and the six Facts children (Standings, Pit Stops, Regulations, Driver Career, Team Career and Circuit Record). Include independent requested detail loads such as driver results, standings causes and lap chart. For each, record the owner, current busy indicator, empty/error state, and whether a change is required.
 - [x] Add `ResultsSelectionLoadDoesNotShowPreviousClassification` and a cancellation/replacement check: while selecting session B, assert A rows are not presented as B; cancel or replace B, then complete B late and assert the current selection's status and content remain authoritative. Verify red for each uncovered behavior before editing its owner.
 - [x] Apply Task 1's placeholder in genuinely empty content regions. Reuse correctly scoped native indicators for existing progress, downloads, and optional detail actions. Avoid duplicates between content, toolbar, footer, and pull-to-refresh; leave seeded Archive data and useful same-selection cached rows visible. Do not count optional photos as blocking loads.
-- [x] Verify both targets: cold list, populated same-selection refresh, no published data, refused request, and Archive seed during download. Verify selected empty search results do not spin.
+- [ ] Verify both targets: cold list, populated same-selection refresh, no published data, refused request, and Archive seed during download. Verify selected empty search results do not spin.
 
 ## Task 3: Replay surfaces, Pit Wall sections, and Settings actions
 
@@ -55,6 +55,13 @@
 
 ## Task 4: Verification and handoff
 
+**Partial (2026-12-25).** Tasks 1–3 implemented; [Task 2 review passed](../../agent/tasks.md), but the corrected
+Race-slot fixture still needs a live Ailoha rerun. [Wave 2](../../agent/findings.md#2026-12-25--unblock-wave-2-isolated-windows-lane-android-loadingnavigation-both-ui-suites-green)
+recorded both Appium suites at 7/7 and Android Facts settling (cold before first sample, cached refresh ~80–90 s),
+plus Season, Standings, News, Archive, Paddock and Results observations. This was not the full walkthrough.
+Remaining: Windows Facts loading, Settings live-feed action, Race Detail/Position loading, Archive download,
+News refusal and refresh settlement, and both platforms' cold/refused/cached, theme, text-size and native speech checks.
+
 - [ ] Run non-MAUI suites and both UI suites using [the UI runbook](../../deploy/ui-tests.md). Build Windows unpackaged Debug and Android Debug with embedded assemblies. Check changed-file diagnostics and run `git diff --check`; retain exact summaries and distinguish unavailable LSP/platform coverage from a clean result.
 - [ ] Run the [Ailoha walkthrough](../../deploy/ui-review-walkthrough.md) on Windows and Android for all changed surfaces. Inspect captured cold, sunny-day, refused, and cached refresh states where applicable; check light/dark, narrow Android at 1.3×, and semantic status access. Record any blocked state or native speech not exercised.
 - [ ] Put the inventory and screenshot evidence in `docs/agent/findings.md`; update `docs/agent/context.md` and `docs/agent/tasks.md` to reflect what is verified and what remains open. Leave Gate B and unrelated Gate A chrome fixes out of scope.
@@ -64,7 +71,7 @@
 - 2026-12-25 (Task 8 reconciliation): the Task 2 final Ailoha logs timed out before `laps-1.2` because the fixture
   timetable lacked a Race session slot; the fixture fix landed after those runs and Ailoha was not rerun (Windows
   rebuild hit a running-app DLL lock; live GUI checks hang in the current environment and no Android target is
-  attached). Not an app defect. Task 2 final Ailoha/independent review and Task 4 app-wide acceptance remain open.
+  attached at that checkpoint). Not an app defect. See Task 4 above for subsequent review and device evidence.
 - 2026-12-25 deterministic checks: `FactsCachedRefreshKeepsFullRealizedRowsAndSource` passes in
   `ResultsSelectionChecks` (final post-merge run: 28/28 after SQLitePCL startup init; earlier 25/27 was the pre-fix runner
   limitation); `FactsLoadingUiChecks.py` now compares full values of three realized rows and requires exactly one status-bar

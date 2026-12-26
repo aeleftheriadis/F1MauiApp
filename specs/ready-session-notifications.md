@@ -54,7 +54,7 @@ times and platform permission plumbing exists, but no notification scheduling or
 Settings offers an opt-in for Android session reminders. The scheduler is compiled and unit-tested; on
 2026-12-25 the Android emulator exercised permission, scheduling, exact-alarm fallback, delivery, cancellation,
 reboot/timezone restore and timetable-change reconciliation. Windows notifications are unsupported in this
-unpackaged build and Windows Ailoha verification remains blocked.
+unpackaged build; Windows Ailoha confirmed the disabled switch and explanation (`f1-win-verify/settings-00.png`).
 
 ## Desired Behavior
 
@@ -87,7 +87,7 @@ fully usable and explains how to enable it later.
   deduplication; Windows/Android builds pass. Device scheduling/delivery/restore is verified on Android
   emulator-5554 2026-12-25; OS-level notification disablement remains open.
 - [x] Screen-reader text identifies the notification setting and its current state.
-  (Bound switch description and announced status line; on-device screen-reader pass not run.)
+  (Bound switch description and status text only; no native speech result.)
 - [ ] Android device permission/notification-delivery checks and Windows/Android Ailoha UI
   verification with screenshot evidence pass on both platforms (see Testing Plan). Android 2026-12-25 verified:
   permission prompt/denial/grant/revocation, 3 real alarms, exact and inexact fallback, notification delivery at
@@ -146,7 +146,7 @@ git diff --check
 
 Recorded in the task report: `F1App.Telemetry.Tests` Release 495/495 passed (8 new
 `SessionReminderCalculatorTests`), Windows and Android Release builds 0 errors / 0 warnings, all five
-format checks clean, `git diff --check` clean. **Not run:** any Android emulator/device permission,
+format checks clean, `git diff --check` clean. **Not run at that initial checkpoint:** any Android emulator/device permission,
 delivery, reboot or exact-alarm check; Windows/Android Ailoha screenshot pass. The brief prohibits
 claiming the device permission path until it is run on an emulator/device.
 
@@ -158,7 +158,7 @@ permission, scheduling alarms or fetching data. Automated validation after this 
 the five format checks and `git diff --check` were clean. No coordinator test was added: the coordinator
 constructs against MAUI-bound `AppSettings` (`Preferences`/`SecureStorage`) and `RaceSelectionService`,
 and the MAUI-free test project links individual pure service files only; no new test project or package
-was added. Device permission, revocation, restore and Ailoha checks remain unchecked below.
+was added. See the later device and Windows observations below.
 
 ### Android device permission and delivery checks (manual, emulator/device required)
 
@@ -278,8 +278,8 @@ src/F1App.App/bin/Debug/net11.0-windows10.0.19041.0/win-x64/F1App.App.exe &
    accessible description; confirm no crash and no notification is attempted. Windows notifications
    are **unsupported** in this unpackaged build; the pass records the honest unsupported state, not
    delivery.
-3. Record that Windows/Android Ailoha verification was not run in this offline implementation
-   environment (no connected device/agent session); that evidence remains required and open.
+3. Record Settings screenshots separately from [Android delivery evidence](../docs/agent/findings.md#android-session-notifications-verified).
+   Neither the notification shade nor TalkBack system-dialog speech verifies app-specific announcements.
 
 ## Documentation Updates
 

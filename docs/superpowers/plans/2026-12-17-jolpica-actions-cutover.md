@@ -6,6 +6,10 @@
 
 **Spec:** [Separate writer design](../specs/2026-12-14-jolpica-actions-production-writer-design.md). The owner reaffirmed GitHub Actions on 2026-12-17. [The isolated Actions rehearsal](2026-12-14-jolpica-actions-hosted-rehearsal.md) already passed; no further staging run is needed for an unchanged collector. The [terms review](../../research/2026-12-14-jolpica-free-refresh-host.md#github-actions-proposal) did not establish written clearance for recurring runtime use. Separate approval to ship to `master` and activate is not assumed; record any GitHub clarification before activation.
 
+> **Cutover complete.** The owner reported GitHub confirmation. Actions replaced Cloudflare cron; the reader served the batch from scheduled run `50185143173` on both enrolled routes (`200`, anonymous `401`).
+> [Private-alpha Steps 2–5](2026-12-13-encrypted-private-alpha-ci.md#operational-acceptance-in-order) were accepted on 2026-12-18.
+> The [freshness check](../../agent/findings.md#2026-12-19--preflight-freshness-window-aligned-with-schedule) changed to 72 hours and passed on 2026-12-19 ([ledger](../../agent/tasks.md)). The 90-minute gate below is historical.
+
 ## Prepare
 
 - [x] Add `.github/workflows/jolpica-refresh.yml`: one scheduled `master` job, repository variable `JOLPICA_ACTIONS_REFRESH_ENABLED` must equal `true`, only first attempt, pinned actions, concurrency serializes runs, dedicated `jolpica-refresh` environment, no upload. The collector gets only its dedicated writer key; the canonical reader/enrollment secret and deployment API token are not needed.

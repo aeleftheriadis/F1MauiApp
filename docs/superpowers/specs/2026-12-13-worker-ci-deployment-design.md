@@ -1,7 +1,7 @@
 # GitHub Actions deployment for both Cloudflare Workers
 
-**Status:** implemented and locally verified on `feature/worker-ci-deploy`, based on merged PR #22. Both Workers
-already exist; this is a handoff to CI, not a first deployment. GitHub environment setup and a hosted dispatch remain open.
+**Status:** manual CI handoff verified 2026-12-18. The [task ledger](../../agent/tasks.md) records hosted deployments
+for Blacktop (`49123060669`) and Jolpica (`49130103171`). [Scheduled refresh](../plans/2026-12-17-jolpica-actions-cutover.md) is separate.
 
 ## Intent
 

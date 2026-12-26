@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using F1App.Domain;
 using F1App.Features.TrackMap;
+using F1App.Telemetry.Providers;
 
 internal static class CircuitMapViewModelSeasonChecks
 {
@@ -110,6 +111,33 @@ internal static class CircuitMapViewModelSeasonChecks
         var after = ReadState(track);
         Check(index == -1 && after == new AtlasState("", -1, "circuits", Refusal, false, null),
             $"Current refusal returned {index} and settled as {after}");
+    }
+
+    public static async Task TrackCatalogueRefusalKeepsTheLoadedCircuitAndNamesIt()
+    {
+        var transport = new AtlasTransport();
+        await using var fixture = new Fixture(transport);
+        var track = fixture.Track();
+        await LoadCurrentSeasonAsync(track);
+
+        var outline = transport.Hold(Outline);
+        var selection = track.SelectAsync(1, default);
+        await outline.Entered.Task;
+        outline.Release(HttpStatusCode.OK, OutlineResponse());
+        await selection;
+        var drawn = track.Outline;
+
+        var sessions = transport.Hold(Sessions);
+        var reload = track.LoadSeasonAsync(default);
+        await sessions.Entered.Task;
+        sessions.Release(HttpStatusCode.Unauthorized);
+        var index = await reload;
+
+        var state = ReadState(track);
+        Check(index == -1 && state == new AtlasState(CurrentPicker, 1, CurrentHeadline,
+                "showing the previously loaded circuit · " + OpenF1Access.RestrictedDuringSession, false, drawn)
+            && track.Facts.StartsWith("Monte Carlo, Monaco", StringComparison.Ordinal),
+            $"A refused catalogue did not keep and name the drawn circuit: {state}");
     }
 
     public static async Task TrackObsoleteOutlineFailureKeepsActiveSelectionLoading()

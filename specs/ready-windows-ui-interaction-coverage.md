@@ -24,7 +24,7 @@ Weekend flow; it does not exercise renderer/selection interactions comparably. S
 - No live-provider requirement or network-dependent assertions.
 - No duplicate of Android's exact test structure where Windows controls differ.
 
-## Current Behavior
+## Before implementation
 
 `tests/F1App.UITests.Windows/SmokeTests.cs` has app start, navigation-pane listing, page-content
 and contextual Weekend→Results→replay-link coverage. Android has additional interaction tests for
@@ -91,7 +91,7 @@ in `finally`, and a visible `archive.races` CollectionView marker). Android exec
 APK with `-p:EmbedAssembliesIntoApk=true -t:Install`, forwarded `tcp:9233`, and ran
 `F1APP_UDID=emulator-5554 dotnet test tests/F1App.UITests.Android/F1App.UITests.Android.csproj --logger "console;verbosity=normal"`:
 first run 6 passed / 1 failed (OpenF1 429 on session 11429); rerun passed 7/7 in 97 s. Evidence logs:
-`%TEMP%/f1-android-evidence/uitests-first.log` and `uitests-rerun.log`. Windows suite execution remains open.
+`%TEMP%/f1-android-evidence/uitests-first.log` and `uitests-rerun.log`. The [isolated Windows rerun](../docs/agent/findings.md#2026-12-25--unblock-wave-2-isolated-windows-lane-android-loadingnavigation-both-ui-suites-green) passed 7/7 (`uitests-windows-run3.log`).
 
 ## Documentation Updates
 

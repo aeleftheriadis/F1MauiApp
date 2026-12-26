@@ -86,24 +86,51 @@ public sealed partial class ChampionsService : IDisposable
             var to = now.Year;
             var from = to - SeasonsCovered + 1;
             var expected = to - from + 1;
+            var previous = _cached;
+            var previousAt = _cachedAt;
+            if (previous.IsDefaultOrEmpty && _cache is not null)
+            {
+                // Rows an earlier run left on disk still beat a partial answer; keep the age they were fetched.
+                (previous, previousAt) = await _cache.ReadChampionsAsync(cancellationToken).ConfigureAwait(false);
+            }
 
             var result = await _client.GetChampionsAsync(from, to, cancellationToken).ConfigureAwait(false);
 
             switch (result)
             {
                 case ImmutableArray<SeasonChampion> champions:
+                    // A refresh the provider only partly answered must not shrink a fuller cache.
+                    var answered = champions.Length;
+                    var kept = 0;
+                    foreach (var old in previous)
+                    {
+                        if (old.Season >= from && !champions.Any(fresh => fresh.Season == old.Season))
+                        {
+                            champions = champions.Add(old);
+                            kept++;
+                        }
+                    }
+
+                    if (kept > 0)
+                    {
+                        champions = [.. champions.OrderBy(static champion => champion.Season)];
+                    }
+
+                    // A list is only as fresh as its oldest row, so a partly refused refresh stays stale and is retried.
+                    var fetchedAt = kept == 0 ? _timeProvider.GetUtcNow() : previousAt;
                     _cached = champions;
                     _expected = expected;
-                    _cachedAt = _timeProvider.GetUtcNow();
+                    _cachedAt = fetchedAt;
 
                     if (_cache is not null)
                     {
                         await _cache
-                            .WriteChampionsAsync(champions, _cachedAt, cancellationToken)
+                            .WriteChampionsAsync(champions, fetchedAt, cancellationToken)
                             .ConfigureAwait(false);
                     }
 
-                    return new ChampionsSnapshot(champions, expected, _cachedAt, Describe(champions.Length, expected));
+                    return new ChampionsSnapshot(champions, expected, fetchedAt, Describe(champions.Length, expected)
+                        ?? (kept == 0 ? null : $"showing cached champions · {answered} of {expected} seasons refreshed"));
 
                 case NothingPublished missing:
                     return _cached.IsDefaultOrEmpty

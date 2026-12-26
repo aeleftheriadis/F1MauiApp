@@ -10,7 +10,11 @@
 
 **Spec:** [Approved Weekend and Season design](../specs/2026-12-06-weekend-season-navigation-design.md). Evidence: [baseline and pilot](../../research/2026-12-06-replay-navigation-baseline.md).
 
-> **Status (2026-12-19): Tasks 1–4 core flows implemented.** Contextual Weekend → Results → replay-link smoke added on Android (suite 7/7) and Windows (suite 4/4). Still-valid follow-ups: forced replaced-state, TalkBack/focus restoration and return-scroll evidence; Android clean-state Season calendar evidence; two-race replay walkthrough; tick/frame benchmark. Checkboxes below are historical and not maintained.
+> **Status (2026-12-19): Tasks 1–4 core flows implemented.** Contextual Weekend → Results → replay-link smoke added on Android (suite 7/7) and Windows (suite 4/4). Checkboxes below are historical and not maintained.
+>
+> **2026-12-25:** [Forced replacement and two-race replay](../../agent/findings.md#2026-12-21--contextual-navigation-residual-evidence),
+> [controlled late photo](../../../specs/ready-track-late-photo-cancellation.md) and [Windows dispatcher tick](../../../specs/ready-replay-tick-benchmark.md) are verified. The tick probe did not measure frame paint.
+> Season Detail Back is verified on both platforms. See [A–E outcomes](2026-12-22-t8-navigation-acceptance.md#closeout) for contextual focus, future-row traces and speech still open. Track page-level race verification is separate.
 
 ## Global constraints
 

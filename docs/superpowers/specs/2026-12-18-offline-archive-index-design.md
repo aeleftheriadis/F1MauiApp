@@ -2,6 +2,8 @@
 
 **Approved approach:** the owner approved proceeding after the [source evaluation](../../research/2026-12-18-archive-history-sources.md) recommended an attributed offline F1DB index. The details below keep production unchanged and define how Archive handles shared wins and provider identities.
 
+> **2026-12-19 update:** [Bundled F1DB detail](../../agent/findings.md#2026-12-19--f1db-offline-detail-and-weekend-source-label) superseded the calendar-only opening rule below. Covered races open classification, qualifying and pit stops offline; no offline lap-chart claim.
+
 ## What the user gets
 
 On a clean offline install, Archive opens with searchable race winners and win records, starting in 1950. It displays the embedded release and its last race date with a persistent `F1DB · CC BY 4.0` credit, link and adaptation notice. Previously saved data stays in SQLite. Current and future race winners can still refresh through Jolpica; an HTTP failure remains visible without hiding the already-loaded list or the credit. If the embedded data is unavailable, the existing Jolpica-only path still works as before.

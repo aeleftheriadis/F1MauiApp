@@ -1,6 +1,6 @@
 # Spec: Archive worm chart
 
-Status: implemented; Android and Windows Ailoha verification 2026-12-25 (populated chart; layout confirmed); exceptional edge states unexercised
+Status: implemented; populated chart observed on both platforms 2026-12-25 (Android layout fix confirmed by adb, not the stale Ailoha bitmap); exceptional states unexercised
 Owner: human
 Created: 2026-12-19
 
@@ -33,7 +33,7 @@ Source: [`docs/plan.md` §2](../docs/plan.md), [`docs/agent/tasks.md`](../docs/a
 - No bulk backfill of historical telemetry.
 - No change to the existing Archive seed, search, records or Race Detail source precedence.
 
-## Current Behavior
+## Before implementation
 
 The Archive has race rows, winners, records and on-demand Jolpica/F1DB detail. OpenF1 `/position`
 samples are fetched for Results but only the latest sample is retained. There is no worm chart or

@@ -8,6 +8,8 @@
 
 **Spec:** [Navigation residual evidence](../../../specs/ready-navigation-residual-evidence.md). **Baseline:** merged `master` at `93b9e15` (PR #49); use the current `master` at execution and record its actual SHA.
 
+> **Partial (2026-12-25):** see [A–E outcomes](#closeout) before repeating any steps.
+
 ## Global constraints
 
 - Use real published sessions and rounds, including valid data already in the app cache. No fake calendar, new provider, credentials, or change to the application's calendar access policy.
@@ -65,13 +67,15 @@ Use a device session serially on each platform so parallel lanes cannot move eac
 
 ## Closeout
 
-**Execution notes 2026-12-25:** Ticket A Android suite passed 7/7 on emulator-5554 twice (after healthy boot). Ticket B
-Android and Windows isolated-lane contextual Back preserved Results link bounds and Weekend row/CollectionView bounds/scroll;
-Windows native UIA focus stayed `Open Navigation` rather than the exact replay link (documented keyboard/click fallback).
-Ticket C Android Season Detail Back returned with R01/R02 bounds preserved. Ticket D future-row reason/zero detail-open was
-captured on Android with the emulator clock temporarily moved to 2026-03-01 over cached published calendar (not the
-plan's no-clock rule; Windows future-row capture remains open). Ticket E native Narrator/app-specific TalkBack speech
-remains human-pending. Evidence: `docs/agent/findings.md#2026-12-25--unblock-wave-2-isolated-windows-lane-android-loadingnavigation-both-ui-suites-green`.
+**Recorded outcomes (2026-12-25)** — the steps above are the protocol, not a count of outstanding tickets.
+See [Android navigation](../../agent/findings.md#android-navigationtalkback) and
+[the cross-platform rerun](../../agent/findings.md#2026-12-25--unblock-wave-2-isolated-windows-lane-android-loadingnavigation-both-ui-suites-green).
+
+- **A — rerun passed:** Android Appium 7/7 twice on healthy `emulator-5554`. A [later System UI ANR](../../agent/findings.md#2026-12-25--unblock-wave-3-jolpica-backed-results-fallback) blocked a separate run.
+- **B — partial:** both platforms preserved Results link and Weekend viewport bounds. Android touch mode had no focused node. Windows UIA stayed on `Open Navigation`; Tab/click is a fallback, not restored replay-link focus.
+- **C — Back verified:** Android returned from China `season.details.R02` to the same R01/R02 bounds on the published 2026 calendar. No TalkBack focus claim.
+- **D — open on both:** the [managed guard](../../agent/findings.md#2026-12-25--ledger-and-future-round-guard-reconciliation) skipped the opener. Android showed the reason and stayed on Season with the clock moved to 2026-03-01. Neither proves zero detail requests with an unchanged clock and a positive-control HTTP trace. No Windows future-row capture.
+- **E — human pending:** no app-specific Narrator or TalkBack speech for these routes. System-dialog speech and keyboard focus do not qualify.
 
 - [ ] For each result, record commit/build, device, route, evidence paths, and status (`pass`, `fail`, `data blocked`, `environment blocked`, or `human pending`) in [findings](../../agent/findings.md). Update only the supported acceptance boxes in the spec and mirror status in [tasks](../../agent/tasks.md) and §T.8 of [the project plan](../../plan.md). Keep repeatable steps in the walkthrough instead of duplicating them in findings.
 - [ ] If an approved product fix is needed, reproduce red before editing, make the smallest fix on the owning page, and rerun the affected native route. Build Windows and Android and inspect Ailoha screenshots on both; mark any unavailable platform explicitly. Use existing regression seams. No commit, PR, issue closure, or worktree cleanup without the applicable operator instruction.

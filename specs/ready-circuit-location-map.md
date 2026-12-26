@@ -1,6 +1,6 @@
 # Spec: Circuit venue location map
 
-Status: implemented 2026-12-25 — Mapsui.Maui 5.3.0 and OSM tile policy verified by research; Windows runtime evidence captured, Android/theme/offline verification remains open
+Status: implemented 2026-12-25 — Mapsui.Maui 5.3.0 and OSM tile policy verified by research; Windows dark and Android light runtime captures; Ailoha acceptance open on both
 Owner: human
 Created: 2026-12-25
 
@@ -33,7 +33,7 @@ no API key, no invented data).
 - No new Jolpica read/cache/schema and no bundled offline tile pack.
 - No change to the Track screen's GPS map or replay.
 
-## Current Behavior
+## Before implementation
 
 - `CircuitRecordPage` (`src/F1App.App/Features/Facts/CircuitRecordPage.cs`) is pushed from Race Detail's
   **Circuit** toolbar action. It shows a header, a **VENUE** card of fact rows from
@@ -165,7 +165,7 @@ dark-mode contrast, fitted to the app's HUD/FUI palette already encoded in `Them
 
 - **Android**: touch drag pan and pinch zoom plus the visible buttons; system Back returns to
   `CircuitRecordPage`; 48 dp targets; `INTERNET` is already declared in the manifest, so no new permission is
-  required. Mapsui 5.3.0 restored and compiled for `net11.0-android`; runtime/Ailoha verification is still open.
+  required. Mapsui 5.3.0 rendered Silverstone at `52.0786, -1.01694` (`%TEMP%/f1-map-verify-android/map.png`).
 - **Windows**: mouse drag pan, wheel zoom, Tab focus and Enter/Space on the buttons; `Mapsui.Maui` 5.3.0
   restored and rendered the OSM map at `24.4672, 54.6031` on the unpackaged
   `net11.0-windows10.0.19041.0` exe in the isolated `F1APP_DATA_DIR` lane (`%TEMP%/f1-map-verify/map9.png`).
@@ -217,8 +217,9 @@ Full evidence is in [`docs/research/2026-12-25-mapsui-circuit-location.md`](../d
       meeting platform touch targets, and shows the exact latitude/longitude text and venue label.
       (Controls and exact text verified on Windows + Android; gesture pan/zoom and button interaction still need a
       live capture.)
-- [x] `© OpenStreetMap contributors` attribution (with working copyright link) and the Jolpica data credit
-      are visible on the map page in every state; no API key or secret is introduced.
+- [ ] `© OpenStreetMap contributors` attribution (with working copyright link) and the Jolpica data credit
+      are visible on the map page in every state; no API key or secret is introduced. (Ready-state attribution
+      captured; link activation and visibility in all states not demonstrated.)
 - [ ] Loading, tile error, offline and missing/invalid coordinate states are explicit and truthful;
       coordinates, attribution and controls remain readable offline; no invented tiles, coordinates or
       circuit geometry. (View-model states and missing-coordinate page state covered; offline device capture open.)
@@ -235,8 +236,9 @@ Full evidence is in [`docs/research/2026-12-25-mapsui-circuit-location.md`](../d
       map view-model states; Windows and Android Release builds and format checks pass.
 - [ ] Windows and Android Ailoha verification with screenshot evidence passes for both themes, map
       interaction, loading/offline/error and accessibility states; iOS is reported blocked if no macOS host.
-      (Windows dark and Android light runtime screenshots captured; remaining interaction/theme/offline/accessibility
-      captures open; iOS blocked.)
+      ([Windows dark and Android light runtime screenshots](../docs/agent/findings.md#2026-12-25--unblock-wave-4-circuit-venue-location-map-mapsui--osm)
+      show ready maps. Runtime screenshots and Appium results do not establish Ailoha coverage. Gestures/buttons,
+      live theme switch, offline failure, keyboard focus and screen-reader checks remain open; iOS blocked.)
 - [x] `docs/plan.md`, the new research file and the source tables (`AGENTS.md`, `README.md`) are updated for
       the confirmed tile source; `TODOs.md` is closed out when implemented.
 
@@ -384,8 +386,8 @@ validation; add spec-specific manual checks only when required.
 
 ## Risks / Open Questions
 
-- Mapsui 5.3.0 ships `net9.0` assets; it built and rendered on Windows with `net11.0` + MAUI 11.0.20, but
-  Android runtime/Ailoha, iOS and older API-24 device behavior remain unverified. The page uses the Software
+- Mapsui 5.3.0 ships `net9.0` assets; it rendered on Windows and Android with `net11.0`, but
+  iOS and older API-24 device behavior remain unverified. The page uses the Software
   backend to avoid the known SKGLView issue with SkiaSharp 4.159.0.
 - OSM standard tiles were verified with one real request and the app User-Agent; the tile service is
   best-effort (no SLA), and offline/error state was covered by the view-model tests but still needs a device

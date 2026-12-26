@@ -29,8 +29,7 @@ client. The plan records this as a latent trap deserving a comment/guard at the 
 
 Archive races carry Jolpica rounds; Track/Timetable/OpenF1 meetings carry OpenF1 round/meeting
 numbers. `CalendarMatch` and `ArchiveRaceDetailResolver` resolve by date where a cross-provider
-detail lookup is needed. The numbering difference is recorded in `docs/plan.md` but not enforced at
-the code seam.
+detail lookup is needed. The [seam review](../docs/agent/findings.md#2026-12-25--ledger-and-future-round-guard-reconciliation) confirmed the existing comments and date-match regression coverage.
 
 ## Desired Behavior
 

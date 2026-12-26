@@ -50,7 +50,7 @@ an "overtaking" axis that is not in the data. Source: [`docs/plan.md` §3](../do
 - No change to Paddock standings ordering or selected-race semantics.
 - No schema migration, network fetch or backfill on selecting a driver or race.
 
-## Current Behavior
+## Before implementation
 
 The Paddock dossier shows the driver, team, championship context and teammate head-to-head. A
 season radar does not exist; the plan records that "overtaking" is not in the data and should not be
@@ -85,13 +85,13 @@ driver while a profile read is pending cannot let the stale read overwrite the c
   partial season, grid unavailable, zero/ties, team changes and the no-network/no-backfill path;
   existing Paddock/standings/duel tests stay green; Telemetry tests and Windows/Android Release
   builds pass.
-- [x] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
-  (Android verified 2026-12-25: unavailable state and populated 2026 Kimi Antonelli profile `23 races ... through
+- [ ] Windows and Android Ailoha UI verification with screenshot evidence passes on both platforms
+  (Android 2026-12-25: Ailoha unavailable-state capture; adb/Appium populated 2026 Kimi Antonelli profile `23 races ... through
   round 23`, `22 of 23 (95.7%)` classified finishes, `21 of 22 (95.5%)` points-finish rate, `-1.1 places`
   grid-to-finish (`unblock-04-paddock-profile.png/.xml`). Windows verified 2026-12-25 in the isolated lane:
   populated Max Verstappen 2026 profile `23 races ... through round 23 · 23 VER entries`, `19 of 23 (82.6%)`
   classified, `19 of 19 (100%)` points-finish, `-3.1 places` grid-to-finish (`f1-win-verify/paddock-04-max.png`).
-  Cold/all-retirements/grid-missing and driver-switch/stale-read variants remain unexercised.)
+  All-retirements/grid-missing and driver-switch/stale-read variants remain unexercised.)
 
 ## Edge Cases
 
@@ -178,7 +178,7 @@ on `tcp:9233`. Paddock showed Abu Dhabi Grand Prix · 2026 · 22 drivers with La
 `Cached classifications: none for 2026`, and the explicit reason `Season profile unavailable: no cached Grand
 Prix classifications for 2026.`; the card's accessible description repeated the section title, coverage and
 reason. No populated three-axis profile, grid-missing omission, all-retirements driver, driver switch or
-stale-read race was exercised. Windows Ailoha remains open.
+stale-read race was exercised in this first run.
 
 Unblock recheck later on 2026-12-25: after replacing the spoofed browser User-Agent with the honest app UA,
 Jolpica returned 200 and Paddock cached 506 real `season_results` rows for 2026 (23 rounds). The Paddock dossier
@@ -200,5 +200,4 @@ table above is the source of truth for definitions, source and coverage.
 - **Resolved 2026-12-25:** at least three honest axes exist from cached Grand Prix classifications;
   a compact text panel is used instead of a radar, with grid coverage as the limit. A season with no
   cached rows or missing grid data shows the explicit unavailable note by design.
-- Both platforms now have populated and unavailable Ailoha evidence. Remaining cold/all-retirement/grid-missing and
-  stale-read variants are edge cases, not blockers for the measured 2026 profile.
+- The [populated Android recheck](../docs/agent/findings.md#2026-12-25--unblock-wave-honest-user-agent-populated-android-states-notifications-navigation) used adb/Appium, not Ailoha. The cold-cache reason was observed; all-retirements, missing-grid and stale-read cases remain open.

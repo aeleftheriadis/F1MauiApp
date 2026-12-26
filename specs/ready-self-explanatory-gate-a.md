@@ -27,9 +27,8 @@ passing only if the intro line answers at least two. Source:
 
 ## Current Behavior
 
-Gate A and Gate B are recorded as not run in `docs/plan.md` §T.6. The app has 15 destinations and
-existing Ailoha captures/walkthrough infrastructure. Intro copy has changed in later passes, so
-Gate A must be rerun against current behavior.
+The [Gate A reconciliation](#status-reconciliation-2026-12-25) covers 15 Android and 14 Windows destinations.
+Gate B still requires five human cold reads.
 
 ## Desired Behavior
 

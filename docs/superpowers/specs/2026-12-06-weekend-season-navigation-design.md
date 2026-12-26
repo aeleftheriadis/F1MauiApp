@@ -2,6 +2,8 @@
 
 **Status: design and [implementation plan](../plans/2026-12-06-weekend-season-navigation.md) approved 2026-12-06; §T.1 must finish before navigation implementation.** Evidence: [static audit](../../research/2026-12-06-navigation-ux-review.md), [Android/Windows baseline and Spec Kit pilot](../../research/2026-12-06-replay-navigation-baseline.md). This is one navigation slice, not the four other journeys or §T.1.
 
+> **2026-12-25:** Core navigation is implemented. See the [T.8 outcomes](../plans/2026-12-22-t8-navigation-acceptance.md#closeout) for the remaining device and speech checks.
+
 ## Intent and approaches
 
 A fan should be able to open the result they just chose, intentionally start a recorded replay, and get back without finding the same session twice. A race row in Season must not silently replace what they were watching.
