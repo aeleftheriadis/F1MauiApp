@@ -5,6 +5,23 @@
 Branch `work/remaining-everything-2026-12-26`, base `ea8b561` (PR #58). This section and [the queue](../../TODOs.md)
 supersede historical checkpoints below. Keep device, managed-test and human evidence distinct. PR: [#59](https://github.com/aeleftheriadis/F1MauiApp/pull/59).
 
+### Spec Kit work — 2026-12-26
+
+Branch `001-remaining-follow-ups` (from `7ca9c32`). The Spec Kit constitution is written from `AGENTS.md`
+and the ADRs (`.specify/memory/constitution.md` 1.0.0). One feature spec,
+[`specs/001-remaining-follow-ups/spec.md`](../../specs/001-remaining-follow-ups/spec.md), covers the remaining
+locally actionable work; everything blocked in `TODOs.md` stays there.
+
+- [x] Constitution written (controller).
+- [x] Feature spec drafted: Track mode-switch race, Results return focus, app-wide loading acceptance.
+- [x] Spec Kit clarify, plan and tasks for spec 001: plan written; no requirement needed clarification; no separate
+  Spec Kit tasks file was generated (the plan's task list was worked from directly).
+- [x] Implement spec 001 on this branch: Track page generation guards and Results return focus (stories 1 and 2).
+  Story 3 (app-wide loading acceptance) not run: Python Appium client missing. Evidence in
+  [findings](findings.md#2026-12-26--spec-kit-feature-001-remaining-local-follow-ups).
+- [ ] Story 3 loading run on Windows and Android; the focused-element check for Results on Windows.
+- [ ] Commit, version bump and PR for branch `001-remaining-follow-ups` (awaiting instruction).
+
 - [x] Inventory (controller + independent reviewer): checked the queue, project plan, specs, Superpowers plans,
   research checklists, source task markers and GitHub issues. #2 is Renovate's dashboard, not approval to reopen
   nine closed updates. Do not replay historical implementation checklists or promote draft features.

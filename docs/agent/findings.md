@@ -3204,3 +3204,32 @@ disposal, Results return focus, loading Task 4) are unchanged and open.
 - `find-skills` search for MAUI/.NET performance/C#/Azure DevOps returned current official matches already installed
   (`dotnet/skills` MAUI and .NET specialists); the third-party Spec Kit skill list was redundant with the official CLI
   setup, so no additional skills were installed.
+
+## 2026-12-26 — Spec Kit feature 001: remaining local follow-ups
+
+Spec: `specs/001-remaining-follow-ups/spec.md`; plan: `specs/001-remaining-follow-ups/plan.md`; branch
+`001-remaining-follow-ups`. Constitution `.specify/memory/constitution.md` 1.0.0 written from `AGENTS.md` and the ADRs.
+
+- **Track page (P1).** `TrackMapPage` now advances its load generation on both mode switches and in `Dispose`, so
+  a Follow or Atlas load still in flight when the mode changes or the page is disposed cannot later set a status,
+  invalidate the canvas or reach the picker; the header rebuild is wrapped so a failed rebuild reports a status
+  instead of throwing out of a click handler. Check: Windows UI `SwitchingTrackModeAndReturningLeavesThePageUsable`
+  (atlas -> follow -> leave -> return). The out-of-order completion and disposal-before-release scenarios cannot be
+  produced from the UI harness; they are covered at view-model level by the existing managed Track checks and at
+  page level by source review only.
+- **Results return focus (P2).** `ResultsPage` remembers which replay link opened Timing or the map and, on Windows,
+  refocuses it when the reader pops back to Results (same pattern as `SeasonHubPage`). Check: Windows UI
+  `OpeningATimingReplayAndGoingBackReturnsToResults` (open Timing, Back, Results link present). The focused element
+  itself could not be read from the harness (the driver's focus attribute was not usable), so the focus claim rests
+  on the shared, previously observed Season Hub pattern.
+- **Loading acceptance (P3): not run.** `FactsLoadingUiChecks.py` needs the Python Appium client, which is not
+  installed in this machine's Python 3.15, and the Android build for the walkthrough was not repeated. Both themes,
+  Android 1.3x text and the cold/refused/cached refresh states remain unverified for this feature.
+
+Verification on `001-remaining-follow-ups`: Windows UI suite **9/9** (7 existing + 2 new; the first launch of the
+app under a fresh `F1APP_DATA_DIR` can outlast the driver's 12 s window search and fails with "Failed to locate
+window of the app"; a second run on the warmed folder passes), `ResultsSelectionChecks` **39/39**, Telemetry
+**531/531**, Visuals **27/27**, Windows Debug build 0 warnings/0 errors, Android Debug build 0 warnings/0 errors
+(after making the Results focus field Windows-only, which the Android build had rejected as an unused field).
+Appium 4.0.2 was started locally for the run (`appium --relaxed-security`, default base path; Git Bash rewrites a
+`--base-path /wd/hub` argument into a Windows path, so do not pass it from Git Bash).
