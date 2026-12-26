@@ -6,6 +6,7 @@ using F1App.Domain;
 using F1App.Features.Compare;
 using F1App.Features.Facts;
 using F1App.Features.PitWall;
+using F1App.Features.Races;
 using F1App.Features.Results;
 using F1App.Features.Season;
 using F1App.Features.TimingTower;
@@ -47,6 +48,7 @@ var checks = new Func<Task>[]
     CircuitMapViewModelSeasonChecks.TrackObsoleteNextSeasonReturnsNoDefault,
     CircuitMapViewModelSeasonChecks.TrackNewSeasonLoadSupersedesPendingSeasonBeforeSelection,
     CircuitMapViewModelSeasonChecks.TrackCurrentCatalogueRefusalSettles,
+    CircuitMapViewModelSeasonChecks.TrackCatalogueRefusalKeepsTheLoadedCircuitAndNamesIt,
     CircuitMapViewModelSeasonChecks.TrackObsoleteOutlineFailureKeepsActiveSelectionLoading,
     ArchiveViewModelChecks.ArchiveDoesNotClaimNoMatchesBeforeFirstRead,
     ArchiveViewModelChecks.ArchiveLoadRejectsReentryFromStartupStatus,
@@ -55,6 +57,12 @@ var checks = new Func<Task>[]
     ArchiveViewModelChecks.ArchiveFailedInitialReadCanRecoverOnRetry,
     ArchiveViewModelChecks.ArchiveNormalisedToggleUsesCachedReadAndPreservesOfficialRecords,
     ArchiveViewModelChecks.ArchiveDownloadKeepsSeedRowsAndReportsProgressAndRefusal,
+    PositionChartChecks.Pre2023ExplainsCoverageWithoutRequests,
+    PositionChartChecks.RestrictedPositionsExplainLiveSession,
+    PositionChartChecks.ThrottledPositionsShowRetryDelay,
+    PositionChartChecks.EmptyPositionsExplainMissingSamples,
+    PositionChartChecks.FailedPositionsReportProviderReason,
+    PositionChartChecks.SwitchingRaceCancelsPositionsAndIgnoresLateResponse,
     CircuitVenueChecks.VenueExposesMapOnlyWithPublishedCoordinates,
     CircuitVenueChecks.MapViewModelReportsLoadingReadyFailureAndMissingStates,
 };
@@ -580,6 +588,10 @@ sealed class Fixture : IAsyncDisposable
     public ResultsTransport Transport { get; } = new();
 
     public ResultsViewModel CreateResultsViewModel() => new(Selection, _timing, _runner, _client, _jolpica, _time);
+
+    public RaceDetailViewModel RaceDetail() => new(_jolpica, new OpenF1RaceDetailSource(null, _time),
+        new LapChartService(new JolpicaLapTimesClient(_http, _gate), null, _time),
+        new PositionChartService(_client), new RaceConditionsClient(_client), _time);
 
     public CircuitMapViewModel Track()
     {
