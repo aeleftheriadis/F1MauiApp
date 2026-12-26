@@ -114,6 +114,11 @@ public sealed class InteractionTests : IDisposable
         back!.Click();
         var returned = AwaitById("results.replay.timing");
         Assert.True(returned is not null, "going back from Timing did not return to Results");
+
+        // The link that opened Timing must hold keyboard focus again after the Back.
+        var focus = returned!.GetAttribute("HasKeyboardFocus");
+        Assert.True(string.Equals(focus, "True", StringComparison.OrdinalIgnoreCase),
+            $"the timing link that opened Timing did not regain keyboard focus (HasKeyboardFocus='{focus}')");
     }
 
     [Fact]
