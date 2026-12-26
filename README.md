@@ -4,7 +4,7 @@ A desktop-and-phone Formula 1 companion that replays recorded sessions, shows th
 computes its record book — built entirely on **public, keyless data**, and honest about what that data does and does
 not contain.
 
-**Status: alpha.** `0.4.3-alpha.N`, distributed as a GitHub prerelease (Android APK, Windows folder, optional iOS
+**Status: alpha.** `0.4.4-alpha.N`, distributed as a GitHub prerelease (Android APK, Windows folder, optional iOS
 simulator build). There is no store listing and no stable release yet.
 
 ## Install the private alpha
@@ -202,7 +202,7 @@ They are not part of the test suite: they need the network. CI compiles them so 
 | `release-alpha.yml` | every **push to `master`**, a `v*` tag, or manually | the same tests, then Android APK (signed with the repository keystore), Windows zip (no MSIX), optional iOS simulator build — published as a **prerelease**. A red test publishes nothing |
 
 Every PR to `master` bumps the base version. Workflows derive the published version from it and never hand-edit
-the suffix: `0.4.3-alpha.<run number>`. Details and the known gaps in
+the suffix: `0.4.4-alpha.<run number>`. Details and the known gaps in
 [`docs/deploy/ci.md`](docs/deploy/ci.md).
 
 ### The rules that shape the code

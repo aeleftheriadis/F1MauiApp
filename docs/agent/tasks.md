@@ -2,6 +2,17 @@
 
 ## Remaining work review — 2026-12-26
 
+### Spec Kit feature 002 — 2026-12-26
+
+Branch `002-loading-acceptance-completion` from `2315094`. Spec, plan and tasks in
+`specs/002-loading-acceptance-completion/`. Evidence in
+[findings](findings.md#2026-12-26--spec-kit-feature-002-android-loading-acceptance-in-both-themes-and-at-13x).
+
+- [x] Android fixture walkthrough passed (light, dark, 1.3x text) on `emulator-5576`.
+- [x] Track page-level race: no deterministic seam; recorded what covers it instead (view-model checks and the
+  Windows UI mode-switch flow).
+- [x] Committed, bumped to 0.4.4, opened PR [#62](https://github.com/aeleftheriadis/F1MauiApp/pull/62).
+
 Branch `work/remaining-everything-2026-12-26`, base `ea8b561` (PR #58). This section and [the queue](../../TODOs.md)
 supersede historical checkpoints below. Keep device, managed-test and human evidence distinct. PR: [#59](https://github.com/aeleftheriadis/F1MauiApp/pull/59).
 
@@ -24,8 +35,9 @@ locally actionable work; everything blocked in `TODOs.md` stays there.
 - [x] Windows focus check: measured with the Wincore `HasKeyboardFocus` property (True with the fix, False without
   it). Android UI suite: 7/7 on emulator-5576 with the current Debug APK. Evidence in
   [findings](findings.md#follow-up-on-the-two-unverified-items--2026-12-26-evening).
-- [ ] Story 3 Android walkthrough, both themes and Android 1.3x text.
-- [x] Committed, bumped to 0.4.3, opened PR [#61](https://github.com/aeleftheriadis/F1MauiApp/pull/61).
+- [x] Story 3 Android walkthrough, both themes and Android 1.3x text: done under Spec Kit feature 002
+  ([specs/002](../specs/002-loading-acceptance-completion/spec.md)).
+- [x] Committed, bumped to 0.4.3, opened PR [#61](https://github.com/aeleftheriadis/F1MauiApp/pull/61) (merged `2315094`).
 
 - [x] Inventory (controller + independent reviewer): checked the queue, project plan, specs, Superpowers plans,
   research checklists, source task markers and GitHub issues. #2 is Renovate's dashboard, not approval to reopen
