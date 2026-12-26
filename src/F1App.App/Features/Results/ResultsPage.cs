@@ -18,6 +18,9 @@ public sealed class ResultsPage : ContentPage
     private bool _contextLoaded;
     private bool _settingDefaultSession;
     private CancellationTokenSource? _visit;
+#if WINDOWS
+    private (Page Child, Button Link)? _replayReturn;
+#endif
 
     private readonly WidthSwitch _width;
 
@@ -194,12 +197,18 @@ public sealed class ResultsPage : ContentPage
             {
                 timingPage.SetReplayContext(_viewModel.ReplayGeneration);
                 await Shell.Current.Navigation.PushAsync(timingPage);
+#if WINDOWS
+                RememberReturn(timingPage, _timingButton);
+#endif
             }
             else if (!timing
                 && _services.GetService(typeof(TrackMap.TrackMapPage)) is TrackMap.TrackMapPage mapPage)
             {
                 mapPage.SetReplayContext(_viewModel.ReplayGeneration);
                 await Shell.Current.Navigation.PushAsync(mapPage);
+#if WINDOWS
+                RememberReturn(mapPage, _mapButton);
+#endif
             }
         }
         catch (Exception exception)
@@ -208,6 +217,40 @@ public sealed class ResultsPage : ContentPage
             Diagnostics.Write("PAGE", exception, "results -> replay view");
         }
     }
+
+#if WINDOWS
+    private void RememberReturn(Page child, Button link)
+    {
+        if (Shell.Current.CurrentPage == child)
+        {
+            _replayReturn = (child, link);
+        }
+    }
+
+    protected override void OnNavigatedTo(NavigatedToEventArgs args)
+    {
+        base.OnNavigatedTo(args);
+
+        var target = _replayReturn;
+        _replayReturn = null;
+        // Only a Back from the replay child this page opened returns focus to the link that opened it.
+        if (target is not { } origin || args.PreviousPage != origin.Child
+            || args.NavigationType is not (NavigationType.Pop or NavigationType.PopToRoot))
+        {
+            return;
+        }
+
+        // Let WinUI finish arranging the retained list before asking for focus (as Season Hub does).
+        Dispatcher.Dispatch(() =>
+        {
+            if (Shell.Current?.CurrentPage == this && origin.Link.IsLoaded && origin.Link.Window == Window
+                && origin.Link.IsVisible && origin.Link.IsEnabled)
+            {
+                origin.Link.Focus();
+            }
+        });
+    }
+#endif
 
     private async Task LoadAsync(bool reload = false)
     {
