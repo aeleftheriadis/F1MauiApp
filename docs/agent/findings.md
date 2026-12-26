@@ -3267,3 +3267,27 @@ a Python Appium package. The owner pointed this out; the entry below records the
   today, not 5554) and ran `F1APP_UDID=emulator-5576 dotnet test tests/F1App.UITests.Android`: **7/7 passed**
   (3 SmokeTests, 4 InteractionTests). The Android Track page does not use the Windows-only focus code; the shared
   `TrackMapPage` generation guards are compiled and exercised by the existing Track atlas flow.
+
+## 2026-12-26 — Spec Kit feature 002: Android loading acceptance in both themes and at 1.3x
+
+Spec: `specs/002-loading-acceptance-completion/spec.md`; branch `002-loading-acceptance-completion` from `2315094`.
+Fixture APK built from the branch (`-p:FactsLoadingUiTest=true -p:EmbedAssembliesIntoApk=true`, separate
+`--artifacts-path` with its own locked restore; package `org.f1telemetry.factsuitest`) and installed on
+`emulator-5576`. The main app was running on agent port 9233, so the fixture process took 9234; the port was read
+from logcat filtered to the fixture's pid. `FactsLoadingUiChecks.py --serial emulator-5576 --port <port>`:
+
+- **Light (default):** exit 0, both checks passed (`FactsColdLoadReplacesSkeletonWithProviderFailure`,
+  `FactsRefreshKeepsCachedChampionsVisible (source Jolpica · cached Sat 26 Dec · 20:23)`).
+- **Dark** (`adb shell cmd uimode night yes`): exit 0, both checks passed; the cold-refusal capture is dark with
+  the refusal and Refresh visible.
+- **1.3x text** (`settings put system font_scale 1.3`, night off): exit 0, both checks passed; the cached-refused
+  capture shows the rows wrapped and the status line in full (`showing cached champions · champions unavailable:
+  provider blocked the request (HTTP 403) · source Jolpica · cached Sat 26 Dec · 20:25`), not clipped.
+- Emulator restored afterwards (`font_scale` 1.0, night mode no), fixture app uninstalled, forwards removed.
+
+**Track page-level race: not made deterministic.** `TrackMapPage` cannot be constructed in the managed check
+runner (no page is constructed there, and the app assembly grants no internals); the out-of-order completion and
+disposal-before-release scenarios cannot be produced from the Appium harness either. What covers them: the
+view-model checks in `CircuitMapViewModelSeasonChecks` (stale outline failure, stale catalogue success/refusal/
+agreement/next-season) and the Windows UI flow `SwitchingTrackModeAndReturningLeavesThePageUsable` (atlas, follow,
+leave, return still usable). The page itself invalidates `_loadGeneration` on both mode switches and in `Dispose`.
