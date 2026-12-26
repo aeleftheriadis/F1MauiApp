@@ -101,8 +101,8 @@ The `version` job branches on `GITHUB_REF_TYPE`, not the event name:
 * a tag ref (tag push or manual dispatch on a tag) supplies the build version after stripping a leading `v`, if
   present. The release step then adds `v` back: `v0.1.1-alpha.7` keeps its release tag, while a manual dispatch on
   `0.1.1-alpha.7` also releases under `v0.1.1-alpha.7`;
-* a branch ref (`master` push or manual dispatch on a branch) builds with `0.4.3-alpha.<run number>`
-  and releases under `v0.4.3-alpha.<run number>`.
+* a branch ref (`master` push or manual dispatch on a branch) builds with `0.4.4-alpha.<run number>`
+  and releases under `v0.4.4-alpha.<run number>`.
 
 Keep the base version in sync in `env.BASE_VERSION` in both `release-alpha.yml` and `private-alpha.yml`, and in
 `ApplicationDisplayVersion` in the csproj. The rule is in `AGENTS.md`.
