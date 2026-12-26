@@ -3187,3 +3187,20 @@ beside it); Android Debug build 0 warnings/0 errors). Not verified on a device: 
 refusal (OpenF1 `401` only during a live session; a partial Jolpica refusal cannot be forced), so the Ailoha
 evidence for the two new status strings is open. The reviewer's P2 items (narrower Follow/Atlas race with
 disposal, Results return focus, loading Task 4) are unchanged and open.
+
+## 2026-12-26 — Microsoft Spec Kit Pi integration and Nightmanager removed
+
+- Removed the Pi extension `npm:nightmanager` with `pi remove`; the settings entry and package directory are gone. No
+  project Nightmanager docs, queue entries or historical findings were changed.
+- Installed `specify-cli==1.5.1` from PyPI into the Python 3.15 user site (`%APPDATA%\Python\Python315\Scripts`) and
+  added that directory to the User PATH. `specify --version` resolves from a refreshed user environment; new shells
+  pick it up. Upstream latest release checked as `v1.5.1` (2026-12-15).
+- Initialized the repository with `specify init --here --force --integration pi --script py --non-interactive`. It
+  created 28 files under `.specify/` and 9 prompts under `.pi/prompts/speckit.*.md`; `.specify/integration.json` selects
+  `pi` with Python scripts. `specify integration status` reports OK, with 0 modified, missing, invalid or unchecked
+  managed files. No existing tracked project file was modified; both directories are added in the setup PR. The generated
+  `.specify/memory/constitution.md` is still the placeholder template, so the first Spec Kit action should be
+  `/speckit.constitution`; no feature spec, plan or task was generated.
+- `find-skills` search for MAUI/.NET performance/C#/Azure DevOps returned current official matches already installed
+  (`dotnet/skills` MAUI and .NET specialists); the third-party Spec Kit skill list was redundant with the official CLI
+  setup, so no additional skills were installed.

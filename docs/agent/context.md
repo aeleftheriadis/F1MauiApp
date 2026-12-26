@@ -5,6 +5,7 @@ Data-source rules and per-source limits live in `AGENTS.md` (project root); arch
 decisions in `docs/adr.md`, the value-ordered work list in `docs/plan.md` (that file is the execution ledger:
 items are marked done as they land).
 
+- [Agent tooling (2026-12-26)](findings.md#2026-12-26--microsoft-spec-kit-pi-integration-and-nightmanager-removed): removed the Pi Nightmanager extension; installed Spec Kit CLI 1.5.1 and initialized `.specify/` plus `.pi/prompts/` with the Pi integration (`--script py`). The constitution is still the placeholder; next step is `/speckit.constitution` before the first feature.
 - [Remaining work sweep (2026-12-25)](findings.md#2026-12-25--remaining-work-sweep): eight reviewed implementations
   merged in PR #52 (`0a9b403`) (Track guards, Race Detail position changes, Archive normalised points, Paddock season
   profile, Android session reminders, What-if calculator, Windows UI interaction tests, loading-feedback reconciliation).
@@ -63,7 +64,7 @@ items are marked done as they land).
   generation guard are implemented. The [residual evidence](findings.md#2026-12-21--contextual-navigation-residual-evidence)
   records forced replacement, Back and two recorded races on both platforms. Future rows, Android Season Detail
   and native focus/speech remain open; see [tasks](tasks.md).
-  No repo adoption of Spec Kit.
+  No repo adoption of Spec Kit for the 2026-12-06 navigation work; see the [2026-12-26 Spec Kit setup](findings.md#2026-12-26--microsoft-spec-kit-pi-integration-and-nightmanager-removed).
 - [Critical UX and race context](../plan.md#t9-critical-ux-and-race-context) is the owner’s current priority.
   [Baseline and screenshots](findings.md#2026-12-19--critical-ux-baseline) cover Pit Wall, Paddock, Season and
   Weekend. The shared race-selection contract must be settled before multiple screens implement it independently.

@@ -22,6 +22,10 @@ supersede historical checkpoints below. Keep device, managed-test and human evid
   optional backfill budget and unscoped record/label proposals. Live capture requires an actual permitted session.
 - [ ] Controller + reviewer: integrate the evidence and verify the combined unstaged diff.
 
+## Environment setup — 2026-12-26
+
+- [x] Removed the retired Pi `npm:nightmanager` extension; installed Spec Kit CLI 1.5.1 and initialized the Pi integration (`--script py`) with 28 `.specify/` files and 9 `.pi/prompts/speckit.*.md` prompts. `specify integration status` is OK; no tracked files changed. Open next step: replace the placeholder constitution via `/speckit.constitution` before the first feature. See [findings](findings.md#2026-12-26--microsoft-spec-kit-pi-integration-and-nightmanager-removed).
+
 **Plan closeout corrected 2026-12-19:** independent review reopened three narrow verification gates in `docs/plan.md`
 (T.9 Paddock sprint/selection-load tests, T.9 light/large-text/Android focus-press evidence, T.10 full child-screen/
 state inventory). All three were closed on 2026-12-19; remaining `[~]` items below are external/human/optional, deliberately deferred decisions, or evidence follow-ups on the now-implemented §T.8 Task 3/4 core flows. See [findings](findings.md#2026-12-19--f1db-offline-detail-and-weekend-source-label).
