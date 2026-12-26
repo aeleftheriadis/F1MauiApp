@@ -911,3 +911,15 @@ Branch `work/circuit-location-map` from `master` `7baba2c`; evidence in findings
 - [ ] Remaining: live theme switch on open map, offline/airplane-mode tile-failure screenshot, iOS blocked on non-macOS
   host; Android ANR needed one `adb shell input tap` dismiss before launch (emulator-only).
 
+
+### Spec Kit feature 003 — 2026-12-26
+
+Branch `003-venue-map-acceptance` from `817dee6`. Spec, plan and tasks in `specs/003-venue-map-acceptance/`.
+Evidence in [findings](findings.md#2026-12-26--spec-kit-feature-003-venue-map-acceptance-on-android).
+
+- [x] Android: reached the venue map; zoom in/out, centre on pin and pan work; live dark → light switch on the open
+  map keeps the zoomed view; offline shows the honest tile failure with coordinates, attribution and controls, and
+  recovers when the network returns. No production code changed.
+- [ ] Still open: pinch-zoom, copyright-link activation, Windows live theme/offline repeat, keyboard focus,
+  screen reader, large text.
+- [x] Committed, bumped to 0.4.5, opened PR [#63](https://github.com/aeleftheriadis/F1MauiApp/pull/63).

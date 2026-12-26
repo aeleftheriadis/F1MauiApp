@@ -3291,3 +3291,29 @@ disposal-before-release scenarios cannot be produced from the Appium harness eit
 view-model checks in `CircuitMapViewModelSeasonChecks` (stale outline failure, stale catalogue success/refusal/
 agreement/next-season) and the Windows UI flow `SwitchingTrackModeAndReturningLeavesThePageUsable` (atlas, follow,
 leave, return still usable). The page itself invalidates `_loadGeneration` on both mode switches and in `Dispose`.
+
+## 2026-12-26 — Spec Kit feature 003: venue map acceptance on Android
+
+Spec: `specs/003-venue-map-acceptance/spec.md`; branch `003-venue-map-acceptance` from `817dee6`. Debug APK built
+from the branch and installed on `emulator-5576`; the main app's Ailoha agent on 9233 was driven with the `ailoha`
+CLI and its HTTP tree. Screenshots via `adb exec-out screencap -p` (the reliable path for the Skia canvas).
+
+- **Reached the map** through Archive → search "British" → 2026 British Grand Prix → Race toolbar `Circuit` →
+  `circuit.open-map`; ready status `map ready · OpenStreetMap tiles`, Silverstone `52.0786, -1.01694`.
+- **Controls and gesture:** `Zoom in` zoomed (capture differs), `Zoom out` restored, `Centre on pin` recentred after
+  a pan; an `input swipe` inside the map moved the view. Pinch-zoom was not exercised (no multitouch gesture tool
+  here).
+- **Live theme switch:** zoomed in, then `adb shell cmd uimode night yes` while the map page was open: the page
+  turned dark, the same zoomed map stayed, controls/coordinates/status unchanged; `night no` returned to the light
+  page with the same view. No app exception in logcat or `files/logs/app.log` (only a pre-existing Glide warning
+  that the `Circuit` ToolbarItem icon name is not an image file).
+- **Offline tile failure:** went back to the Circuit page, removed `cache/osm-tiles`, enabled airplane mode and
+  reopened the map. Status read `map tiles unavailable — showing published coordinates only (Connection failure)`;
+  the map area was empty (no invented tiles), the pin/label, exact LAT/LON, attribution and controls stayed
+  visible. Airplane mode off and tapping `Zoom in` brought tiles back and status returned to
+  `map ready · OpenStreetMap tiles`. Emulator restored (airplane off, night mode no).
+- **Not verified in this run:** pinch-zoom, copyright-link activation, Windows live theme switch or offline
+  capture, keyboard focus, screen reader, large text. Those boxes stay unchecked in
+  `specs/ready-circuit-location-map.md` with the updated notes.
+
+No production code changed, so the existing suites were not re-run.
