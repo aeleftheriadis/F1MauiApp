@@ -215,20 +215,24 @@ Full evidence is in [`docs/research/2026-12-25-mapsui-circuit-location.md`](../d
       with a labelled pin at that coordinate; no additional provider request is made for the location.
 - [ ] The map supports pan/zoom gestures and visible **Zoom in**, **Zoom out** and **Centre on pin** buttons
       meeting platform touch targets, and shows the exact latitude/longitude text and venue label.
-      (Controls and exact text verified on Windows + Android; gesture pan/zoom and button interaction still need a
-      live capture.)
+      (Controls and exact text verified on Windows + Android. 2026-12-26 Android live run: pan swipe moved the map,
+      Zoom in zoomed, Zoom out restored, Centre on pin recentred; pinch-zoom not exercised.)
 - [ ] `© OpenStreetMap contributors` attribution (with working copyright link) and the Jolpica data credit
       are visible on the map page in every state; no API key or secret is introduced. (Ready-state attribution
-      captured; link activation and visibility in all states not demonstrated.)
+      captured; 2026-12-26 Android: attribution visible in ready, dark and offline states. Copyright-link
+      activation and Windows offline visibility not demonstrated.)
 - [ ] Loading, tile error, offline and missing/invalid coordinate states are explicit and truthful;
       coordinates, attribution and controls remain readable offline; no invented tiles, coordinates or
-      circuit geometry. (View-model states and missing-coordinate page state covered; offline device capture open.)
+      circuit geometry. (View-model states, missing-coordinate page state and 2026-12-26 Android offline capture:
+      empty map, pin/label, exact LAT/LON, attribution, controls and `map tiles unavailable — showing published
+      coordinates only (Connection failure)` all shown, and ready status returned after the network came back.)
 - [ ] Accessibility: Level 1 heading, descriptive entry/map/control labels and hints, live status
       announcements, Windows keyboard focus, reduced-motion-safe behaviour, and no location permission.
       (UIA tree/description and labels verified; keyboard focus and screen-reader pass open.)
 - [ ] Light and dark palettes use existing tokens/surfaces, rebuild on theme change without leaking or
       re-parenting the map control, and keep pin/label/control contrast readable. (Windows dark and Android light
-      screenshots captured; live theme toggle open.)
+      screenshots captured; 2026-12-26 Android live switch dark → light on the open map kept the same zoomed view,
+      controls, pin and status with no exception. Windows live switch not exercised.)
 - [x] Research doc records the verified Mapsui package and tile source (base URL, no key, usage/limit,
       coverage, attribution/licence, User-Agent) before the package/source is added; per-host lockfiles and
       central package management stay clean.
@@ -238,7 +242,10 @@ Full evidence is in [`docs/research/2026-12-25-mapsui-circuit-location.md`](../d
       interaction, loading/offline/error and accessibility states; iOS is reported blocked if no macOS host.
       ([Windows dark and Android light runtime screenshots](../docs/agent/findings.md#2026-12-25--unblock-wave-4-circuit-venue-location-map-mapsui--osm)
       show ready maps. Runtime screenshots and Appium results do not establish Ailoha coverage. Gestures/buttons,
-      live theme switch, offline failure, keyboard focus and screen-reader checks remain open; iOS blocked.)
+      live theme switch, offline failure, keyboard focus and screen-reader checks remain open; iOS blocked.
+      2026-12-26 Android run via Ailoha + adb screencap closed pan/buttons, live theme switch, offline failure
+      and recovery, with captures; Windows repeat, pinch-zoom, copyright-link activation, keyboard focus,
+      screen-reader and large-text checks remain open.)
 - [x] `docs/plan.md`, the new research file and the source tables (`AGENTS.md`, `README.md`) are updated for
       the confirmed tile source; `TODOs.md` is closed out when implemented.
 
