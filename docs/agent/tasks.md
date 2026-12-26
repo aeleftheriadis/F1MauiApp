@@ -3,7 +3,7 @@
 ## Remaining work review — 2026-12-26
 
 Branch `work/remaining-everything-2026-12-26`, base `ea8b561` (PR #58). This section and [the queue](../../TODOs.md)
-supersede historical checkpoints below. Keep device, managed-test and human evidence distinct.
+supersede historical checkpoints below. Keep device, managed-test and human evidence distinct. PR: [#59](https://github.com/aeleftheriadis/F1MauiApp/pull/59).
 
 - [x] Inventory (controller + independent reviewer): checked the queue, project plan, specs, Superpowers plans,
   research checklists, source task markers and GitHub issues. #2 is Renovate's dashboard, not approval to reopen
