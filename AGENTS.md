@@ -78,9 +78,10 @@ locations in sync:
 - `.github/workflows/release-alpha.yml` — `env.BASE_VERSION`
 - `.github/workflows/private-alpha.yml` — `env.BASE_VERSION`
 
-Bump the patch (`0.1.1` → `0.1.2`) for fixes and chores, and the minor (`0.1.x` → `0.2.0`) for user-facing
-features. Update current-version references in `README.md` and `docs/deploy/ci.md` in the same PR; leave
-historical records (ADR evidence, past releases, test fixtures) unchanged.
+Bump the patch (the last number, for example `0.4.2` → `0.4.3`) for fixes and chores, and the minor (the middle
+number, for example `0.4.2` → `0.5.0`) for user-facing features. Update current-version references in `README.md` and
+`docs/deploy/ci.md` in the same PR; leave historical records (ADR evidence, past releases, test fixtures) unchanged.
+Start from the version the csproj currently carries; do not copy the examples above.
 
 ## Required UI verification with Ailoha
 
@@ -127,3 +128,10 @@ The five canonical roles, with the default strings kept as-is: `needs-triage`, `
 
 Single-context: one vocabulary for the repo, ADRs in the single `docs/adr.md` file, and `docs/plan.md` as the measured
 record of what exists and why. See `docs/agents/domain.md`.
+
+### Spec Kit
+
+Spec Kit (CLI 1.5.1, Pi integration) is installed: scripts in `.specify/`, prompts as `/speckit.<step>`.
+Order: constitution, then specify, clarify, plan, tasks, implement, one `specs/NNN-<feature>/` folder per feature.
+The project's own specs in `specs/ready-*.md` and `specs/draft-*.md` stay where they are. See the
+[2026-12-26 setup note](docs/agent/findings.md#2026-12-26--microsoft-spec-kit-pi-integration-and-nightmanager-removed).

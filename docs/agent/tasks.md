@@ -5,6 +5,28 @@
 Branch `work/remaining-everything-2026-12-26`, base `ea8b561` (PR #58). This section and [the queue](../../TODOs.md)
 supersede historical checkpoints below. Keep device, managed-test and human evidence distinct. PR: [#59](https://github.com/aeleftheriadis/F1MauiApp/pull/59).
 
+### Spec Kit work — 2026-12-26
+
+Branch `001-remaining-follow-ups` (from `7ca9c32`). The Spec Kit constitution is written from `AGENTS.md`
+and the ADRs (`.specify/memory/constitution.md` 1.0.0). One feature spec,
+[`specs/001-remaining-follow-ups/spec.md`](../../specs/001-remaining-follow-ups/spec.md), covers the remaining
+locally actionable work; everything blocked in `TODOs.md` stays there.
+
+- [x] Constitution written (controller).
+- [x] Feature spec drafted: Track mode-switch race, Results return focus, app-wide loading acceptance.
+- [x] Spec Kit clarify, plan and tasks for spec 001: plan written; no requirement needed clarification; no separate
+  Spec Kit tasks file was generated (the plan's task list was worked from directly).
+- [x] Implement spec 001 on this branch: Track page generation guards and Results return focus (stories 1 and 2).
+  Story 3, Windows part: `FactsLoadingUiChecks.py` passed on the fixture build (cold refusal, cached refresh,
+  refused refresh). Corrected 2026-12-26: the script uses only the Python standard library and the `ailoha` CLI,
+  not a Python Appium package. Evidence in
+  [findings](findings.md#2026-12-26--spec-kit-feature-001-remaining-local-follow-ups) and the correction below it.
+- [x] Windows focus check: measured with the Wincore `HasKeyboardFocus` property (True with the fix, False without
+  it). Android UI suite: 7/7 on emulator-5576 with the current Debug APK. Evidence in
+  [findings](findings.md#follow-up-on-the-two-unverified-items--2026-12-26-evening).
+- [ ] Story 3 Android walkthrough, both themes and Android 1.3x text.
+- [x] Committed, bumped to 0.4.3, opened PR [#61](https://github.com/aeleftheriadis/F1MauiApp/pull/61).
+
 - [x] Inventory (controller + independent reviewer): checked the queue, project plan, specs, Superpowers plans,
   research checklists, source task markers and GitHub issues. #2 is Renovate's dashboard, not approval to reopen
   nine closed updates. Do not replay historical implementation checklists or promote draft features.

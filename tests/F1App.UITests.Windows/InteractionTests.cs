@@ -81,6 +81,47 @@ public sealed class InteractionTests : IDisposable
     }
 
     [Fact]
+    public void SwitchingTrackModeAndReturningLeavesThePageUsable()
+    {
+        OpenDestination("Circuit", "Track");
+        var atlas = AwaitById("TrackAtlasMode");
+        Assert.True(atlas is not null, "the Track screen did not offer the Circuit atlas mode");
+        atlas!.Click();
+        var follow = AwaitById("TrackFollowMode");
+        Assert.True(follow is not null, "the Circuit atlas mode did not offer following the selected race");
+        follow!.Click();
+        Assert.True(AwaitById("TrackAtlasMode") is not null, "Track did not return to following the selected race");
+
+        // Leaving disposes or hides the page while a load may still be running; returning must find it usable.
+        OpenDestination("Championship", "Results");
+        OpenDestination("Circuit", "Track");
+        Assert.True(AwaitById("TrackAtlasMode") is not null, "Track was not usable after leaving and returning");
+    }
+
+    [Fact]
+    public void OpeningATimingReplayAndGoingBackReturnsToResults()
+    {
+        OpenDestination("Championship", "Results");
+        PressReplay();
+        var timing = FindOrNullById("results.replay.timing");
+        Assert.True(timing is not null, "the accepted replay did not expose a timing link");
+        timing!.Click();
+        Thread.Sleep(TimeSpan.FromSeconds(2));
+        Assert.False(PresentById("results.replay.timing"), "the timing link was still on screen after opening Timing");
+
+        var back = FindByNameOrNull("Back");
+        Assert.True(back is not null, "the Timing page did not expose a Back button");
+        back!.Click();
+        var returned = AwaitById("results.replay.timing");
+        Assert.True(returned is not null, "going back from Timing did not return to Results");
+
+        // The link that opened Timing must hold keyboard focus again after the Back.
+        var focus = returned!.GetAttribute("HasKeyboardFocus");
+        Assert.True(string.Equals(focus, "True", StringComparison.OrdinalIgnoreCase),
+            $"the timing link that opened Timing did not regain keyboard focus (HasKeyboardFocus='{focus}')");
+    }
+
+    [Fact]
     public void SearchingTheArchiveEmptiesTheRaceListAndClearingItBringsItBack()
     {
         OpenDestination("Championship", "Archive");

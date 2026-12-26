@@ -221,8 +221,23 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _canvas.PaintSurface -= OnPaintSurface;
         _markerTimer.Stop();
+        // A load still in flight belongs to a page that no longer exists.
+        _loadGeneration++;
         _renderer.Dispose();
         _disposed = true;
+    }
+
+    private void RebuildContent()
+    {
+        try
+        {
+            Content = BuildContent();
+        }
+        catch (Exception exception)
+        {
+            _viewModel.Status = $"could not rebuild the track page: {exception.GetType().Name}";
+            Diagnostics.Write("PAGE", exception, "track page rebuild");
+        }
     }
 
     private async Task LoadAsync()
@@ -345,8 +360,9 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         {
             _atlasMode = true;
             _loaded = true;
+            _loadGeneration++;
             _picker.SelectedIndex = -1;
-            Content = BuildContent();
+            RebuildContent();
             _ = LoadAsync();
         };
 
@@ -387,7 +403,8 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         follow.Clicked += (_, _) =>
         {
             _atlasMode = false;
-            Content = BuildContent();
+            _loadGeneration++;
+            RebuildContent();
             _ = LoadSelectedRaceAsync();
         };
 

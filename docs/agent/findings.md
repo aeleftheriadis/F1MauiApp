@@ -3204,3 +3204,66 @@ disposal, Results return focus, loading Task 4) are unchanged and open.
 - `find-skills` search for MAUI/.NET performance/C#/Azure DevOps returned current official matches already installed
   (`dotnet/skills` MAUI and .NET specialists); the third-party Spec Kit skill list was redundant with the official CLI
   setup, so no additional skills were installed.
+
+## 2026-12-26 — Spec Kit feature 001: remaining local follow-ups
+
+Spec: `specs/001-remaining-follow-ups/spec.md`; plan: `specs/001-remaining-follow-ups/plan.md`; branch
+`001-remaining-follow-ups`. Constitution `.specify/memory/constitution.md` 1.0.0 written from `AGENTS.md` and the ADRs.
+
+- **Track page (P1).** `TrackMapPage` now advances its load generation on both mode switches and in `Dispose`, so
+  a Follow or Atlas load still in flight when the mode changes or the page is disposed cannot later set a status,
+  invalidate the canvas or reach the picker; the header rebuild is wrapped so a failed rebuild reports a status
+  instead of throwing out of a click handler. Check: Windows UI `SwitchingTrackModeAndReturningLeavesThePageUsable`
+  (atlas -> follow -> leave -> return). The out-of-order completion and disposal-before-release scenarios cannot be
+  produced from the UI harness; they are covered at view-model level by the existing managed Track checks and at
+  page level by source review only.
+- **Results return focus (P2).** `ResultsPage` remembers which replay link opened Timing or the map and, on Windows,
+  refocuses it when the reader pops back to Results (same pattern as `SeasonHubPage`). Check: Windows UI
+  `OpeningATimingReplayAndGoingBackReturnsToResults` (open Timing, Back, Results link present). The focused element
+  itself could not be read from the harness (the driver's focus attribute was not usable), so the focus claim rests
+  on the shared, previously observed Season Hub pattern.
+- **Loading acceptance (P3): not run.** `FactsLoadingUiChecks.py` needs the Python Appium client, which is not
+  installed in this machine's Python 3.15, and the Android build for the walkthrough was not repeated. Both themes,
+  Android 1.3x text and the cold/refused/cached refresh states remain unverified for this feature.
+
+Verification on `001-remaining-follow-ups`: Windows UI suite **9/9** (7 existing + 2 new; the first launch of the
+app under a fresh `F1APP_DATA_DIR` can outlast the driver's 12 s window search and fails with "Failed to locate
+window of the app"; a second run on the warmed folder passes), `ResultsSelectionChecks` **39/39**, Telemetry
+**531/531**, Visuals **27/27**, Windows Debug build 0 warnings/0 errors, Android Debug build 0 warnings/0 errors
+(after making the Results focus field Windows-only, which the Android build had rejected as an unused field).
+Appium 4.0.2 was started locally for the run (`appium --relaxed-security`, default base path; Git Bash rewrites a
+`--base-path /wd/hub` argument into a Windows path, so do not pass it from Git Bash).
+
+### Correction and Windows loading run — 2026-12-26
+
+**Correction:** the two entries above said the loading walkthrough was not run because
+`FactsLoadingUiChecks.py` needs "the Python Appium client". That was wrong: the script imports only the Python
+standard library (`urllib` for Ailoha's HTTP API, `subprocess` for the `ailoha` CLI and `adb`) and never needed
+a Python Appium package. The owner pointed this out; the entry below records the run it unblocked.
+
+- **Windows, fixture build (`-p:FactsLoadingUiTest=true`, separate `--artifacts-path`, package
+  `org.f1telemetry.factsuitest`).** The build needed its own `dotnet restore --locked-mode --artifacts-path` first.
+  The started app's Ailoha agent listened on `127.0.0.1:9233` (not the documented 11233; the port was read from
+  `netstat`). Run: `py tests/F1App.UITests.Windows/FactsLoadingUiChecks.py --port 9233 --output <dir>`; exit 0.
+  - `PASS FactsColdLoadReplacesSkeletonWithProviderFailure`: the skeleton is shown while the cold request is held
+    and replaced by the real refusal with Refresh reachable.
+  - `PASS FactsRefreshKeepsCachedChampionsVisible (source Jolpica · cached Sat 26 Dec · 19:34)`: a successful
+    retry fills three leading rows; a held refresh keeps them with one compact indicator; a refused refresh keeps
+    the rows, drops the indicator, says `showing cached champions · ...` and keeps the original timestamp.
+  - Captures (five states, JSON tree and PNG each) in a temp folder created by `mktemp`, not kept in the repo.
+- **Still open for story 3:** Android run of the same walkthrough (emulator-5576 is up), both themes, and Android
+  1.3x text.
+
+### Follow-up on the two unverified items — 2026-12-26 (evening)
+
+- **Results return focus, now measured on Windows.** The earlier note said the focused element could not be read;
+  the Wincore driver exposes the UIA property `HasKeyboardFocus` on the element. The test now asserts it directly on
+  the Timing link after Back: with the focus restore, `HasKeyboardFocus='True'`; with `origin.Link.Focus()` removed
+  and the app rebuilt, the same test fails with `HasKeyboardFocus='false'` (red), then passes again restored. The
+  guarded attribute read from the morning was removed; the previous claim "focus rests on the Season Hub pattern"
+  is superseded by this measurement. Windows UI suite: **9/9**.
+- **Android UI suite for these changes: run.** Built the Debug APK with embedded assemblies from the branch
+  (`-p:EmbedAssembliesIntoApk=true`, 0 warnings/0 errors), installed it on `emulator-5576` (the emulator running
+  today, not 5554) and ran `F1APP_UDID=emulator-5576 dotnet test tests/F1App.UITests.Android`: **7/7 passed**
+  (3 SmokeTests, 4 InteractionTests). The Android Track page does not use the Windows-only focus code; the shared
+  `TrackMapPage` generation guards are compiled and exercised by the existing Track atlas flow.
