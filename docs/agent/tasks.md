@@ -922,4 +922,4 @@ Evidence in [findings](findings.md#2026-12-26--spec-kit-feature-003-venue-map-ac
   recovers when the network returns. No production code changed.
 - [ ] Still open: pinch-zoom, copyright-link activation, Windows live theme/offline repeat, keyboard focus,
   screen reader, large text.
-- [ ] Commit, bump to 0.4.5, open the PR.
+- [x] Committed, bumped to 0.4.5, opened PR [#63](https://github.com/aeleftheriadis/F1MauiApp/pull/63).
