@@ -20,7 +20,7 @@ locally actionable work; everything blocked in `TODOs.md` stays there.
   Story 3 (app-wide loading acceptance) not run: Python Appium client missing. Evidence in
   [findings](findings.md#2026-12-26--spec-kit-feature-001-remaining-local-follow-ups).
 - [ ] Story 3 loading run on Windows and Android; the focused-element check for Results on Windows.
-- [ ] Commit, version bump and PR for branch `001-remaining-follow-ups` (awaiting instruction).
+- [x] Committed, bumped to 0.4.3, opened PR [#61](https://github.com/aeleftheriadis/F1MauiApp/pull/61).
 
 - [x] Inventory (controller + independent reviewer): checked the queue, project plan, specs, Superpowers plans,
   research checklists, source task markers and GitHub issues. #2 is Renovate's dashboard, not approval to reopen
