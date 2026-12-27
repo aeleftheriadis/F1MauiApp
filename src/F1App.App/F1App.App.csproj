@@ -23,7 +23,7 @@
 
     <ApplicationTitle>F1 Telemetry</ApplicationTitle>
     <ApplicationId>org.f1telemetry.companion</ApplicationId>
-    <ApplicationDisplayVersion>0.4.5</ApplicationDisplayVersion>
+    <ApplicationDisplayVersion>0.4.6</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
 
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
@@ -55,9 +55,14 @@
     <ApplicationId>org.f1telemetry.factsuitest</ApplicationId>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug' and '$(DeviceUiFixture)' == 'true'">
+    <DefineConstants>$(DefineConstants);DEVICE_UI_FIXTURE</DefineConstants>
+    <ApplicationId>org.f1telemetry.devicefixture</ApplicationId>
+  </PropertyGroup>
+
   <!-- Unpackaged WinUI keys MAUI storage by metadata from the fixed appx manifest identity. -->
   <Target Name="IsolateFactsUiTestStorage" AfterTargets="_MauiGetAssemblyAttributesFromAppxManifest"
-          Condition="'$(Configuration)' == 'Debug' and '$(FactsLoadingUiTest)' == 'true'">
+          Condition="'$(Configuration)' == 'Debug' and ('$(FactsLoadingUiTest)' == 'true' or '$(DeviceUiFixture)' == 'true')">
     <ItemGroup>
       <AssemblyAttribute Update="System.Reflection.AssemblyMetadataAttribute"
                          Condition="'%(AssemblyAttribute._Parameter1)' == 'Microsoft.Maui.ApplicationModel.AppInfo.PackageName'">

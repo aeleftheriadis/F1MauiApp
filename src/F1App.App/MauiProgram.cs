@@ -47,6 +47,13 @@ public static class MauiProgram
             throw new InvalidOperationException("Build the Facts UI fixture with a separate --artifacts-path.");
         }
 #endif
+#if DEBUG && DEVICE_UI_FIXTURE && WINDOWS
+        if (BuildMetadata.Read("Microsoft.Maui.ApplicationModel.AppInfo.PackageName", typeof(MauiProgram).Assembly)
+            != "org.f1telemetry.devicefixture")
+        {
+            throw new InvalidOperationException("Build the device UI fixture with a separate --artifacts-path.");
+        }
+#endif
         var builder = MauiApp.CreateBuilder();
 
 #if ANDROID
@@ -129,7 +136,11 @@ public static class MauiProgram
 
         builder.Services.AddSingleton(_ =>
         {
+#if DEBUG && DEVICE_UI_FIXTURE
+            var http = new HttpClient(new DeviceHttpFixture()) { Timeout = TimeSpan.FromSeconds(20) };
+#else
             var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+#endif
 
             // A spoofed Windows browser agent made Jolpica's Cloudflare challenge answer 403 (measured
             // 2026-12-25); this honest identifier answers 200 on every configured provider and feed.
