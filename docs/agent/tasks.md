@@ -2,6 +2,19 @@
 
 ## Remaining work review — 2026-12-26
 
+### Spec Kit feature 004 — 2026-12-26
+
+Branch `004-device-fixture-unblock`. Spec, plan and tasks in `specs/004-device-fixture-unblock/`. Evidence in
+[findings](findings.md#2026-12-26--spec-kit-feature-004-device-fixture-unblocks-position-changes-states-and-finds-a-retry-bug).
+
+- [x] Debug `DeviceUiFixture` HTTP handler and `-p:DeviceUiFixture=true` switch; harness
+  `tests/F1App.UITests.Windows/PositionChartFixtureChecks.py`.
+- [x] Device run: pre-2023, 401, 500, empty, mid-load switch, 429 all observed; found and fixed `OpenF1Client`
+  reusing one `HttpRequestMessage` across retries (2 new tests).
+- [x] Stale superpowers plan boxes reconciled (worker-ci-deploy, jolpica-alpha-cache, loading-feedback note).
+- [x] Spec 005 UI/UX review added as a draft spec (`specs/005-ui-ux-review/spec.md`) and `[draft]` in `TODOs.md`.
+- [ ] Track stale-guard device run; external blocked items stay blocked.
+
 ### Spec Kit feature 002 — 2026-12-26
 
 Branch `002-loading-acceptance-completion` from `2315094`. Spec, plan and tasks in
@@ -114,7 +127,9 @@ on `127.0.0.1:4723` were used without restarting and left running. Evidence/scre
   subsequently exercised (Unblock wave). The initial completed weekend had no alarms to schedule.
 - [ ] OS-disabled with permission and TalkBack speech still need separate evidence. Post-revocation relaunch
   showed the persisted switch on with denied-permission status.
-- [ ] Position changes pre-2023/401/429/empty/failed and mid-load race switch remain unexercised. The initial
+- [x] Position changes pre-2023/401/429/empty/failed and mid-load race switch: exercised on the Android emulator
+  through the Debug device fixture (feature 004); the run also found and fixed an OpenF1 retry bug (see findings
+  2026-12-26). Track stale-guard race on device remains open (the same fixture can hold `/v1/location`). The initial
   bottom-scroll canvas/legend overlap was fixed by a fixed-height 280 `Grid` host and confirmed with direct adb
   screencap (`position-fixed-adb-*.png`); Ailoha PNGs served a stale bitmap for that surface. Track stale-guard race
   was not reproduced, so no stale-guard proof is claimed. Facts loading placeholder persisted >22 s without settling;

@@ -55,6 +55,9 @@
 
 ## Task 4: Verification and handoff
 
+**Update 2026-12-26:** the Facts loading walkthrough passed on Windows (fixture build) and Android (light, dark,
+1.3x) — see findings 2026-12-26; the other surfaces, both-platform walkthrough and native speech remain open.
+
 **Partial (2026-12-25).** Tasks 1–3 implemented; [Task 2 review passed](../../agent/tasks.md), but the corrected
 Race-slot fixture still needs a live Ailoha rerun. [Wave 2](../../agent/findings.md#2026-12-25--unblock-wave-2-isolated-windows-lane-android-loadingnavigation-both-ui-suites-green)
 recorded both Appium suites at 7/7 and Android Facts settling (cold before first sample, cached refresh ~80–90 s),
