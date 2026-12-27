@@ -11,7 +11,10 @@ public sealed class PaddockPage : ContentPage
     private readonly Image _portrait;
     private readonly Label _noPhoto;
     private readonly ContentView _carCard;
+    private readonly Picker _driver;
     private readonly WidthSwitch _width;
+    private CollectionView? _roster;
+    private bool _suppressDriver;
 
     public PaddockPage(PaddockViewModel viewModel)
     {
@@ -43,6 +46,26 @@ public sealed class PaddockPage : ContentPage
 
         // The car sits under the portrait, and stays empty until the catalogue resolves one.
         _carCard = new ContentView { Margin = new Thickness(0, Tokens.Space2, 0, 0) };
+
+        _driver = new Picker
+        {
+            AutomationId = "paddock.driver",
+            Title = "Driver",
+            ItemsSource = _viewModel.Drivers,
+            ItemDisplayBinding = new Binding(nameof(PaddockDriver.Label)),
+            TextColor = Themes.Current.TextPrimary,
+            TitleColor = Themes.Current.TextSecondary,
+            BackgroundColor = Colors.Transparent,
+            MinimumHeightRequest = Tokens.MinPickerHeight,
+        };
+        _driver.SetBinding(Picker.SelectedIndexProperty, nameof(PaddockViewModel.SelectedIndex), BindingMode.TwoWay);
+        _driver.SelectedIndexChanged += async (_, _) =>
+        {
+            if (!_suppressDriver && _driver.SelectedIndex >= 0)
+            {
+                await SelectDriverAsync(_driver.SelectedIndex);
+            }
+        };
 
         Content = BuildContent();
 
@@ -89,11 +112,12 @@ public sealed class PaddockPage : ContentPage
             }
 
             var index = Math.Clamp(_viewModel.SelectedIndex, 0, _viewModel.Drivers.Count - 1);
+            SyncSelection(index);
             await Task.WhenAll(SelectDriverAsync(index), _viewModel.LoadDuelsAsync(CancellationToken.None));
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"paddock unavailable: {exception.GetType().Name}";
+            _viewModel.Status = $"paddock unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             Diagnostics.Write("PAGE", exception, "paddock load");
         }
     }
@@ -174,23 +198,45 @@ public sealed class PaddockPage : ContentPage
     private View BuildContent()
     {
         // Controls created once in the constructor must leave the old tree before the rebuild.
-        Surfaces.Detach(_portrait, _noPhoto, _carCard);
+        Surfaces.Detach(_portrait, _noPhoto, _carCard, _driver);
 
 
         // On a phone the dossier is the first thing on screen, and a 190 pt figure plus padding pushed the car
         // and the roster below the fold. The picture keeps its aspect, it just takes less height.
-        _portrait.HeightRequest = _width.IsWide ? 190 : 150;
+        _portrait.HeightRequest = _width.IsWide ? 190 : 120;
 
         var driverStatistics = Surfaces.StatusBar(_viewModel, nameof(PaddockViewModel.DossierDataStatus),
             nameof(PaddockViewModel.IsLoadingDossierData), wrap: true);
         driverStatistics.SetBinding(IsVisibleProperty, new Binding(nameof(PaddockViewModel.DossierDataStatus), converter: new NotNullOrEmptyConverter()));
         var seasonProfile = BuildSeasonProfile();
+        var driverField = Surfaces.Field(_driver, Tokens.MinTouchTarget);
+        driverField.MaximumWidthRequest = 420;
+        driverField.IsVisible = !_width.IsWide;
+
+        var definitionsButton = new Button
+        {
+            Text = _viewModel.ShowDefinitions ? "Hide how this is calculated" : "How this is calculated",
+            AutomationId = "paddock.definitions",
+            BackgroundColor = Themes.Current.SurfaceMuted,
+            TextColor = Themes.Current.TextPrimary,
+            FontSize = Tokens.FontCaption,
+            MinimumHeightRequest = Tokens.MinTouchTarget,
+            HorizontalOptions = LayoutOptions.Start,
+            Padding = new Thickness(Tokens.Space3, Tokens.Space1),
+        };
+        definitionsButton.Clicked += (_, _) =>
+        {
+            _viewModel.ShowDefinitions = !_viewModel.ShowDefinitions;
+            definitionsButton.Text = _viewModel.ShowDefinitions ? "Hide how this is calculated" : "How this is calculated";
+        };
+
         var dossier = Surfaces.Card(
             new VerticalStackLayout
             {
                 Spacing = Tokens.Space1,
                 Children =
                 {
+                    driverField,
                     new HorizontalStackLayout
                     {
                         Spacing = Tokens.Space2,
@@ -213,6 +259,7 @@ public sealed class PaddockPage : ContentPage
                         Label.TextProperty, nameof(PaddockViewModel.DuelLine)),
                     Bind(Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TeleCyan),
                         Label.TextProperty, nameof(PaddockViewModel.ChampionshipLine)),
+                    definitionsButton,
                     seasonProfile,
                     driverStatistics,
                     PhotoFrame(),
@@ -233,13 +280,23 @@ public sealed class PaddockPage : ContentPage
             SelectionMode = SelectionMode.Single,
             BackgroundColor = Themes.Current.Background,
         };
+        _roster = roster;
 
         roster.SelectionChanged += async (_, args) =>
         {
-            if (args.CurrentSelection.FirstOrDefault() is PaddockDriver)
+            if (_suppressDriver)
             {
-                var index = _viewModel.Drivers.IndexOf((PaddockDriver)args.CurrentSelection[0]!);
-                await SelectDriverAsync(index);
+                return;
+            }
+
+            if (args.CurrentSelection.FirstOrDefault() is PaddockDriver picked)
+            {
+                var index = _viewModel.Drivers.IndexOf(picked);
+                if (index >= 0)
+                {
+                    SyncSelection(index);
+                    await SelectDriverAsync(index);
+                }
             }
         };
 
@@ -289,16 +346,35 @@ public sealed class PaddockPage : ContentPage
         return layout;
     }
 
+    private void SyncSelection(int index)
+    {
+        _suppressDriver = true;
+        try
+        {
+
+            if (_roster is not null && index >= 0 && index < _viewModel.Drivers.Count
+                && !ReferenceEquals(_roster.SelectedItem, _viewModel.Drivers[index]))
+            {
+                _roster.SelectedItem = _viewModel.Drivers[index];
+            }
+        }
+        finally
+        {
+            _suppressDriver = false;
+        }
+    }
+
     private async Task SelectDriverAsync(int index)
     {
         try
         {
+            SyncSelection(index);
             await _viewModel.SelectAsync(index, CancellationToken.None);
             ApplyPortrait();
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"dossier unavailable: {exception.GetType().Name}";
+            _viewModel.Status = $"dossier unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             Diagnostics.Write("PAGE", exception, "paddock");
         }
     }
@@ -344,7 +420,7 @@ public sealed class PaddockPage : ContentPage
         return profile;
     }
 
-    private static View BuildSeasonProfileAxis()
+    private View BuildSeasonProfileAxis()
     {
         var name = Bind(
             Surfaces.Text(string.Empty, Tokens.FontBody, Themes.Current.TextPrimary, bold: true),
@@ -359,6 +435,7 @@ public sealed class PaddockPage : ContentPage
             Label.TextProperty,
             nameof(SeasonProfileAxis.Definition));
         definition.LineBreakMode = LineBreakMode.WordWrap;
+        definition.SetBinding(IsVisibleProperty, new Binding(nameof(PaddockViewModel.ShowDefinitions), source: _viewModel));
 
         var row = new VerticalStackLayout
         {

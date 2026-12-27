@@ -51,7 +51,7 @@ public sealed class RegulationsPage : ContentPage
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"regulations unavailable: {exception.GetType().Name}";
+            _viewModel.Status = $"regulations unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             F1App.Services.Diagnostics.Write("PAGE", exception, "regulations page");
         }
         finally
@@ -64,16 +64,12 @@ public sealed class RegulationsPage : ContentPage
 
     private View BuildContent()
     {
-        var headline = Surfaces.Text("REGULATIONS", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true);
-        SemanticProperties.SetHeadingLevel(headline, SemanticHeadingLevel.Level1);
-
         var header = new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3, Tokens.Space4, Tokens.Space2),
             Spacing = Tokens.Space1,
             Children =
             {
-                headline,
                 Surfaces.PageIntro(
                     "Every Formula One regulation document the FIA library publishes, newest season first. Each row is "
                     + "the FIA's own title and publication date and opens the PDF at fia.com; the app shows no "
@@ -83,11 +79,23 @@ public sealed class RegulationsPage : ContentPage
 
         View body = _viewModel.Seasons.Count > 0
             ? BuildList()
-            : new ScrollView
+            : new Grid
             {
-                BackgroundColor = Themes.Current.Background,
-                Padding = new Thickness(Tokens.Space3, 0, Tokens.Space3, Tokens.Space6 * 2),
-                Content = BuildEmpty(),
+                Children =
+                {
+                    new ScrollView
+                    {
+                        BackgroundColor = Themes.Current.Background,
+                        Padding = new Thickness(Tokens.Space3, 0, Tokens.Space3, Tokens.Space6 * 2),
+                        Content = BuildEmpty(),
+                    },
+                    Surfaces.LoadingPlaceholder(
+                        _viewModel,
+                        nameof(RegulationsViewModel.IsBusy),
+                        "Loading regulations…",
+                        "regulations.loading",
+                        nameof(RegulationsViewModel.Status)),
+                },
             };
 
         var layout = new Grid

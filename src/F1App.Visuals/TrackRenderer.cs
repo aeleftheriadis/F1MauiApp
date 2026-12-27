@@ -37,8 +37,8 @@ public sealed class TrackRenderer : IDisposable
 
     private readonly SKPaint _stroke = new() { IsAntialias = true, Style = SKPaintStyle.Stroke };
     private readonly SKPaint _fill = new() { IsAntialias = true, Style = SKPaintStyle.Fill };
-    private readonly SKFont _captionFont = new(SKTypeface.Default, 11);
-    private readonly SKFont _markerFont = new(SKTypeface.Default, 9);
+    private readonly SKFont _captionFont = new(SKTypeface.Default, 12);
+    private readonly SKFont _markerFont = new(SKTypeface.Default, 11);
 
     private SKPath? _centreline;
     private TrackOutline? _centrelineSource;
@@ -70,8 +70,8 @@ public sealed class TrackRenderer : IDisposable
         ArgumentNullException.ThrowIfNull(palette);
 
         var density = Math.Max(1f, uiScale);
-        _captionFont.Size = 11f * density;
-        _markerFont.Size = 9f * density;
+        _captionFont.Size = 12f * density;
+        _markerFont.Size = 11f * density;
         canvas.Clear(palette.Background);
 
         if (outline is null || outline.Points.IsEmpty)
@@ -113,11 +113,7 @@ public sealed class TrackRenderer : IDisposable
             return;
         }
 
-        Span<float> placedX = stackalloc float[32];
-        Span<float> placedY = stackalloc float[32];
-        ReadOnlySpan<float> candidateOffsets = [0f, -12f, 12f, -24f];
-        var placed = 0;
-
+        // Markers first, labels second: a label drawn after its own marker must not be covered by the next circle.
         foreach (var marker in markers)
         {
             var x = offsetX + (marker.X * scale);
@@ -128,37 +124,79 @@ public sealed class TrackRenderer : IDisposable
 
             _fill.Color = palette.Background;
             canvas.DrawCircle(x, y, MarkerInnerRadius * density, _fill);
+        }
 
-            if (!drawText)
-            {
-                continue;
-            }
+        if (!drawText)
+        {
+            return;
+        }
 
-            // Keep a dense pack legible: nudge a colliding code vertically instead of overprinting a neighbour.
+        Span<float> placedX = stackalloc float[48];
+        Span<float> placedY = stackalloc float[48];
+        // Enough slots for a full grid packed on the start line, in a deterministic spiral outward.
+        ReadOnlySpan<(float X, float Y)> candidateOffsets =
+        [
+            (0f, 0f), (18f, -11f), (-18f, -11f), (18f, 11f), (-18f, 11f),
+            (0f, -22f), (0f, 22f), (36f, -22f), (-36f, -22f), (36f, 0f), (-36f, 0f),
+            (36f, 22f), (-36f, 22f), (0f, -33f), (0f, 33f),
+            (18f, -33f), (-18f, -33f), (18f, 33f), (-18f, 33f),
+            (54f, -33f), (-54f, -33f), (54f, -11f), (-54f, -11f),
+            (54f, 11f), (-54f, 11f), (54f, 33f), (-54f, 33f),
+            (0f, -44f), (0f, 44f), (18f, -44f), (-18f, -44f),
+            (18f, 44f), (-18f, 44f), (36f, -44f), (-36f, -44f),
+            (36f, 44f), (-36f, 44f), (72f, 0f), (-72f, 0f),
+            (72f, -22f), (-72f, -22f), (72f, 22f), (-72f, 22f),
+        ];
+        var placed = 0;
+
+        foreach (var marker in markers)
+        {
+            var x = offsetX + (marker.X * scale);
+            var y = offsetY + (marker.Y * scale);
+
+            // Keep a dense pack legible: move a colliding code to the nearest free slot and point back to its car.
+            var labelX = x;
             var labelY = y;
             foreach (var candidate in candidateOffsets)
             {
-                var attempt = y + (candidate * density);
-                if (!Overlaps(x, attempt, placedX, placedY, placed, density))
+                var attemptX = x + (candidate.X * density);
+                var attemptY = y + (candidate.Y * density);
+                if (!Overlaps(attemptX, attemptY, placedX, placedY, placed, density))
                 {
-                    labelY = attempt;
+                    labelX = attemptX;
+                    labelY = attemptY;
                     break;
                 }
             }
 
             if (placed < placedX.Length)
             {
-                placedX[placed] = x;
+                placedX[placed] = labelX;
                 placedY[placed] = labelY;
                 placed++;
             }
 
-            // shortcut: collision checks only the first 32 placed markers; F1 grids are <=20, revisit for larger fields.
+            // shortcut: collision checks only the first 48 placed markers; F1 grids are <=20, revisit for larger fields.
+            if (labelX != x || labelY != y)
+            {
+                _stroke.Color = palette.TextSecondary;
+                _stroke.StrokeWidth = 1f * density;
+                canvas.DrawLine(x, y, labelX, labelY, _stroke);
+            }
+
+            var textWidth = _markerFont.MeasureText(marker.Code);
+            var pill = new SKRect(
+                labelX - (textWidth / 2f) - (3f * density),
+                labelY - (8f * density),
+                labelX + (textWidth / 2f) + (3f * density),
+                labelY + (6f * density));
+            _fill.Color = palette.Background;
+            canvas.DrawRoundRect(pill, 3f * density, 3f * density, _fill);
             _fill.Color = marker.DrsActive ? palette.SectorPersonal : palette.TextPrimary;
             canvas.DrawText(
                 marker.Code,
-                x,
-                labelY + (3f * density),
+                labelX,
+                labelY + (3.5f * density),
                 SKTextAlign.Center,
                 _markerFont,
                 _fill);

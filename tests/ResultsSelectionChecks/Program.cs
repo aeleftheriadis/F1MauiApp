@@ -21,6 +21,7 @@ using F1App.Telemetry.Replay;
 using F1App.Telemetry.Timing;
 using F1App.Telemetry.Weekend;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Maui.Graphics;
 
 SQLitePCL.Batteries_V2.Init();
 
@@ -65,6 +66,7 @@ var checks = new Func<Task>[]
     PositionChartChecks.SwitchingRaceCancelsPositionsAndIgnoresLateResponse,
     CircuitVenueChecks.VenueExposesMapOnlyWithPublishedCoordinates,
     CircuitVenueChecks.MapViewModelReportsLoadingReadyFailureAndMissingStates,
+    ResultsPhoneDetailKeepsSectorTyrePitColumns,
 };
 var failures = 0;
 foreach (var check in checks)
@@ -82,6 +84,21 @@ foreach (var check in checks)
 }
 
 return failures;
+
+static Task ResultsPhoneDetailKeepsSectorTyrePitColumns()
+{
+    var row = new TimingDisplayRow(
+        "10", "BEA", "1:28.953", "17.844", "36.361", "32.573",
+        Colors.Red, Colors.Green, Colors.Blue, "+83.174", "SOFT 24", "2",
+        Colors.Orange, "10 BEA", "1 pt · places +4");
+    Check(row.PhoneDetail.Contains("S1 17.844", StringComparison.Ordinal)
+        && row.PhoneDetail.Contains("S2 36.361", StringComparison.Ordinal)
+        && row.PhoneDetail.Contains("S3 32.573", StringComparison.Ordinal)
+        && row.PhoneDetail.Contains("SOFT 24", StringComparison.Ordinal)
+        && row.PhoneDetail.Contains("PIT 2", StringComparison.Ordinal),
+        $"Phone detail dropped hidden columns: '{row.PhoneDetail}'");
+    return Task.CompletedTask;
+}
 
 static async Task ResultsSelectionLoadDoesNotShowPreviousClassification()
 {

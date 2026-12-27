@@ -72,7 +72,7 @@ public sealed class ArchivePage : ContentPage
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"archive unavailable: {exception.GetType().Name}";
+            _viewModel.Status = $"archive unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             Diagnostics.Write("PAGE", exception, "archive page");
         }
     }
@@ -112,7 +112,8 @@ public sealed class ArchivePage : ContentPage
 
         var onThisDay = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.LiveText, bold: true);
         onThisDay.SetBinding(Label.TextProperty, nameof(ArchiveViewModel.OnThisDay));
-        onThisDay.Padding = new Thickness(Tokens.Space4, Tokens.Space1);
+        onThisDay.SetBinding(IsVisibleProperty, new Binding(nameof(ArchiveViewModel.OnThisDay), converter: new NotNullOrEmptyConverter()));
+        onThisDay.Padding = new Thickness(Tokens.Space4, Tokens.Space1, Tokens.Space4, 0);
 
         var races = new CollectionView
         {
@@ -120,8 +121,8 @@ public sealed class ArchivePage : ContentPage
             ItemsSource = _viewModel.Races,
             Header = new VerticalStackLayout
             {
-                Spacing = Tokens.Space1,
-                Padding = new Thickness(Tokens.Space4, 0, Tokens.Space4, 0),
+                Spacing = 0,
+                Padding = new Thickness(0),
                 Children =
                 {
                     onThisDay,
@@ -560,6 +561,7 @@ public sealed class ArchivePage : ContentPage
     {
         var season = Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary, bold: true);
         season.SetBinding(Label.TextProperty, nameof(ArchiveRaceRow.Season));
+        season.SetBinding(IsVisibleProperty, nameof(ArchiveRaceRow.ShowSeason));
         season.WidthRequest = 44;
 
         var round = Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary);
@@ -583,16 +585,16 @@ public sealed class ArchivePage : ContentPage
             IsVisibleProperty,
             new Binding(nameof(ArchiveRaceRow.FlagUrl), converter: new NotNullOrEmptyConverter()));
 
-        var circuit = Surfaces.Mono("—", 10, Themes.Current.TextSecondary);
+        var circuit = Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary);
         circuit.SetBinding(Label.TextProperty, nameof(ArchiveRaceRow.Circuit));
 
-        var date = Surfaces.Mono("—", 10, Themes.Current.TextSecondary);
+        var date = Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary);
         date.SetBinding(Label.TextProperty, nameof(ArchiveRaceRow.Date));
 
         var winner = Surfaces.Text("—", Tokens.FontCaption, Themes.Current.LiveText, bold: true);
         winner.SetBinding(Label.TextProperty, nameof(ArchiveRaceRow.Winner));
 
-        var detail = Surfaces.Mono("—", 10, Themes.Current.TextSecondary);
+        var detail = Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary);
         detail.SetBinding(Label.TextProperty, nameof(ArchiveRaceRow.Detail));
 
         var body = new VerticalStackLayout

@@ -106,7 +106,7 @@ internal static class ArchiveViewModelChecks
         await archive.LoadAsync(new CancellationToken(canceled: true));
 
         var failure = archive.Status;
-        Check(!archive.IsBusy && !archive.IsSyncing && failure == "archive unreachable: TaskCanceledException",
+        Check(!archive.IsBusy && !archive.IsSyncing && failure == "archive unreachable: request timed out",
             $"Initial read did not settle with the existing failure reason: '{failure}'");
         CheckUnknownVault(archive, "after a failed initial read");
         archive.SearchText = "Silverstone";

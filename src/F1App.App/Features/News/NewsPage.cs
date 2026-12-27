@@ -34,6 +34,10 @@ public sealed class NewsPage : ContentPage
             ItemTemplate = new DataTemplate(BuildRow),
             SelectionMode = SelectionMode.Single,
             BackgroundColor = Themes.Current.Background,
+            EmptyView = Surfaces.Text(
+                "No headlines yet. Pull to refresh or check the status below.",
+                Tokens.FontBody,
+                Themes.Current.TextSecondary),
             Header = new VerticalStackLayout
             {
                 Spacing = Tokens.Space1,
@@ -79,6 +83,12 @@ public sealed class NewsPage : ContentPage
         };
 
         layout.Add(refresh, 0, 0);
+        layout.Add(Surfaces.LoadingPlaceholder(
+            _viewModel,
+            nameof(NewsViewModel.IsColdLoading),
+            "Fetching headlines…",
+            "news.loading",
+            nameof(NewsViewModel.Status)), 0, 0);
         layout.Add(status, 0, 1);
 
         return layout;
@@ -103,7 +113,7 @@ public sealed class NewsPage : ContentPage
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"refresh failed: {exception.GetType().Name}";
+            _viewModel.Status = $"refresh failed: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             F1App.Services.Diagnostics.Write("PAGE", exception, "news page");
         }
     }

@@ -56,7 +56,7 @@ public sealed class CircuitRecordPage : ContentPage
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"venue unavailable: {exception.GetType().Name}";
+            _viewModel.Status = $"venue unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             F1App.Services.Diagnostics.Write("PAGE", exception, "circuit record");
         }
 
@@ -185,7 +185,7 @@ public sealed class CircuitRecordPage : ContentPage
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"map unavailable: {exception.GetType().Name}";
+            _viewModel.Status = $"map unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             Diagnostics.Write("PAGE", exception, "circuit map");
         }
         finally

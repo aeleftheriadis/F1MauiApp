@@ -141,8 +141,9 @@ public sealed class ComparePage : ContentPage, IDisposable
                 headline,
                 Surfaces.PageIntro(
                     "Two drivers' speed traces over the replay window, by time."),
-                Surfaces.Field(_left, Tokens.MinTouchTarget),
-                Surfaces.Field(_right, Tokens.MinTouchTarget),
+                PickerField("Left car", _left),
+                PickerField("Right car", _right),
+                LegendRow(),
                 status,
             },
         };
@@ -163,15 +164,51 @@ public sealed class ComparePage : ContentPage, IDisposable
         return layout;
     }
 
-    private Picker NewPicker(string title) => new()
+    private static View PickerField(string label, Picker picker)
     {
-        Title = title,
-        ItemsSource = _viewModel.Drivers,
-        TextColor = Themes.Current.TextPrimary,
-        TitleColor = Themes.Current.TextSecondary,
-        BackgroundColor = Colors.Transparent,
-        MinimumHeightRequest = Tokens.MinPickerHeight,
-    };
+        var field = Surfaces.Field(picker, Tokens.MinTouchTarget);
+        if (!Responsive.IsPhone)
+        {
+            field.WidthRequest = 520;
+            field.HorizontalOptions = LayoutOptions.Start;
+        }
+
+        return new VerticalStackLayout
+        {
+            Spacing = 2,
+            Children =
+            {
+                Surfaces.Mono(label, Tokens.FontCaption, Themes.Current.TextSecondary),
+                field,
+            },
+        };
+    }
+
+    private View LegendRow()
+    {
+        var left = Bind(Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.LiveText), Label.TextProperty, nameof(CompareViewModel.LeftLegend));
+        left.Margin = new Thickness(0, 0, Tokens.Space4, 0);
+        var right = Bind(Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TeleCyan), Label.TextProperty, nameof(CompareViewModel.RightLegend));
+        return new FlexLayout
+        {
+            Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap,
+            Children = { left, right },
+        };
+    }
+
+    private Picker NewPicker(string title)
+    {
+        var picker = new Picker
+        {
+            ItemsSource = _viewModel.Drivers,
+            TextColor = Themes.Current.TextPrimary,
+            TitleColor = Themes.Current.TextSecondary,
+            BackgroundColor = Colors.Transparent,
+            MinimumHeightRequest = Tokens.MinPickerHeight,
+        };
+        SemanticProperties.SetDescription(picker, title);
+        return picker;
+    }
 
     private void OnPaintSurface(object? sender, SKPaintSurfaceEventArgs e)
     {
@@ -182,7 +219,8 @@ public sealed class ComparePage : ContentPage, IDisposable
             _viewModel.Left,
             _viewModel.Right,
             ChartPalettes.From(Themes.Current),
-            _viewModel.EmptyReason);
+            _viewModel.EmptyReason,
+            footer: string.Empty);
     }
 
     private static T Bind<T>(T target, BindableProperty property, string path)

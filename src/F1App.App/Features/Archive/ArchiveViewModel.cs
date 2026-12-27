@@ -21,7 +21,8 @@ public sealed record ArchiveRaceRow(
     string AccessibleText,
     DateOnly RaceDate,
     bool IsSeeded,
-    string? FlagUrl = null);
+    string? FlagUrl = null,
+    bool ShowSeason = true);
 
 /// <summary>One line of the record book. Section titles carry <see cref="IsSection"/>.</summary>
 public sealed record RecordRow(string Rank, string Name, string Numbers, string AccessibleText, bool IsSection);
@@ -207,7 +208,7 @@ public sealed partial class ArchiveViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
-            Status = $"archive unreachable: {exception.GetType().Name}";
+            Status = $"archive unreachable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
         }
         finally
         {
@@ -452,6 +453,7 @@ public sealed partial class ArchiveViewModel : ObservableObject
 
         Races.Clear();
 
+        int? lastSeason = null;
         foreach (var race in _all.OrderByDescending(static race => race.Date))
         {
             if (decade >= 0 && race.Season / 10 * 10 != decade)
@@ -494,7 +496,9 @@ public sealed partial class ArchiveViewModel : ObservableObject
                 race.Date,
                 race.IsSeeded,
                 // Null when the media host serves no flag for that country: nothing is drawn rather than a placeholder.
-                F1App.Telemetry.Media.CountryFlags.For(race.Country)?.ToString()));
+                F1App.Telemetry.Media.CountryFlags.For(race.Country)?.ToString(),
+                lastSeason != race.Season));
+            lastSeason = race.Season;
         }
 
         RefreshEmptyState();

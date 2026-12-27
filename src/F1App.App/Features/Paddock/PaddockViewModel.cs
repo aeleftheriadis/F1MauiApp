@@ -5,8 +5,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
 using F1App.Services;
 using F1App.Telemetry.Facts;
-using F1App.Telemetry.Providers;
 using F1App.Telemetry.Media;
+using F1App.Telemetry.Providers;
 using F1App.Theme;
 
 namespace F1App.Features.Paddock;
@@ -167,6 +167,10 @@ public sealed partial class PaddockViewModel : ObservableObject
     [ObservableProperty]
     public partial int SelectedIndex { get; set; }
 
+    /// <summary>Whether the calculation definitions under the season profile are expanded.</summary>
+    [ObservableProperty]
+    public partial bool ShowDefinitions { get; set; }
+
     [ObservableProperty]
     public partial string DossierName { get; set; }
 
@@ -282,7 +286,7 @@ public sealed partial class PaddockViewModel : ObservableObject
         {
             if (_selection.Current?.Revision == revision)
             {
-                DossierDataStatus = $"driver statistics unavailable: {exception.GetType().Name}";
+                DossierDataStatus = $"driver statistics unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             }
 
             F1App.Services.Diagnostics.Write("PAGE", exception, "paddock statistics");
@@ -627,7 +631,7 @@ public sealed partial class PaddockViewModel : ObservableObject
                 if (profileLoad == _seasonProfileLoad && IsStillSelected())
                 {
                     SeasonProfileTitle = $"Season profile · {season}";
-                    SeasonProfileNote = $"season profile unavailable: {exception.GetType().Name}";
+                    SeasonProfileNote = $"season profile unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
                     SeasonProfileAccessibleText = $"{SeasonProfileTitle}. {SeasonProfileNote}";
                 }
 

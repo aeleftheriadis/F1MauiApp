@@ -145,16 +145,12 @@ public sealed class StandingsPage : ContentPage
         _whatIf.TextColor = Themes.Current.TextPrimary;
         _whatIf.BackgroundColor = Themes.Current.SurfaceRaised;
 
-        var headline = Surfaces.Text("STANDINGS", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true);
-        SemanticProperties.SetHeadingLevel(headline, SemanticHeadingLevel.Level1);
-
         var header = new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3, Tokens.Space4, Tokens.Space2),
             Spacing = Tokens.Space1,
             Children =
             {
-                headline,
                 _season,
                 _whatIf,
             },

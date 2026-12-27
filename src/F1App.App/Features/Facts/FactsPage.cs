@@ -112,7 +112,7 @@ public sealed class FactsPage : ContentPage
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"could not load facts: {exception.GetType().Name}";
+            _viewModel.Status = $"could not load facts: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             F1App.Services.Diagnostics.Write("PAGE", exception, "facts page");
         }
     }

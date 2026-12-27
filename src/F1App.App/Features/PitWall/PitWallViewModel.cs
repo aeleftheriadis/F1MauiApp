@@ -279,7 +279,7 @@ public sealed partial class PitWallViewModel : ObservableObject
             {
                 Status = exception is OperationCanceledException
                     ? "classification load cancelled"
-                    : $"pit wall unavailable: {exception.GetType().Name}";
+                    : $"pit wall unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             }
 
             throw;

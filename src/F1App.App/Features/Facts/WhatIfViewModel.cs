@@ -221,7 +221,7 @@ public sealed partial class WhatIfViewModel : ObservableObject
         {
             if (load == _load)
             {
-                ApplyUnavailable($"simulation unavailable: {exception.GetType().Name}");
+                ApplyUnavailable($"simulation unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}");
             }
 
             F1App.Services.Diagnostics.Write("PAGE", exception, "what-if calculator");

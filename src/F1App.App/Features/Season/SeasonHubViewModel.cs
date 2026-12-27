@@ -215,7 +215,7 @@ public sealed partial class SeasonHubViewModel : ObservableObject
         {
             if (load == _calendarLoad)
             {
-                ReportUnavailable($"calendar unavailable: {exception.GetType().Name}");
+                ReportUnavailable($"calendar unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}");
             }
 
             F1App.Services.Diagnostics.Write("PAGE", exception, "season calendar");

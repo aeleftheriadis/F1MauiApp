@@ -53,6 +53,14 @@ public sealed partial class CompareViewModel : ObservableObject
     [ObservableProperty]
     public partial SpeedTrace? Right { get; set; }
 
+    public string LeftLegend => $"{Left?.Label ?? "—"}  —  solid line";
+
+    public string RightLegend => $"{Right?.Label ?? "—"}  - -  dashed line";
+
+    partial void OnLeftChanged(SpeedTrace? value) => OnPropertyChanged(nameof(LeftLegend));
+
+    partial void OnRightChanged(SpeedTrace? value) => OnPropertyChanged(nameof(RightLegend));
+
     /// <summary>Rebuilds the driver list from the loaded replay, keeping the current picks when possible.</summary>
     /// <returns><see langword="true"/> when the list changed and the pickers need reselecting.</returns>
     public bool RefreshDriverList()

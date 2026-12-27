@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using F1App.Domain;
@@ -24,6 +25,8 @@ public sealed partial class StrategyViewModel : ObservableObject
     /// run fills the column, so a lap is as wide as the screen allows.
     /// </remarks>
     private double _stripWidth = 320d;
+    private ImmutableArray<DriverStrategy> _drivers = [];
+    private int _lastLongest;
 
     private readonly RaceSelectionService _selection;
     private readonly OpenF1StrategyLoader _strategyLoader;
@@ -63,6 +66,15 @@ public sealed partial class StrategyViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LapAxisMid))]
+    [NotifyPropertyChangedFor(nameof(LapAxisEnd))]
+    public partial int LapCount { get; set; }
+
+    public string LapAxisMid => LapCount <= 1 ? string.Empty : (LapCount / 2).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    public string LapAxisEnd => LapCount <= 1 ? string.Empty : $"Lap {LapCount}";
 
     /// <summary>Loads the selected race's timetable and returns the index to select.</summary>
     public async Task<int> EnsureScheduleAsync(CancellationToken cancellationToken)
@@ -107,6 +119,7 @@ public sealed partial class StrategyViewModel : ObservableObject
         _schedule = snapshot.Schedule;
         SessionNames.Clear();
         Rows.Clear();
+        LapCount = 0;
         _loadedSlot = null;
         IsBusy = snapshot.IsResolvingSchedule;
 
@@ -139,6 +152,8 @@ public sealed partial class StrategyViewModel : ObservableObject
         if (slot != _loadedSlot)
         {
             Rows.Clear();
+            LapCount = 0;
+            _drivers = [];
             _stintSummary = string.Empty;
         }
 
@@ -176,18 +191,14 @@ public sealed partial class StrategyViewModel : ObservableObject
                 return;
             }
 
-            var longest = timeline.Drivers.Length == 0
+            _lastLongest = timeline.Drivers.Length == 0
                 ? 1
                 : timeline.Drivers.Max(static driver => driver.Stints.Sum(
                     static stint => Math.Max(1, stint.LapEnd - stint.LapStart + 1)));
-            _pixelsPerLap = Math.Clamp(_stripWidth / Math.Max(1, longest), 1d, 12d);
+            _drivers = timeline.Drivers;
+            RebuildRows();
 
-            Rows.Clear();
-            foreach (var driver in timeline.Drivers)
-            {
-                Rows.Add(ToRow(driver));
-            }
-
+            LapCount = timeline.LastLap;
             _stintSummary = $"{timeline.Drivers.Length} drivers · {timeline.LastLap} laps";
             Status = _stintSummary;
         }
@@ -215,15 +226,29 @@ public sealed partial class StrategyViewModel : ObservableObject
     /// </remarks>
     public void SetStripWidth(double width)
     {
-        if (width <= 0 || Math.Abs(width - _stripWidth) < 1)
+        if (width <= 0 || Math.Abs(width - _stripWidth) < 8)
         {
             return;
         }
 
         _stripWidth = width;
+        if (_drivers.Length > 0)
+        {
+            RebuildRows();
+        }
     }
 
-    private static Color ColourOf(string compound) => compound.ToUpperInvariant() switch
+    private void RebuildRows()
+    {
+        _pixelsPerLap = Math.Clamp(_stripWidth / Math.Max(1, _lastLongest), 1d, 64d);
+        Rows.Clear();
+        foreach (var driver in _drivers)
+        {
+            Rows.Add(ToRow(driver));
+        }
+    }
+
+    internal static Color CompoundColour(string compound) => compound.ToUpperInvariant() switch
     {
         "SOFT" => Color.FromArgb("#EF4444"),
         "MEDIUM" => Color.FromArgb("#FBBF24"),
@@ -244,7 +269,7 @@ public sealed partial class StrategyViewModel : ObservableObject
             blocks.Add(new StintBlock(
                 stint.Compound,
                 laps * _pixelsPerLap,
-                ColourOf(stint.Compound),
+                CompoundColour(stint.Compound),
                 stint.Compound.Length > 0 ? stint.Compound[..1] : "?",
                 $"{stint.Compound}, laps {stint.LapStart} to {stint.LapEnd}"));
             summary.Add($"{stint.Compound} {stint.LapStart}-{stint.LapEnd}");

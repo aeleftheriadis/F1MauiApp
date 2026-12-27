@@ -1,8 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using F1App.Domain;
 using F1App.Features.News;
 using F1App.Services;
-using F1App.Domain;
 using F1App.Telemetry.Replay;
 using F1App.Theme;
 using F1App.Visuals;

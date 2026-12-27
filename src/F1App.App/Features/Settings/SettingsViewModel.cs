@@ -55,6 +55,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>What the switch shows: on only when reminders are enabled and permission still allows them.</summary>
+    public bool SessionNotificationsSwitchOn
+    {
+        get => _sessionNotifications.IsEnabled
+            && SessionNotificationsStatus != SessionNotificationText.PermissionDenied
+            && SessionNotificationsStatus != SessionNotificationText.NotificationsDisabled;
+        set => SessionNotificationsEnabled = value;
+    }
+
     /// <summary>Plain status sentence for the session-reminder setting.</summary>
     public string SessionNotificationsStatus
     {
@@ -69,6 +78,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             _sessionNotificationsStatus = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(SessionNotificationsDescription));
+            OnPropertyChanged(nameof(SessionNotificationsSwitchOn));
         }
     }
 
@@ -94,6 +104,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             OnPropertyChanged(nameof(SessionNotificationsEnabled));
             OnPropertyChanged(nameof(SessionNotificationsDescription));
+            OnPropertyChanged(nameof(SessionNotificationsSwitchOn));
         }
     }
 
@@ -322,7 +333,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            Observation = $"failed: {exception.GetType().Name}";
+            Observation = $"failed: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
         }
         finally
         {

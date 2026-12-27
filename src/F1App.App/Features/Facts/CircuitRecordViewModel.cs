@@ -136,7 +136,7 @@ public sealed partial class CircuitRecordViewModel : ObservableObject
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                WinnersStatus = $"winner history unavailable: {exception.GetType().Name}";
+                WinnersStatus = $"winner history unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
                 F1App.Services.Diagnostics.Write("PAGE", exception, "circuit winners");
             }
             finally

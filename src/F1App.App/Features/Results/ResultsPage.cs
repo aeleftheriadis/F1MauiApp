@@ -74,7 +74,7 @@ public sealed class ResultsPage : ContentPage
             }
             catch (Exception exception)
             {
-                _viewModel.ReplayStatus = $"could not switch replay: {exception.GetType().Name}";
+                _viewModel.ReplayStatus = $"could not switch replay: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             }
             finally
             {
@@ -117,7 +117,7 @@ public sealed class ResultsPage : ContentPage
         A11y.WatchStatus(_viewModel, nameof(ResultsViewModel.Status), () => _viewModel.Status);
         A11y.WatchStatus(_viewModel, nameof(ResultsViewModel.ReplayStatus), () => _viewModel.ReplayStatus);
 
-        ToolbarItems.Add(new ToolbarItem("Reload", null, async () => await LoadAsync(reload: true)));
+        ToolbarItems.Add(new ToolbarItem("Reload", null, async () => await LoadAsync(reload: true), ToolbarItemOrder.Secondary));
     }
 
     /// <summary>Fixes this pushed visit to one Weekend session; the shared picker is not touched.</summary>
@@ -213,7 +213,7 @@ public sealed class ResultsPage : ContentPage
         }
         catch (Exception exception)
         {
-            _viewModel.ReplayStatus = $"could not open replay view: {exception.GetType().Name}";
+            _viewModel.ReplayStatus = $"could not open replay view: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             Diagnostics.Write("PAGE", exception, "results -> replay view");
         }
     }
@@ -286,7 +286,7 @@ public sealed class ResultsPage : ContentPage
         {
             if (ReferenceEquals(_visit, visit))
             {
-                _viewModel.Status = $"could not load results: {exception.GetType().Name}";
+                _viewModel.Status = $"could not load results: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             }
 
             F1App.Services.Diagnostics.Write("PAGE", exception, "results page");
@@ -326,10 +326,10 @@ public sealed class ResultsPage : ContentPage
                     FontAttributes = FontAttributes.Bold,
                     TextColor = Themes.Current.TextPrimary,
                 }, Label.TextProperty, nameof(ResultsViewModel.Headline)),
-                Surfaces.Field(_picker, Tokens.MinTouchTarget),
-                _replayButton,
-                _timingButton,
-                _mapButton,
+                Field(_picker),
+                Capped(_replayButton),
+                Capped(_timingButton),
+                Capped(_mapButton),
                 // The one stateful action in the app: pressing it changes what Timing and Track show, and neither of
                 // those screens is visible from here. Saying so costs one line and removes the guesswork.
                 Surfaces.PageIntro("Session results from OpenF1, or a Jolpica race classification when OpenF1 is restricted. Replay a recorded session when available."),
@@ -381,19 +381,19 @@ public sealed class ResultsPage : ContentPage
     /// </remarks>
     private static double[] ColumnWidths(bool wide) =>
         wide
-            ? [32, 54, 82, 58, 58, 58, 72, 68, 30, -1]
-            : [24, 44, 78, 0, 0, 0, 74, 0, 0, -1];
+            ? [4, 34, 54, 82, 58, 58, 58, 72, 68, 30, -1]
+            : [4, 30, 44, 78, 0, 0, 0, -1, 0, 0, 0];
 
     private static View BuildColumnHeader(bool wide)
     {
         var widths = ColumnWidths(wide);
         var grid = Grid(widths);
 
-        string[] captions = ["P", "DRV", "BEST LAP", "S1", "S2", "S3", "GAP", "TYRE", "PIT", "OFFICIAL"];
+        string[] captions = ["", "P", "DRV", "BEST LAP", "S1", "S2", "S3", "GAP", "TYRE", "PIT", "OFFICIAL"];
 
         for (var i = 0; i < captions.Length; i++)
         {
-            if (widths[i] == 0)
+            if (widths[i] == 0 || captions[i].Length == 0)
             {
                 continue;
             }
@@ -404,7 +404,7 @@ public sealed class ResultsPage : ContentPage
                 FontSize = Tokens.FontCaption,
                 FontFamily = Tokens.MonoFont,
                 TextColor = Themes.Current.TextSecondary,
-                HorizontalTextAlignment = i == 0 ? TextAlignment.End : TextAlignment.Start,
+                HorizontalTextAlignment = i == 1 ? TextAlignment.End : TextAlignment.Start,
             }, i);
         }
 
@@ -427,7 +427,6 @@ public sealed class ResultsPage : ContentPage
         }
 
         grid.Padding = new Thickness(Tokens.Space2, Tokens.Space1);
-        grid.SetBinding(SemanticProperties.DescriptionProperty, nameof(TimingDisplayRow.AccessibleText));
 
         var teamRule = new BoxView
         {
@@ -446,21 +445,38 @@ public sealed class ResultsPage : ContentPage
             }
         }
 
+        // The rule lives in its own 4 dp column: overlapping the rank cell hid the first digit of 10 and 11.
         Place(teamRule, 0);
-        Place(Cell(nameof(TimingDisplayRow.Position), Themes.Current.TextSecondary, TextAlignment.End), 0);
-        Place(Cell(nameof(TimingDisplayRow.Code), Themes.Current.TextPrimary, TextAlignment.Start, bold: true), 1);
-        Place(Cell(nameof(TimingDisplayRow.BestLap), Themes.Current.TextPrimary, TextAlignment.Start), 2);
-        Place(Cell(nameof(TimingDisplayRow.Sector1), nameof(TimingDisplayRow.Sector1Color), TextAlignment.Start), 3);
-        Place(Cell(nameof(TimingDisplayRow.Sector2), nameof(TimingDisplayRow.Sector2Color), TextAlignment.Start), 4);
-        Place(Cell(nameof(TimingDisplayRow.Sector3), nameof(TimingDisplayRow.Sector3Color), TextAlignment.Start), 5);
-        Place(Cell(nameof(TimingDisplayRow.Gap), Themes.Current.TextSecondary, TextAlignment.Start), 6);
-        Place(Cell(nameof(TimingDisplayRow.Tyre), Themes.Current.TextSecondary, TextAlignment.Start), 7);
-        Place(Cell(nameof(TimingDisplayRow.Pits), Themes.Current.TextSecondary, TextAlignment.End), 8);
+        Place(Cell(nameof(TimingDisplayRow.Position), Themes.Current.TextSecondary, TextAlignment.End), 1);
+        Place(Cell(nameof(TimingDisplayRow.Code), Themes.Current.TextPrimary, TextAlignment.Start, bold: true), 2);
+        Place(Cell(nameof(TimingDisplayRow.BestLap), Themes.Current.TextPrimary, TextAlignment.Start), 3);
+        Place(Cell(nameof(TimingDisplayRow.Sector1), nameof(TimingDisplayRow.Sector1Color), TextAlignment.Start), 4);
+        Place(Cell(nameof(TimingDisplayRow.Sector2), nameof(TimingDisplayRow.Sector2Color), TextAlignment.Start), 5);
+        Place(Cell(nameof(TimingDisplayRow.Sector3), nameof(TimingDisplayRow.Sector3Color), TextAlignment.Start), 6);
+        Place(Cell(nameof(TimingDisplayRow.Gap), Themes.Current.TextSecondary, TextAlignment.Start), 7);
+        Place(Cell(nameof(TimingDisplayRow.Tyre), Themes.Current.TextSecondary, TextAlignment.Start), 8);
+        Place(Cell(nameof(TimingDisplayRow.Pits), Themes.Current.TextSecondary, TextAlignment.End), 9);
         var official = Cell(nameof(TimingDisplayRow.Official), Themes.Current.TextSecondary, TextAlignment.Start);
         official.LineBreakMode = LineBreakMode.WordWrap;
-        Place(official, 9);
+        Place(official, 10);
 
-        return grid;
+        if (wide)
+        {
+            grid.SetBinding(SemanticProperties.DescriptionProperty, nameof(TimingDisplayRow.AccessibleText));
+            return grid;
+        }
+
+        var phoneDetail = new Label
+        {
+            FontSize = Tokens.FontCaption,
+            FontFamily = Tokens.MonoFont,
+            TextColor = Themes.Current.TextSecondary,
+            LineBreakMode = LineBreakMode.WordWrap,
+        };
+        phoneDetail.SetBinding(Label.TextProperty, nameof(TimingDisplayRow.PhoneDetail));
+        var phoneRow = new VerticalStackLayout { Spacing = 0, Children = { grid, phoneDetail } };
+        phoneRow.SetBinding(SemanticProperties.DescriptionProperty, nameof(TimingDisplayRow.AccessibleText));
+        return phoneRow;
     }
 
     private static Grid Grid(params double[] widths)
@@ -505,6 +521,29 @@ public sealed class ResultsPage : ContentPage
 
         label.SetBinding(Label.TextProperty, path);
         return label;
+    }
+
+    private View Field(View input)
+    {
+        var field = Surfaces.Field(input, Tokens.MinTouchTarget);
+        if (_width.IsWide)
+        {
+            field.WidthRequest = 520;
+            field.HorizontalOptions = LayoutOptions.Start;
+        }
+
+        return field;
+    }
+
+    private Button Capped(Button button)
+    {
+        if (_width.IsWide)
+        {
+            button.WidthRequest = 260;
+            button.HorizontalOptions = LayoutOptions.Start;
+        }
+
+        return button;
     }
 
     private static T Bind<T>(T target, BindableProperty property, string path)

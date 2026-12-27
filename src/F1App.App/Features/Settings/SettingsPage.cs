@@ -71,7 +71,7 @@ public sealed class SettingsPage : ContentPage
 
         var liveToggle = new Switch
         {
-            OnColor = Themes.Current.Live,
+            OnColor = Themes.Current.TeleCyan,
             ThumbColor = Themes.Current.TextPrimary,
             HorizontalOptions = LayoutOptions.End,
             // A switch is ~31 dp tall on Android; the tappable area has to be the platform minimum.
@@ -101,6 +101,8 @@ public sealed class SettingsPage : ContentPage
         {
             Content = new VerticalStackLayout
             {
+                WidthRequest = Responsive.IsPhone ? -1 : 760,
+                HorizontalOptions = Responsive.IsPhone ? LayoutOptions.Fill : LayoutOptions.Start,
                 Padding = new Thickness(Tokens.Space4),
                 Spacing = Tokens.Space3,
                 Children =
@@ -147,13 +149,13 @@ public sealed class SettingsPage : ContentPage
         var toggle = new Switch
         {
             AutomationId = "SessionNotificationsToggle",
-            OnColor = Themes.Current.Live,
+            OnColor = Themes.Current.TeleCyan,
             ThumbColor = Themes.Current.TextPrimary,
             HorizontalOptions = LayoutOptions.End,
             HeightRequest = Tokens.MinTouchTarget,
             WidthRequest = Tokens.MinTouchTarget + 8,
         };
-        toggle.SetBinding(Switch.IsToggledProperty, nameof(SettingsViewModel.SessionNotificationsEnabled), BindingMode.TwoWay);
+        toggle.SetBinding(Switch.IsToggledProperty, nameof(SettingsViewModel.SessionNotificationsSwitchOn), BindingMode.TwoWay);
         toggle.SetBinding(IsEnabledProperty, nameof(SettingsViewModel.IsSessionNotificationsSupported));
         toggle.SetBinding(SemanticProperties.DescriptionProperty, nameof(SettingsViewModel.SessionNotificationsDescription));
 
@@ -199,7 +201,7 @@ public sealed class SettingsPage : ContentPage
 
         var toggle = new Switch
         {
-            OnColor = Themes.Current.Live,
+            OnColor = Themes.Current.TeleCyan,
             ThumbColor = Themes.Current.TextPrimary,
             HorizontalOptions = LayoutOptions.End,
             HeightRequest = Tokens.MinTouchTarget,

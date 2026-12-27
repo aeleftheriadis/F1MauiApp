@@ -35,7 +35,10 @@ public sealed partial class NewsViewModel : ObservableObject
     public partial string Status { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsColdLoading))]
     public partial bool IsBusy { get; set; }
+
+    public bool IsColdLoading => IsBusy && Items.Count == 0;
 
     private string _snapshotCaption = string.Empty;
 
@@ -84,7 +87,7 @@ public sealed partial class NewsViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
-            var problem = $"feeds unreachable: {exception.GetType().Name}";
+            var problem = $"feeds unreachable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             Status = Items.Count == 0 ? problem : $"showing previous headlines · {_snapshotCaption} · {problem}";
         }
         finally

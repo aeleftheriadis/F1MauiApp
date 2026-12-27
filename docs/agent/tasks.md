@@ -1,5 +1,22 @@
 # Tasks
 
+## 2026-12-27 — Spec Kit feature 005 (UI/UX review)
+
+Branch `005-ui-ux-review` from master after PR #64 (`f7cb1cf`). Spec/plan/tasks in `specs/005-ui-ux-review/`;
+report in `docs/research/2026-12-27-ui-ux-review.md`; evidence in `%TEMP%\f1-review-2026-12-27\`.
+
+- [x] Clarify scope with owner (all nine screens, both platforms, research/findings only, accessibility linked).
+- [x] Walk Android (light/dark) and Windows desktop; capture all nine screens + detail/loading/error states.
+- [x] Write cited research and per-screen findings with measured observations.
+- [x] Prioritised recommendations R1-R10 and suggested follow-up split (006-010); no product code changed.
+- [x] Owner asked "Fix everything" (2026-12-27): R1–R10 implemented on this branch and verified (see findings
+  2026-12-27 and the report's "Fixes applied" section): readable failures across 45 statuses, Results rank + phone
+  data parity, Compare/Track/Strategy accessibility, Paddock selector + definitions disclosure, flyout vocabulary +
+  Change race scope, loading placeholders, hierarchy/typography/density polish, Windows light + Android 1.3x checks.
+- [x] Telemetry 534, Visuals 27 (Compare golden updated), managed checks 40/40; Windows/Android Debug builds 0
+  warnings/0 errors; format verify clean; UI evidence in `%TEMP%\f1-review-2026-12-27-fixed\`.
+- [ ] Uncommitted branch `005-ui-ux-review` awaiting commit/PR instruction; version bump to `0.4.7` prepared.
+
 ## Remaining work review — 2026-12-26
 
 ### Spec Kit feature 004 — 2026-12-26

@@ -104,7 +104,7 @@ public sealed class RacePickerPage : ContentPage
         }
         catch (Exception exception)
         {
-            _status.Text = $"Could not load races: {exception.GetType().Name}";
+            _status.Text = $"Could not load races: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
         }
         finally
         {
@@ -182,7 +182,7 @@ public sealed class RacePickerPage : ContentPage
         }
         catch (Exception exception)
         {
-            _status.Text = $"Could not select race: {exception.GetType().Name}";
+            _status.Text = $"Could not select race: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
         }
         finally
         {

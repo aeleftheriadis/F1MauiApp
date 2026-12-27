@@ -315,7 +315,7 @@ public sealed partial class RaceDetailViewModel : ObservableObject
             {
                 if (Classification.Count == 0)
                 {
-                    Status = $"race unavailable: {exception.GetType().Name}";
+                    Status = $"race unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
                 }
                 else
                 {
@@ -394,7 +394,7 @@ public sealed partial class RaceDetailViewModel : ObservableObject
         {
             if (load == _chartLoad)
             {
-                ChartStatus = $"lap chart unavailable: {exception.GetType().Name}";
+                ChartStatus = $"lap chart unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             }
 
             F1App.Services.Diagnostics.Write("PAGE", exception, "lap chart");
@@ -481,7 +481,7 @@ public sealed partial class RaceDetailViewModel : ObservableObject
         {
             if (load == _positionLoad)
             {
-                PositionChartStatus = $"position changes unavailable: {exception.GetType().Name}";
+                PositionChartStatus = $"position changes unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             }
 
             F1App.Services.Diagnostics.Write("PAGE", exception, "position changes");
