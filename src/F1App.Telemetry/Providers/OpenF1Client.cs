@@ -243,15 +243,17 @@ public sealed class OpenF1Client
 
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(new Uri(BaseAddress), relativeUrl));
+        var uri = new Uri(new Uri(BaseAddress), relativeUrl);
+
+        // A retry needs its own message: an HttpRequestMessage cannot be sent twice.
         using var response = _resilience is null
             ? await _http
-                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .SendAsync(new HttpRequestMessage(HttpMethod.Get, uri), HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false)
             : await _resilience
                 .ExecuteAsync(
                     token => new ValueTask<HttpResponseMessage>(
-                        _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token)),
+                        _http.SendAsync(new HttpRequestMessage(HttpMethod.Get, uri), HttpCompletionOption.ResponseHeadersRead, token)),
                     cancellationToken)
                 .ConfigureAwait(false);
 
