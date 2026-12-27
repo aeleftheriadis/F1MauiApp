@@ -86,7 +86,7 @@ public sealed class DriverCareerPage : ContentPage
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"career unavailable: {exception.GetType().Name}";
+            _viewModel.Status = $"career unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             F1App.Services.Diagnostics.Write("PAGE", exception, "driver career");
         }
 
@@ -101,7 +101,7 @@ public sealed class DriverCareerPage : ContentPage
         }
         catch (Exception exception)
         {
-            _viewModel.ResultsStatus = $"career results unavailable: {exception.GetType().Name}";
+            _viewModel.ResultsStatus = $"career results unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             F1App.Services.Diagnostics.Write("PAGE", exception, "driver career results");
         }
 

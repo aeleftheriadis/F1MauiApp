@@ -51,7 +51,7 @@ public sealed class TeamCareerPage : ContentPage
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"team record unavailable: {exception.GetType().Name}";
+            _viewModel.Status = $"team record unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             F1App.Services.Diagnostics.Write("PAGE", exception, "team career");
         }
 

@@ -27,7 +27,30 @@ public sealed record TimingDisplayRow(
     Color TeamColor,
     string AccessibleText,
     // Official points and classified status, empty when the FIA result is not published yet.
-    string Official);
+    string Official)
+{
+    /// <summary>The columns the phone table hides, kept visible on a second line instead of dropped.</summary>
+    public string PhoneDetail
+    {
+        get
+        {
+            var parts = new List<string>(5);
+            if (Sector1.Length > 0)
+                parts.Add($"S1 {Sector1}");
+            if (Sector2.Length > 0)
+                parts.Add($"S2 {Sector2}");
+            if (Sector3.Length > 0)
+                parts.Add($"S3 {Sector3}");
+            if (Tyre.Length > 0)
+                parts.Add(Tyre);
+            if (Pits.Length > 0)
+                parts.Add($"PIT {Pits}");
+            if (Official.Length > 0)
+                parts.Add(Official);
+            return string.Join(" · ", parts);
+        }
+    }
+}
 
 /// <summary>Picks a session from the current weekend and shows its published timing table.</summary>
 public sealed partial class ResultsViewModel : ObservableObject
@@ -386,7 +409,7 @@ public sealed partial class ResultsViewModel : ObservableObject
         {
             if (load == _selectionLoad)
             {
-                Status = WithClassification($"could not load session results: {exception.GetType().Name}", retained: true);
+                Status = WithClassification($"could not load session results: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}", retained: true);
             }
 
             F1App.Services.Diagnostics.Write("PAGE", exception, "session results");

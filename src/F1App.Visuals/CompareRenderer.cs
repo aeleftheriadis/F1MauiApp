@@ -74,9 +74,14 @@ public sealed class CompareRenderer : IDisposable
 
         canvas.Clear(palette.Background);
 
-        const float pad = 32f;
-        var plotWidth = width - (pad * 2);
-        var plotHeight = height - (pad * 2);
+        // Canvas coordinates are device pixels; the font size carries the density (caption size * density).
+        var density = Math.Max(1f, _font.Size / 12f);
+        var padLeft = 44f * density;
+        var padRight = 12f * density;
+        var padTop = 16f * density;
+        var padBottom = 24f * density;
+        var plotWidth = width - padLeft - padRight;
+        var plotHeight = height - padTop - padBottom;
 
         if (left is null && right is null)
         {
@@ -101,19 +106,20 @@ public sealed class CompareRenderer : IDisposable
             return;
         }
 
-        DrawAxis(canvas, pad, plotWidth, plotHeight, maxSeconds, palette, drawText);
+        DrawAxis(canvas, padLeft, padTop, plotWidth, plotHeight, maxSeconds, palette, drawText, density);
 
-        DrawTrace(canvas, left, palette.Live, pad, plotWidth, plotHeight, maxSeconds);
-        DrawTrace(canvas, right, palette.SectorPersonal, pad, plotWidth, plotHeight, maxSeconds);
+        // Left is solid red; right is dashed cyan. Shape carries the distinction too, so colour is never the only cue.
+        DrawTrace(canvas, left, palette.Live, padLeft, padTop, plotWidth, plotHeight, maxSeconds, dashed: false);
+        DrawTrace(canvas, right, palette.TeleCyan, padLeft, padTop, plotWidth, plotHeight, maxSeconds, dashed: true);
 
         var legend = footer
-            ?? $"{left?.Label ?? "—"} (red) vs {right?.Label ?? "—"} (green) · speed kph vs seconds";
+            ?? $"{left?.Label ?? "—"} (solid red) vs {right?.Label ?? "—"} (dashed cyan) · speed kph vs seconds";
 
         if (drawText && legend.Length > 0)
         {
             _paint.Style = SKPaintStyle.Fill;
             _paint.Color = palette.TextSecondary;
-            canvas.DrawText(legend, pad, height - 10, SKTextAlign.Left, _font, _paint);
+            canvas.DrawText(legend, padLeft, height - (6f * density), SKTextAlign.Left, _font, _paint);
         }
     }
 
@@ -126,12 +132,14 @@ public sealed class CompareRenderer : IDisposable
 
     private void DrawAxis(
         SKCanvas canvas,
-        float pad,
+        float padLeft,
+        float padTop,
         float width,
         float height,
         double maxSeconds,
         ChartPalette palette,
-        bool drawText)
+        bool drawText,
+        float density)
     {
         _paint.Style = SKPaintStyle.Stroke;
         _paint.StrokeWidth = 1;
@@ -139,8 +147,8 @@ public sealed class CompareRenderer : IDisposable
 
         for (var step = 0; step <= 4; step++)
         {
-            var y = pad + (height * step / 4f);
-            canvas.DrawLine(pad, y, pad + width, y, _paint);
+            var y = padTop + (height * step / 4f);
+            canvas.DrawLine(padLeft, y, padLeft + width, y, _paint);
         }
 
         if (!drawText)
@@ -150,15 +158,35 @@ public sealed class CompareRenderer : IDisposable
 
         _paint.Style = SKPaintStyle.Fill;
         _paint.Color = palette.TextSecondary;
-        // Both ends sit on the same baseline, inside the plot's bottom edge: the axis read as two corners before, and a
-        // baseline below the plot collided with the legend along the canvas's own bottom.
-        var baseline = pad + height - 6f;
-        canvas.DrawText("0", pad, baseline, SKTextAlign.Left, _font, _paint);
+
+        // Speed scale is the shared fixed 0-360 kph ceiling, so every row has a readable value.
+        for (var step = 0; step <= 4; step++)
+        {
+            var y = padTop + (height * step / 4f) + (4f * density);
+            var speed = (int)(MaxSpeedKph * (4 - step) / 4);
+            canvas.DrawText(
+                speed.ToString(CultureInfo.InvariantCulture),
+                padLeft - (6f * density),
+                y,
+                SKTextAlign.Right,
+                _font,
+                _paint);
+        }
+
+        var baseline = padTop + height - (8f * density);
+        canvas.DrawText("0", padLeft, baseline, SKTextAlign.Left, _font, _paint);
         canvas.DrawText(
             $"{maxSeconds.ToString("F0", CultureInfo.InvariantCulture)}s",
-            pad + width,
+            padLeft + width,
             baseline,
             SKTextAlign.Right,
+            _font,
+            _paint);
+        canvas.DrawText(
+            $"{maxSeconds / 2d:F0}s",
+            padLeft + (width / 2f),
+            baseline,
+            SKTextAlign.Center,
             _font,
             _paint);
     }
@@ -167,10 +195,12 @@ public sealed class CompareRenderer : IDisposable
         SKCanvas canvas,
         SpeedTrace? trace,
         SKColor colour,
-        float pad,
+        float padLeft,
+        float padTop,
         float width,
         float height,
-        double maxSeconds)
+        double maxSeconds,
+        bool dashed)
     {
         if (trace is null || trace.SecondsFromStart.Length < 2)
         {
@@ -181,14 +211,14 @@ public sealed class CompareRenderer : IDisposable
 
         for (var i = 0; i < trace.SecondsFromStart.Length; i++)
         {
-            var x = pad + (float)(trace.SecondsFromStart[i] / maxSeconds * width);
+            var x = padLeft + (float)(trace.SecondsFromStart[i] / maxSeconds * width);
 
             // Clamped: a speed above the axis maximum would otherwise be drawn above the canvas, and a reader would see
             // an empty plot while the status line insisted there was data.
             var y = Math.Clamp(
-                pad + height - (float)(trace.SpeedKph[i] / MaxSpeedKph * height),
-                pad,
-                pad + height);
+                padTop + height - (float)(trace.SpeedKph[i] / MaxSpeedKph * height),
+                padTop,
+                padTop + height);
 
             if (i == 0)
             {
@@ -201,10 +231,13 @@ public sealed class CompareRenderer : IDisposable
         }
 
         _paint.Style = SKPaintStyle.Stroke;
-        _paint.StrokeWidth = 2;
+        _paint.StrokeWidth = 2.5f;
         _paint.Color = colour;
         using var path = builder.Snapshot();
+        using var dash = dashed ? SKPathEffect.CreateDash([9f, 5f], 0f) : null;
+        _paint.PathEffect = dash;
         canvas.DrawPath(path, _paint);
+        _paint.PathEffect = null;
     }
 
     private static double LastSecond(SpeedTrace? trace) =>

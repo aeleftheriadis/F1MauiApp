@@ -1,10 +1,10 @@
 # Feature Specification: UI and UX review, with research into better UI/UX
 
-**Feature Branch**: `005-ui-ux-review` (create when started)
+**Feature Branch**: `005-ui-ux-review`
 
 **Created**: 2026-12-26
 
-**Status**: Draft — to do later
+**Status**: Active
 
 **Input**: User request: "check ui and start research about better ui and ux"
 
@@ -30,12 +30,15 @@ app against current mobile and desktop UI/UX practice and written down what is w
 - No new data sources and no simulated content; a review of what exists.
 - No redesign of the brand identity unless the research finds it blocks readability.
 
-## Open questions for when this starts
+## Resolved questions (2026-12-27)
 
-- Which screens first: the five primary tabs or the pushed detail screens?
-- Should the review use the existing Ailoha walkthrough (`docs/deploy/ui-review-walkthrough.md`) plus a new
-  heuristic checklist, or a fresh script?
-- How to handle the accessibility checks already open (TalkBack/Narrator speech, Gate B comprehension)?
+- **Screen scope:** all nine screens (Weekend, Timing, Track, Results, Strategy, Compare, Facts, News, Settings)
+  plus pushed detail pages, on Windows desktop and Android.
+- **Method:** the existing Ailoha walkthrough (`docs/deploy/ui-review-walkthrough.md`), the app's own screenshots
+  and Debug fixtures for loading/error states, plus a heuristic checklist and a cited research note.
+- **Deliverable:** research and findings only; no product code changed in this pass.
+- **Accessibility:** record what can be checked statically/on-device (targets, contrast, labels) and link the
+  already-open items (native speech, Gate B); do not block on them.
 
 ## Acceptance (draft)
 

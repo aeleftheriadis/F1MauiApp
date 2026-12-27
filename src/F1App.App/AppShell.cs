@@ -134,7 +134,7 @@ public sealed partial class AppShell : Shell
 
     private void AttachRaceToolbar()
     {
-        if (CurrentPage is not { } page || page is RacePickerPage
+        if (CurrentPage is not { } page || !IsRaceScoped(page)
             || page.ToolbarItems.Any(static item => item.Text == "Change race"))
         {
             return;
@@ -147,6 +147,13 @@ public sealed partial class AppShell : Shell
         page.ToolbarItems.Insert(0, picker);
         page.Loaded += (_, _) => AttachRaceToolbar();
     }
+
+    /// <summary>Only screens that read the selected race offer to change it.</summary>
+    private static bool IsRaceScoped(Page page) => page is not (
+        ArchivePage or FactsPage or StandingsPage or PitStopLeadersPage or RegulationsPage
+        or NewsPage or SettingsPage or ReportIssuePage
+        or CircuitRecordPage or CircuitLocationMapPage or DriverCareerPage or TeamCareerPage or WhatIfPage
+        or RacePickerPage);
 
     private void OnThemeChanged(object? sender, EventArgs args)
     {
@@ -194,27 +201,28 @@ public sealed partial class AppShell : Shell
     /// <summary>The desktop shell: every destination in the flyout, grouped by the question it answers.</summary>
     private void AddDesktopFlyout()
     {
-        // Primary destinations first: the two a fan opens on a race weekend.
+        // The desktop flyout uses the same group words as the phone's More screen (AppShell.Secondary.Group),
+        // so choosing a destination uses one vocabulary on both shells.
         Items.Add(Group("Live", "ic_timing.png",
             Content<PitWallPage>("Pit wall", "pitwall", "ic_pitwall.png"),
-            Content<SeasonHubPage>("Season", "season", "ic_weekend.png")));
+            Content<SeasonHubPage>("Season", "season", "ic_weekend.png"),
+            Content<ArchivePage>("Archive", "archive", "ic_archive.png"),
+            Content<PaddockPage>("Paddock", "paddock", "ic_paddock.png")));
 
-        Items.Add(Group("Championship", "ic_championship.png",
+        Items.Add(Group("This race", "ic_weekend.png",
             Content<WeekendPage>("Weekend", "weekend", "ic_weekend.png"),
             Content<ResultsPage>("Results", "results", "ic_results.png"),
-            Content<ArchivePage>("Archive", "archive", "ic_archive.png"),
             Content<StrategyPage>("Strategy", "strategy", "ic_strategy.png")));
 
-        Items.Add(Group("Circuit", "ic_track.png",
+        Items.Add(Group("The lap", "ic_track.png",
             Content<TrackMapPage>("Track", "track", "ic_track.png"),
             Content<ComparePage>("Compare", "compare", "ic_compare.png"),
             Content<TimingTowerPage>("Timing", "timing", "ic_timing.png")));
 
-        Items.Add(Group("People", "ic_facts.png",
-            Content<PaddockPage>("Paddock", "paddock", "ic_paddock.png"),
+        Items.Add(Group("Records", "ic_facts.png",
             Content<FactsPage>("Facts", "facts", "ic_facts.png")));
 
-        Items.Add(Group("Media", "ic_news.png",
+        Items.Add(Group("Elsewhere", "ic_news.png",
             Content<NewsPage>("News", "news", "ic_news.png"),
             Content<SettingsPage>("Settings", "settings", "ic_settings.png"),
             // Reachable on a phone through More; without this line the desktop flyout had no way in at all, which a
@@ -267,12 +275,12 @@ public sealed partial class AppShell : Shell
     /// <summary>A destination whose page is created by the container the first time it is opened.</summary>
     private ShellContent Content<TPage>(string title, string route, string icon)
         where TPage : Page => new()
-    {
-        Title = title,
-        Route = route,
-        Icon = ImageSource.FromFile(icon),
-        ContentTemplate = new DataTemplate(() => _services.GetRequiredService<TPage>()),
-    };
+        {
+            Title = title,
+            Route = route,
+            Icon = ImageSource.FromFile(icon),
+            ContentTemplate = new DataTemplate(() => _services.GetRequiredService<TPage>()),
+        };
 
     /// <summary>
     /// Opens every destination once.

@@ -6,8 +6,8 @@ using F1App.Domain;
 using F1App.Services;
 using F1App.Telemetry.Circuits;
 using F1App.Telemetry.Facts;
-using F1App.Telemetry.Providers;
 using F1App.Telemetry.Media;
+using F1App.Telemetry.Providers;
 using F1App.Telemetry.Replay;
 using F1App.Theme;
 
@@ -302,7 +302,7 @@ public sealed partial class CircuitMapViewModel : ObservableObject
         {
             if (generation == _selectionGeneration && Outline is null)
             {
-                Status = $"could not load circuit: {exception.GetType().Name}";
+                Status = $"could not load circuit: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             }
 
             Diagnostics.Write("PAGE", exception, "track selection");

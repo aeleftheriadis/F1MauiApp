@@ -73,7 +73,7 @@ public sealed partial class FactsViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
-            Status = $"facts unreachable: {exception.GetType().Name}";
+            Status = $"facts unreachable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
         }
         finally
         {

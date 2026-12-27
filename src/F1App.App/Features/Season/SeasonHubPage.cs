@@ -159,7 +159,7 @@ public sealed class SeasonHubPage : ContentPage
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"calendar unavailable: {exception.GetType().Name}";
+            _viewModel.Status = $"calendar unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             Diagnostics.Write("PAGE", exception, "season hub");
         }
     }
@@ -204,14 +204,14 @@ public sealed class SeasonHubPage : ContentPage
                 Surfaces.Mono("Times shown in your timezone", Tokens.FontCaption, Themes.Current.TextSecondary),
                 // The last picker outside a surface: FlatFields removes the platform's underline and the fill with it,
                 // so a bare picker reads as loose text. This one is the app's home screen.
-                Surfaces.Field(_year, Tokens.MinTouchTarget),
+                YearField(),
             },
         };
 
         // The next race is the screen's focal point, so it carries the circuit artwork; the rounds keep their
         // text rows. A thumbnail on every row would put 23 remote images behind a scroll for one screenful.
         _heroArt.Aspect = Aspect.AspectFill;
-        _heroArt.HeightRequest = 118;
+        _heroArt.HeightRequest = _width.IsWide ? 118 : 84;
         // The frame is a field so its visibility can follow the art, so it must leave the previous tree first - the
         // same rule every other page follows with its reused controls. Without this, a theme change rebuilds the page
         // and Android throws "The specified child already has a parent".
@@ -227,7 +227,7 @@ public sealed class SeasonHubPage : ContentPage
                 Children =
                 {
                     heroArtFrame,
-                    Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.LiveText, bold: true),
+                    Bind(Surfaces.Mono("—", Tokens.FontCaption, Themes.Current.TextSecondary, bold: true),
                         Label.TextProperty, nameof(SeasonHubViewModel.HeroLabel)),
                     Bind(Surfaces.Text("—", Tokens.FontSubtitle, Themes.Current.TextPrimary, bold: true),
                         Label.TextProperty, nameof(SeasonHubViewModel.HeroTitle)),
@@ -293,6 +293,18 @@ public sealed class SeasonHubPage : ContentPage
     }
 
     /// <summary>Phone: the hero card above the rounds, in one column.</summary>
+    private View YearField()
+    {
+        var field = Surfaces.Field(_year, Tokens.MinTouchTarget);
+        if (!Responsive.IsPhone)
+        {
+            field.WidthRequest = 280;
+            field.HorizontalOptions = LayoutOptions.Start;
+        }
+
+        return field;
+    }
+
     private static View StackHeroAbove(View hero, View list)
     {
         var grid = new Grid
@@ -384,7 +396,7 @@ public sealed class SeasonHubPage : ContentPage
                 }
                 catch (Exception exception)
                 {
-                    _viewModel.Status = $"replay unavailable: {exception.GetType().Name}";
+                    _viewModel.Status = $"replay unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
                     Diagnostics.Write("PAGE", exception, "season round replay");
                 }
             }
@@ -430,7 +442,7 @@ public sealed class SeasonHubPage : ContentPage
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"race details unavailable: {exception.GetType().Name}";
+            _viewModel.Status = $"race details unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             Diagnostics.Write("PAGE", exception, "season race details");
         }
     }

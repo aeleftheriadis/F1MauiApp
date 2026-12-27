@@ -296,11 +296,17 @@ Nightmanager implementation queue.
   - Acceptance: Current CLI evidence; no app workaround that hides the limitation.
   - Notes: Source `docs/agent/tasks.md`; external tool defect, not an app blocker. Windows `ailoha.exe --help` also spawned a blocking `ailoha broker start --foreground` on 2026-12-25; direct adb/Appium remained the workaround.
 
-- [draft] UI and UX review, with research into better UI/UX
+- [done] UI and UX review, with research into better UI/UX
 
-  - Spec: `specs/005-ui-ux-review/spec.md`
-  - Scope: walk every screen on Windows and Android, research better UI/UX patterns for a data-heavy companion
-    app, and write a prioritised list of concrete changes with screenshots and sources.
-  - Acceptance: per-screen findings document, cited research note, prioritised recommendations; no code
-    implemented in the first pass. Promote before working on it.
-  - Notes: requested 2026-12-26; to do later.
+  - Spec: `specs/005-ui-ux-review/spec.md`; report: `docs/research/2026-12-27-ui-ux-review.md`.
+  - Scope: Walk all nine screens plus pushed detail pages on Windows and Android, research cited UI/UX patterns
+    for data-heavy companion apps, produce prioritised recommendations with evidence; no product code changed.
+  - Closeout 2026-12-27: reviewed on emulator-5554 (light/dark, loading/error states) and Windows Debug
+    (1424x745 dark); findings table, measurements, cited research and R1-R10 recommendations in the report.
+  - Follow-ups proposed (not created): 006 table correctness & mobile data parity, 007 chart & colour
+    accessibility, 008 progressive disclosure & copy diet, 009 design tokens & desktop density, 010
+    loading/error state consistency.
+  - Owner follow-up 2026-12-27 ("Fix everything"): all R1–R10 fixes implemented on the same branch and verified on
+    Windows and Android; details in findings 2026-12-27 and the report's "Fixes applied" table.
+  - Notes: evidence screenshots in `%TEMP%\f1-review-2026-12-27\` (review) and `%TEMP%\f1-review-2026-12-27-fixed\`
+    (fixes), not committed.

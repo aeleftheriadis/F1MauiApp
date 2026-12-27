@@ -130,7 +130,7 @@ public sealed partial class PitStopLeadersViewModel : ObservableObject
         {
             if (load == _boardLoad)
             {
-                Status = WithBoard($"pit stops unavailable: {exception.GetType().Name}", retained: true);
+                Status = WithBoard($"pit stops unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}", retained: true);
             }
 
             F1App.Services.Diagnostics.Write("PAGE", exception, "pit stop leaders");

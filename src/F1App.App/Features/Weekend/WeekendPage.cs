@@ -63,20 +63,25 @@ public sealed class WeekendPage : ContentPage
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"could not load the timetable: {exception.GetType().Name}";
+            _viewModel.Status = $"could not load the timetable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             F1App.Services.Diagnostics.Write("PAGE", exception, "weekend page");
         }
     }
 
     private View BuildContent()
     {
+        var raceTitle = Bind(Surfaces.Text("RACE WEEKEND", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true),
+            Label.TextProperty, nameof(WeekendViewModel.Headline));
+        SemanticProperties.SetHeadingLevel(raceTitle, SemanticHeadingLevel.Level1);
         var phaseLabel = Bind(new Label
         {
-            FontSize = Tokens.FontDisplay,
+            FontSize = Tokens.FontCaption,
             FontAttributes = FontAttributes.Bold,
             TextColor = Themes.Current.TextPrimary,
+            BackgroundColor = Themes.Current.SurfaceMuted,
+            Padding = new Thickness(Tokens.Space2, 2),
+            HorizontalOptions = LayoutOptions.Start,
         }, Label.TextProperty, nameof(WeekendViewModel.PhaseLabel));
-        SemanticProperties.SetHeadingLevel(phaseLabel, SemanticHeadingLevel.Level1);
 
         var header = new VerticalStackLayout
         {
@@ -84,17 +89,11 @@ public sealed class WeekendPage : ContentPage
             Spacing = Tokens.Space1,
             Children =
             {
-                Bind(new Label
-                {
-                    FontSize = Tokens.FontCaption,
-                    FontFamily = Tokens.MonoFont,
-                    TextColor = Themes.Current.TextSecondary,
-                    Text = "RACE WEEKEND",
-                }, Label.TextProperty, nameof(WeekendViewModel.Headline)),
+                raceTitle,
                 phaseLabel,
                 Bind(new Label
                 {
-                    FontSize = Tokens.FontTitle,
+                    FontSize = Tokens.FontSubtitle,
                     FontFamily = Tokens.MonoFont,
                     TextColor = Themes.Current.LiveText,
                 }, Label.TextProperty, nameof(WeekendViewModel.Countdown)),
@@ -120,6 +119,8 @@ public sealed class WeekendPage : ContentPage
             TextColor = Themes.Current.TextPrimary,
             FontSize = Tokens.FontBody,
             HeightRequest = Tokens.MinTouchTarget,
+            MaximumWidthRequest = 360,
+            HorizontalOptions = LayoutOptions.Start,
             Margin = new Thickness(Tokens.Space4, Tokens.Space2),
         };
 
@@ -226,7 +227,7 @@ public sealed class WeekendPage : ContentPage
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"session results unavailable: {exception.GetType().Name}";
+            _viewModel.Status = $"session results unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             Diagnostics.Write("PAGE", exception, "weekend -> results");
         }
     }

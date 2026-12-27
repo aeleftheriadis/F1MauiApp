@@ -197,7 +197,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         {
             if (generation == _loadGeneration)
             {
-                _viewModel.Status = $"could not load selected race: {exception.GetType().Name}";
+                _viewModel.Status = $"could not load selected race: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             }
 
             Diagnostics.Write("PAGE", exception, "track selected race");
@@ -235,7 +235,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"could not rebuild the track page: {exception.GetType().Name}";
+            _viewModel.Status = $"could not rebuild the track page: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             Diagnostics.Write("PAGE", exception, "track page rebuild");
         }
     }
@@ -264,7 +264,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         {
             if (generation == _loadGeneration && _picker.SelectedIndex < 0)
             {
-                _viewModel.Status = $"could not load circuits: {exception.GetType().Name}";
+                _viewModel.Status = $"could not load circuits: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
                 _viewModel.IsBusy = false;
             }
 
@@ -463,7 +463,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
                 }, Label.TextProperty, nameof(CircuitMapViewModel.Winners)),
                 Bind(new Label
                 {
-                    FontSize = 9,
+                    FontSize = Tokens.FontCaption,
                     FontFamily = Tokens.MonoFont,
                     TextColor = Themes.Current.TextSecondary,
                 }, Label.TextProperty, nameof(CircuitMapViewModel.ImageCredit)),
@@ -505,7 +505,7 @@ public sealed class TrackMapPage : ContentPage, IDisposable
         };
         image.SetBinding(Image.SourceProperty, nameof(CircuitMapViewModel.PhotoSource));
 
-        var caption = Surfaces.Mono(string.Empty, 9, Themes.Current.TextSecondary);
+        var caption = Surfaces.Mono(string.Empty, Tokens.FontCaption, Themes.Current.TextSecondary);
         caption.SetBinding(Label.TextProperty, nameof(CircuitMapViewModel.PhotoCaption));
 
         // One binding hides the whole block: an Image bound to null still takes its height and draws an

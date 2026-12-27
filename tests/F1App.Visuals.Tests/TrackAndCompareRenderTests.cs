@@ -113,7 +113,7 @@ public sealed class TrackAndCompareRenderTests
         var colours = DistinctColours(plotted);
 
         Assert.Contains(Palette.Live, colours);
-        Assert.Contains(Palette.SectorPersonal, colours);
+        Assert.Contains(Palette.TeleCyan, colours);
     }
 
     [Fact]

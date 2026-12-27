@@ -111,7 +111,7 @@ public sealed class WhatIfPage : ContentPage
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"Simulated unavailable: {exception.GetType().Name}";
+            _viewModel.Status = $"Simulated unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             F1App.Services.Diagnostics.Write("PAGE", exception, "what-if page");
         }
 

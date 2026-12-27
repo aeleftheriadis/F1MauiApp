@@ -3355,3 +3355,65 @@ review task as draft `specs/005-ui-ux-review/spec.md` (in `TODOs.md` as `[draft]
 Verification: normal Windows and Android Debug builds 0 warnings/0 errors; Telemetry 533/533; Visuals 27/27;
 `ResultsSelectionChecks` 39/39; `dotnet format --verify-no-changes` clean for the two Telemetry projects;
 `git diff --check` clean.
+
+
+## 2026-12-27 — Spec Kit feature 005: UI/UX review and research
+
+Research and findings only; no product code changed. Report: `docs/research/2026-12-27-ui-ux-review.md`.
+Screenshots in `%TEMP%\f1-review-2026-12-27\` (Android 1080x2400 @420dpi light+dark; Windows 1424x745 @96dpi dark).
+Scope resolved with owner: all nine screens + pushed detail pages, both platforms, existing Ailoha walkthrough
+plus heuristic checklist and cited research, deliverables research/findings only, open accessibility items linked
+not blocking.
+
+- Walked Weekend, Timing, Track, Results, Strategy, Compare, Facts (+ Standings, Pit stops, Regulations), News,
+  Settings, plus phone tabs (Season, Pit wall, Archive, Paddock, More) and Race detail. Captured loading states
+  (Facts skeleton, Pit stops/Regulations/News blank-bottom status), an Android error state and both Android
+  themes; theme picker exercised (Follow system -> Dark -> dark Season/Pit wall/Settings).
+- Highest-impact observations: phone Results clips two-digit ranks (`0 BEA`, `1 COL`) and hides S1-S3/TYRE/PIT
+  that Windows shows; Android Paddock stacks all 22 full dossiers (no master-detail); Compare distinguishes cars
+  only by red vs green with no y-axis values and legend only in a tiny footer; Track markers/labels overlap at
+  the start line; Facts error shows raw `HttpRequestException`; Pit stops/Regulations/News load as blank screens
+  with tiny bottom-left progress text; Windows fonts are ~10-11px in many places (below the 12/14px Windows
+  ramp) and several layouts stay phone-stretched to 1392px (Timing table uses ~350px of 1424px); `Change race`
+  appears on Archive/Facts/News/Settings; phone More and Windows flyout use different group vocabularies.
+- Measurements: Android buttons/rows 48dp and bottom tabs 56dp (meets Material/WCAG target guidance); Windows
+  tabs 44px, toggles 40px; palette contrast contract in `Palette.cs` documents >=4.5:1 text contrast.
+- Research sources cited: WCAG 2.2 (1.4.1 use of colour, 1.4.3 contrast, 2.5.8 target size), Material 3
+  touch targets 48dp and typography roles, Microsoft Windows typography (14/12px minimum, 12/16, 14/20, 18/24),
+  NN/g response times (0.1/1/10s), NN/g mobile tables and progressive disclosure.
+- Prioritised list R1-R10 in the report with suggested follow-up split (006 tables/data parity, 007 chart &
+  colour accessibility, 008 progressive disclosure, 009 design tokens/desktop density, 010 loading/error states).
+  No follow-up spec created; owner decides next.
+- Not verified: native TalkBack/Narrator speech, Gate B, Android 1.3x text, Windows light theme, iOS, Android
+  populated News (loading capture only); Windows Shell tab sync after Ailoha direct route navigation noted as
+  possible follow-up, not confirmed as a user-path defect.
+
+
+## 2026-12-27 — UI/UX fixes from feature 005 implemented ("Fix everything")
+
+Owner asked to fix everything after the 005 review. All R1–R10 fixes were applied on branch `005-ui-ux-review`
+(no commit/PR instruction was given; changes left in the working tree). Corrected earlier claim: Android Paddock
+was one dossier + roster list (not 22 stacked dossiers); the defect was the dossier sitting above the driver picker.
+
+- **Shared failures:** `FetchStatus.DescribeException` maps TaskCanceled/Timeout/HttpRequestException to plain
+  reasons; 45 raw exception-type status strings in `src/F1App.App` replaced. `FetchStatusTests` 13/13; Telemetry 534/534.
+- **Results:** rank moved to its own column after the team rule; two-digit ranks no longer clipped; phone now keeps
+  S1–S3/TYRE/PIT/OFFICIAL in a second line (main row single-line); desktop controls capped left; Reload in overflow.
+  Verified on emulator rows 16–22 and Windows; new managed check in `Program.cs` (40/40 checks pass).
+- **Charts:** Compare traces now solid red vs dashed cyan with Left/Right labels, legend beside pickers, 0–360 y-axis
+  labels, mid x tick, density-scaled margins, no duplicate footer; Track two-pass markers then labels with 42-slot
+  collision spiral, leader lines and pills; Strategy compound legend + lap axis + full-width desktop bars. Compare
+  golden updated with F1APP_APPROVE_GOLDENS=1; Visuals 27/27.
+- **Paddock:** phone driver picker above dossier (shows "#1 · NOR"), definitions behind "How this is calculated",
+  desktop selected-row highlight, portrait 120dp phone. Verified emulator + Windows.
+- **Navigation/context:** Windows flyout groups now Live + This race / The lap / Records / Elsewhere (same words as
+  phone More); `Change race` excluded from Archive/Facts/Standings/Pit stops/Regulations/News/Settings/Report and
+  Facts detail pages. Verified UIA on Windows: absent on Settings/Archive/Facts, present on Results/Compare/Strategy.
+- **Polish:** Weekend status badge + title H1; Season hero 84dp phone + neutral SEASON COMPLETE + compact year;
+  duplicate page headings removed from Standings/Pit stops/Regulations; Settings teal ON / reminders switch off when
+  permission missing / 760dp column; Archive hides empty on-this-day and repeated years; News/Pit stops/Regulations
+  loading placeholders; Race Detail Circuit in overflow and auto-width name column; Track raw 9px labels removed.
+- **Verification:** Windows and Android Debug builds 0 warnings/0 errors; Telemetry 534, Visuals 27, managed 40/40;
+  `dotnet format --verify-no-changes` clean for Telemetry/Visuals/tests/App; UI screenshots in
+  `%TEMP%\f1-review-2026-12-27-fixed\` (Android dark+1.3x, Windows dark+light, Paddock picker, Results ranks,
+  Compare/Track/Strategy, Settings). Version bump to 0.4.7 prepared; branch uncommitted awaiting instruction.

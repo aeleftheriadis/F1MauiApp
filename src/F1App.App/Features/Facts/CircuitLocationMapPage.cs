@@ -1,3 +1,4 @@
+using BruTile.Cache;
 using F1App.Services;
 using F1App.Telemetry.Facts;
 using F1App.Theme;
@@ -8,7 +9,6 @@ using Mapsui.Styles;
 using Mapsui.Tiling;
 using Mapsui.Tiling.Layers;
 using Mapsui.UI.Maui;
-using BruTile.Cache;
 
 namespace F1App.Features.Facts;
 

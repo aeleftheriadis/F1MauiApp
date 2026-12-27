@@ -47,4 +47,13 @@ public sealed class FetchStatusTests
         Assert.Throws<ArgumentException>(() => FetchStatus.Describe<string>("published", "standings"));
         Assert.Throws<ArgumentException>(() => FetchStatus.Describe<string>(default, "standings"));
     }
+
+    [Fact]
+    public void DescribeException_NetworkFailure_IsReadableNotATypeName()
+    {
+        Assert.Equal("provider unreachable (network error)", FetchStatus.DescribeException(new HttpRequestException("boom")));
+        Assert.Equal("provider returned HTTP 503", FetchStatus.DescribeException(new HttpRequestException("boom", null, System.Net.HttpStatusCode.ServiceUnavailable)));
+        Assert.Equal("request timed out", FetchStatus.DescribeException(new TaskCanceledException()));
+        Assert.Equal("unexpected failure", FetchStatus.DescribeException(new InvalidOperationException()));
+    }
 }

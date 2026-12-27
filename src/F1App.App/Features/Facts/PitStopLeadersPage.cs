@@ -47,6 +47,7 @@ public sealed class PitStopLeadersPage : ContentPage
         Content = BuildContent();
 
         A11y.WatchStatus(_viewModel, nameof(PitStopLeadersViewModel.Status), () => _viewModel.Status);
+        ToolbarItems.Add(new ToolbarItem("Refresh", null, async () => await LoadAsync()));
         Themes.RebuildOnChange(this, BuildContent);
     }
 
@@ -76,16 +77,12 @@ public sealed class PitStopLeadersPage : ContentPage
     {
         Surfaces.Detach(_season);
 
-        var headline = Surfaces.Text("PIT STOPS", Tokens.FontTitle, Themes.Current.TextPrimary, bold: true);
-        SemanticProperties.SetHeadingLevel(headline, SemanticHeadingLevel.Level1);
-
         var header = new VerticalStackLayout
         {
             Padding = new Thickness(Tokens.Space4, Tokens.Space3, Tokens.Space4, Tokens.Space2),
             Spacing = Tokens.Space1,
             Children =
             {
-                headline,
                 Surfaces.PageIntro(
                     "The quickest pit-lane stops of a season, ranked across races."),
                 Surfaces.Mono(_viewModel.Headline, Tokens.FontCaption, Themes.Current.TextSecondary),
@@ -134,7 +131,12 @@ public sealed class PitStopLeadersPage : ContentPage
         // it is on, and a card claiming there is nothing would be a statement about the season that has not been read
         // yet. When a season genuinely has nothing, the service's own sentence says so in the same place.
         View body = _viewModel.Rows.Count == 0
-            ? new VerticalStackLayout()
+            ? Surfaces.LoadingPlaceholder(
+                _viewModel,
+                nameof(PitStopLeadersViewModel.IsBusy),
+                "Loading pit stops…",
+                "pitstops.loading",
+                nameof(PitStopLeadersViewModel.Status))
             : Surfaces.Card(list, new Thickness(0, 0, 0, Tokens.Space2));
 
         var layout = new Grid

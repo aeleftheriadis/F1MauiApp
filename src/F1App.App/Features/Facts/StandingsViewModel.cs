@@ -157,7 +157,7 @@ public sealed partial class StandingsViewModel : ObservableObject
         {
             if (load == _tableLoad)
             {
-                Status = WithTables($"standings unavailable: {exception.GetType().Name}", retained: true);
+                Status = WithTables($"standings unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}", retained: true);
             }
 
             F1App.Services.Diagnostics.Write("PAGE", exception, "standings page");
@@ -231,7 +231,7 @@ public sealed partial class StandingsViewModel : ObservableObject
         {
             if (load == _causeLoad)
             {
-                CauseHeadline = $"retirements unavailable: {exception.GetType().Name}";
+                CauseHeadline = $"retirements unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             }
 
             F1App.Services.Diagnostics.Write("PAGE", exception, "standings causes");

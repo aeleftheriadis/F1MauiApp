@@ -67,7 +67,7 @@ public sealed class RaceDetailPage : ContentPage
         _buildPositionChart.Clicked += async (_, _) => await BuildPositionChartAsync();
 
         // The venue is one tap away: the race knows its date, and a date resolves the circuit.
-        ToolbarItems.Add(new ToolbarItem("Circuit", "Circuit", async () => await OpenCircuitAsync()));
+        ToolbarItems.Add(new ToolbarItem("Circuit", "Circuit", async () => await OpenCircuitAsync(), ToolbarItemOrder.Secondary));
 
         Content = BuildContent();
 
@@ -104,7 +104,7 @@ public sealed class RaceDetailPage : ContentPage
         }
         catch (Exception exception)
         {
-            _viewModel.Status = $"race unavailable: {exception.GetType().Name}";
+            _viewModel.Status = $"race unavailable: {F1App.Telemetry.Providers.FetchStatus.DescribeException(exception)}";
             Diagnostics.Write("PAGE", exception, "race detail");
         }
     }
@@ -366,7 +366,7 @@ public sealed class RaceDetailPage : ContentPage
             ColumnDefinitions =
             {
                 new ColumnDefinition(40),
-                new ColumnDefinition(140),
+                new ColumnDefinition(GridLength.Auto),
                 new ColumnDefinition(GridLength.Star),
             },
         };
