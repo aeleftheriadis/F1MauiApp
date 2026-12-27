@@ -13,6 +13,7 @@ Branch `004-device-fixture-unblock`. Spec, plan and tasks in `specs/004-device-f
   reusing one `HttpRequestMessage` across retries (2 new tests).
 - [x] Stale superpowers plan boxes reconciled (worker-ci-deploy, jolpica-alpha-cache, loading-feedback note).
 - [x] Spec 005 UI/UX review added as a draft spec (`specs/005-ui-ux-review/spec.md`) and `[draft]` in `TODOs.md`.
+- [x] Committed, bumped to 0.4.6, opened PR [#64](https://github.com/aeleftheriadis/F1MauiApp/pull/64).
 - [ ] Track stale-guard device run; external blocked items stay blocked.
 
 ### Spec Kit feature 002 — 2026-12-26
