@@ -3317,3 +3317,41 @@ CLI and its HTTP tree. Screenshots via `adb exec-out screencap -p` (the reliable
   `specs/ready-circuit-location-map.md` with the updated notes.
 
 No production code changed, so the existing suites were not re-run.
+
+## 2026-12-26 — Spec Kit feature 004: device fixture unblocks Position changes states (and finds a retry bug)
+
+Spec: `specs/004-device-fixture-unblock/spec.md`; branch `004-device-fixture-unblock`. Also added the later UI/UX
+review task as draft `specs/005-ui-ux-review/spec.md` (in `TODOs.md` as `[draft]`).
+
+- **Debug fixture:** `-p:DeviceUiFixture=true` (Debug only) defines `DEVICE_UI_FIXTURE`, sets package id
+  `org.f1telemetry.devicefixture`, and gives the shared `HttpClient` a `DeviceHttpFixture` handler. Requests whose
+  URL contains a line of `files/device-fixture/rules.txt` are held until `hold/rule<n>-<round>.reply` is written
+  (`status`, `body`, `retryAfterSeconds`, `networkError`); all other requests pass through to the real provider.
+  Normal builds compile none of it.
+- **Harness:** `tests/F1App.UITests.Windows/PositionChartFixtureChecks.py` drives the emulator with `uiautomator dump`
+  bounds, `adb shell input tap`, and `run-as` fixture files; `pm clear` gives a cold app each run. Six checks on
+  `emulator-5554` passed (captures and UI text in `%TEMP%/f1-posfixture-out-*`):
+  - pre-2023 (2022 British GP): `position changes unavailable: OpenF1 position data begins in 2023`, no request;
+  - 401: `OpenF1 restricts anonymous access while a session is live ...`;
+  - 500: `position changes unavailable: Internal Server Error`;
+  - empty `[]`: `position changes unavailable: no position samples`;
+  - mid-load switch (held first race, second race real load): second chart `position changes: 22 drivers · 445
+    samples · race time 0:00–2:28:47 · OpenF1 2023+`; the late 401 reply to the held first race disturbed nothing;
+  - 429 with Retry-After 60: `position changes unavailable: rate limited; retry in 60s`.
+- **Real bug found and fixed:** with the fixture answering 500, the app showed `position changes unavailable:
+  InvalidOperationException`. `OpenF1Client.GetArrayAsync` built one `HttpRequestMessage` and let Polly's retry
+  re-send it, which throws "The request message was already sent" on the first 5xx retry — so every OpenF1 5xx
+  failure surfaced as a type name instead of the provider failure. Fixed by creating the request per attempt.
+  New `OpenF1ClientRetryTests` (two tests) failed first with that exception, then passed; Telemetry now 533/533.
+- **Stale plan boxes reconciled:** `docs/superpowers/plans/2026-12-13-worker-ci-deploy.md` six boxes ticked
+  (`node --test tools/cloudflare/deploy-worker.test.mjs` 17/17 passed; workflow/dispatch present);
+  `2026-12-06-jolpica-alpha-cache.md` pin-display box ticked (`FetchStatusTests` 12/12 passed) with the rollback and
+  100-request comparison boxes left open and noted; `2026-12-20-loading-feedback.md` Task 4 note updated (Facts
+  walkthrough passed on both platforms per features 002/003; other surfaces and native speech remain open).
+- **Not unblocked:** Track stale-guard race on device (the same fixture can hold `/v1/location`; a valid outline
+  reply needs recording — left for the next pass); truly external items (live session, physical phone, macOS,
+  owner decisions, native speech) remain blocked in `TODOs.md`.
+
+Verification: normal Windows and Android Debug builds 0 warnings/0 errors; Telemetry 533/533; Visuals 27/27;
+`ResultsSelectionChecks` 39/39; `dotnet format --verify-no-changes` clean for the two Telemetry projects;
+`git diff --check` clean.

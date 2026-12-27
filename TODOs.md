@@ -295,3 +295,12 @@ Nightmanager implementation queue.
   - Scope: Recheck the external Ailoha CLI defect (`[]` results) after an update; use the documented HTTP tree workaround meanwhile.
   - Acceptance: Current CLI evidence; no app workaround that hides the limitation.
   - Notes: Source `docs/agent/tasks.md`; external tool defect, not an app blocker. Windows `ailoha.exe --help` also spawned a blocking `ailoha broker start --foreground` on 2026-12-25; direct adb/Appium remained the workaround.
+
+- [draft] UI and UX review, with research into better UI/UX
+
+  - Spec: `specs/005-ui-ux-review/spec.md`
+  - Scope: walk every screen on Windows and Android, research better UI/UX patterns for a data-heavy companion
+    app, and write a prioritised list of concrete changes with screenshots and sources.
+  - Acceptance: per-screen findings document, cited research note, prioritised recommendations; no code
+    implemented in the first pass. Promote before working on it.
+  - Notes: requested 2026-12-26; to do later.
