@@ -28,7 +28,7 @@
 
   <ItemGroup Label="Diagnostics">
     <!-- Crash and error reporting, opt-in per build: with no DSN injected the app sends nothing anywhere. -->
-    <PackageVersion Include="Sentry" Version="7.1.0" />
+    <PackageVersion Include="Sentry" Version="7.1.1" />
   </ItemGroup>
 
   <ItemGroup Label="Runtime">
