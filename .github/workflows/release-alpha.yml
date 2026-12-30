@@ -32,7 +32,7 @@ env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
-  BASE_VERSION: 0.4.7
+  BASE_VERSION: 0.4.8
   # Import this as an MSBuild property; unset means direct-only.
   JolpicaCacheOrigin: ${{ vars.JOLPICA_CACHE_ORIGIN }}
 
@@ -64,7 +64,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
 
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9  # v4
+      # actions/setup-dotnet v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
           dotnet-version: 11.0.x
           dotnet-quality: preview
@@ -86,7 +87,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
 
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9  # v4
+      # actions/setup-dotnet v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
           dotnet-version: 11.0.x
           dotnet-quality: preview
@@ -168,7 +170,8 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/android-signing.p12"
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+      # actions/upload-artifact v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: android
           path: out/android/**/*-Signed.apk
@@ -181,7 +184,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
 
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9  # v4
+      # actions/setup-dotnet v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
           dotnet-version: 11.0.x
           dotnet-quality: preview
@@ -218,7 +222,8 @@ jobs:
           $target = "out/F1App-$version-win-x64.zip"
           Compress-Archive -Path out/windows/* -DestinationPath $target
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+      # actions/upload-artifact v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: windows
           path: out/F1App-${{ needs.version.outputs.value }}-win-x64.zip
@@ -232,7 +237,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
 
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9  # v4
+      # actions/setup-dotnet v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
           dotnet-version: 11.0.x
           dotnet-quality: preview
@@ -267,7 +273,8 @@ jobs:
           cd out/ios
           zip -ry "../F1App-$F1APP_VERSION-iossimulator.zip" ./*.app
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+      # actions/upload-artifact v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ios
           path: out/F1App-${{ needs.version.outputs.value }}-iossimulator.zip
@@ -278,7 +285,8 @@ jobs:
     needs: [version, android, windows]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
+      # actions/download-artifact v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           path: artifacts
 

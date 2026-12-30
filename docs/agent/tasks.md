@@ -1,5 +1,14 @@
 # Tasks
 
+## 2026-12-29 — Spec Kit feature 006 (Track stale-guard runtime)
+
+- [x] Owner selected Track stale-guard runtime; [spec, plan and tasks](../../specs/006-track-stale-guard-runtime/spec.md)
+  are on `006-track-stale-guard-runtime` from master `b55ab75`. The queue entry was initially `[ready]`.
+- [x] 2026-12-30: isolated fixture builds and current-control/late-fault/late-success runs passed on Windows and
+  Android. Six traces passed assertions; ten Ailoha screenshots inspected. No production code change.
+  See [execution tasks](../../specs/006-track-stale-guard-runtime/tasks.md) and
+  [device evidence](findings.md#2026-12-30--track-stale-guard-runtime-acceptance).
+
 ## 2026-12-27 — Spec Kit feature 005 (UI/UX review)
 
 Branch `005-ui-ux-review` from master after PR #64 (`f7cb1cf`). Spec/plan/tasks in `specs/005-ui-ux-review/`;
@@ -15,7 +24,8 @@ report in `docs/research/2026-12-27-ui-ux-review.md`; evidence in `%TEMP%\f1-rev
   Change race scope, loading placeholders, hierarchy/typography/density polish, Windows light + Android 1.3x checks.
 - [x] Telemetry 534, Visuals 27 (Compare golden updated), managed checks 40/40; Windows/Android Debug builds 0
   warnings/0 errors; format verify clean; UI evidence in `%TEMP%\f1-review-2026-12-27-fixed\`.
-- [ ] Uncommitted branch `005-ui-ux-review` awaiting commit/PR instruction; version bump to `0.4.7` prepared.
+- [x] Shipped as `0.4.7` in [PR #65](https://github.com/aeleftheriadis/F1MauiApp/pull/65), squash-merged at `b55ab75`.
+  Corrected 2026-12-29: the branch no longer awaits a PR and was deleted after merge.
 
 ## Remaining work review — 2026-12-26
 
@@ -31,7 +41,8 @@ Branch `004-device-fixture-unblock`. Spec, plan and tasks in `specs/004-device-f
 - [x] Stale superpowers plan boxes reconciled (worker-ci-deploy, jolpica-alpha-cache, loading-feedback note).
 - [x] Spec 005 UI/UX review added as a draft spec (`specs/005-ui-ux-review/spec.md`) and `[draft]` in `TODOs.md`.
 - [x] Committed, bumped to 0.4.6, opened PR [#64](https://github.com/aeleftheriadis/F1MauiApp/pull/64).
-- [ ] Track stale-guard device run; external blocked items stay blocked.
+- [x] Track stale-guard device run closed 2026-12-30 under
+  [Spec Kit 006](../../specs/006-track-stale-guard-runtime/tasks.md). External blocked items stay blocked.
 
 ### Spec Kit feature 002 — 2026-12-26
 
@@ -147,11 +158,10 @@ on `127.0.0.1:4723` were used without restarting and left running. Evidence/scre
   showed the persisted switch on with denied-permission status.
 - [x] Position changes pre-2023/401/429/empty/failed and mid-load race switch: exercised on the Android emulator
   through the Debug device fixture (feature 004); the run also found and fixed an OpenF1 retry bug (see findings
-  2026-12-26). Track stale-guard race on device remains open (the same fixture can hold `/v1/location`). The initial
-  bottom-scroll canvas/legend overlap was fixed by a fixed-height 280 `Grid` host and confirmed with direct adb
-  screencap (`position-fixed-adb-*.png`); Ailoha PNGs served a stale bitmap for that surface. Track stale-guard race
-  was not reproduced, so no stale-guard proof is claimed. Facts loading placeholder persisted >22 s without settling;
-  full Task 4 loading acceptance remains open.
+  2026-12-26). The initial bottom-scroll canvas/legend overlap was fixed by a fixed-height 280 `Grid` host and
+  confirmed with direct adb screencap (`position-fixed-adb-*.png`); Ailoha PNGs served a stale bitmap for that surface.
+  This run did not cover the Track stale-guard race; the separate 2026-12-30 Spec Kit 006 run closed it.
+  Facts loading placeholder persisted >22 s without settling; full Task 4 loading acceptance remains open.
 
 ## Ledger reconciliation (2026-12-25)
 
@@ -228,10 +238,12 @@ are separate and were not changed.
 - [ ] **Native evidence:** the [original preflight](../research/2026-12-25-isolated-windows-ui-verification.md)
   predates the Debug app-data override. Use isolated storage only; the override alone does not isolate every
   platform preference or cache. Archive first-read rendering and native accessibility still need evidence.
-- [ ] **Track Follow runtime evidence** — correction 2026-12-26: the disposable probe's hypothesis concerns
+- [x] **Track Follow runtime evidence** — closed 2026-12-30 with
+  [Windows and Android results](findings.md#2026-12-30--track-stale-guard-runtime-acceptance).
+  Historical correction 2026-12-26: the disposable probe's hypothesis concerns
   `93b9e15`, not current code. Since #52 the page checks `_loadGeneration` after initialization, after the
   outline await and in the exception path. The historical Windows binary is not proof of the current guard;
-  use a current isolated build to hold Follow, start Atlas and fault Follow before releasing Atlas.
+  the 2026-12-30 closeout uses fresh isolated builds to hold Follow, start Atlas and complete Follow before releasing Atlas.
 - **Historical Android scratch lane — 2026-12-25:** superseded by the later emulator UI/Back runs; do not
   retry this scratch setup. Identical embedded Debug APK built, but SDK startup copied the
   owner's ADB identity into the scratch home. The worker stopped its private helper and disposable emulator before

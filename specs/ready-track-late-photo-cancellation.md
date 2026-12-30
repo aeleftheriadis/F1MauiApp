@@ -1,6 +1,6 @@
 # Spec: Track late-photo cancellation
 
-Status: controlled late-photo evidence complete; page and view-model guards implemented; page-level race verification open
+Status: controlled late-photo evidence complete; page and view-model guards implemented; Follow → Atlas runtime verified
 Owner: human
 Created: 2026-12-19
 
@@ -65,13 +65,14 @@ did not rerun the device probe.
   generations; the managed regression checks cover the view-model stale-error path. At `ea8b561`,
   `TrackMapPage.LoadSelectedRaceAsync` checks `_loadGeneration` after initialization, before redraw
   and before writing an error. Atlas loads and `SetReplayContext` advance that generation. The `93b9e15`
-  unguarded-Follow probe was built, not run; it does not establish a current failure. A controlled
-  Follow → Atlas race on the guarded page remains unverified on Windows and Android.
+  unguarded-Follow probe was built, not run; it does not establish a current failure. A later
+  [Spec Kit 006 run](006-track-stale-guard-runtime/spec.md) verified the Follow → Atlas overlap on the guarded
+  page on Windows and Android, including both a late fault and a late success.
 - 2026-12-25 Android entry-only observation (`emulator-5554`): Track opened the selected Abu Dhabi 2026
   replay-ended Yas Marina outline (335 GPS points, 5 sessions) and switching to Circuit atlas showed
   `2026 season · 25 circuits` with the Yas Marina circuit picker (`%TEMP%/f1-android-evidence/track-atlas-entry.png`,
   `track-atlas-mode.png`). No delayed/stale completion was injected and no race was changed mid-load; this is
-  not stale-guard proof and the broader guard acceptance remains open.
+  not stale-guard proof. The separate 2026-12-30 Follow → Atlas run does not cover the other cases above.
 
 ## Build and regression commands
 

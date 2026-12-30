@@ -1,5 +1,43 @@
 # Findings
 
+## 2026-12-30 — Track stale-guard runtime acceptance
+
+[Spec Kit 006](../../specs/006-track-stale-guard-runtime/spec.md), source `b55ab75`. Both isolated Debug fixture
+builds succeeded with 0 warnings and 0 errors. Ran Windows desktop (dark theme) and Android 16 (`emulator-5580`,
+light theme) with the `org.f1telemetry.devicefixture` app identity and independent storage. Windows used a fresh
+`F1APP_DATA_DIR`. The disposable copy added barriers after real OpenF1 outline results and traced the existing
+page continuation, catch, and explicit invalidation. The fixture injected an exception before Follow applied its
+result, not an HTTP refusal interpreted as an exception. No shipping source or UI was modified in the worktree.
+
+| Scenario | Windows | Android |
+| --- | --- | --- |
+| Current Follow control | Yas Marina, 335 GPS points; page generation `1 → 1`, explicit redraw observed | Same outcome, `1 → 1` |
+| Stale Follow fault while Melbourne loads | Page catch at `2 → 4`, busy/status unchanged, no Follow redraw | Same outcome, `1 → 3` |
+| Stale Follow success while Melbourne loads | Page return at `6 → 8`, busy/status unchanged, no Follow redraw | Same outcome, `5 → 7` |
+
+Across all four overlaps, the checkpoint asserted Melbourne stays selected and busy, with its own status and no
+outline or artwork from Follow. Both platforms then rendered Melbourne's published 316-point GPS lap when the
+atlas barrier was released. Follow used OpenF1 race session `11436`; Melbourne used `11234`. The picker initially
+started Yas Marina after switching to atlas, before Melbourne was selected. Both were explicitly held; only the
+current Melbourne load published. The trace checker passed all six scenario assertions.
+
+Local evidence: `D:/F1Track006.GeZoVg/verified-summary.txt`, `windows-{control,fault,success}.log`,
+`android-{control,fault,success}.log`, and `captures/{win,android}-{control,fault-pending,fault-settled,
+success-pending,success-settled}.png`. All ten Ailoha captures were inspected. Both Android settled screenshots
+show Melbourne and 316 GPS points; they show the portion of the outline above the fold (not a full map framing
+check). A cold-boot System UI ANR and a virtualized picker delayed Android setup but do not count as evidence.
+The first Windows control timed out; the completed control used a fresh isolated root. Native speech, iOS,
+other Track races, and the full UI suite were not rerun.
+
+## 2026-12-29 — Spec Kit 006 Track stale-guard acceptance is ready
+
+Owner chose the outstanding Track Follow → Circuit atlas overlap after PR #65 (`b55ab75`). The old late-photo
+probe and managed stale-outline checks do not prove the guarded page continuation on a device. Current source
+shows separate page and view-model generations; provider fixture refusals can settle as values and do not by
+themselves prove the page catch ran. [Spec Kit 006](../../specs/006-track-stale-guard-runtime/plan.md) calls for
+ordered late-fault and late-success runs and a current-load control, on both isolated targets. This checkpoint
+contains planning and source evidence only, not a runtime pass. No app, workflow or provider configuration changed.
+
 Evidence, measurements and dead ends. Newest last.
 
 ## 2026-11-21

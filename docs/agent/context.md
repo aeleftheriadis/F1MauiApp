@@ -5,7 +5,12 @@ Data-source rules and per-source limits live in `AGENTS.md` (project root); arch
 decisions in `docs/adr.md`, the value-ordered work list in `docs/plan.md` (that file is the execution ledger:
 items are marked done as they land).
 
-- [Agent tooling (2026-12-26)](findings.md#2026-12-26--microsoft-spec-kit-pi-integration-and-nightmanager-removed): removed the Pi Nightmanager extension; installed Spec Kit CLI 1.5.1 and initialized `.specify/` plus `.pi/prompts/` with the Pi integration (`--script py`). The constitution is still the placeholder; next step is `/speckit.constitution` before the first feature.
+- [Spec Kit 006 — Track stale-guard runtime](../../specs/006-track-stale-guard-runtime/tasks.md):
+  controlled Follow → Circuit atlas acceptance passed on isolated Windows and Android fixture builds.
+  [Device evidence](findings.md#2026-12-30--track-stale-guard-runtime-acceptance); no production code changed.
+- [Agent tooling (2026-12-26)](findings.md#2026-12-26--microsoft-spec-kit-pi-integration-and-nightmanager-removed):
+  Spec Kit CLI 1.5.1 and Pi integration replaced Nightmanager. Corrected 2026-12-29: the constitution is no
+  longer a placeholder; [PR #61](https://github.com/aeleftheriadis/F1MauiApp/pull/61) adopted it for feature 001.
 - [Remaining work sweep (2026-12-25)](findings.md#2026-12-25--remaining-work-sweep): eight reviewed implementations
   merged in PR #52 (`0a9b403`) (Track guards, Race Detail position changes, Archive normalised points, Paddock season
   profile, Android session reminders, What-if calculator, Windows UI interaction tests, loading-feedback reconciliation).

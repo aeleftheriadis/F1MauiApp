@@ -13,6 +13,16 @@ Nightmanager implementation queue.
 
 ## Queue
 
+- [done] Track stale-guard runtime acceptance
+
+  - Spec: [`specs/006-track-stale-guard-runtime/spec.md`](specs/006-track-stale-guard-runtime/spec.md).
+  - Scope: Hold Follow, start Circuit atlas, then complete the stale Follow load before releasing atlas.
+  - Acceptance: Windows and Android each record a positive control, a late fault and a late success, with
+    checkpoint traces and inspected Ailoha captures. No stale status, busy state, outline, artwork or redraw.
+  - Closeout 2026-12-30 at `b55ab75`: all six scenarios passed. See the
+    [Spec Kit tasks](specs/006-track-stale-guard-runtime/tasks.md) and
+    [device evidence](docs/agent/findings.md#2026-12-30--track-stale-guard-runtime-acceptance).
+
 - [done] Circuit venue location map
 
   - Spec: `specs/ready-circuit-location-map.md`
