@@ -198,8 +198,6 @@ public sealed partial class CircuitRecordViewModel : ObservableObject
         {
             Add("coordinates", coordinates.Display);
         }
-
-        Add("first raced", string.Create(CultureInfo.InvariantCulture, $"{Season}"));
     }
 
     private void Add(string label, string value) =>

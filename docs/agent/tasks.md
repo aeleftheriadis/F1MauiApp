@@ -1,5 +1,27 @@
 # Tasks
 
+## 2026-12-30 — Backlog unblock check
+
+- [x] Reconciled stale queue statuses and checked direct Season data plus the local Ailoha tree.
+  [Findings and probes](findings.md#2026-12-30--backlog-unblock-check).
+- [x] 2026-12-30: Race-only Jolpica Results fallback and Practice no-fallback passed on Windows and Android using
+  the existing Debug 401 fixture and published race results. [Device evidence](findings.md#2026-12-30--results-race-fallback-device-acceptance).
+- [x] 2026-12-31: Windows venue map kept its zoom, viewport and controls through a live Dark → Light → Dark
+  switch. [Ailoha evidence](findings.md#2026-12-31--windows-venue-map-live-theme-switch).
+- [x] 2026-12-31: Windows venue map showed the honest tile failure with coordinates, pin and attribution when
+  the tile host was unreachable. [Unreachable and online captures](findings.md#2026-12-31--windows-venue-map-tiles-unreachable).
+- [x] 2026-12-31: Windows Results → Replay Map → Back restored focus to `results.replay.map` at the same bounds.
+  The separate Weekend Back preserved the row bounds but focused Open Navigation. [UIA and Ailoha evidence](findings.md#2026-12-31--windows-results-replay-map-back-focus).
+- [x] 2026-12-31: Journey 2 exposed Windows keyboard activation, Android scaled-row clipping and a misleading
+  Circuit year. [Baseline](findings.md#2026-12-31--navigation-journey-2-archive-to-silverstone).
+- [x] 2026-12-31: fixed those three defects and verified the Silverstone journey on Windows and Android. Back
+  retained the query, decade and visible row bounds; exact row-focus restoration and native speech remain separate.
+  [Builds, test results and captures](findings.md#2026-12-31--archive-and-circuit-fixes-journey-2-recheck).
+- [ ] Next local device task: **Journey 3 — 2024 Standings → driver/team careers**. Journeys 4–5 follow in the
+  [device checklist](../research/2026-12-06-navigation-device-checklist.md).
+- [ ] Ticket D remains data-blocked on the direct Season path pending published Jolpica future rows. Keep speech,
+  Gate B, physical phone, iOS, live timing and hosted/owner gates separate.
+
 ## 2026-12-29 — Spec Kit feature 006 (Track stale-guard runtime)
 
 - [x] Owner selected Track stale-guard runtime; [spec, plan and tasks](../../specs/006-track-stale-guard-runtime/spec.md)
@@ -953,8 +975,10 @@ Branch `work/circuit-location-map` from `master` `7baba2c`; evidence in findings
 - [x] **Runtime evidence** — Windows dark screenshot at Yas Marina `24.4672, 54.6031`
   (`%TEMP%/f1-map-verify/map9.png`); Android light screenshot at Silverstone `52.0786, -1.01694`
   (`%TEMP%/f1-map-verify-android/map.png`); OSM tile request 200 PNG verified with app User-Agent.
-- [ ] Remaining: live theme switch on open map, offline/airplane-mode tile-failure screenshot, iOS blocked on non-macOS
-  host; Android ANR needed one `adb shell input tap` dismiss before launch (emulator-only).
+- [ ] iOS needs a macOS host. Later runs covered
+  [Android theme and offline](findings.md#2026-12-26--spec-kit-feature-003-venue-map-acceptance-on-android),
+  [Windows live theme switching](findings.md#2026-12-31--windows-venue-map-live-theme-switch) and
+  [Windows tile-host failure](findings.md#2026-12-31--windows-venue-map-tiles-unreachable).
 
 
 ### Spec Kit feature 003 — 2026-12-26
@@ -965,6 +989,7 @@ Evidence in [findings](findings.md#2026-12-26--spec-kit-feature-003-venue-map-ac
 - [x] Android: reached the venue map; zoom in/out, centre on pin and pan work; live dark → light switch on the open
   map keeps the zoomed view; offline shows the honest tile failure with coordinates, attribution and controls, and
   recovers when the network returns. No production code changed.
-- [ ] Still open: pinch-zoom, copyright-link activation, Windows live theme/offline repeat, keyboard focus,
-  screen reader, large text.
+- [ ] Still open: pinch-zoom, copyright-link activation, keyboard focus, screen reader and large text. Windows
+  [live theme switching](findings.md#2026-12-31--windows-venue-map-live-theme-switch) and
+  [tile-host failure](findings.md#2026-12-31--windows-venue-map-tiles-unreachable) passed separately.
 - [x] Committed, bumped to 0.4.5, opened PR [#63](https://github.com/aeleftheriadis/F1MauiApp/pull/63).

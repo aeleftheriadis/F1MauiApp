@@ -461,7 +461,8 @@ with no hint that the same race's classification, qualifying and pit stops were 
 say so (`OpenF1Access`, pinned by `OpenF1AccessTests`), and only the `401` case claims it — a `503` is still an
 outage and reads as one.
 
-**Decided and built 2026-12-25:** making Results itself fall back to a Jolpica race classification. When OpenF1 returns `401` for a Race session, Results maps the weekend back to the date-verified selected `(season, round)` and fetches only `/{season}/{round}/results.json` (no qualifying or pit-stop requests). It shows position, driver code, constructor, points, status and places; columns OpenF1 alone fills (best lap, sectors, gap, tyre, pit count) render as `—`, and the status line names `Jolpica classification · OpenF1 restricted`. Practice and qualifying sessions stay on the OpenF1-only signpost; Archive → race detail remains the full classification/qualifying/pit-stop screen. Device fallback capture remains unexercised because an OpenF1 `401` cannot be induced without altering provider access.
+**Decided and built 2026-12-25:** making Results itself fall back to a Jolpica race classification. When OpenF1 returns `401` for a Race session, Results maps the weekend back to the date-verified selected `(season, round)` and fetches only `/{season}/{round}/results.json` (no qualifying or pit-stop requests). It shows position, driver code, constructor, points, status and places; columns OpenF1 alone fills (best lap, sectors, gap, tyre, pit count) render as `—`, and the status line names `Jolpica classification · OpenF1 restricted`. Practice and qualifying sessions stay on the OpenF1-only signpost; Archive → race detail remains the full classification/qualifying/pit-stop screen. On 2026-12-30 the Debug-only HTTP fixture exercised the Race fallback and Practice control on Windows and Android
+without altering provider access; see the [device evidence](agent/findings.md#2026-12-30--results-race-fallback-device-acceptance).
 
 ## G. A backend in front of a keyed source? — DECIDED 2026-11-28, HEADING CORRECTED 2026-11-29
 
@@ -1214,8 +1215,10 @@ not row focus. The [2026-12-22 Windows fix](agent/findings.md#2026-12-22--window
 restored keyboard focus to the same race action without moving the viewport. Android Season Detail Back was initially
 blocked by HTTP 403; the 2026-12-25 honest User-Agent fix resolved direct Jolpica access and Android Season Detail Back
 returned with scroll/bounds preserved, future rows showed `Race details publish after the race starts.`, and TalkBack
-pipeline evidence was partial. Windows contextual Back preserved the viewport but left focus on Open Navigation;
-keyboard traversal is a fallback, not restored focus or speech. The clock-shifted Android observation does not
+pipeline evidence was partial. Later Windows checks verified exact Results focus on Back from both Timing and
+[Replay Map](agent/findings.md#2026-12-31--windows-results-replay-map-back-focus). The separate Results → Weekend
+Back still focused Open Navigation, despite preserving the source row bounds. Neither is native speech evidence.
+The clock-shifted Android observation does not
 satisfy Ticket D's no-clock-change and positive request-trace requirements. The future-round
 guard (`SeasonHubViewModel.TryOpenRaceDetailsAsync`) is covered deterministically by
 `SeasonFutureRaceDetailsShowReasonAndDoNotOpen` in `tests/ResultsSelectionChecks/Program.cs` (visible reason, zero

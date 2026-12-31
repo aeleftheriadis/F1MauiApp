@@ -22,12 +22,15 @@ items are marked done as they land).
   added Mapsui.Maui 5.3.0 and a Mapsui + OpenStreetMap venue map opened from `CircuitRecordPage`'s exact-coordinate
   **View on map** action; `VenueCoordinates`, labelled pin, zoom/recenter controls, visible attribution and exact
   LAT/LON display. Verified by Telemetry 529/529, Visuals 27/27, `ResultsSelectionChecks` 32/32, clean Windows/Android
-  builds, Windows dark and Android light runtime screenshots. Theme-switch/offline captures and iOS remain open.
+  builds, Windows dark and Android light runtime screenshots. Live theme switching passed on both platforms
+  ([Windows evidence](findings.md#2026-12-31--windows-venue-map-live-theme-switch)). The
+  [Windows tile-host failure check](findings.md#2026-12-31--windows-venue-map-tiles-unreachable) also passed;
+  iOS remains open.
 - [Unblock wave 3 (2026-12-25)](findings.md#2026-12-25--unblock-wave-3-jolpica-backed-results-fallback):
   implemented Race-only Jolpica classification fallback when OpenF1 returns `401`: date-verified selected
   `(season, round)`, classification-only fetch, explicit source status, `—` for OpenF1-only columns; Practice/qualifying
-  remain signposted. Verified by Telemetry 528/528, Visuals 27/27 and `ResultsSelectionChecks` 30/30; device fallback
-  capture is blocked because OpenF1 `401` cannot be induced without changing provider access.
+  remain signposted. Verified by Telemetry 528/528, Visuals 27/27 and `ResultsSelectionChecks` 30/30;
+  [later device acceptance](findings.md#2026-12-30--results-race-fallback-device-acceptance) passed with the Debug HTTP fixture.
 - [Unblock wave 2 (2026-12-25)](findings.md#2026-12-25--unblock-wave-2-isolated-windows-lane-android-loadingnavigation-both-ui-suites-green):
   added a Debug-only `F1APP_DATA_DIR` isolated app-data seam and fixed Windows flyout/tab interaction tests; Windows
   Appium/WinCore `F1App.UITests.Windows` **7/7** passed and Android `F1App.UITests.Android` **7/7** passed. Windows
@@ -63,12 +66,15 @@ items are marked done as they land).
   the [Facts pilot](findings.md#2026-12-20--facts-loading-pilot) passed Windows and Android and cleared re-review.
   [Replay loading follow-up](findings.md#2026-12-21--windows-launch-recovery-and-replay-loading-feedback) records
   the focused Windows/Android evidence, single-instance Windows recovery, and outstanding acceptance checks.
+- [Archive → Silverstone fixes](findings.md#2026-12-31--archive-and-circuit-fixes-journey-2-recheck): Windows keyboard
+  activation, Android scaled row heights and removal of the unsupported circuit year. Journey 3 is the next device task.
 - [Navigation review](../research/2026-12-06-navigation-ux-review.md) and [approved §T.8 plan](../superpowers/plans/2026-12-06-weekend-season-navigation.md).
   [Replay-state acceptance](findings.md#2026-12-19--t8-replay-state-and-timing-acceptance) verified ended and failed
   replacement in standalone Timing on Windows and Android. The atlas, typed Weekend/Season handoffs and Pit Wall
   generation guard are implemented. The [residual evidence](findings.md#2026-12-21--contextual-navigation-residual-evidence)
-  records forced replacement, Back and two recorded races on both platforms. Future rows, Android Season Detail
-  and native focus/speech remain open; see [tasks](tasks.md).
+  records forced replacement, Back and two recorded races on both platforms. Windows Results focus passed for
+  Timing and [Replay Map](findings.md#2026-12-31--windows-results-replay-map-back-focus). Android Season Detail
+  Back retained the viewport. Future-row traces, Windows Weekend-row focus and native speech remain open; see [tasks](tasks.md).
   No repo adoption of Spec Kit for the 2026-12-06 navigation work; see the [2026-12-26 Spec Kit setup](findings.md#2026-12-26--microsoft-spec-kit-pi-integration-and-nightmanager-removed).
 - [Critical UX and race context](../plan.md#t9-critical-ux-and-race-context) is the owner’s current priority.
   [Baseline and screenshots](findings.md#2026-12-19--critical-ux-baseline) cover Pit Wall, Paddock, Season and

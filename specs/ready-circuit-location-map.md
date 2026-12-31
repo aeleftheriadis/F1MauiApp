@@ -219,20 +219,22 @@ Full evidence is in [`docs/research/2026-12-25-mapsui-circuit-location.md`](../d
       Zoom in zoomed, Zoom out restored, Centre on pin recentred; pinch-zoom not exercised.)
 - [ ] `© OpenStreetMap contributors` attribution (with working copyright link) and the Jolpica data credit
       are visible on the map page in every state; no API key or secret is introduced. (Ready-state attribution
-      captured; 2026-12-26 Android: attribution visible in ready, dark and offline states. Copyright-link
-      activation and Windows offline visibility not demonstrated.)
+      captured; 2026-12-26 Android: attribution visible in ready, dark and offline states. Windows also kept
+      attribution visible with the tile host unreachable. Copyright-link activation remains unverified.)
 - [ ] Loading, tile error, offline and missing/invalid coordinate states are explicit and truthful;
       coordinates, attribution and controls remain readable offline; no invented tiles, coordinates or
       circuit geometry. (View-model states, missing-coordinate page state and 2026-12-26 Android offline capture:
       empty map, pin/label, exact LAT/LON, attribution, controls and `map tiles unavailable — showing published
-      coordinates only (Connection failure)` all shown, and ready status returned after the network came back.)
+      coordinates only (Connection failure)` all shown, and ready status returned after the network came back.
+      [Windows tile-host failure](../docs/agent/findings.md#2026-12-31--windows-venue-map-tiles-unreachable) also
+      kept the pin, coordinates and credits with no tiles; online relaunch restored the basemap.)
 - [ ] Accessibility: Level 1 heading, descriptive entry/map/control labels and hints, live status
       announcements, Windows keyboard focus, reduced-motion-safe behaviour, and no location permission.
       (UIA tree/description and labels verified; keyboard focus and screen-reader pass open.)
 - [ ] Light and dark palettes use existing tokens/surfaces, rebuild on theme change without leaking or
-      re-parenting the map control, and keep pin/label/control contrast readable. (Windows dark and Android light
-      screenshots captured; 2026-12-26 Android live switch dark → light on the open map kept the same zoomed view,
-      controls, pin and status with no exception. Windows live switch not exercised.)
+      re-parenting the map control, and keep pin/label/control contrast readable. The live visual check passed
+      on Android and [Windows](../docs/agent/findings.md#2026-12-31--windows-venue-map-live-theme-switch): the
+      zoomed view, controls, pin and status survived both palette changes. No memory-leak check was run.
 - [x] Research doc records the verified Mapsui package and tile source (base URL, no key, usage/limit,
       coverage, attribution/licence, User-Agent) before the package/source is added; per-host lockfiles and
       central package management stay clean.
@@ -241,11 +243,11 @@ Full evidence is in [`docs/research/2026-12-25-mapsui-circuit-location.md`](../d
 - [ ] Windows and Android Ailoha verification with screenshot evidence passes for both themes, map
       interaction, loading/offline/error and accessibility states; iOS is reported blocked if no macOS host.
       ([Windows dark and Android light runtime screenshots](../docs/agent/findings.md#2026-12-25--unblock-wave-4-circuit-venue-location-map-mapsui--osm)
-      show ready maps. Runtime screenshots and Appium results do not establish Ailoha coverage. Gestures/buttons,
-      live theme switch, offline failure, keyboard focus and screen-reader checks remain open; iOS blocked.
-      2026-12-26 Android run via Ailoha + adb screencap closed pan/buttons, live theme switch, offline failure
-      and recovery, with captures; Windows repeat, pinch-zoom, copyright-link activation, keyboard focus,
-      screen-reader and large-text checks remain open.)
+      show ready maps. The 2026-12-26 Android run via Ailoha + adb screencap covered pan/buttons, live theme switch,
+      offline failure and recovery. The [2026-12-31 Windows Ailoha run](../docs/agent/findings.md#2026-12-31--windows-venue-map-live-theme-switch)
+      covered both live theme directions, Zoom in and Centre on pin. A separate Windows Ailoha run covered
+      unreachable tiles. Remaining gestures, copyright-link activation, keyboard focus, screen reader and
+      large text are unverified; iOS is blocked.)
 - [x] `docs/plan.md`, the new research file and the source tables (`AGENTS.md`, `README.md`) are updated for
       the confirmed tile source; `TODOs.md` is closed out when implemented.
 

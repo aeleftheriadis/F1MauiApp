@@ -134,6 +134,23 @@ public sealed class ArchivePage : ContentPage
             EmptyView = EmptyState(),
         };
         races.SetBinding(IsVisibleProperty, nameof(ArchiveViewModel.ShowRaces));
+#if WINDOWS
+        races.HandlerChanging += (_, args) =>
+        {
+            if (args.OldHandler?.PlatformView is Microsoft.UI.Xaml.Controls.ItemsView list)
+            {
+                list.ItemInvoked -= OnRaceItemInvoked;
+            }
+        };
+        races.HandlerChanged += (_, _) =>
+        {
+            if (races.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.ItemsView list)
+            {
+                list.IsItemInvokedEnabled = true;
+                list.ItemInvoked += OnRaceItemInvoked;
+            }
+        };
+#endif
 
         var records = RecordsPane();
         records.SetBinding(
@@ -610,25 +627,35 @@ public sealed class ArchivePage : ContentPage
 
         var card = Surfaces.Row(body, Thickness.Zero);
 
-        // A fixed three-line height rather than a minimum: measured with dumpsys gfxinfo on the emulator, this
-        // cut the 90th-percentile frame from 57 ms to 48 ms while leaving the janky share unchanged (~23-24%).
-        // It is a small, real improvement to the tail and no improvement to the average, so the per-row element
-        // count - seven labels in six containers - remains the unexplained part.
-        card.HeightRequest = 64;
         card.SetBinding(SemanticProperties.DescriptionProperty, nameof(ArchiveRaceRow.AccessibleText));
 
+#if !WINDOWS
         var tap = new TapGestureRecognizer();
-        tap.Tapped += async (sender, _) =>
+        tap.Tapped += (sender, args) =>
         {
             if (sender is BindableObject { BindingContext: ArchiveRaceRow race })
             {
-                await OpenRaceAsync(race);
+                _ = OpenRaceAsync(race);
             }
         };
 
         card.GestureRecognizers.Add(tap);
+#endif
         return card;
     }
+
+#if WINDOWS
+    private void OnRaceItemInvoked(Microsoft.UI.Xaml.Controls.ItemsView sender, Microsoft.UI.Xaml.Controls.ItemsViewItemInvokedEventArgs args)
+    {
+        // MAUI wraps each item for WinUI; the ungrouped native source is in the same order as Races.
+        if (sender.ItemsSource is IList<object> items
+            && items.IndexOf(args.InvokedItem) is var index
+            && (uint)index < (uint)_viewModel.Races.Count)
+        {
+            _ = OpenRaceAsync(_viewModel.Races[index]);
+        }
+    }
+#endif
 
     private async Task OpenRaceAsync(ArchiveRaceRow race)
     {

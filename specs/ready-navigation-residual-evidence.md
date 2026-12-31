@@ -1,6 +1,6 @@
 # Spec: Navigation residual evidence
 
-Status: partial — Back viewports verified; Windows exact replay-link focus, real-clock future-row traces and native speech open
+Status: partial — Windows Results replay-link focus verified; Weekend-row focus, real-clock future-row traces and native speech open
 Owner: human
 Created: 2026-12-19
 
@@ -47,7 +47,11 @@ consistent.
 - [x] [Windows Season Detail Back](../docs/agent/findings.md#2026-12-22--windows-season-detail-back-keyboard-focus):
   returning from the Chinese GP details restored keyboard focus to `season.details.R02` without moving the
   viewport. Ordinary tab navigation and Archive Back did not refocus that action.
-- [ ] Complete the remaining origin focus/scroll evidence for Back from contextual Results/Timing/Map. Android
+- [x] Windows native keyboard focus returns to the exact Results replay link: Timing passed the
+  [WinCore check](../docs/agent/findings.md#follow-up-on-the-two-unverified-items--2026-12-26-evening), and Map passed
+  [UIA and Ailoha verification](../docs/agent/findings.md#2026-12-31--windows-results-replay-map-back-focus).
+- [ ] Weekend-row focus remains separate. On 2026-12-31 Windows Back from Results kept `weekend.results.11429`
+  visible at the original bounds but focused Open Navigation. Earlier origin evidence: Android
   2026-12-25: Weekend Practice 1 (`weekend.results.11429`, bounds `[88,969][456,1095]`) -> Results -> Timing -> Back
   and Map -> Back preserved link bounds `[42,701][1038,827]` / `[42,848][1038,974]` and Weekend row bounds; no focused node
   in touch mode (`t8b-*`). Windows isolated lane 2026-12-25: Timing/Map Back returned to Results with both replay links
@@ -82,8 +86,8 @@ for screenshots and remaining limits. The Android two-race walkthrough used Week
 adds the future-row guard check; the 2026-12-25 unblock waves add Android Season Detail Back/scroll return
 (`unblock-21`/`unblock-22`), future-row device capture (`unblock-23`/`unblock-24`), Android contextual Back
 bounds/scroll (`t8b-*`), and Windows isolated contextual Back bounds/scroll with the focus fallback
-(`f1-win-verify/ticketB-*`). Native Narrator/app-specific TalkBack speech remains open; Windows exact replay-link focus
-is a documented fallback gap.
+(`f1-win-verify/ticketB-*`). The later Windows Results focus runs supersede the replay-link fallback; focus on the
+Weekend row and native Narrator/app-specific TalkBack speech remain open.
 
 ## Edge Cases
 
@@ -121,7 +125,7 @@ walkthrough with the evidence and any remaining limits.
 
 - Some TalkBack/focus restoration behaviour requires a human/device and cannot be automated; keep
   those gates separate from code fixes. Android Season Detail Back, clock-shifted future-row reason and Android contextual Back
-  bounds/scroll are verified; Windows contextual Back preserves bounds/scroll but exact replay-link focus needs the
-  documented fallback; native Narrator/app-specific TalkBack speech remains open.
+  bounds/scroll are verified. Windows exact Timing/Map replay-link focus is verified; the separate return to Weekend
+  still focuses Open Navigation. Native Narrator/app-specific TalkBack speech remains open.
 - The earlier Android Season 403 was a client User-Agent defect, not a provider block: the app now sends
   `f1telemetry/0.1 (...)` and Jolpica returns 200. Do not reintroduce a spoofed browser User-Agent.
