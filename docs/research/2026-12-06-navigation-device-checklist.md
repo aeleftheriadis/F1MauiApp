@@ -1,12 +1,12 @@
 # Device baseline: four follow-on navigation journeys
 
-**Status: ready to run, not device-verified.** Prepared by four read-only reviewers against `faa6c81`. Run in order after the [replay handoff](2026-12-06-navigation-ux-review.md#five-baseline-journeys-and-acceptance-checks), one shared device session at a time. Historical examples help select records; they do not prove availability now. This is the protocol, not an implementation spec.
+**Status: Journey 2 exercised on Windows and Android; Journeys 3–5 pending in this pass.** Prepared by four read-only reviewers against `faa6c81`. Run in order after the [replay handoff](2026-12-06-navigation-ux-review.md#five-baseline-journeys-and-acceptance-checks), one shared device session at a time. Historical examples help select records; they do not prove availability now. This is the protocol, not an implementation spec.
 
 ## Record for every run
 
 - Record app ref/build, device/OS, viewport and text size, navigation mode, input/screen reader, and starting page. For a first-use check give the task but not the route. Record first choice and wrong turns before coaching.
 - On Android test ~360 dp with normal and large text and use toolbar **Navigate up** and system Back separately. Record whether tabs shown beneath a pushed page respond. On Windows check narrow/wide and Tab/Shift+Tab, arrows and Enter/Space without a pointer. A pointer can diagnose a route but doesn't pass keyboard acceptance. Record TalkBack/Narrator name, role, activation and the first focus target after return; an automation tree alone is not screen-reader verification.
-- Record actual child content plus parent, selected values, list anchor and focus after return. Do not substitute direct route jumps or tab/flyout changes for native Back. An Appium locator from source is a candidate until observed. Follow [UI harness setup and known limits](../deploy/ui-tests.md).
+- Record actual child content plus parent, selected values, list anchor and focus after return. Do not substitute direct route jumps or tab/flyout changes for native Back. An Appium locator from source is a candidate until observed. See the UI harness setup and known limits for [Windows](../deploy/ui-tests.md#ui-tests-windows-appium-wincore) and [Android](../deploy/ui-tests.md#android-working-appium-uiautomator2).
 - Classify each checkpoint separately: navigation, data coverage, loading, throttling/transport, input/accessibility, or blocked environment. Do not retry past provider limits or infer a usable result from retained rows after a failed reload.
 
 ## 2. Archive → a race → circuit history
@@ -17,6 +17,10 @@
 4. Native Back twice: first to the same race and preferably the **Circuit** action; second to the prior Archive query, decade and visible origin row. Record actual focus and keyboard state. Smallest automated check: query unchanged and origin row already in view after asserting both pushes; record focus manually.
 
 **Acceptance:** Given the filtered list with the target in view, when the fan opens the race and Circuit and backs out twice, then Back returns to the same race and then to the filtered list at its originating row.
+
+**2026-12-31 result:** Both platforms retained the filters and row bounds. Windows needed a pointer to open the
+focused race; Android's 1.3× rows clipped metadata. Both showed the wrong `first raced` label.
+[Evidence and limits](../agent/findings.md#2026-12-31--navigation-journey-2-archive-to-silverstone).
 
 Sources: [Archive row and push](../../src/F1App.App/Features/Archive/ArchivePage.cs#L485), [Circuit action and date guard](../../src/F1App.App/Features/Races/RaceDetailPage.cs#L198), [round/date fixture](../../tests/F1App.Telemetry.Tests/CircuitRecordTests.cs#L69).
 

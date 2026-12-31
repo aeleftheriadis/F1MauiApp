@@ -43,7 +43,10 @@ Windows and Android, both themes:
   the tree may still list the inactive page. On Android emulator, native Back is `adb -s <device> shell input keyevent 4`.
 - From Weekend, open a completed session, request replay and visit Timing and Map separately. Confirm the
   recorded session matches on both; Back from each should return to Results, then Back again to the source row.
-  Compare the viewport before and after. Use native keyboard/TalkBack/Narrator for focus and speech claims.
+  Compare the viewport before and after. On Windows, Tab to `results.replay.map`, press Enter, then invoke native Back
+  once. Read the UI Automation focused element and the link's `HasKeyboardFocus` without forcing focus. Compare the
+  link bounds before and after. [Sample run](../agent/findings.md#2026-12-31--windows-results-replay-map-back-focus).
+  Keyboard focus does not establish a Narrator or TalkBack announcement.
 - From Season, open Race Detail, return, then replay two published rounds. Capture the `timing.session` label
   and visible rows; an unavailable recording must not keep the previous race’s rows. An HTTP 403 with no calendar
   is a blocked Season route, not a pass. Do not substitute atlas or invented data.

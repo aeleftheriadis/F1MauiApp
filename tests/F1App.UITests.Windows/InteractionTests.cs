@@ -139,6 +139,57 @@ public sealed class InteractionTests : IDisposable
             "clearing the query did not bring the races back");
     }
 
+    [Theory]
+    [InlineData(0x0D)] // Enter
+    [InlineData(0x20)] // Space
+    public void AKeyboardKeyOpensTheFocusedArchiveRace(int virtualKeyCode)
+    {
+        const string RaceRow = "2024 British Grand Prix at Silverstone Circuit: won by Lewis Hamilton for Mercedes";
+        const string RaceDetail = "2024 · round 12 · Silverstone Circuit · 07 Jul 2024";
+        FindByNameOrNull("Close Navigation")?.Click();
+        if (!PresentById("archive.search"))
+        {
+            if (FindTabByNameOrNull("Archive") is { } tab)
+            {
+                tab.Click();
+            }
+            else
+            {
+                OpenDestination("Live", "Archive");
+            }
+        }
+
+        var search = AwaitById("archive.search");
+        Assert.NotNull(search);
+        search.Clear();
+        search.SendKeys("silverstone");
+
+        try
+        {
+            var row = AwaitByName(RaceRow);
+            Assert.NotNull(row);
+            ExecuteWincore("windows: setFocus", ElementArgs(row));
+            Assert.Equal("True", row.GetAttribute("HasKeyboardFocus"), ignoreCase: true);
+
+            ExecuteWincore("windows: keys", new Dictionary<string, object>
+            {
+                ["actions"] = new object[] { new Dictionary<string, object> { ["virtualKeyCode"] = virtualKeyCode } },
+            });
+
+            Assert.True(SpinWait.SpinUntil(() => FindByNameOrNull(RaceDetail) is not null, TimeSpan.FromSeconds(10)),
+                $"Key 0x{virtualKeyCode:X} did not open the focused 2024 British Grand Prix");
+        }
+        finally
+        {
+            if (FindOrNullById("NavigationViewBackButton") is { } back)
+            {
+                back.Click();
+            }
+
+            FindOrNullById("archive.search")?.Clear();
+        }
+    }
+
     [Fact]
     public void TheArchiveSegmentSwapsTheListInNarrowLayout()
     {

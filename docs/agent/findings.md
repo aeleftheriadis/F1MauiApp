@@ -1,5 +1,174 @@
 # Findings
 
+## 2026-12-31 — Archive and Circuit fixes: Journey 2 recheck
+
+Windows now uses the native WinUI item invocation for mouse and keyboard rather than a second tap handler on the
+row. The virtualized Archive rows measure to their text instead of requesting 64 dp. Circuit no longer reports the
+selected race's year as the circuit's first year; the selected date still scopes its winner lookup.
+
+| Check | Evidence in `D:/F1ArchiveFix.zP64Eb/` |
+| --- | --- |
+| Windows dark | Enter, Space and pointer opened the focused/clicked 2024 British GP (R12). `windows-v2-*-focus.json`, `windows-v2-*.txt`, `windows-enter-race.png` and `windows-archive-return.png`. After the two Back actions, `silverstone` / `2020s`, first visible row and target bounds matched; keyboard focus landed on Open Navigation, not the row. |
+| Android light, emulator-5580, ~411 dp | Touch opened R12. Date and winner were visible at 1.0× and 1.3×; system Back (1.0×) and toolbar Up (1.3×) preserved the query, decade and 2024 row bounds. `android-10-archive-return.png`, `android-13-archive.png`, `android-13-archive-return.png` and paired UI texts. Long secondary times can still clip horizontally at 1.3×. |
+| Circuit on both | `windows-circuit.png` / `android-13-circuit.png` show Silverstone, exact coordinates, map action and historical winners (Hamilton and Prost), without a first-race year. The managed assertion fails on the old app and passes on the new one. |
+| Android scroll smoke | Twenty identical swipes on the 1,161-row Archive. `android-gfx-archive-red.txt` and `android-gfx-archive-green.txt`: p90 250 → 40 ms, 94/108 → 38/377 janky frames. The baseline was unusually slow and emulator load was not controlled: no regression observed in this run, not evidence of a general speedup. |
+
+Windows and Android Debug builds and the Windows test project built with 0 warnings/errors. Telemetry 534/534,
+Visuals 27/27 and Results/Archive/Circuit managed checks 40/40. The normal WinCore launcher could not locate the
+new process's window here. The exact xUnit test body ran with a temporary copy of the session fixture attaching to
+an already-open window: both cases failed at the focus assertion before the fix and passed through race navigation
+after it (`windows-xunit-attach-red.log` / `windows-xunit-attach-v2.log`). The baseline direct UIA check independently
+confirmed non-activation even when the native container held focus. No attachment workaround was added to the repo.
+Pi-lens reported unresolved framework and test references, but the SDK builds and test runs resolved them. The
+independent reviewer found no production issues. Native speech, exact row-focus restoration, and live theme switching
+were not verified by this pass.
+
+PR preflight on 0.4.9: Windows and Android Debug builds, Telemetry 534/534, Visuals 27/27 and managed 40/40 passed.
+The focused WinCore rerun passed both keys after activating the test window; the initial unattended attach run failed
+at `HasKeyboardFocus` without sending the keys. Direct UIA on the same rebuilt app opened R12 after focusing the row.
+No production or test code changed for the preflight beyond the version bump.
+
+## 2026-12-31 — Navigation Journey 2: Archive to Silverstone
+
+Windows desktop (build 26300, 1424×745 capture, dark) and Android 16 (`emulator-5580`, ~411 dp, gesture navigation,
+1.0× and 1.3× text) used the existing isolated 0.4.7 Debug fixtures from `b55ab75`. Archive, Race Detail and Circuit
+page/view-model code matched the fixture source; prior Android HTTP rules targeted unrelated 2026 Results paths.
+This was a guided route, not a first-use or native speech test.
+
+| Check | Windows | Android |
+| --- | --- | --- |
+| Archive → 2024 British GP → Circuit | Pointer opened the correct round; Circuit listed Lewis Hamilton in **WINNERS HERE**. A focused Archive row did not open with Enter or Space. | Touch opened the same round and Circuit showed Lewis Hamilton. |
+| Circuit → Race → Archive | The two native Back actions returned to R12, then `silverstone` / `2020s`, same first visible row and same 2024 row bounds. Focus landed on Back, then Open Navigation. | Toolbar Up at 1.3× and system Back at 1.0× each returned to R12, then the original query, decade and row bounds. No input-focused node in the final Archive trees. |
+
+**Three defects to follow up:**
+
+1. Windows keyboard activation stops at the Archive race row. UIA reports it focused; Enter and Space leave Archive
+   open. Pointer click works. `ArchivePage.BuildRaceRow` wires the action to a `TapGestureRecognizer`.
+2. Android Archive clips the date/winner line at 1.3×; 1.0× shows it. `BuildRaceRow` fixes row height at 64 dp;
+   measure layout/performance before changing that constraint.
+3. Both Circuit pages claimed Silverstone `first raced 2024` while the same screen showed winners in earlier years
+   (for example Alain Prost in 1993). `CircuitRecordViewModel.Fill` formats the **selected race's** `Season` as
+   `first raced`; it is not the circuit's inaugural season. Don't replace it with an unverified year.
+
+Ailoha captures and native trees/focus traces: `D:/F1Journey02.eD4uov/`. Windows captures `01b`/`03`/`05` show the
+focused row, the venue history, and the Archive return. Android captures `03`/`05` and `normal-archive-return-back`
+show the history and both text scales. A startup System UI ANR cleared after restarting the fixture app; a swipe
+opened the adjacent 2023 row during setup, so the accepted pass used the measured 2024 row. Scrolled-list restore,
+Windows narrow layout, Android tabs under pushed pages, Narrator and TalkBack are still unverified. No app code changed.
+
+## 2026-12-31 — Windows Results Replay Map Back focus
+
+Used an isolated Windows Debug app and the published 2026 Abu Dhabi Practice 1 recording (`11429`). In contextual
+Results, tabbed from Timing to **View replay map**, checked native keyboard focus, and pressed Enter. The child
+showed `Replay ended · Practice 1` with real recorded GPS and car markers. Invoked the native Shell toolbar Back
+(`NavigationViewBackButton`) once. Without setting focus after that Back, UI Automation reported
+`results.replay.map` as the focused element and `HasKeyboardFocus=True`; `results.replay.timing` was not focused.
+The map link stayed at `180,499,260,48`, and the Results list bounds were unchanged. This session had a playable
+recording but no Results classification rows, so list bounds do not prove scroll retention in a populated list.
+
+A second Back to Weekend kept `weekend.results.11429` at its original bounds. Keyboard focus on that separate
+return went to **Open Navigation**, not the Weekend row. Ailoha captures `01`–`04`, UI Automation trees, and focus
+JSON are in `D:/F1ReplayMapFocus.GXaVwb/`. The `01-focus-at-enter.json` file is a discarded setup attempt: foreground
+activation cleared focus before any Enter was sent. The successful action checked focus and sent Enter in one
+step (`01-focus-keyboard-activation.json`); the return was read without foreground activation.
+
+Used the existing Windows 0.4.7 Debug fixture from `b55ab75`; Results focus code matched the fixture source and
+Track probes were inactive. This closes the missing Windows Map-link check, not Weekend-row focus, Android
+keyboard focus, Narrator/TalkBack speech or a fresh 0.4.8 build. No app code changed.
+
+## 2026-12-31 — Windows venue map tiles unreachable
+
+Opened Season → 2026 Chinese GP → Circuit → View on map in an isolated Windows Debug process. A process-only
+HTTPS proxy dropped the tile connection before TLS; Jolpica and OpenF1 were bypassed by the proxy and stayed
+reachable. No host network, firewall, app code or existing cache files were changed. No cached Shanghai tiles
+rendered: the blank basemap kept the real Shanghai pin, exact Jolpica `31.3389, 121.22`, both credits and the three
+map buttons, with `map tiles unavailable — showing published coordinates only`. The app did not log an unhandled
+exception. Relaunched without the proxy and reopened the same venue: real OSM tiles and `map ready` appeared.
+
+Inspected both Ailoha captures in `D:/F1VenueOffline.qLrtlp/`: `01-cold-tiles-unreachable.png` and
+`02-online-control.png`. UI Automation trees, logs and the connection trace are beside them. The proxy logged
+288 dropped OSM `CONNECT` attempts on open and no increase during a later three-second idle sample. Those are
+local transport attempts, not 288 distinct tiles or requests sent to OSM. This measures the no-tiles UI under
+connection loss, not an OS-wide offline boot, cached-tile use or recovery without relaunching the process.
+
+Used the same 0.4.7 Windows Debug fixture from `b55ab75` as the theme run; the venue page, view model and entry
+files matched the fixture source. No 0.4.8 build or new Android run is claimed. [Android airplane-mode evidence](#2026-12-26--spec-kit-feature-003-venue-map-acceptance-on-android)
+is separate.
+
+## 2026-12-31 — Windows venue map live theme switch
+
+In an isolated Windows Debug process, opened Season → 2026 Australian GP → Circuit → View on map. Albert Park
+used published Jolpica coordinates `-37.8497, 144.968` and live OpenStreetMap tiles. With the app following the
+system theme, clicked **Zoom in**, then changed the Windows Colors setting Dark → Light → Dark while the map
+remained open. The page and controls changed palette both times. The label, pin, exact coordinates, attribution
+and `map ready` status remained visible; **Centre on pin** still worked after the switch. No exception was logged
+in the app diagnostics or redirected output during the run. The original Windows theme was restored.
+
+Ailoha screenshots and UI Automation trees: `D:/F1VenueTheme.JhLLVv/` (captures `01`–`05`). The rendered
+1374 × 242 map crop, including the pin, had the same RGB SHA-256 in all three zoomed captures (`02`–`04`);
+the initial and recentered captures (`01`, `05`) matched each other and differed from the zoomed view.
+See `viewport-hashes.txt` and `theme-switch.log` in the same folder. The first UI Automation probe ran before
+Windows created the app's window; polling for the handle resolved that tooling race and the app did not restart.
+
+Used the existing Windows 0.4.7 Debug fixture from `b55ab75` with Track probes inactive and a fresh
+`F1APP_DATA_DIR`. The venue, race entry and theme files matched the fixture source; the tracked app-source
+change to `cfa6fbf` is the version number. No fresh 0.4.8 build, native title-bar contrast, Windows offline
+or keyboard-focus result is claimed. [Android theme evidence is separate](#2026-12-26--spec-kit-feature-003-venue-map-acceptance-on-android).
+
+## 2026-12-30 — Results Race fallback device acceptance
+
+Both platforms passed the contextual **Weekend → View session results** flow for 2026 Abu Dhabi. The isolated Debug
+HTTP fixture returned `401` on OpenF1 `/v1/laps` for Practice 1 (`11429`) and Race (`11436`), without changing the
+published calendar or session discovery. The recorded Jolpica `/2026/23/results.json` response was genuine: round
+23, date `2026-12-06`, 22 drivers, Max Verstappen P1. Only the HTTP refusal was induced.
+
+| Scenario | Windows desktop (dark) | Android 16 emulator-5580 (dark, 1.3×) |
+| --- | --- | --- |
+| Practice 1 first | Restriction signpost, no rows or Jolpica classification request | Same |
+| Race | Jolpica classification request, 22 drivers, source shown and unavailable timing cells `—` | Same |
+
+Four Ailoha captures inspected: `D:/F1ResultsFallback.yyiMiE/{windows-final,android}-{practice,race}.png`.
+Request traces, UI trees and the recorded Jolpica JSON are in the same folder. Windows required staging the rules
+before launching a fresh `F1APP_DATA_DIR`; an earlier Race view had cached OpenF1 data and did not count. On the
+cold rerun Windows also made a startup request for `11436`, distinct from the contextual Race tap; the Practice
+checkpoint still had no Jolpica classification request. Android used the isolated fixture package and reached the
+app after dismissing a startup ANR dialog.
+
+Fresh fixture builds at `cfa6fbf` timed out. The acceptance run reused the successful 0.4.7 fixtures from `b55ab75`
+([Spec Kit 006](#2026-12-30--track-stale-guard-runtime-acceptance)), with its Track probe inactive. The only tracked
+app-source difference `b55ab75` → `cfa6fbf` is the version number; the Results page/view model, timing loader,
+Jolpica client and fixture/wiring were also compared byte-for-byte against the artifact source. No 0.4.8 build pass,
+real provider-wide live restriction, native speech or full UI-suite result is claimed.
+
+## 2026-12-30 — Backlog unblock check
+
+Reviewed the queue, ledger and linked specs at `cfa6fbf` with an independent read-only scout. The Track
+Follow → Atlas overlap is closed by Spec Kit 006. Spec Kit 003 already covered Android map theme/offline,
+Spec Kit 004 covered Android Position changes edge cases, and Spec Kit 001 verified Windows Results → Timing → Back
+exact-link focus. Neither the focus check nor a UI tree is evidence of native speech. Android production identity
+is already pinned; only the Windows manifest/data migration still needs a decision.
+
+- **Best two-platform candidate: Results Race fallback.** The 2026-12-25 live-provider blocker is superseded by
+  [the Debug HTTP fixture](../../specs/004-device-fixture-unblock/plan.md). Match only
+  `api.openf1.org/v1/laps?session_key=<recorded key>` and return the documented `401`; this is the first request
+  of `OpenF1SessionTimingLoader`, before `session_result` is fetched. Keep calendar and session discovery real.
+  On a date-matched Race use real Jolpica classification, assert source text and unavailable timing columns;
+  use Practice as the no-fallback control. No provider access change, invented timing rows or new app seam.
+- **Smallest local check: Windows venue-map theme switch.** Use an isolated Debug session. Compare viewport,
+  pin, published coordinates, attribution and controls before and after the theme change while the map is open.
+  [Android equivalent passed](../../specs/003-venue-map-acceptance/tasks.md); Windows offline tile behavior is
+  separate. Exact Windows Results → Map → Back focus and the non-speech parts of Journeys 2–5 can also run locally.
+- **Future-round request trace still data-blocked.** The exact direct Jolpica calendar request used by Season,
+  `GET https://api.jolpi.ca/ergast/f1/2027.json?limit=30`, returned `200` with zero races at 18:07 UTC using
+  the app User-Agent. The 2026 season is complete. Retry [Ticket D](../superpowers/plans/2026-12-22-t8-navigation-acceptance.md#ticket-d-prove-a-future-round-makes-zero-detail-requests)
+  when Jolpica lists a real future row; OpenF1's next-season catalogue alone cannot supply that Season row.
+- **Tooling:** Windows isolated Debug agent on `11233` returned one root and 94,605 bytes via HTTP; Ailoha CLI
+  `0.2.4 ui tree` timed out at 14 s. HTTP workaround is viable; the CLI defect is not closed. Evidence:
+  `D:/F1Unblock-kxxi5rk7/{app.log,http-tree.json}`. Two Android AVDs are installed, none running at check time.
+
+Native Narrator/TalkBack, Gate B, physical phone, native crash capture, iOS, a permitted live timing session and
+Worker/identity owner decisions are not closed by this check. No app, workflow or hosted state changed.
+
 ## 2026-12-30 — Track stale-guard runtime acceptance
 
 [Spec Kit 006](../../specs/006-track-stale-guard-runtime/spec.md), source `b55ab75`. Both isolated Debug fixture

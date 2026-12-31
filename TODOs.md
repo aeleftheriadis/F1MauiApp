@@ -30,7 +30,9 @@ Nightmanager implementation queue.
   - Acceptance: Confirm Mapsui/tile-source terms in research first; explicit entry only when coordinates exist; pan/zoom, pin, labels, exact lat/lon display; visible OSM attribution; loading/offline/error states; accessibility and light/dark themes; no invented coordinates and no API key; unit/VM plus Windows and Android Ailoha verification.
   - Implemented 2026-12-25: Mapsui.Maui 5.3.0 (MIT), OSM standard tiles with app User-Agent and 7-day BruTile cache, `VenueCoordinates` exact invariant formatting, `CircuitRecordPage` **View on map** only with published coordinates, transient `CircuitLocationMapPage` with labelled pin, Zoom in/out/Centre on pin, exact LAT/LON, visible OSM + Jolpica credits and `map ready · OpenStreetMap tiles` status.
   - Verified: Telemetry 529/529, Visuals 27/27, `ResultsSelectionChecks` 32/32; Windows/Android Release builds and Android Debug build/install 0 warnings/0 errors; Windows dark map screenshot (`%TEMP%/f1-map-verify/map9.png`) and Android light map screenshot (`%TEMP%/f1-map-verify-android/map.png`) at Yas Marina / Silverstone exact coordinates; measured OSM GET 200 PNG with app UA.
-  - Remaining verification: live theme toggle on an open map, offline/airplane-mode tile-failure screenshot, and iOS (blocked without macOS).
+  - Android theme switch, offline tiles and map controls passed in [Spec Kit 003](specs/003-venue-map-acceptance/tasks.md).
+    Windows [live theme](docs/agent/findings.md#2026-12-31--windows-venue-map-live-theme-switch) and
+    [tile-host failure](docs/agent/findings.md#2026-12-31--windows-venue-map-tiles-unreachable) passed; iOS still needs macOS.
   - Notes: Planning artifacts added 2026-12-25; research at `docs/research/2026-12-25-mapsui-circuit-location.md`; absent coordinates mean no map.
 
 - [done] Archive worm chart
@@ -41,7 +43,8 @@ Nightmanager implementation queue.
   - Implemented 2026-12-25; merged in PR #52 (`0a9b403`): Race Detail section, pure series/renderer, tests, review passed with notes.
   - Android Ailoha 2026-12-25 observed 2026 Abu Dhabi R23 populated chart (22 drivers, 605 samples) and explicit unavailable copy on emulator-5554; fixed a bottom-scroll canvas/legend layout overlap found there.
   - Windows Ailoha 2026-12-25 (Debug exe with `F1APP_DATA_DIR` temp isolation) verified the populated chart/legend/status for 2026 Abu Dhabi R23 (`22 drivers · 605 samples`; `f1-win-verify/rd-09-ad85e20f0152.png`).
-  - Closeout 2026-12-25: both Android and Windows UI paths verified; exceptional pre-2023/401/429/empty/failed and mid-load switch states remain unexercised edge cases.
+  - Closeout 2026-12-25: both platforms verified the main path. Android also passed pre-2023/401/429/empty/failed
+    and mid-load switch in [Spec Kit 004](specs/004-device-fixture-unblock/tasks.md); Windows has not run those cases.
   - Notes: Converted from `docs/plan.md` §2 and `docs/agent/tasks.md`; placement decision 2026-12-25.
 
 - [done] Decide Archive stint matrix
@@ -121,10 +124,9 @@ Nightmanager implementation queue.
     no stale photo, credit or canvas-triggering notification; busy/status stayed with Monte Carlo. The picker
     guards are unchanged at `8ef3617`; no product change was needed for this case.
   - Still open: [Consistent guards for stale outline, photo and auxiliary completions and errors](specs/ready-track-late-photo-cancellation.md#acceptance-criteria).
-    Implemented 2026-12-25: page/view-model generation guards and a stale-outline managed check
-    passed; Android Ailoha 2026-12-25 entered the Track atlas mode on emulator-5554 but no stale race was
-    reproduced; page-level stale behavior remains source-reviewed only, with isolated Windows UI/Ailoha evidence open.
-    The controlled probe did not exercise these paths.
+    Page/view-model generation guards and the stale-outline managed check landed 2026-12-25.
+    [Spec Kit 006](specs/006-track-stale-guard-runtime/spec.md) verified the Follow → Atlas overlap on both platforms;
+    it did not cover the separate picker and auxiliary-request cases in the late-photo spec.
 
 - [done] Replay tick benchmark
 
@@ -149,7 +151,11 @@ Nightmanager implementation queue.
     confirmed that Chinese GP Detail Back restored keyboard focus to `season.details.R02` without moving the viewport.
     Future-round reason and zero detail-open behavior is covered deterministically by `SeasonFutureRaceDetailsShowReasonAndDoNotOpen`.
     Android Ailoha 2026-12-25 observed Track atlas entry and the Android UI suite passed 7/7 on emulator-5554. After the honest User-Agent fix, Android Season Detail Back returned to Season with R01/R02 bounds preserved (`unblock-21`/`unblock-22`), and future-row device capture (cached 2026 calendar, clock temporarily 2026-03-01) showed `NEXT RACE`/`IN 13d` rows and the visible `Race details publish after the race starts.` reason without opening details (`unblock-23`/`unblock-24`).
-  - Still open: native Narrator/app-specific TalkBack speech (TalkBack bound/pipeline logged; app-control utterance blocked by its notification-permission dialog) and Windows UIA focus returning to the exact replay link after contextual Back (bounds/scroll preserved; documented keyboard tab/click fallback).
+  - Windows Results → Timing → Back subsequently restored exact-link focus in a
+    [red/green WinCore check](docs/agent/findings.md#follow-up-on-the-two-unverified-items--2026-12-26-evening).
+    [Windows Map-link focus passed](docs/agent/findings.md#2026-12-31--windows-results-replay-map-back-focus) as well.
+    Weekend-row focus, native speech and real-clock future-row traces remain open; the latter needs a published
+    Jolpica Season row ([readiness check](docs/agent/findings.md#2026-12-30--backlog-unblock-check)).
 
 - [done] Self-explanatory Gate A audit
 
@@ -184,7 +190,9 @@ Nightmanager implementation queue.
   - Scope: Decide whether Results should fall back to Jolpica classification when OpenF1 is restricted.
   - Acceptance: Record the product decision; do not duplicate Archive race detail unless approved.
   - Closeout 2026-12-25: Race-only fallback implemented. When OpenF1 returns `401` for a Race session, Results maps the weekend back to the date-verified selected `(season, round)` and fetches Jolpica classification only (no qualifying/pit-stop requests). Rows show position, driver code, constructor, points, status and places; unavailable timing columns render as `—`; status names `Jolpica classification · OpenF1 restricted`. Practice/qualifying stay on the OpenF1-only signpost. Archive remains the full classification/qualifying/pit-stop detail screen.
-  - Verified: Telemetry 528/528, Visuals 27/27, `ResultsSelectionChecks` 30/30 (including restricted Race fallback and restricted Practice no-fallback), Windows Appium 7/7, Windows/Android builds clean. Device fallback state not captured because OpenF1 401 cannot be induced without altering provider access; Android UI suite rerun was blocked by a fresh-boot system-UI ANR dialog.
+  - Verified: Telemetry 528/528, Visuals 27/27, `ResultsSelectionChecks` 30/30 (restricted Race and Practice controls),
+    Windows Appium 7/7, Windows/Android builds clean. On 2026-12-30 both platforms passed the device Race fallback
+    and Practice control with the Debug HTTP fixture. [Evidence](docs/agent/findings.md#2026-12-30--results-race-fallback-device-acceptance).
   - Notes: Source `docs/plan.md` §F and `docs/agent/tasks.md`. Correction 2026-12-25: direct Jolpica is no longer 403 after the honest User-Agent fix; the decision is now whether Results should optionally use Jolpica when OpenF1 is restricted, not a 403 workaround.
 
 - [blocked] Decide Worker aggregate adoption
@@ -247,12 +255,28 @@ Nightmanager implementation queue.
   - Acceptance: Human-observed evidence; no automated screenshot claimed as speech/comprehension proof.
   - Notes: Source `docs/plan.md` §T.6/T.8 and `docs/agent/tasks.md`. Blocked on human/device sessions. Android TalkBack pipeline was partially observed on emulator-5554 2026-12-25 (bound service/TTS logs) but app-specific control speech was blocked by TalkBack's own permission dialog.
 
-- [blocked] Journeys 2–5 and Journey 3 native device run
+- [ready] Guided device verification: navigation Journeys 3–5
 
-  - Spec: —
-  - Scope: Serial device verification of the remaining navigation journeys, including published Standings/career rows.
-  - Acceptance: Windows/Android evidence per journey; prior evidence kept separate from current behavior.
-  - Notes: Source `docs/agent/tasks.md` and `docs/research/2026-12-06-navigation-device-checklist.md`. Blocked on device/human run.
+  - Protocol: [Device checklist](docs/research/2026-12-06-navigation-device-checklist.md).
+  - Scope: Standings/careers, pit-stop leaders/regulations, and Settings/report, serially on Windows and Android.
+  - Acceptance: Record route, published content, input and viewport observations separately for each platform.
+  - Journey 2: [route and Back evidence](docs/agent/findings.md#2026-12-31--navigation-journey-2-archive-to-silverstone)
+    captured on both platforms. Native speech and first-use comprehension need a human operator.
+
+- [done] Archive race rows support Windows keyboard input
+
+  - Closeout 2026-12-31: Enter, Space and pointer opened the correct 2024 British GP on Windows; Android touch still
+    worked. Exact Back focus remains separate. [Recheck](docs/agent/findings.md#2026-12-31--archive-and-circuit-fixes-journey-2-recheck).
+
+- [done] Android Archive shows date and winner at 1.3× text
+
+  - Closeout 2026-12-31: date and winner were legible at 1.0× and 1.3×. No regression in the local scroll smoke;
+    long secondary times can still clip horizontally. [Captures and probe](docs/agent/findings.md#2026-12-31--archive-and-circuit-fixes-journey-2-recheck).
+
+- [done] Circuit history no longer labels the chosen race season as first raced
+
+  - Closeout 2026-12-31: omitted the unverified year. Both devices retained Silverstone's venue facts and historical
+    winners. [Evidence](docs/agent/findings.md#2026-12-31--archive-and-circuit-fixes-journey-2-recheck).
 
 - [blocked] Native Android crash-frame observation
 
@@ -268,10 +292,11 @@ Nightmanager implementation queue.
   - Acceptance: Real iOS build/UI evidence; report as blocked on this host, never as passed.
   - Notes: Source `docs/agent/tasks.md`; requires macOS/Xcode.
 
-- [blocked] Pin production app identity
+- [blocked] Pin Windows production app identity
 
   - Spec: —
-  - Scope: Decide and apply the real application ID/name (currently `com.companyname.f1mauiapp`, data folder `User Name`).
+  - Scope: Decide the Windows manifest identity and existing data-folder migration. Android already uses
+    `org.f1telemetry.companion`; Windows still has `com.companyname.f1mauiapp` / `CN=User Name` metadata.
   - Acceptance: Owner-approved identity and migration/install plan; no silent data loss.
   - Notes: Source `docs/plan.md` §7. Blocked on owner decision/migration approval.
 

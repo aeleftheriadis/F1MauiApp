@@ -29,6 +29,8 @@ internal static class CircuitVenueChecks
             $"Map action description is incomplete: '{vm.MapActionDescription}'");
         Check(vm.Facts.Any(fact => fact.Label == "coordinates" && fact.Value == "52.0786, -1.01694"),
             "Venue fact row did not show exact coordinates");
+        Check(!vm.Facts.Any(fact => fact.Label.Equals("first raced", StringComparison.OrdinalIgnoreCase)),
+            "Venue facts claim a first-race year even though the provider only supplied a selected race date");
 
         vm.Select(2026, new DateOnly(2026, 5, 3), "Next venue");
         Check(!vm.HasCoordinates && vm.CoordinatesText.Length == 0,
