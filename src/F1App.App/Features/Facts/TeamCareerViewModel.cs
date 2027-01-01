@@ -90,9 +90,9 @@ public sealed partial class TeamCareerViewModel : ObservableObject
             var titles = await ReadTitlesAsync(career.Lineage, cancellationToken);
 
             Headline = career.Name;
-            Subhead = string.Create(
-                CultureInfo.InvariantCulture,
-                $"{career.Nationality} · records since {career.Lineage.Established}");
+            Subhead = career.Lineage.Established > 0
+                ? string.Create(CultureInfo.InvariantCulture, $"{career.Nationality} · records since {career.Lineage.Established}")
+                : career.Nationality;
             Fill(career, titles);
             Status = string.Create(
                 CultureInfo.InvariantCulture,
@@ -153,7 +153,10 @@ public sealed partial class TeamCareerViewModel : ObservableObject
             Add("nationality", career.Nationality);
         }
 
-        Add("since", string.Create(CultureInfo.InvariantCulture, $"{career.Lineage.Established}"));
+        if (career.Lineage.Established > 0)
+        {
+            Add("since", career.Lineage.Established.ToString(CultureInfo.InvariantCulture));
+        }
 
         if (career.Lineage.Members.Length > 1)
         {

@@ -67,7 +67,12 @@ items are marked done as they land).
   [Replay loading follow-up](findings.md#2026-12-21--windows-launch-recovery-and-replay-loading-feedback) records
   the focused Windows/Android evidence, single-instance Windows recovery, and outstanding acceptance checks.
 - [Archive → Silverstone fixes](findings.md#2026-12-31--archive-and-circuit-fixes-journey-2-recheck): Windows keyboard
-  activation, Android scaled row heights and removal of the unsupported circuit year. Journey 3 is the next device task.
+  activation, Android scaled row heights and removal of the unsupported circuit year.
+- [Journey 3 — 2024 Standings → careers](findings.md#2027-01-01--journey-3-2024-standings-to-careers):
+  both career pushes and Back year/row retention observed. The unknown team year was fixed and checked on Windows
+  and current Android; remaining keyboard and native speech checks are in the [task ledger](tasks.md#2027-01-01--journey-3-2024-standings-to-careers).
+- [Backlog audit and Facts overflow](tasks.md#2027-01-01--backlog-audit-and-facts-overflow): shipped Spec Kit work,
+  remaining UI checks, and provider/human/owner gates are tracked separately.
 - [Navigation review](../research/2026-12-06-navigation-ux-review.md) and [approved §T.8 plan](../superpowers/plans/2026-12-06-weekend-season-navigation.md).
   [Replay-state acceptance](findings.md#2026-12-19--t8-replay-state-and-timing-acceptance) verified ended and failed
   replacement in standalone Timing on Windows and Android. The atlas, typed Weekend/Season handoffs and Pit Wall
