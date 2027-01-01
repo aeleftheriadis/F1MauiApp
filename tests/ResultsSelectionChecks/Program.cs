@@ -66,6 +66,8 @@ var checks = new Func<Task>[]
     PositionChartChecks.SwitchingRaceCancelsPositionsAndIgnoresLateResponse,
     CircuitVenueChecks.VenueExposesMapOnlyWithPublishedCoordinates,
     CircuitVenueChecks.MapViewModelReportsLoadingReadyFailureAndMissingStates,
+    TeamCareerChecks.TeamWithoutEstablishedYearDoesNotDisplayZero,
+    TeamCareerChecks.TeamWithEstablishedYearKeepsTheCuratedYear,
     ResultsPhoneDetailKeepsSectorTyrePitColumns,
 };
 var failures = 0;

@@ -1,6 +1,6 @@
 # TODOs
 
-Nightmanager implementation queue.
+Active implementation and acceptance queue. Historical tool-specific plan checkboxes are not a second queue.
 
 ## Status Tags
 
@@ -123,8 +123,8 @@ Nightmanager implementation queue.
   - Evidence: At `49f8f90`, the gated Montréal → Monte Carlo switch passed on Windows and the Android emulator:
     no stale photo, credit or canvas-triggering notification; busy/status stayed with Monte Carlo. The picker
     guards are unchanged at `8ef3617`; no product change was needed for this case.
-  - Still open: [Consistent guards for stale outline, photo and auxiliary completions and errors](specs/ready-track-late-photo-cancellation.md#acceptance-criteria).
-    Page/view-model generation guards and the stale-outline managed check landed 2026-12-25.
+  - Remaining [runtime scenarios](specs/ready-track-late-photo-cancellation.md#acceptance-criteria), not missing guard
+    implementation: page/view-model guards and the stale-outline managed check landed 2026-12-25.
     [Spec Kit 006](specs/006-track-stale-guard-runtime/spec.md) verified the Follow → Atlas overlap on both platforms;
     it did not cover the separate picker and auxiliary-request cases in the late-photo spec.
 
@@ -260,8 +260,9 @@ Nightmanager implementation queue.
   - Protocol: [Device checklist](docs/research/2026-12-06-navigation-device-checklist.md).
   - Scope: Standings/careers, pit-stop leaders/regulations, and Settings/report, serially on Windows and Android.
   - Acceptance: Record route, published content, input and viewport observations separately for each platform.
-  - Journey 2: [route and Back evidence](docs/agent/findings.md#2026-12-31--navigation-journey-2-archive-to-silverstone)
-    captured on both platforms. Native speech and first-use comprehension need a human operator.
+  - Journey 3: [career route and Back evidence](docs/agent/findings.md#2027-01-01--journey-3-2024-standings-to-careers)
+    captured on both platforms. See the [remaining work](docs/agent/tasks.md#2027-01-01--journey-3-2024-standings-to-careers)
+    for input, focus and provider checks. Native speech and first-use comprehension need a human operator.
 
 - [done] Archive race rows support Windows keyboard input
 

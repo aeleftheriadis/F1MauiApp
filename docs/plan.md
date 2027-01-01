@@ -1144,19 +1144,17 @@ Do not ship that rename: the label would imply live timing where the screen uses
 is still a candidate, but it doesn't make Standings discoverable. Test labels with the whole navigation journey (§T.8).
 Keep route IDs and `AutomationId`s stable for label-only work; update the smoke assertions and screenshots that display names.
 
-### T.4 Facts' toolbar is the real defect behind its paragraph
+### T.4 Facts toolbar — overflow implemented; narrow acceptance remains
 
-`Facts` carries **four** toolbar items now (Standings, Pit stops, Regulations, Refresh). `docs/deploy/ui-tests.md`
-records "three toolbar items still fit at 360 dp", a measurement that predates the fourth; the paragraph that listed
-them was written to compensate and has since been cut back to one sentence. **Done means** measured on a 360 dp phone,
-then either an overflow menu or one item moved into the page body.
+The old 360 dp measurement predates the fourth action. `FactsPage` now places Standings, Pit stops and Regulations
+in the secondary toolbar menu; Refresh remains a primary action. Journey 4 verifies discoverability and activation
+on both platforms at each measured width/text scale; adding another overflow implementation is not open work.
 
 ### T.5 Accessibility: no screen declares a heading level — PARTIAL 2026-12-19 (existing in-page headings; native-title-only pages documented)
 
-No page sets `SemanticProperties.HeadingLevel`, so the page title is not a heading a screen reader can jump to. Cheap
-and mechanical, and it belongs with the TalkBack pass only a person can run (§S.1) — whether the Settings switch is
-reachable at all is still unresolved, because it exposes no `checkable` node and a dump cannot distinguish "unexposed"
-from "my filter missed it".
+At the original audit, no page set `SemanticProperties.HeadingLevel`. In-page headings now exist, including Weekend
+and Team Career. Native-title-only pages and the Settings switch still require the native-reader pass (§S.1): an
+automation dump is not evidence that a heading or control can be reached or announced.
 
 ### T.6 Self-explanatory screens — Gate A audited; Gate B open
 
@@ -1201,7 +1199,8 @@ phone and Windows. The [first device baseline](research/2026-12-06-replay-naviga
 missing session handoff and misleading replay status. The [approved design](superpowers/specs/2026-12-06-weekend-season-navigation-design.md)
 keeps both shells and adds contextual Weekend/Season actions. The [implementation plan](superpowers/plans/2026-12-06-weekend-season-navigation.md)
 orders replay state, Track, Weekend and Season; finish §T.1 first to avoid edits against inconsistent status contracts.
-The isolated Spec Kit pilot is complete; no repo adoption. **2026-12-19 checkpoint:** Tasks 3/4 core implemented
+The isolated December Spec Kit pilot did not change the repo; Spec Kit was adopted separately on 2026-12-26.
+**2026-12-19 checkpoint:** Tasks 3/4 core implemented
 (typed Weekend→contextual Results→Timing/Map, Season detail/replay split, transient page lifetimes); Android Ailoha
 verified the Weekend replay flow and Windows verified Season → Race Detail F1DB detail. Forced replaced-state,
 TalkBack/focus restoration and Android Season (403-blocked clean calendar) remain evidence follow-ups. See

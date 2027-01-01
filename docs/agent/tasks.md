@@ -1,5 +1,32 @@
 # Tasks
 
+## 2027-01-01 — Journey 3: 2024 Standings to careers
+
+Branch `work/standings-career-device-acceptance` from master `92ab3b5`. See [device evidence](findings.md#2027-01-01--journey-3-2024-standings-to-careers).
+
+- [x] Confirmed published 2024 columns, both career pushes and native Back year/row retention on Windows and Android.
+- [x] 2027-01-01: omitted the unverified McLaren year in both locations, preserved published facts and known lineage,
+  and verified the old-build failure/new-build pass. Independent code review found no issues.
+- [ ] Verify keyboard activation, origin focus and screen-reader actions. Use the existing native button pattern
+  if the row cannot be activated via keyboard or assistive technology; leave touch and row data intact.
+- [x] 2027-01-01: unblocked installation of the current Android Debug build on a separate writable image; current-build
+  2024 Standings loaded and the settled McLaren view passed on both platforms. No existing emulator data was cleared.
+- [ ] Finish current-build Android career Back, narrow/large-text, and native speech acceptance.
+
+## 2027-01-01 — Backlog audit and Facts overflow
+
+- [x] Parallel audit of the queue, Spec Kit items, Superpowers plans, and merged code. Spec Kit 002–006 have no
+  remaining execution checkboxes; newly recorded work is residual acceptance rather than reimplementing those features.
+- [x] Default-size Journey 4 partial on Windows and current Android: Facts overflow opened both destinations and native
+  Back returned to Facts. Pit stops reported no 2027 races; Regulations showed published FIA Sporting metadata.
+  [Device captures](findings.md#2027-01-01--mclaren-team-year-and-backlog-audit).
+- [ ] Finish Journey 4: capture a populated historical board, repeat at narrow/1.3× settings, and verify native
+  speech and the external PDF handoff. Run Journey 5 with its disposable clipboard/profile constraints.
+- [ ] Reproduce the Standings keyboard issue before changing rows; separately fix the confirmed Windows Weekend
+  Back-focus defect. Then target untested Windows Position changes fixture states and Track auxiliary/picker races.
+- [ ] Keep direct future-round tracing provider-blocked, iOS blocked on a macOS/Xcode host, live capture blocked on
+  a permitted real session, and native speech/Gate B/hosted and owner decisions explicitly open.
+
 ## 2026-12-30 — Backlog unblock check
 
 - [x] Reconciled stale queue statuses and checked direct Season data plus the local Ailoha tree.
@@ -17,8 +44,8 @@
 - [x] 2026-12-31: fixed those three defects and verified the Silverstone journey on Windows and Android. Back
   retained the query, decade and visible row bounds; exact row-focus restoration and native speech remain separate.
   [Builds, test results and captures](findings.md#2026-12-31--archive-and-circuit-fixes-journey-2-recheck).
-- [ ] Next local device task: **Journey 3 — 2024 Standings → driver/team careers**. Journeys 4–5 follow in the
-  [device checklist](../research/2026-12-06-navigation-device-checklist.md).
+- [x] Started **Journey 3 — 2024 Standings → driver/team careers** on 2027-01-01. Remaining checks are above;
+  Journeys 4–5 follow in the [device checklist](../research/2026-12-06-navigation-device-checklist.md).
 - [ ] Ticket D remains data-blocked on the direct Season path pending published Jolpica future rows. Keep speech,
   Gate B, physical phone, iOS, live timing and hosted/owner gates separate.
 

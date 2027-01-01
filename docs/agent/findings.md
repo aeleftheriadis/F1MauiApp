@@ -1,5 +1,68 @@
 # Findings
 
+## 2027-01-01 — Journey 3: 2024 Standings to careers
+
+Started `work/standings-career-device-acceptance` from fast-forwarded `master` at `92ab3b5` (PR #68, 9/9 GitHub
+checks). The old checklist's missing driver-ID diagnosis describes the 2026-12-06 baseline, not this build:
+`JolpicaStandingsClient.ReadDrivers` supplies it and the adapter regression asserts it. This was a guided run.
+
+| Target | Observed journey and Back |
+| --- | --- |
+| Windows dark, 1424×745, build 26300, 0.4.9 Debug | Open Navigation → Records → Facts overflow → Standings. Selected 2024 (24 drivers, 10 teams). Pointer opened Driver → Max Verstappen (437 pts) and Team → McLaren (666 pts). Native Back retained the year and both respective row bounds. Native focus landed on the toolbar Back button after both returns. |
+| Android 16, emulator-5580, ~411 dp, light, 1.0×, installed 0.4.8 Debug | More → Facts overflow → Standings. The same published 2024 totals loaded and touch opened both named children. System Back from Driver and toolbar Up from Team retained 2024 and the corresponding native row bounds. No input-focused row was reported on return. |
+
+Windows used the PR #68 build; `ea091fd` and `92ab3b5` have identical source. The Android 0.4.9 fixture APK install
+failed with `INSTALL_FAILED_INSUFFICIENT_STORAGE`, so the Android pass used the already-installed fixture. The
+merge changes only the app version, Archive and Circuit in `src/`, not the Standings/career path. No emulator data
+was cleared. Screenshots and UI trees are in `D:/F1Journey03.xhmmeh/`; see `windows-2024-settled.png`,
+`windows-driver-open.png`, `windows-team-open.png`, `windows-team-back.png`, `android-2024-settled.png`,
+`android-driver-open.png`, `android-team-open.png` and `android-team-back.png`. Both Driver captures and the Android
+Team capture show the selected subject while still loading; they prove the push, not completed career data.
+
+- **Incorrect team year:** Windows McLaren showed `records since 0` and a `since: 0` fact. The zero comes from
+  `TeamLineages.ForCanonical` for a team without a curated lineage; `TeamCareerViewModel` renders the sentinel as
+  a year. Omit the unverified year rather than guessing it. The team title list comes from cached champions and
+  was not tested for completeness.
+- **Activation and focus:** Standings uses a `TapGestureRecognizer` and hint on a Grid rather than an explicit
+  native action. Windows exposed plain row text; Android exposed a named, focusable row with `clickable=false` in
+  the automation dump despite working touch activation. The Windows Tab probe did not establish usable control
+  focus; it is not a keyboard pass or a definitive keyboard failure. Narrator and TalkBack speech were not tested.
+- Windows UI-test project compiled with 0 errors/warnings; 36 filtered Telemetry tests and all 40 managed checks
+  passed. The previous Pi-lens unresolved framework and test references did not reproduce in those SDK runs.
+
+## 2027-01-01 — McLaren team year and backlog audit
+
+The Team Career subtitle and facts now omit the lineage year when Jolpica and the curated table do not establish
+one. McLaren's public wins and cached title seasons still render; teams with a curated lineage still show its year.
+Against the baseline assembly, the new McLaren regression failed on `British · records since 0`; against the updated
+build, it and the same check for Mercedes's curated 1970 date pass. The independent reviewer found no code issues.
+
+| Target | Observed on 0.4.9 Debug at default text size |
+| --- | --- |
+| Windows dark, 1424×745 | 2024 Standings → McLaren: British, 202 wins, and cached title seasons; no invented year. Facts overflow opened Pit stops and Regulations, and native Back returned from both. |
+| Android 16 light, emulator-5584, ~411 dp | The same published 2024 McLaren row opened the settled career with British, 202 wins and cached title seasons, without a year. Facts overflow opened both destinations; toolbar Up from Pit stops and system Back from Regulations returned to Facts. |
+
+Ailoha screenshots were inspected on both platforms. `D:/F1Backlog.1WVYsp/` contains `windows-team.png`,
+`android-team.png`, their settled trees, and the `windows-`/`android-` screenshots for Pit stops and Regulations.
+The existing Android emulator was not cleared: the new emulator used fresh `-data` on D: and had 4.9 GB free.
+Its first More → Facts attempt was interrupted by an input ANR; restarting the isolated app allowed the route to
+pass. The capture after the restart is not evidence that the earlier ANR was fixed or caused by the app change.
+
+Pit stops settled at `calendar payload contained no races` for 2027. The anonymous `/ergast/f1/2027.json` response
+confirms zero published direct-path rows (`jolpica-2027.json`), so the real-clock future-round trace remains blocked.
+Regulations showed 227 FIA documents, including 2027 Section B (Sporting), Issue 02, published 10 Dec 2026.
+The external PDF was not opened. These checks do not prove a populated board, 360 dp / 1.3×, or native speech.
+
+Windows and Android app builds and the Windows UI-test project reported 0 errors/warnings. Telemetry 534/534,
+Visuals 27/27 and managed checks 42/42 passed. The managed runner needs `ResultsAppBuild` plus the Windows app
+output on `PATH` for native Windows App SDK DLLs. Pi-lens missing framework, Appium and xUnit references did not
+reproduce under the SDK; no test imports or package versions were changed to satisfy the IDE-only reports.
+
+Two parallel audits found no open execution items in Spec Kit 002–006. The remaining work is in the
+[task ledger](tasks.md#2027-01-01--backlog-audit-and-facts-overflow), not the historical design checkboxes. In particular,
+Facts already has overflow, the stale-result guards are in place, and native focus, untested runtime combinations,
+published data, hosted approval and human/device gates still need separate evidence.
+
 ## 2026-12-31 — Archive and Circuit fixes: Journey 2 recheck
 
 Windows now uses the native WinUI item invocation for mouse and keyboard rather than a second tap handler on the
